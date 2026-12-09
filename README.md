@@ -872,3 +872,7 @@ host checkout (Python 3.12+, Node/npm, Docker Compose). Routine backup format an
 Python streaming engine introduced with full migrations.
 
 Memory ownership and safe staging profiling are documented in [Memory management](docs/MEMORY_MANAGEMENT.md), with measured findings in the [October 2026 audit](docs/audits/MEMORY_AUDIT_2026-10-18.md).
+
+## External integrations
+
+The opt-in read-only REST API and MCP server share explicit operation permissions and per-operation resource grants. See [deployment, OAuth setup, connection instructions and developer guidance](docs/integrations/README.md).

@@ -152,6 +152,8 @@ model TaxonomicAuthorityPublication {
 }
 
 model User {
+  integrationIdentities IntegrationIdentity[]
+  integrationAuthorizations IntegrationAuthorization[]
   reviewedCadenceProposals CareCadenceProposal[]
   careQueueOperations CareQueueOperation[]
   id                                           String                               @id @default(cuid())
@@ -4117,4 +4119,90 @@ model MetricCalibrationState {
   plantDefinition PlantDefinition @relation(fields: [plantDefinitionId], references: [id], onDelete: Cascade)
   @@unique([collectionId, plantDefinitionId, metricKey])
   @@index([nextEligibleAt, collectionId])
+}
+
+// External permissions are explicit registry keys; JSON is validated at every boundary.
+model IntegrationClient {
+  id String @id @default(cuid())
+  name String
+  description String?
+  type String @default("OAUTH")
+  oauthClientId String? @unique
+  enabled Boolean @default(true)
+  maxPermissions String
+  createdAt DateTime @default(now())
+  authorizations IntegrationAuthorization[]
+}
+
+model IntegrationAuthorization {
+  id String @id @default(cuid())
+  userId String
+  clientId String
+  issuedAfter DateTime @default(now())
+  grantsJson String
+  tokenHash String? @unique
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  lastUsedAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client IntegrationClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  activity IntegrationActivity[]
+  @@index([userId, createdAt])
+  @@index([clientId, userId])
+}
+
+model IntegrationActivity {
+  id String @id @default(cuid())
+  authorizationId String?
+  actorId String?
+  clientId String?
+  requestId String
+  operation String
+  interface String
+  status Int
+  durationMs Int
+  createdAt DateTime @default(now())
+  authorization IntegrationAuthorization? @relation(fields: [authorizationId], references: [id], onDelete: SetNull)
+  @@index([authorizationId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([clientId, createdAt])
+  @@index([operation, createdAt])
+  @@index([createdAt])
+}
+
+model IntegrationPolicy {
+  id String @id @default("default")
+  enabled Boolean @default(false)
+  disabledOperations String @default("[]")
+}
+
+// Shared fixed windows are atomic across application processes.
+model IntegrationRateWindow {
+  key String @id
+  count Int @default(0)
+  expiresAt DateTime
+  @@index([expiresAt])
+}
+
+model IntegrationIdentity {
+  id String @id @default(cuid())
+  userId String
+  issuer String
+  subject String
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([issuer, subject])
+  @@unique([userId, issuer])
+}
+
+model IntegrationLinkRequest {
+  id String @id
+  userId String
+  sessionHash String
+  verifier String
+  nonce String
+  expiresAt DateTime
+  @@index([expiresAt])
 }

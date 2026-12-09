@@ -26,6 +26,14 @@ const collectionModels = [
 const readOps = ['findMany', 'findFirst', 'findUnique', 'findUniqueOrThrow', 'count']
 
 const reviewedAllowlist = [
+  ...['location', 'plantInstance'].map((model) => ({
+    file: 'lib/integrations/authorization.ts', model, op: 'count',
+    reason: 'Grant target validation intersects every selected ID with visibleCollections(user); PostgreSQL isolation tests cover inaccessible collections.',
+  })),
+  ...['location', 'plantInstance'].map((model) => ({
+    file: 'lib/integrations/management.ts', model, op: 'findMany',
+    reason: 'Authenticated scope selectors use the shared visibleCollections(user) relation predicate and a 100-row limit.',
+  })),
   {
     file: 'app/server/care-cadence-research/page.tsx',
     model: 'plantDefinition',

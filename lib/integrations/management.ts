@@ -1,0 +1,137 @@
+import { randomBytes, randomUUID } from 'node:crypto'
+import { z } from 'zod'
+import type { Prisma } from '@prisma/client'
+import { hashToken, type AuthUser } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
+import { isServerAdminRole } from '@/lib/roles'
+import { visibleCollections, validateGrants, validateScopeTargets } from './authorization'
+import { fail } from './contracts'
+import { operationMetadata, operations } from './registry'
+import { boundedSetting } from './config'
+
+const permissionList = z.array(z.enum(operations.map(op => op.permission) as [string, ...string[]])).max(100)
+export const managementInput = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('authorize'), id: z.string().max(100).optional(), version: z.number().int().optional(), clientId: z.string().min(1).max(100), grants: z.unknown(), days: z.number().int().min(1).max(365) }).strict(),
+  z.object({ action: z.literal('revoke'), id: z.string().min(1).max(100) }).strict(),
+  z.object({ action: z.literal('deny'), clientId: z.string().min(1).max(100) }).strict(),
+  z.object({ action: z.literal('client'), id: z.string().max(100).optional(), name: z.string().trim().min(1).max(100), description: z.string().max(500), type: z.enum(['OAUTH', 'PERSONAL']), oauthClientId: z.string().max(500).nullable(), maxPermissions: permissionList, enabled: z.boolean() }).strict(),
+  z.object({ action: z.literal('policy'), enabled: z.boolean(), disabledOperations: permissionList }).strict(),
+])
+export type ManagementInput = z.infer<typeof managementInput>
+function event(user: AuthUser, operation: string, authorizationId?: string, clientId?: string) {
+  return { actorId: user.id, operation, authorizationId, clientId, requestId: randomUUID(), interface: 'MANAGEMENT', status: 200, durationMs: 0 }
+}
+export async function manage(user: AuthUser, input: ManagementInput) {
+  if (input.action === 'policy' || input.action === 'client') {
+    if (!isServerAdminRole(user.role)) return fail(403, 'admin_required')
+    // The route additionally enforces the existing administrator two-factor gate.
+    return prisma.$transaction(async tx => {
+      if (input.action === 'policy') {
+        await tx.integrationPolicy.upsert({ where: { id: 'default' }, create: { enabled: input.enabled, disabledOperations: JSON.stringify(input.disabledOperations) }, update: { enabled: input.enabled, disabledOperations: JSON.stringify(input.disabledOperations) } })
+        await tx.integrationActivity.create({ data: event(user, 'policy.update') })
+      } else {
+        if ((input.type === 'OAUTH') !== Boolean(input.oauthClientId)) return fail(400, 'invalid_client')
+        const data = { name: input.name, description: input.description, enabled: input.enabled, maxPermissions: JSON.stringify(input.maxPermissions) }
+        if (input.id) {
+          const old = await tx.integrationClient.findUnique({ where: { id: input.id } })
+          if (!old || old.type !== input.type || old.oauthClientId !== input.oauthClientId) return fail(400, 'client_identity_immutable')
+          await tx.integrationClient.update({ where: { id: input.id }, data })
+        } else await tx.integrationClient.create({ data: { ...data, type: input.type, oauthClientId: input.oauthClientId } })
+        await tx.integrationActivity.create({ data: event(user, input.id ? 'client.update' : 'client.create', undefined, input.id) })
+      }
+      return { saved: true }
+    })
+  }
+  if (input.action === 'revoke') {
+    return prisma.$transaction(async tx => {
+      const row = await tx.integrationAuthorization.findFirst({ where: { id: input.id, ...(isServerAdminRole(user.role) ? {} : { userId: user.id }) } })
+      if (!row) return fail(404, 'authorization_not_found')
+      await tx.integrationAuthorization.update({ where: { id: row.id }, data: { revokedAt: new Date(), tokenHash: null, version: { increment: 1 } } })
+      await tx.integrationActivity.create({ data: event(user, 'authorization.revoke', row.id, row.clientId) })
+      return { saved: true }
+    })
+  }
+  if (input.action === 'deny') {
+    await prisma.integrationActivity.create({ data: event(user, 'authorization.deny', undefined, input.clientId) })
+    return { saved: true }
+  }
+  const policy = await prisma.integrationPolicy.findUnique({ where: { id: 'default' } })
+  if (!policy?.enabled || process.env.AXILDB_EXTERNAL_API_ENABLED !== 'true') return fail(503, 'integrations_disabled')
+  const client = await prisma.integrationClient.findUnique({ where: { id: input.clientId } })
+  if (!client?.enabled) return fail(400, 'client_disabled')
+  if (client.type === 'OAUTH') {
+    const identity = await prisma.integrationIdentity.findUnique({ where: { userId_issuer: { userId: user.id, issuer: process.env.AXILDB_OAUTH_ISSUER || '' } } })
+    if (!identity) return fail(400, 'account_link_required')
+  }
+  const grants = validateGrants(input.grants, JSON.parse(client.maxPermissions))
+  await validateScopeTargets(user, grants)
+  const token = client.type === 'PERSONAL' && !input.id ? `axil_${randomBytes(32).toString('base64url')}` : undefined
+  return prisma.$transaction(async tx => {
+    let id: string
+    if (input.id) {
+      const old = await tx.integrationAuthorization.findFirst({ where: { id: input.id, userId: user.id, clientId: client.id } })
+      if (!old) return fail(404, 'authorization_not_found')
+      // Reauthorization is explicit; personal tokens must be newly created after revocation.
+      if (client.type === 'PERSONAL' && old.revokedAt) return fail(409, 'create_new_token')
+      const result = await tx.integrationAuthorization.updateMany({ where: { id: old.id, version: input.version ?? -1 }, data: { grantsJson: JSON.stringify(grants), expiresAt: new Date(Date.now() + input.days * 86400000), version: { increment: 1 }, ...(old.revokedAt || old.expiresAt <= new Date() ? { revokedAt: null, issuedAfter: new Date() } : {}) } })
+      if (result.count !== 1) return fail(409, 'authorization_changed')
+      id = old.id
+    } else {
+      // A serializable transaction prevents ambiguous simultaneous OAuth grants.
+      if (client.type === 'OAUTH' && await tx.integrationAuthorization.count({ where: { userId: user.id, clientId: client.id, revokedAt: null } })) return fail(409, 'edit_existing_authorization')
+      const row = await tx.integrationAuthorization.create({ data: { userId: user.id, clientId: client.id, grantsJson: JSON.stringify(grants), expiresAt: new Date(Date.now() + input.days * 86400000), tokenHash: token ? hashToken(token) : null } })
+      id = row.id
+    }
+    await tx.integrationActivity.create({ data: event(user, input.id ? 'authorization.update' : 'authorization.create', id, client.id) })
+    return { saved: true, id, ...(token ? { token } : {}) }
+  }, { isolationLevel: 'Serializable' })
+}
+
+export async function managementData(user: AuthUser, params: URLSearchParams) {
+  const admin = isServerAdminRole(user.role)
+  const kind = params.get('kind')
+  const q = (params.get('q') || '').slice(0, 100)
+  if (kind === 'collection' || kind === 'location' || kind === 'resource') {
+    const where = visibleCollections(user)
+    const items = kind === 'collection'
+      ? await prisma.collection.findMany({ where: { AND: [where, { name: { contains: q, mode: 'insensitive' } }] }, select: { id: true, name: true }, orderBy: { id: 'asc' }, take: 100 })
+      : kind === 'location'
+        ? await prisma.location.findMany({ where: { collection: where, name: { contains: q, mode: 'insensitive' } }, select: { id: true, name: true, collection: { select: { name: true } } }, orderBy: { id: 'asc' }, take: 100 })
+        : (await prisma.plantInstance.findMany({ where: { collection: where, plantId: { contains: q, mode: 'insensitive' } }, select: { id: true, plantId: true }, orderBy: { id: 'asc' }, take: 100 })).map(row => ({ id: row.id, name: row.plantId }))
+    return { items }
+  }
+  const offset = Math.min(10000, Math.max(0, Number(params.get('offset')) || 0))
+  const dates: { gte?: Date; lte?: Date } = {}
+  for (const [param, field] of [['dateFrom', 'gte'], ['dateTo', 'lte']] as const) {
+    const value = params.get(param)
+    if (value) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value))) return fail(400, 'invalid_date')
+      dates[field] = new Date(`${value}T${field === 'gte' ? '00:00:00.000' : '23:59:59.999'}Z`)
+    }
+  }
+  const activityWhere: Prisma.IntegrationActivityWhereInput = {
+    ...(!admin ? { actorId: user.id } : params.get('actorId') ? { actorId: params.get('actorId')!.slice(0, 100) } : {}),
+    ...(Object.keys(dates).length ? { createdAt: dates } : {}),
+    ...(params.get('authorizationId') ? { authorizationId: params.get('authorizationId')! } : {}),
+    ...(params.get('operation') ? { operation: params.get('operation')!.slice(0, 100) } : {}),
+    ...(params.get('interface') ? { interface: params.get('interface')!.slice(0, 20) } : {}),
+    ...(params.get('outcome') === 'failure' ? { status: { gte: 400 } } : params.get('outcome') === 'success' ? { status: { lt: 400 } } : {}),
+  }
+  const [clients, authorizations, policy, activity, identity] = await Promise.all([
+    prisma.integrationClient.findMany({ where: admin ? {} : { enabled: true }, orderBy: { name: 'asc' }, take: 100 }),
+    prisma.integrationAuthorization.findMany({ where: admin ? {} : { userId: user.id }, select: { id: true, userId: true, clientId: true, createdAt: true, expiresAt: true, revokedAt: true, lastUsedAt: true, version: true, grantsJson: true, client: { select: { name: true, type: true } } }, orderBy: { createdAt: 'desc' }, take: 100 }),
+    prisma.integrationPolicy.findUnique({ where: { id: 'default' } }),
+    prisma.integrationActivity.findMany({ where: activityWhere, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: Math.floor(offset), take: 51 }),
+    prisma.integrationIdentity.findFirst({ where: { userId: user.id, issuer: process.env.AXILDB_OAUTH_ISSUER || '' }, select: { id: true } }),
+  ])
+  return { userId: user.id, admin, linked: Boolean(identity), operations: operations.map(operationMetadata), clients, authorizations, policy, activity: activity.slice(0, 50), hasMore: activity.length > 50, offset }
+}
+
+export async function pruneIntegrationRecords() {
+  const cutoff = new Date(Date.now() - boundedSetting('AXILDB_INTEGRATION_AUDIT_DAYS', 90, 1, 3650) * 86400000)
+  await prisma.$transaction([
+    prisma.integrationActivity.deleteMany({ where: { createdAt: { lt: cutoff } } }),
+    prisma.integrationRateWindow.deleteMany({ where: { expiresAt: { lt: new Date() } } }),
+    prisma.integrationLinkRequest.deleteMany({ where: { expiresAt: { lt: new Date() } } }),
+  ])
+}

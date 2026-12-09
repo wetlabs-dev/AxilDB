@@ -107,6 +107,7 @@ export default async function Account({
   return (
     <div className="space-y-6">
       <h2 className="text-3xl font-bold">Account</h2>
+      <Link href="/account/integrations" className="underline">Manage integrations and external access</Link>
       {imageReviewItems.length > 0 && (
         <Card className="border-[color:var(--ax-border-strong)] bg-[var(--ax-surface-solid)]">
           <div className="flex flex-wrap items-start justify-between gap-3">

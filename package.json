@@ -129,12 +129,18 @@
     "check:qr-scanner:db": "tsx scripts/check-qr-resolution.ts",
     "check:qr-scanner:ui": "node scripts/check-qr-scanner-ui.mjs",
     "check:visible-care": "tsx scripts/check-visible-care.ts",
-    "check:care-refinement:ui": "node scripts/check-care-refinement-ui.mjs"
+    "check:care-refinement:ui": "node scripts/check-care-refinement-ui.mjs",
+    "check:integrations": "tsx scripts/check-integrations.ts",
+    "check:integrations:db": "tsx scripts/check-integrations-db.ts",
+    "lint:integrations": "eslint --config eslint.integrations.config.mjs lib/integrations lib/collection-visibility.ts app/api/integrations app/api/v1 app/mcp app/.well-known app/account/integrations components/IntegrationsPanel.tsx scripts/check-integrations*.ts scripts/prune-integrations.ts",
+    "integrations:prune": "tsx scripts/prune-integrations.ts",
+    "check:integrations:ui": "tsx scripts/check-integrations-ui.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@prisma/client": "^5.22.0",
     "@radix-ui/react-slot": "^1.1.0",
     "@types/nodemailer": "^8.0.0",
@@ -142,10 +148,12 @@
     "clsx": "^2.1.1",
     "dagre": "^0.8.5",
     "iconv-lite": "^0.7.2",
+    "jose": "https://registry.npmjs.org/jose/-/jose-6.2.3.tgz",
     "jsqr": "1.4.0",
     "lucide-react": "^0.468.0",
     "next": "^15.0.3",
     "nodemailer": "^8.0.7",
+    "oauth4webapi": "https://registry.npmjs.org/oauth4webapi/-/oauth4webapi-3.8.6.tgz",
     "pdfkit": "^0.15.2",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
@@ -153,7 +161,8 @@
     "reactflow": "^11.11.4",
     "sharp": "^0.34.5",
     "tailwind-merge": "^2.5.4",
-    "web-push": "^3.6.7"
+    "web-push": "^3.6.7",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",

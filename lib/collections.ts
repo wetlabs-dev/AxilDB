@@ -310,3 +310,5 @@ export async function userOwnsAnyCollection(userId: string) {
   })
   return count > 0
 }
+
+export { visibleCollectionWhere } from './collection-visibility'

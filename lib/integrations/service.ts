@@ -1,0 +1,102 @@
+import type { Prisma } from '@prisma/client'
+import { prisma } from '@/lib/prisma'
+import { publicBaseUrl } from './config'
+import { fail, type Query } from './contracts'
+import { resourceWhere, type IntegrationContext } from './authorization'
+import { operations, type Operation } from './registry'
+
+const collectionSelect = { id: true, name: true, slug: true, visibility: true, description: true } as const
+const locationSelect = { id: true, name: true, code: true, collectionId: true, parentLocationId: true } as const
+const definitionSelect = { id: true, genus: true, species: true, hybridNotation: true, cultivarName: true, authority: true, description: true } as const
+const instanceSelect = { id: true, plantId: true, instanceType: true, status: true, collectionId: true, plantDefinitionId: true, currentLocationId: true, acquisitionDate: true } as const
+function page<T>(items: T[], query: Query) { return { items: items.slice(0, query.limit), offset: query.offset, limit: query.limit, hasMore: items.length > query.limit } }
+function paging(query: Query) { return { skip: query.offset, take: query.limit + 1 } }
+
+/** A single handler service is used by both adapters, with intentional projections. */
+export async function executeOperation(context: IntegrationContext, op: Operation, rawInput: unknown) {
+  return prisma.$transaction(async db => {
+    await db.$executeRaw`SET LOCAL statement_timeout = '10s'`
+    return executeWithinTransaction(context, op, rawInput, db)
+  }, { maxWait: 3000, timeout: 15000 })
+}
+async function executeWithinTransaction(context: IntegrationContext, op: Operation, rawInput: unknown, db: Prisma.TransactionClient) {
+  const parsed = op.inputSchema.safeParse(rawInput)
+  if (!parsed.success) return fail(400, 'invalid_input')
+  const scope = await resourceWhere(context, op, db)
+  const query = parsed.data as Query
+  const id = (parsed.data as { id: string }).id
+  let result: unknown
+  switch (op.handler) {
+    case 'info': result = { application: 'AxilDB', apiVersion: 'v1', documentation: `${publicBaseUrl()}/api/v1/openapi.json` }; break
+    case 'me': result = { id: context.user.id }; break
+    case 'collections': {
+      const where: Prisma.CollectionWhereInput = { AND: [scope.collection, { ...(query.collectionId ? { id: query.collectionId } : {}), ...(query.q ? { name: { contains: query.q, mode: 'insensitive' } } : {}) }] }
+      result = page(await db.collection.findMany({ where, select: collectionSelect, orderBy: query.sort === 'name' ? [{ name: 'asc' }, { id: 'asc' }] : { id: 'asc' }, ...paging(query) }), query); break
+    }
+    case 'collection': result = await db.collection.findFirst({ where: { AND: [scope.collection, { id }] }, select: collectionSelect }); break
+    case 'locations': {
+      const where: Prisma.LocationWhereInput = { AND: [scope.location, { ...(query.collectionId ? { collectionId: query.collectionId } : {}), ...(query.locationId ? { id: query.locationId } : {}), ...(query.q ? { name: { contains: query.q, mode: 'insensitive' } } : {}) }] }
+      const rows = await db.location.findMany({ where, select: locationSelect, orderBy: query.sort === 'name' ? [{ name: 'asc' }, { id: 'asc' }] : { id: 'asc' }, ...paging(query) })
+      const parents = await db.location.findMany({ where: { AND: [scope.location, { id: { in: rows.flatMap(row => row.parentLocationId ? [row.parentLocationId] : []) } }] }, select: { id: true } })
+      const allowed = new Set(parents.map(row => row.id))
+      const collections = await readableCollectionIds(context, rows.map(row => row.collectionId), db)
+      result = page(rows.map(row => ({ ...row, collectionId: collections.has(row.collectionId) ? row.collectionId : null, parentLocationId: row.parentLocationId && allowed.has(row.parentLocationId) ? row.parentLocationId : null })), query); break
+    }
+    case 'location': {
+      const row = await db.location.findFirst({ where: { AND: [scope.location, { id }] }, select: locationSelect })
+      const parent = row?.parentLocationId ? await db.location.findFirst({ where: { AND: [scope.location, { id: row.parentLocationId }] }, select: { id: true } }) : null
+      const collections = await readableCollectionIds(context, row ? [row.collectionId] : [], db)
+      result = row ? { ...row, collectionId: collections.has(row.collectionId) ? row.collectionId : null, parentLocationId: parent?.id ?? null } : null; break
+    }
+    case 'instances': {
+      const where: Prisma.PlantInstanceWhereInput = { AND: [scope.instance, { ...(query.collectionId ? { collectionId: query.collectionId } : {}), ...(query.locationId ? { currentLocationId: query.locationId } : {}), ...(query.plantDefinitionId ? { plantDefinitionId: query.plantDefinitionId } : {}), ...(query.status ? { status: query.status } : {}), ...(query.q ? { plantId: { contains: query.q, mode: 'insensitive' } } : {}) }] }
+      const rows = await db.plantInstance.findMany({ where, select: instanceSelect, orderBy: query.sort === 'name' ? [{ plantId: 'asc' }, { id: 'asc' }] : { id: 'asc' }, ...paging(query) })
+      result = page(await instanceDtos(context, rows, db), query); break
+    }
+    case 'instance': {
+      const row = await db.plantInstance.findFirst({ where: { AND: [scope.instance, { id }] }, select: instanceSelect })
+      result = row ? (await instanceDtos(context, [row], db))[0] : null; break
+    }
+    case 'definitions': {
+      const where: Prisma.PlantDefinitionWhereInput = { AND: [scope.definition, { ...(query.collectionId ? { collectionId: query.collectionId } : {}), ...(query.q ? { OR: ['genus', 'species', 'cultivarName'].map(field => ({ [field]: { contains: query.q, mode: 'insensitive' } })) } : {}) }] }
+      result = page(await db.plantDefinition.findMany({ where, select: definitionSelect, orderBy: query.sort === 'name' ? [{ genus: 'asc' }, { species: 'asc' }, { id: 'asc' }] : { id: 'asc' }, ...paging(query) }), query); break
+    }
+    case 'definition': result = await db.plantDefinition.findFirst({ where: { AND: [scope.definition, { id }] }, select: definitionSelect }); break
+    default: return fail(404, 'operation_not_found')
+  }
+  if (!result) return fail(404, 'resource_not_found')
+  return op.outputSchema.parse(result)
+}
+/** Related identifiers and links require their own read permission; no implicit traversal. */
+async function instanceDtos(context: IntegrationContext, rows: Prisma.PlantInstanceGetPayload<{ select: typeof instanceSelect }>[], db: Prisma.TransactionClient) {
+  const collectionScope = await relatedScope(context, 'collections.read', db)
+  const locationScope = await relatedScope(context, 'locations.read', db)
+  const definitionScope = await relatedScope(context, 'plants.definitions.read', db)
+  const [collections, locations, definitions] = await Promise.all([
+    collectionScope ? db.collection.findMany({ where: { AND: [collectionScope.collection, { id: { in: rows.flatMap(row => row.collectionId ? [row.collectionId] : []) } }] }, select: { id: true, slug: true } }) : [],
+    locationScope ? db.location.findMany({ where: { AND: [locationScope.location, { id: { in: rows.flatMap(row => row.currentLocationId ? [row.currentLocationId] : []) } }] }, select: { id: true, collectionId: true } }) : [],
+    definitionScope ? db.plantDefinition.findMany({ where: { AND: [definitionScope.definition, { id: { in: rows.map(row => row.plantDefinitionId) } }] }, select: { id: true } }) : [],
+  ])
+  return rows.map(row => {
+    const collection = collections.find(value => value.id === row.collectionId)
+    return { ...row, collectionId: collection?.id ?? null,
+      currentLocationId: locations.find(value => value.id === row.currentLocationId && value.collectionId === row.collectionId)?.id ?? null,
+      plantDefinitionId: definitions.find(value => value.id === row.plantDefinitionId)?.id ?? null,
+      acquisitionDate: row.acquisitionDate?.toISOString() ?? null,
+      url: collection ? `${publicBaseUrl()}/c/${encodeURIComponent(collection.slug)}/instances/${encodeURIComponent(row.id)}` : null,
+    }
+  })
+}
+async function relatedScope(context: IntegrationContext, permission: string, db: Prisma.TransactionClient) {
+  const op = operations.find(value => value.permission === permission)!
+  // Missing related grants redact context instead of broadening the parent operation.
+  if (!context.grants[permission] || !context.maxPermissions.includes(permission) || context.disabledOperations.includes(permission)) return null
+  return resourceWhere(context, op, db)
+}
+
+async function readableCollectionIds(context: IntegrationContext, ids: string[], db: Prisma.TransactionClient) {
+  const scope = await relatedScope(context, 'collections.read', db)
+  if (!scope) return new Set<string>()
+  const rows = await db.collection.findMany({ where: { AND: [scope.collection, { id: { in: ids } }] }, select: { id: true } })
+  return new Set(rows.map(row => row.id))
+}
