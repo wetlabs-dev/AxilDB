@@ -875,4 +875,4 @@ Memory ownership and safe staging profiling are documented in [Memory management
 
 ## External integrations
 
-The opt-in read-only REST API and MCP server share explicit operation permissions and per-operation resource grants. See [deployment, OAuth setup, connection instructions and developer guidance](docs/integrations/README.md).
+The read-only REST API and MCP server share explicit operation permissions and per-operation resource grants. AxilDB hosts its own OAuth authorization server and uses existing AxilDB accounts for consent. See [deployment, OAuth setup, connection instructions and developer guidance](docs/integrations/README.md).

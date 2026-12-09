@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { PrismaClient } from '@prisma/client'
+import pg from 'pg'
+process.env.DATABASE_URL ||= 'postgresql://postgres:integration-test@127.0.0.1:55445/axildb_integrations'
+const url=new URL(process.env.DATABASE_URL)
+assert.equal(url.hostname,'127.0.0.1');assert.equal(url.port,'55445');assert.equal(url.pathname,'/axildb_integrations')
+const db=new PrismaClient(),name=`oauth_restore_${randomUUID().replaceAll('-','')}`,container='axildb-mcp-validation'
+const docker=(...args)=>execFileSync('docker',['exec','-i',container,...args],{maxBuffer:32*1024*1024})
+let user,client,restored
+try{
+  user=await db.user.create({data:{email:`restore-${name}@example.test`,passwordHash:'fixture-only'}})
+  client=await db.integrationClient.create({data:{name:'Recovery fixture',type:'PERSONAL',maxPermissions:'[]'}})
+  const grant=await db.integrationAuthorization.create({data:{userId:user.id,clientId:client.id,tokenHash:randomUUID(),grantsJson:'{}',expiresAt:new Date(Date.now()+60000)}})
+  await db.oAuthArtifact.create({data:{model:'RecoveryFixture',key:name,payload:{},expiresAt:new Date(Date.now()+60000)}})
+  const secret=(await db.oAuthSecret.findUniqueOrThrow({where:{id:'runtime'}})).value
+  const dump=docker('pg_dump','-U','postgres','-Fc','axildb_integrations')
+  docker('createdb','-U','postgres',name)
+  execFileSync('docker',['exec','-i',container,'pg_restore','-U','postgres','--no-owner','--no-acl','--exit-on-error','-d',name],{input:dump,maxBuffer:32*1024*1024})
+  const restoredUrl=new URL(url);restoredUrl.pathname=`/${name}`
+  restored=new pg.Client({connectionString:restoredUrl.toString()});await restored.connect()
+  assert.deepEqual((await restored.query('SELECT value FROM "OAuthSecret" WHERE id=\'runtime\'')).rows[0].value,secret,'Backup preserves signing keys and runtime secrets')
+  execFileSync('python3',['-c',`import sys;sys.path.insert(0,'scripts/migration');from cli import invalidate_external_credentials;from engine import Database;invalidate_external_credentials(Database('${name}','postgres','${container}'))`],{stdio:'pipe'})
+  assert.equal((await restored.query('SELECT COUNT(*)::int AS n FROM "OAuthArtifact"')).rows[0].n,0)
+  const row=(await restored.query('SELECT "tokenHash","revokedAt","needsReauthorization" FROM "IntegrationAuthorization" WHERE id=$1',[grant.id])).rows[0]
+  assert.equal(row.tokenHash,null);assert.ok(row.revokedAt);assert.equal(row.needsReauthorization,true)
+  const roleUrl=new URL(restoredUrl);roleUrl.username='axildb_oauth';roleUrl.password=secret.databasePassword
+  const role=new pg.Client({connectionString:roleUrl.toString()});await role.connect();await role.query('SELECT model FROM "OAuthArtifact" LIMIT 1');await assert.rejects(role.query('SELECT "passwordHash" FROM "User"'));await role.end()
+  console.log('OAuth backup/restore passed: real pg_dump/pg_restore, preserved keys, invalidated external credentials, restored restricted-role grants.')
+}finally{
+  await restored?.end();docker('dropdb','--if-exists','-U','postgres',name)
+  await db.oAuthArtifact.deleteMany({where:{model:'RecoveryFixture',key:name}})
+  if(client)await db.integrationClient.delete({where:{id:client.id}})
+  if(user)await db.user.delete({where:{id:user.id}})
+  await db.$disconnect()
+}

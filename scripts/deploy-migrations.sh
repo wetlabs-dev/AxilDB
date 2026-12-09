@@ -63,3 +63,6 @@ if [ "$MIGRATIONS_TABLE_EXISTS" = "f" ] && [ "$USER_TABLE_COUNT" != "0" ]; then
 fi
 
 npx prisma migrate deploy --schema "$SCHEMA_PATH"
+
+# Idempotent OAuth role/key provisioning follows schema deployment.
+node scripts/oauth/provision.mjs

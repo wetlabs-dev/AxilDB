@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { hashToken } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { boundedSetting, oauthConfig, publicBaseUrl } from './config'
@@ -7,9 +6,8 @@ import { fail, grantsSchema, IntegrationError } from './contracts'
 import type { IntegrationContext } from './authorization'
 
 export const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' }
-const keySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>()
 export async function authenticate(request: Request): Promise<IntegrationContext> {
-  if (process.env.AXILDB_EXTERNAL_API_ENABLED !== 'true') return fail(503, 'integrations_disabled')
+  if (process.env.AXILDB_EXTERNAL_API_ENABLED === 'false') return fail(503, 'integrations_disabled')
   const policy = await prisma.integrationPolicy.findUnique({ where: { id: 'default' } })
   if (!policy?.enabled) return fail(503, 'integrations_disabled')
   await enforceRate('incoming', boundedSetting('AXILDB_INTEGRATION_INCOMING_RATE_LIMIT', 3000, 1, 100000))
@@ -21,21 +19,14 @@ export async function authenticate(request: Request): Promise<IntegrationContext
     authorization = await prisma.integrationAuthorization.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true, client: true } })
     if (authorization?.client.type !== 'PERSONAL') return fail(401, 'invalid_token')
   } else {
-    const config = oauthConfig()
-    let claims
-    try {
-      let keys = keySets.get(config.jwks)
-      if (!keys) { keys = createRemoteJWKSet(new URL(config.jwks), { timeoutDuration: 5000 }); keySets.set(config.jwks, keys) }
-      claims = (await jwtVerify(token, keys, { issuer: config.issuer, audience: config.audience, algorithms: ['RS256', 'ES256'], requiredClaims: ['sub', 'exp', 'iat'], maxTokenAge: '15m' })).payload
-    } catch { return fail(401, 'invalid_token') }
-    const clientId = claims.client_id ?? claims.azp
-    if (typeof claims.sub !== 'string' || typeof clientId !== 'string' || !(typeof claims.scope === 'string' && claims.scope.split(' ').includes('axildb.read'))) return fail(401, 'invalid_token')
-    const identity = await prisma.integrationIdentity.findUnique({ where: { issuer_subject: { issuer: config.issuer, subject: claims.sub } } })
-    if (!identity) return fail(403, 'account_link_required')
-    const matches = await prisma.integrationAuthorization.findMany({ where: { userId: identity.userId, client: { oauthClientId: clientId, type: 'OAUTH' }, revokedAt: null }, include: { user: true, client: true }, take: 2 })
-    if (matches.length !== 1) return fail(403, 'authorization_required')
-    authorization = matches[0]
-    if (typeof claims.iat !== 'number' || claims.iat * 1000 < authorization.issuedAfter.getTime()) return fail(401, 'reauthorization_required')
+    const artifact=await prisma.oAuthArtifact.findUnique({where:{model_key:{model:'AccessToken',key:hashToken(token)}}})
+    if(!artifact || artifact.expiresAt<=new Date())return fail(401,'invalid_token')
+    const payload=artifact.payload as {accountId?:string;clientId?:string;aud?:string;scope?:string;exp?:number}
+    if(payload.aud!==oauthConfig().audience || !payload.scope?.split(' ').includes('axildb.read') || !payload.accountId || !payload.clientId || !payload.exp || payload.exp*1000<=Date.now() || !artifact.grantId)return fail(401,'invalid_token')
+    const grant=await prisma.oAuthArtifact.findUnique({where:{model_key:{model:'Grant',key:hashToken(artifact.grantId)}}})
+    if(!grant || grant.expiresAt<=new Date())return fail(401,'invalid_token')
+    authorization=await prisma.integrationAuthorization.findUnique({where:{oauthGrantId:artifact.grantId},include:{user:true,client:true}})
+    if(!authorization || authorization.userId!==payload.accountId || authorization.client.oauthClientId!==payload.clientId || !authorization.client.firstParty || authorization.needsReauthorization || authorization.client.type!=='OAUTH')return fail(401,'invalid_token')
   }
   if (!authorization || authorization.revokedAt || authorization.expiresAt <= new Date() || authorization.user.disabledAt || !authorization.client.enabled) return fail(401, 'invalid_token')
   try {
@@ -53,6 +44,7 @@ export async function enforceRate(key: string, limit = boundedSetting('AXILDB_IN
     try {
       await prisma.integrationRateWindow.deleteMany({ where: { expiresAt: { lt: new Date() } } })
       await prisma.integrationLinkRequest.deleteMany({ where: { expiresAt: { lt: new Date() } } })
+      await prisma.oAuthConsent.deleteMany({ where: { expiresAt: { lt: new Date() } } })
       await prisma.integrationActivity.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - boundedSetting('AXILDB_INTEGRATION_AUDIT_DAYS', 90, 1, 3650) * 86400000) } } })
     } catch { lastCleanup = 0; return fail(503, 'maintenance_unavailable') }
   }

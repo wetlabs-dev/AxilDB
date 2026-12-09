@@ -32,6 +32,21 @@ def stop_services(job, save, external):
     if services: run(['docker', 'compose', 'stop', '-t', '60', *services])
 
 
+def invalidate_external_credentials(db):
+    db.sql("""DO $$ BEGIN
+      IF to_regclass('public."OAuthArtifact"') IS NOT NULL THEN
+        DELETE FROM "OAuthArtifact";
+        DELETE FROM "OAuthConsent";
+        UPDATE "IntegrationAuthorization" SET "revokedAt"=NOW(), "tokenHash"=NULL,
+          "needsReauthorization"=true, version=version+1;
+      ELSIF to_regclass('public."IntegrationAuthorization"') IS NOT NULL THEN
+        UPDATE "IntegrationAuthorization" SET "revokedAt"=NOW(), "tokenHash"=NULL, version=version+1;
+      END IF;
+    END $$""")
+    if 'OAuthSecret' in db.tables():
+        db.sql((Path(__file__).resolve().parents[1] / 'oauth' / 'database-role.sql').read_text())
+
+
 def restart_services(job):
     if job.get('previousServices'):
         run(['docker', 'compose', 'start', *job['previousServices']])
@@ -247,6 +262,9 @@ def main():
         else:
             if not args.confirm_destination_configuration: p.error('Release requires --confirm-destination-configuration after mail/AI/timezone review')
             if job['status'] not in ('SUCCEEDED','RECOVERED','FAILED_RECOVERED'): raise ValueError('Only verified or recovered operations can be released')
+            if job.get('command') == 'restore':
+                # Restoring an old snapshot must not resurrect revoked external credentials.
+                invalidate_external_credentials(engine.db)
             (engine.control / 'outbound-hold.json').unlink(missing_ok=True)
             restart_services(job)
             job['releasedAt'] = now(); save()

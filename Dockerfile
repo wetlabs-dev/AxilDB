@@ -22,6 +22,9 @@ RUN if [ "$GIT_COMMIT" != "unknown" ]; then printf '%s\n' "$GIT_COMMIT" > REVISI
 RUN npx prisma generate
 RUN npm run build
 
+FROM deps AS production-deps
+RUN npm prune --omit=dev --ignore-scripts --no-audit
+
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
@@ -34,7 +37,10 @@ COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
+# OAuth runs under a restricted DB role in a supervised loopback-only process.
+COPY --from=production-deps /app/node_modules ./node_modules
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/scripts/oauth ./scripts/oauth
 RUN mkdir -p public/uploads public/labels
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "scripts/oauth/start-app.mjs"]

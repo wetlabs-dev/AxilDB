@@ -1,3 +1,5 @@
+> Historical phase-one report. External-provider authentication described here was superseded by [first-party OAuth](first-party-oauth-report.md).
+
 # Phase 1 implementation report — December 8, 2026
 
 ## Outcome

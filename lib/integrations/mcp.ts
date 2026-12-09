@@ -15,7 +15,7 @@ export async function mcpRequest(request: Request) {
   let operation = 'mcp.protocol'
   let status = 200
   try {
-    if (process.env.AXILDB_MCP_ENABLED !== 'true') return fail(503, 'mcp_disabled')
+    if (process.env.AXILDB_MCP_ENABLED === 'false') return fail(503, 'mcp_disabled')
     const origin = request.headers.get('origin')
     if (origin && origin !== publicBaseUrl()) return fail(403, 'invalid_origin')
     context = await authenticate(request)

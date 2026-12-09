@@ -2,26 +2,25 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import { generateKeyPair, exportJWK, SignJWT } from 'jose'
+import { generateKeyPair, SignJWT } from 'jose'
 import { prisma } from '../lib/prisma'
 import { hashToken } from '../lib/auth'
 import { operations } from '../lib/integrations/registry'
 import { restRequest } from '../lib/integrations/rest'
 import { mcpRequest } from '../lib/integrations/mcp'
 import { manage, managementData } from '../lib/integrations/management'
-import { authenticate } from '../lib/integrations/security'
 import type { Grants } from '../lib/integrations/contracts'
 
 const url = new URL(process.env.DATABASE_URL || '')
 assert(['localhost','127.0.0.1'].includes(url.hostname) && url.port === '55445' && url.pathname === '/axildb_integrations', 'Use the disposable integration database only')
 process.env.AXILDB_EXTERNAL_API_ENABLED = 'true'
 process.env.AXILDB_MCP_ENABLED = 'true'
-process.env.AXILDB_INTEGRATION_URL = 'https://axildb.example.test'
+process.env.NEXT_PUBLIC_APP_URL = 'https://axildb.example.test'
 process.env.AXILDB_INTEGRATION_RATE_LIMIT = '10000'
 process.env.AXILDB_INTEGRATION_USER_RATE_LIMIT = '10000'
 process.env.AXILDB_INTEGRATION_CLIENT_RATE_LIMIT = '10000'
 process.env.AXILDB_INTEGRATION_INCOMING_RATE_LIMIT = '100000'
-const base = process.env.AXILDB_INTEGRATION_URL
+const base = process.env.NEXT_PUBLIC_APP_URL
 async function main() {
   const suffix = randomUUID()
   const user = await prisma.user.create({ data: { email: `mcp-${suffix}@example.test`, passwordHash: 'not-a-login-password' } })
@@ -149,30 +148,16 @@ async function main() {
     await assert.rejects(clientSdk.listTools())
     await clientSdk.close()
 
-    // Real signed JWTs, mocked trusted-provider JWKS response, real identity/grant lookup.
-    const { privateKey, publicKey } = await generateKeyPair('RS256')
-    const jwk = { ...await exportJWK(publicKey), kid: 'test-key', alg: 'RS256', use: 'sig' }
-    process.env.AXILDB_OAUTH_ISSUER = 'https://issuer.example.test'
-    process.env.AXILDB_OAUTH_JWKS_URL = 'https://issuer.example.test/jwks'
-    const oauthClient = await prisma.integrationClient.create({ data: { name: 'OAuth test', type: 'OAUTH', oauthClientId: `sdk-${suffix}`, maxPermissions: '["account.profile.read"]' } }); clients.push(oauthClient.id)
-    await prisma.integrationIdentity.create({ data: { userId: user.id, issuer: process.env.AXILDB_OAUTH_ISSUER, subject: 'subject-test' } })
-    const oauthGrant = await prisma.integrationAuthorization.create({ data: { userId: user.id, clientId: oauthClient.id, grantsJson: '{"account.profile.read":[{"type":"self"}]}', issuedAfter: new Date(Date.now() - 60000), expiresAt: new Date(Date.now() + 86400000) } })
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async (input, init) => String(input).startsWith('https://issuer.example.test') ? Response.json({ keys: [jwk] }) : originalFetch(input, init)
-    try {
-      const sign = (options: { audience?: string; issuer?: string; exp?: number; client?: string; scope?: string; iat?: number } = {}) => new SignJWT({ client_id: options.client ?? oauthClient.oauthClientId, scope: options.scope ?? 'axildb.read' }).setProtectedHeader({ alg: 'RS256', kid: 'test-key' }).setSubject('subject-test').setIssuedAt(options.iat ?? Math.floor(Date.now() / 1000)).setExpirationTime(options.exp ?? Math.floor(Date.now() / 1000) + 300).setIssuer(options.issuer ?? process.env.AXILDB_OAUTH_ISSUER!).setAudience(options.audience ?? `${base}/mcp`).sign(privateKey)
-      assert.equal((await rest('me', await sign())).status, 200)
-      for (const options of [{ audience: 'other' }, { issuer: 'https://wrong.example' }, { exp: 1 }, { scope: 'openid' }, { client: 'other-client' }, { iat: Math.floor(Date.now() / 1000) - 120 }]) assert.ok((await rest('me', await sign(options))).status >= 400)
-      const valid = await sign()
-      await prisma.integrationAuthorization.update({ where: { id: oauthGrant.id }, data: { revokedAt: new Date() } })
-      await assert.rejects(authenticate(request('me', valid)))
-    } finally { globalThis.fetch = originalFetch }
+    // Legacy third-party credentials must never enter the first-party trust domain.
+    const { privateKey } = await generateKeyPair('RS256')
+    const legacy = await new SignJWT({ scope: 'axildb.read' }).setProtectedHeader({ alg: 'RS256' }).setSubject(user.id).setIssuer('https://legacy.example.test').setAudience(`${base}/mcp`).setExpirationTime('5m').sign(privateKey)
+    assert.equal((await rest('me', legacy)).status, 401)
     assert.equal(await prisma.plantCareEvent.count({ where: { collectionId: { in: collections } } }), 0, 'Read APIs never record care')
     const audit = await prisma.integrationActivity.findMany({ where: { actorId: user.id } })
     assert.ok(audit.some(row => row.operation === 'authorization.revoke'))
     assert.ok(audit.some(row => row.status >= 400))
     assert.ok(!JSON.stringify(audit).includes(token), 'No tokens in audit')
-    console.log('Integration database and official SDK checks passed: all 10 REST/MCP operations, schemas, per-operation scopes, location descendants, movement, malformed relations, pagination, redaction, public/private isolation, membership changes, lifecycle, JWT signatures/claims, limits, protocol errors and audit secrecy.')
+    console.log('Integration database and official SDK checks passed: all 10 REST/MCP operations, schemas, per-operation scopes, location descendants, movement, malformed relations, pagination, redaction, public/private isolation, membership changes, lifecycle, legacy-token rejection, limits, protocol errors and audit secrecy.')
   } finally {
     await prisma.integrationClient.deleteMany({ where: { id: { in: clients } } })
     await prisma.collection.deleteMany({ where: { id: { in: collections } } })

@@ -30,6 +30,7 @@ export async function manage(user: AuthUser, input: ManagementInput) {
         await tx.integrationPolicy.upsert({ where: { id: 'default' }, create: { enabled: input.enabled, disabledOperations: JSON.stringify(input.disabledOperations) }, update: { enabled: input.enabled, disabledOperations: JSON.stringify(input.disabledOperations) } })
         await tx.integrationActivity.create({ data: event(user, 'policy.update') })
       } else {
+        if (!input.id && input.type === 'OAUTH') return fail(400, 'use_oauth_registration')
         if ((input.type === 'OAUTH') !== Boolean(input.oauthClientId)) return fail(400, 'invalid_client')
         const data = { name: input.name, description: input.description, enabled: input.enabled, maxPermissions: JSON.stringify(input.maxPermissions) }
         if (input.id) {
@@ -56,13 +57,10 @@ export async function manage(user: AuthUser, input: ManagementInput) {
     return { saved: true }
   }
   const policy = await prisma.integrationPolicy.findUnique({ where: { id: 'default' } })
-  if (!policy?.enabled || process.env.AXILDB_EXTERNAL_API_ENABLED !== 'true') return fail(503, 'integrations_disabled')
+  if (!policy?.enabled || process.env.AXILDB_EXTERNAL_API_ENABLED === 'false') return fail(503, 'integrations_disabled')
   const client = await prisma.integrationClient.findUnique({ where: { id: input.clientId } })
   if (!client?.enabled) return fail(400, 'client_disabled')
-  if (client.type === 'OAUTH') {
-    const identity = await prisma.integrationIdentity.findUnique({ where: { userId_issuer: { userId: user.id, issuer: process.env.AXILDB_OAUTH_ISSUER || '' } } })
-    if (!identity) return fail(400, 'account_link_required')
-  }
+  if (client.type === 'OAUTH' && !input.id) return fail(400, 'connect_through_oauth')
   const grants = validateGrants(input.grants, JSON.parse(client.maxPermissions))
   await validateScopeTargets(user, grants)
   const token = client.type === 'PERSONAL' && !input.id ? `axil_${randomBytes(32).toString('base64url')}` : undefined
@@ -72,8 +70,10 @@ export async function manage(user: AuthUser, input: ManagementInput) {
       const old = await tx.integrationAuthorization.findFirst({ where: { id: input.id, userId: user.id, clientId: client.id } })
       if (!old) return fail(404, 'authorization_not_found')
       // Reauthorization is explicit; personal tokens must be newly created after revocation.
+      if (client.type === 'OAUTH' && (old.revokedAt || old.needsReauthorization || old.expiresAt <= new Date())) return fail(409, 'connect_through_oauth')
       if (client.type === 'PERSONAL' && old.revokedAt) return fail(409, 'create_new_token')
-      const result = await tx.integrationAuthorization.updateMany({ where: { id: old.id, version: input.version ?? -1 }, data: { grantsJson: JSON.stringify(grants), expiresAt: new Date(Date.now() + input.days * 86400000), version: { increment: 1 }, ...(old.revokedAt || old.expiresAt <= new Date() ? { revokedAt: null, issuedAfter: new Date() } : {}) } })
+      const expiresAt = client.type === 'OAUTH' ? new Date(Math.min(old.expiresAt.getTime(), Date.now() + Math.min(input.days, 30) * 86400000)) : new Date(Date.now() + input.days * 86400000)
+      const result = await tx.integrationAuthorization.updateMany({ where: { id: old.id, version: input.version ?? -1 }, data: { grantsJson: JSON.stringify(grants), expiresAt, version: { increment: 1 }, ...(old.revokedAt || old.expiresAt <= new Date() ? { revokedAt: null, issuedAfter: new Date() } : {}) } })
       if (result.count !== 1) return fail(409, 'authorization_changed')
       id = old.id
     } else {
@@ -117,14 +117,13 @@ export async function managementData(user: AuthUser, params: URLSearchParams) {
     ...(params.get('interface') ? { interface: params.get('interface')!.slice(0, 20) } : {}),
     ...(params.get('outcome') === 'failure' ? { status: { gte: 400 } } : params.get('outcome') === 'success' ? { status: { lt: 400 } } : {}),
   }
-  const [clients, authorizations, policy, activity, identity] = await Promise.all([
-    prisma.integrationClient.findMany({ where: admin ? {} : { enabled: true }, orderBy: { name: 'asc' }, take: 100 }),
-    prisma.integrationAuthorization.findMany({ where: admin ? {} : { userId: user.id }, select: { id: true, userId: true, clientId: true, createdAt: true, expiresAt: true, revokedAt: true, lastUsedAt: true, version: true, grantsJson: true, client: { select: { name: true, type: true } } }, orderBy: { createdAt: 'desc' }, take: 100 }),
+  const [clients, authorizations, policy, activity] = await Promise.all([
+    prisma.integrationClient.findMany({ where: admin ? {} : { enabled: true }, select: { id:true, name:true, description:true, type:true, oauthClientId:true, maxPermissions:true, enabled:true, firstParty:true, registrationSource:true }, orderBy: { name: 'asc' }, take: 100 }),
+    prisma.integrationAuthorization.findMany({ where: admin ? {} : { userId: user.id }, select: { id: true, userId: true, clientId: true, createdAt: true, expiresAt: true, revokedAt: true, lastUsedAt: true, needsReauthorization: true, version: true, grantsJson: true, client: { select: { name: true, type: true } } }, orderBy: { createdAt: 'desc' }, take: 100 }),
     prisma.integrationPolicy.findUnique({ where: { id: 'default' } }),
     prisma.integrationActivity.findMany({ where: activityWhere, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: Math.floor(offset), take: 51 }),
-    prisma.integrationIdentity.findFirst({ where: { userId: user.id, issuer: process.env.AXILDB_OAUTH_ISSUER || '' }, select: { id: true } }),
   ])
-  return { userId: user.id, admin, linked: Boolean(identity), operations: operations.map(operationMetadata), clients, authorizations, policy, activity: activity.slice(0, 50), hasMore: activity.length > 50, offset }
+  return { userId: user.id, admin, operations: operations.map(operationMetadata), clients, authorizations, policy, activity: activity.slice(0, 50), hasMore: activity.length > 50, offset }
 }
 
 export async function pruneIntegrationRecords() {
@@ -133,5 +132,6 @@ export async function pruneIntegrationRecords() {
     prisma.integrationActivity.deleteMany({ where: { createdAt: { lt: cutoff } } }),
     prisma.integrationRateWindow.deleteMany({ where: { expiresAt: { lt: new Date() } } }),
     prisma.integrationLinkRequest.deleteMany({ where: { expiresAt: { lt: new Date() } } }),
+    prisma.oAuthConsent.deleteMany({ where: { expiresAt: { lt: new Date() } } }),
   ])
 }

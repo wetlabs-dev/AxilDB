@@ -8,7 +8,7 @@ import { openApiDocument } from '../lib/integrations/openapi'
 import { canViewCollection, type CollectionContext } from '../lib/collections'
 
 async function main() {
-  process.env.AXILDB_INTEGRATION_URL = 'https://axildb.example.test'
+  process.env.NEXT_PUBLIC_APP_URL = 'https://axildb.example.test'
   validateRegistry()
   assert.throws(() => validateRegistry([...operations, operations[0]]))
   for (const patch of [{ handler: 'missing' }, { description: '' }, { supportedScopes: ['unknown'] }, { inputSchema: undefined }, { defaultGrant: true }, { mcp: { ...operations[0].mcp, toolName: '$bad' } }]) {

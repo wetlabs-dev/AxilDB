@@ -4123,6 +4123,9 @@ model MetricCalibrationState {
 
 // External permissions are explicit registry keys; JSON is validated at every boundary.
 model IntegrationClient {
+  oauthMetadataJson String?
+  firstParty Boolean @default(false)
+  registrationSource String @default("ADMIN")
   id String @id @default(cuid())
   name String
   description String?
@@ -4135,6 +4138,8 @@ model IntegrationClient {
 }
 
 model IntegrationAuthorization {
+  oauthGrantId String? @unique
+  needsReauthorization Boolean @default(false)
   id String @id @default(cuid())
   userId String
   clientId String
@@ -4205,4 +4210,36 @@ model IntegrationLinkRequest {
   nonce String
   expiresAt DateTime
   @@index([expiresAt])
+}
+
+// OAuth bearer identifiers are SHA-256 hashes. Provider payloads omit token jti.
+model OAuthArtifact {
+  model String
+  key String
+  payload Json
+  grantId String?
+  uid String?
+  userCode String?
+  consumedAt DateTime?
+  expiresAt DateTime
+  @@id([model, key])
+  @@index([grantId])
+  @@index([model, uid])
+  @@index([expiresAt])
+}
+
+// Included in protected PostgreSQL backups; never exposed through application APIs.
+model OAuthSecret {
+  id String @id
+  value Json
+  createdAt DateTime @default(now())
+}
+
+model OAuthConsent {
+  uid String @id
+  sessionHash String
+  userId String
+  clientId String
+  expiresAt DateTime
+  consumedAt DateTime?
 }

@@ -12,11 +12,11 @@ type Data = Awaited<ReturnType<typeof managementData>>
 type Overview = Extract<Data, { userId: string }>
 type Client = Overview['clients'][number]
 type Authorization = Overview['authorizations'][number]
-const scopeLabels = { site: 'All currently accessible collections', collection: 'Selected collections', location: 'Selected locations', resource: 'Selected plant instances', self: 'This account', global: 'Shared botanical reference data' }
+export const scopeLabels = { site: 'All currently accessible collections', collection: 'Selected collections', location: 'Selected locations', resource: 'Selected plant instances', self: 'This account', global: 'Shared botanical reference data' }
 const control = 'ax-control w-full rounded-md border p-2'
 const date = (value: Date | string | null) => value ? formatDate(new Date(value), defaultTimeZone()) : 'Never'
 
-function ScopePicker({ scope, onChange }: { scope: ResourceScope; onChange: (scope: ResourceScope) => void }) {
+export function ScopePicker({ scope, onChange }: { scope: ResourceScope; onChange: (scope: ResourceScope) => void }) {
   const [query, setQuery] = useState('')
   const [items, setItems] = useState<{ id: string; name: string; collection?: { name: string } }[]>([])
   const scopeType = scope.type
@@ -43,7 +43,7 @@ function ScopePicker({ scope, onChange }: { scope: ResourceScope; onChange: (sco
     {scope.type === 'location' && <label className="flex gap-2 text-sm"><input type="checkbox" checked={scope.includeDescendants} onChange={e => onChange({ ...scope, includeDescendants: e.target.checked })} />Include descendant locations</label>}
   </div>
 }
-function newScope(type: ResourceScope['type']): ResourceScope {
+export function newScope(type: ResourceScope['type']): ResourceScope {
   return type === 'location' ? { type, ids: [], includeDescendants: false } : type === 'collection' || type === 'resource' ? { type, ids: [] } : { type }
 }
 export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
@@ -78,7 +78,7 @@ export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
     finally { setBusy(false) }
   }
   function start(client: Client, authorization?: Authorization) {
-    setSelected(client); setEditing(authorization); setGrants(authorization ? JSON.parse(authorization.grantsJson) : {}); setReview(false); setDays(30)
+    setSelected(client); setEditing(authorization); setGrants(authorization ? JSON.parse(authorization.grantsJson) : {}); setReview(false); setDays(authorization && client.type === 'OAUTH' ? Math.max(1, Math.min(30, Math.ceil((new Date(authorization.expiresAt).getTime() - Date.now()) / 86400000))) : 30)
   }
   function setPermission(permission: string, scopes?: ResourceScope[]) {
     setGrants(previous => { const next = { ...previous }; if (scopes) next[permission] = scopes; else delete next[permission]; return next }); setReview(false)
@@ -93,14 +93,14 @@ export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
     <p>Authorize read access as {accountEmail}. Each permission has its own resource scope. Your current collection access always limits what a client can read.</p>
     <p role="status" aria-live="polite">{message}</p>
     {token && <Card><h3 className="font-bold">Copy your personal access token</h3><p>This token is shown once. Store it securely and send it only in the Authorization header.</p><code className="block break-all py-3">{token}</code><Button onClick={() => setToken('')}>I have saved the token</Button></Card>}
-    <Card><h3 className="font-bold">Connection details</h3><p>REST: <code>/api/v1/</code> · MCP: <code>/mcp</code> · <a className="underline" href="/api/v1/openapi.json">OpenAPI (bearer authentication required)</a></p><p>OAuth clients require a linked provider identity and explicit AxilDB consent below. Provider login alone grants no collection access.</p>
-      {data.linked ? <p>Provider identity linked.</p> : <form action="/api/integrations/link" method="post"><Button>Link OAuth identity</Button></form>}
+    <Card><h3 className="font-bold">Connection details</h3><p>REST: <code>/api/v1/</code> · MCP: <code>/mcp</code> · <a className="underline" href="/api/v1/openapi.json">OpenAPI (bearer authentication required)</a></p><p>Connect your client to the MCP endpoint, sign in with your existing AxilDB account, and review the requested access.</p>
+
     </Card>
     <Card><h3 className="mb-3 font-bold">Authorized integrations</h3>
       {!data.authorizations.length && <p>No authorizations yet.</p>}
       <div className="space-y-3">{data.authorizations.map(row => <div key={row.id} className="rounded border p-3">
         <h4 className="font-semibold">{formatTypography(row.client.name)} · {row.client.type}</h4>
-        <p className="text-sm">{row.revokedAt ? 'Revoked' : new Date(row.expiresAt) <= new Date() ? 'Expired' : 'Active'} · {Object.keys(JSON.parse(row.grantsJson)).length} permissions · Created {date(row.createdAt)} · Expires {date(row.expiresAt)} · Last used {date(row.lastUsedAt)}</p>
+        <p className="text-sm">{row.needsReauthorization ? 'Reconnect through your client' : row.revokedAt ? 'Revoked' : new Date(row.expiresAt) <= new Date() ? 'Expired' : 'Active'} · {Object.keys(JSON.parse(row.grantsJson)).length} permissions · Created {date(row.createdAt)} · Expires {date(row.expiresAt)} · Last used {date(row.lastUsedAt)}</p>
         {data.admin && <p className="break-all text-sm">Account: <code>{row.userId}</code></p>}
         <div className="mt-2 flex flex-wrap gap-2">{row.userId === data.userId && data.clients.find(client => client.id === row.clientId) && <Button onClick={() => start(data.clients.find(client => client.id === row.clientId)!, row)}>Review permissions and scopes</Button>}
           {!row.revokedAt && <Button disabled={busy} onClick={() => void save({ action: 'revoke', id: row.id })}>Revoke authorization</Button>}
@@ -108,9 +108,9 @@ export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
         </div>
       </div>)}</div>
     </Card>
-    <Card><h3 className="mb-3 font-bold">Authorize a client</h3><div className="flex flex-wrap gap-2">{data.clients.filter(client => client.enabled).map(client => <Button key={client.id} onClick={() => start(client)}>{formatTypography(client.name)}</Button>)}</div></Card>
+    <Card><h3 className="mb-3 font-bold">Authorize a client</h3><div className="flex flex-wrap gap-2">{data.clients.filter(client => client.enabled && client.type === 'PERSONAL').map(client => <Button key={client.id} onClick={() => start(client)}>{formatTypography(client.name)}</Button>)}</div></Card>
     {selected && <Card><h3 className="text-xl font-bold">{editing ? 'Review access for' : 'Authorize'} {formatTypography(selected.name)}</h3><p>{formatTypography(selected.description || '')}</p><p>Account: {accountEmail} · Read only · No collection changes</p>
-      <Field label="Authorization duration in days" type="number" min={1} max={365} value={days} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setDays(Number(e.target.value)); setReview(false) }} />
+      <Field label="Authorization duration in days" type="number" min={1} max={selected.type === 'OAUTH' ? 30 : 365} value={days} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setDays(Number(e.target.value)); setReview(false) }} />
       <Field label="Search permissions" value={search} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)} />
       <div className="my-3 flex flex-wrap gap-2"><Button onClick={() => { setGrants(Object.fromEntries(available.filter(op => op.supportedScopes.includes('self')).map(op => [op.permission, [{ type: 'self' }]]))); setReview(false) }}>Minimal connection preset</Button><Button onClick={() => { setGrants({}); setReview(false) }}>Disable all permissions</Button></div>
       {categories.map(category => <fieldset key={category} className="my-4 space-y-3 rounded border p-3"><legend className="px-2 font-semibold">{category}</legend>
@@ -141,13 +141,13 @@ export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
           <fieldset><legend>Globally disabled operations</legend>{data.operations.map(op => <label key={op.id} className="flex gap-2 py-1 text-sm"><input name="disabled" type="checkbox" value={op.id} defaultChecked={JSON.parse(data.policy?.disabledOperations || '[]').includes(op.id)} />{op.displayName}</label>)}</fieldset><Button disabled={busy}>Save site policy</Button>
         </form>
       </Card>
-      <Card><h3 className="font-bold">Registered clients</h3><p>Register the exact OAuth client identifier from your provider. Provider configuration controls redirects, PKCE, refresh tokens, and client authentication.</p>
+      <Card><h3 className="font-bold">Registered clients</h3><p>OAuth clients register through the connection flow and are unverified until you review them. Disable a client here to block all its authorizations.</p>
         {[...data.clients, undefined].map(client => <details key={client?.id || 'new'} className="my-3 rounded border p-3"><summary className="cursor-pointer font-semibold">{client ? formatTypography(client.name) : 'Register a client'}</summary><ClientForm key={`${client?.id}-${client?.maxPermissions}-${client?.enabled}`} client={client} operations={data.operations} busy={busy} save={save} /></details>)}
       </Card>
     </>}
     <Card><h3 className="font-bold">Activity</h3><div className="my-3 grid gap-3 sm:grid-cols-3">
       <Field label="Operation" value={activityFilter.operation} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActivityFilter({ ...activityFilter, operation: e.target.value, offset: '0' })} />
-      <Field label="Interface"><select className={control} value={activityFilter.interface} onChange={e => setActivityFilter({ ...activityFilter, interface: e.target.value, offset: '0' })}><option value="">All</option>{['REST', 'MCP', 'MANAGEMENT'].map(value => <option key={value}>{value}</option>)}</select></Field>
+      <Field label="Interface"><select className={control} value={activityFilter.interface} onChange={e => setActivityFilter({ ...activityFilter, interface: e.target.value, offset: '0' })}><option value="">All</option>{['REST', 'MCP', 'OAUTH', 'MANAGEMENT'].map(value => <option key={value}>{value}</option>)}</select></Field>
       <Field label="Outcome"><select className={control} value={activityFilter.outcome} onChange={e => setActivityFilter({ ...activityFilter, outcome: e.target.value, offset: '0' })}><option value="">All</option><option value="success">Success</option><option value="failure">Failure or denial</option></select></Field>
       <Field label="From date (UTC)" type="date" value={activityFilter.dateFrom} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActivityFilter({ ...activityFilter, dateFrom: e.target.value, offset: '0' })} />
       <Field label="Through date (UTC)" type="date" value={activityFilter.dateTo} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActivityFilter({ ...activityFilter, dateTo: e.target.value, offset: '0' })} />
@@ -162,7 +162,7 @@ function ClientForm({ client, operations, busy, save }: { client?: Client; opera
   return <form className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); const form = new FormData(e.currentTarget); void save({ action: 'client', ...(client ? { id: client.id } : {}), name: form.get('name'), description: form.get('description'), type: form.get('type'), oauthClientId: form.get('oauthClientId') || null, enabled: form.has('enabled'), maxPermissions: form.getAll('permissions') }) }}>
     <Field label="Client name" name="name" required maxLength={100} defaultValue={client?.name} />
     <Field label="Description" name="description" maxLength={500} defaultValue={client?.description} />
-    <Field label="Client type"><select className={control} name="type" defaultValue={client?.type || 'OAUTH'}><option value="OAUTH">OAuth</option><option value="PERSONAL">Personal token</option></select></Field>
+    <input type="hidden" name="type" value={client?.type || 'PERSONAL'} /><p>Client type: {client?.type || 'PERSONAL'}</p>
     <Field label="OAuth client identifier (empty for personal tokens)" name="oauthClientId" maxLength={500} defaultValue={client?.oauthClientId} readOnly={Boolean(client)} />
     <label className="flex gap-2"><input type="checkbox" name="enabled" defaultChecked={client?.enabled ?? true} />Client enabled</label>
     <fieldset><legend>Maximum permitted operations</legend>{operations.map(op => <label key={op.id} className="flex gap-2 py-1 text-sm"><input type="checkbox" name="permissions" value={op.permission} defaultChecked={JSON.parse(client?.maxPermissions || '[]').includes(op.permission)} />{op.displayName}</label>)}</fieldset>
