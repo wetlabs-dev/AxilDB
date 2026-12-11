@@ -1,5 +1,7 @@
 'use server'
 
+import { saveTreatmentDefinitionService, saveTreatmentProductService, recordBatchTreatmentApplicationsService } from '@/lib/catalog-service'
+
 import { Prisma } from '@prisma/client'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -54,51 +56,7 @@ const revalidatePlantLocationSurfaces = (collectionSlug: string, plantInstanceId
 export async function saveTreatmentDefinition(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(value(fd, 'collectionSlug'))
   const id = value(fd, 'id') || null
-  const name = value(fd, 'name').slice(0, 160)
-  const slug = treatmentSlug(name)
-  const category = allowed(value(fd, 'category'), treatmentCategories)
-  if (!name || !slug || !category) throw new Error('Enter a treatment name and category.')
-  const conditionTypes = selected(fd, 'conditionTypes').filter((item) => treatmentConditionTypes.includes(item as typeof treatmentConditionTypes[number]))
-  const productIds = selected(fd, 'productIds')
-  const tagCautionIds = selected(fd, 'cautionTagIds')
-  const ppeRequirements = selected(fd, 'ppeRequirements').slice(0, 12)
-  const validProducts = await prisma.treatmentProduct.findMany({ where: { id: { in: productIds }, collectionId: collection.id }, select: { id: true } })
-  const validTags = await prisma.plantTag.findMany({ where: { id: { in: tagCautionIds }, collectionId: collection.id, active: true }, select: { id: true, name: true } })
-  if (validProducts.length !== productIds.length || validTags.length !== tagCautionIds.length) throw new Error('A selected product or caution tag is not available in this collection.')
-  const duplicate = await prisma.treatmentDefinition.findFirst({ where: { collectionId: collection.id, slug, ...(id ? { NOT: { id } } : {}) } })
-  if (duplicate) throw new Error(`A treatment named ${duplicate.name} already exists.`)
-  const data = {
-    name, slug, category, description: optional(fd, 'description'),
-    targetSummary: optional(fd, 'targetSummary'), targetArea: allowed(value(fd, 'targetArea'), treatmentTargetAreas), instructions: optional(fd, 'instructions'),
-    manufacturerDoseText: optional(fd, 'manufacturerDoseText'), defaultDoseAmount: number(fd, 'defaultDoseAmount'),
-    defaultDoseUnit: allowed(value(fd, 'defaultDoseUnit'), treatmentDoseUnits), defaultWaterVolumeMl: number(fd, 'defaultWaterVolumeMl'),
-    defaultStrength: optional(fd, 'defaultStrength', 160), applicationMethod: allowed(value(fd, 'applicationMethod'), treatmentApplicationMethods),
-    minimumIntervalDays: integer(fd, 'minimumIntervalDays'), defaultRepeatCount: integer(fd, 'defaultRepeatCount'),
-    defaultRepeatIntervalDays: integer(fd, 'defaultRepeatIntervalDays'), defaultFollowUpDays: integer(fd, 'defaultFollowUpDays'),
-    maximumApplications: integer(fd, 'maximumApplications'), petSafety: allowed(value(fd, 'petSafety'), treatmentPetSafety),
-    requiresQuarantine: checked(fd, 'requiresQuarantine'), reentryIntervalHours: integer(fd, 'reentryIntervalHours'),
-    ventilationRequired: checked(fd, 'ventilationRequired'), indoorUseAllowed: value(fd, 'indoorUseAllowed') === '' ? null : value(fd, 'indoorUseAllowed') === 'true',
-    outdoorApplicationPreferred: checked(fd, 'outdoorApplicationPreferred'), keepAwayAquaticSystems: checked(fd, 'keepAwayAquaticSystems'),
-    temperatureMinC: number(fd, 'temperatureMinC'), temperatureMaxC: number(fd, 'temperatureMaxC'),
-    avoidBlooms: checked(fd, 'avoidBlooms'), avoidHeat: checked(fd, 'avoidHeat'), avoidDirectLight: checked(fd, 'avoidDirectLight'),
-    ppeRequirementsJson: json(ppeRequirements), safetyNotes: optional(fd, 'safetyNotes'), contraindications: optional(fd, 'contraindications'),
-    incompatibilities: optional(fd, 'incompatibilities'), precautions: optional(fd, 'precautions'), disposalNotes: optional(fd, 'disposalNotes'),
-    sourceUrlsJson: json(selected(fd, 'sourceUrls').slice(0, 10)),
-  }
-  const saved = await prisma.$transaction(async (tx) => {
-    const treatment = id
-      ? await tx.treatmentDefinition.update({ where: { id, collectionId: collection.id }, data })
-      : await tx.treatmentDefinition.create({ data: { collectionId: collection.id, createdByUserId: user.id, ...data } })
-    await tx.treatmentConditionType.deleteMany({ where: { treatmentDefinitionId: treatment.id } })
-    await tx.treatmentDefinitionProduct.deleteMany({ where: { treatmentDefinitionId: treatment.id } })
-    await tx.treatmentTagCaution.deleteMany({ where: { treatmentDefinitionId: treatment.id } })
-    const suitability = allowed(value(fd, 'conditionSuitability'), treatmentSuitability) || 'POSSIBLE'
-    if (conditionTypes.length) await tx.treatmentConditionType.createMany({ data: conditionTypes.map((conditionType) => ({ collectionId: collection.id, treatmentDefinitionId: treatment.id, conditionType, suitability })) })
-    if (validProducts.length) await tx.treatmentDefinitionProduct.createMany({ data: validProducts.map((product, sortOrder) => ({ collectionId: collection.id, treatmentDefinitionId: treatment.id, treatmentProductId: product.id, sortOrder, amount: number(fd, `productAmount:${product.id}`), unit: optional(fd, `productUnit:${product.id}`, 40), role: optional(fd, `productRole:${product.id}`, 120) })) })
-    if (validTags.length) await tx.treatmentTagCaution.createMany({ data: validTags.map((tag) => ({ collectionId: collection.id, treatmentDefinitionId: treatment.id, plantTagId: tag.id, warningText: `Use extra caution for plants tagged ${tag.name}.` })) })
-    await emitDomainEvent(tx, { eventType: id ? 'treatment.definition_updated' : 'treatment.definition_created', collectionId: collection.id, aggregateId: treatment.id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-definition:${treatment.id}:${treatment.updatedAt.toISOString()}`, payload: { subjectId: treatment.id, displayName: treatment.name, category: treatment.category } })
-    return treatment
-  })
+  const saved = await prisma.$transaction(tx => saveTreatmentDefinitionService(tx, { user, collection }, fd))
   await audit(user, id ? 'UPDATE' : 'CREATE', 'TREATMENT_DEFINITION', saved.id, `${id ? 'Updated' : 'Created'} treatment ${saved.name}`, undefined, collection.id)
   redirect(collectionPath(collection.slug, `/treatments?selected=${saved.id}`))
 }
@@ -117,25 +75,7 @@ export async function setTreatmentDefinitionActive(fd: FormData) {
 export async function saveTreatmentProduct(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(value(fd, 'collectionSlug'))
   const id = value(fd, 'id') || null
-  const name = value(fd, 'name').slice(0, 160)
-  if (!name) throw new Error('Enter a product name.')
-  const data = {
-    name, manufacturer: optional(fd, 'manufacturer', 160), productType: optional(fd, 'productType', 120),
-    activeIngredient: optional(fd, 'activeIngredient', 300), concentration: optional(fd, 'concentration', 120),
-    registrationNumber: optional(fd, 'registrationNumber', 120), form: optional(fd, 'form', 80), containerSize: optional(fd, 'containerSize', 80),
-    purchaseDate: value(fd, 'purchaseDate') ? new Date(`${value(fd, 'purchaseDate')}T12:00:00Z`) : null,
-    expirationDate: value(fd, 'expirationDate') ? new Date(`${value(fd, 'expirationDate')}T12:00:00Z`) : null,
-    lotNumber: optional(fd, 'lotNumber', 120), storageLocation: optional(fd, 'storageLocation', 200),
-    labelUrl: optional(fd, 'labelUrl', 1000), safetyDataSheetUrl: optional(fd, 'safetyDataSheetUrl', 1000), websiteUrl: optional(fd, 'websiteUrl', 1000),
-    petSafety: allowed(value(fd, 'petSafety'), treatmentPetSafety), labelNotes: optional(fd, 'labelNotes'), notes: optional(fd, 'notes'),
-  }
-  const saved = await prisma.$transaction(async (tx) => {
-    const product = id
-      ? await tx.treatmentProduct.update({ where: { id, collectionId: collection.id }, data })
-      : await tx.treatmentProduct.create({ data: { collectionId: collection.id, createdByUserId: user.id, ...data } })
-    await emitDomainEvent(tx, { eventType: id ? 'treatment.product_updated' : 'treatment.product_created', collectionId: collection.id, aggregateId: product.id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-product:${product.id}:${product.updatedAt.toISOString()}`, payload: { subjectId: product.id, displayName: product.name } })
-    return product
-  })
+  const saved = await prisma.$transaction(tx => saveTreatmentProductService(tx, { user, collection }, fd))
   await audit(user, id ? 'UPDATE' : 'CREATE', 'TREATMENT_PRODUCT', saved.id, `${id ? 'Updated' : 'Created'} treatment product ${saved.name}`, undefined, collection.id)
   redirect(collectionPath(collection.slug, '/treatments?view=products'))
 }
@@ -415,66 +355,8 @@ export async function amendTreatmentPlanOutcome(fd: FormData) {
 
 export async function recordBatchTreatmentApplications(fd: FormData) {
   const { user, collection } = await requireCollectionLogger(value(fd, 'collectionSlug'))
-  const plantIds = [...new Set(selected(fd, 'plantInstanceId'))].slice(0, 250)
-  if (!plantIds.length) throw new Error('Select at least one plant.')
-  const treatmentDefinitionId = value(fd, 'treatmentDefinitionId')
-  const treatment = await prisma.treatmentDefinition.findFirstOrThrow({ where: { id: treatmentDefinitionId, collectionId: collection.id, active: true }, include: { products: { include: { product: true }, orderBy: { sortOrder: 'asc' } }, conditionTypes: true, cautionTags: true } })
-  const plants = await prisma.plantInstance.findMany({
-    where: { id: { in: plantIds }, collectionId: collection.id, status: 'ACTIVE' },
-    include: {
-      plantDefinition: { include: { tags: true } },
-      conditions: { where: { status: { in: ['OPEN', 'IMPROVING'] } }, orderBy: { observedAt: 'desc' } },
-      blooms: { where: { bloomEndDate: null }, select: { id: true }, take: 1 },
-      quarantines: { where: { status: 'ACTIVE' }, select: { id: true }, take: 1 },
-      treatmentApplications: { where: { treatmentDefinitionId }, orderBy: { appliedAt: 'desc' }, select: { appliedAt: true }, take: 1 },
-      _count: { select: { treatmentApplications: { where: { treatmentDefinitionId } } } },
-    },
-  })
-  if (plants.length !== plantIds.length) throw new Error('One or more selected plants are unavailable in this collection.')
-  const idempotencyKey = value(fd, 'idempotencyKey') || crypto.randomUUID()
-  const timezone = timeZoneForPreference(await prisma.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } }))
-  const appliedAt = parseDateTimeLocal(value(fd, 'appliedAt'), timezone) || new Date()
-  const product = treatment.products.find((item) => item.product.id === value(fd, 'treatmentProductId'))?.product || treatment.products[0]?.product || null
-  const shared = { doseAmount: number(fd, 'doseAmount'), doseUnit: allowed(value(fd, 'doseUnit'), treatmentDoseUnits), waterVolumeMl: number(fd, 'waterVolumeMl'), strength: optional(fd, 'strength', 160), applicationMethod: allowed(value(fd, 'applicationMethod'), treatmentApplicationMethods), targetArea: allowed(value(fd, 'targetArea'), treatmentTargetAreas), notes: optional(fd, 'notes') }
-  const plantContexts = plants.map((plant) => {
-    const condition = plant.conditions.find((item) => treatment.conditionTypes.some((type) => type.conditionType === item.category)) || null
-    const plantTags = new Set(plant.plantDefinition.tags.map((assignment) => assignment.plantTagId))
-    const warnings = treatmentSafetyWarnings({
-      treatment,
-      conditionCategory: condition?.category,
-      applicableConditionTypes: treatment.conditionTypes.map((item) => item.conditionType),
-      tagCautions: treatment.cautionTags.filter((item) => plantTags.has(item.plantTagId)),
-      activeBloom: plant.blooms.length > 0,
-      activeQuarantine: plant.quarantines.length > 0,
-      lastAppliedAt: plant.treatmentApplications[0]?.appliedAt,
-    })
-    return { plant, condition, warnings }
-  })
-  if (treatment.maximumApplications != null && plantContexts.some(({ plant }) => plant._count.treatmentApplications >= treatment.maximumApplications!)) {
-    throw new Error('At least one selected plant has reached this treatment\'s maximum application count.')
-  }
-  const hasWarnings = plantContexts.some((item) => item.warnings.length > 0)
-  const hasBlockingWarnings = plantContexts.some((item) => item.warnings.some((warning) => warning.severity === 'BLOCKING'))
-  if (hasWarnings && !checked(fd, 'acknowledgeWarnings')) throw new Error('Review and acknowledge the plant-specific safety warnings before recording this batch.')
-  const intervalOverrideNote = optional(fd, 'intervalOverrideNote', 1000)
-  if (hasBlockingWarnings && !intervalOverrideNote) throw new Error('Explain the early-interval override before recording this batch.')
-  const batch = await prisma.$transaction(async (tx) => {
-    const existing = await tx.treatmentApplicationBatch.findUnique({ where: { collectionId_idempotencyKey: { collectionId: collection.id, idempotencyKey } } })
-    if (existing) return existing
-    const created = await tx.treatmentApplicationBatch.create({ data: { collectionId: collection.id, treatmentDefinitionId, createdByUserId: user.id, idempotencyKey, appliedAt, sharedValuesJson: json(shared) } })
-    for (const { plant, condition, warnings } of plantContexts) {
-      const pendingStep = await tx.treatmentPlanStep.findFirst({ where: { collectionId: collection.id, treatmentDefinitionId, stepType: 'APPLY_TREATMENT', status: 'PENDING', plan: { plantInstanceId: plant.id, status: 'ACTIVE' } }, orderBy: { scheduledAt: 'asc' }, include: { plan: { select: { id: true } } } })
-      const item = await tx.treatmentApplicationBatchItem.create({ data: { collectionId: collection.id, batchId: created.id, plantInstanceId: plant.id, plantConditionId: condition?.id || null, treatmentPlanStepId: pendingStep?.id || null, status: 'COMPLETED', warningSnapshotJson: json(warnings) } })
-      const perPlantDose = number(fd, `doseAmount:${plant.id}`)
-      const perPlantNotes = optional(fd, `notes:${plant.id}`)
-      const application = await tx.treatmentApplication.create({ data: { collectionId: collection.id, plantInstanceId: plant.id, plantConditionId: condition?.id || null, treatmentPlanId: pendingStep?.plan.id || null, treatmentPlanStepId: pendingStep?.id || null, treatmentDefinitionId, treatmentProductId: product?.id || null, treatmentApplicationBatchItemId: item.id, appliedByUserId: user.id, appliedAt, treatmentNameSnapshot: treatment.name, productNameSnapshot: product?.name || null, ...shared, doseAmount: perPlantDose ?? shared.doseAmount, notes: perPlantNotes || shared.notes, intervalOverrideNote, instructionsSnapshot: treatment.instructions, safetySnapshotJson: json({ ...treatmentSnapshot(treatment).safety, warnings }) } })
-      if (pendingStep) await tx.treatmentPlanStep.update({ where: { id: pendingStep.id }, data: { status: 'COMPLETED', completedAt: appliedAt, completedByUserId: user.id, completionNotes: perPlantNotes || shared.notes } })
-      await emitDomainEvent(tx, { eventType: 'treatment.applied', collectionId: collection.id, aggregateId: application.id, actor: { id: user.id, role: user.role }, correlationId: created.id, occurredAt: appliedAt, idempotencyKey: `treatment-application:${application.id}`, payload: { subjectId: application.id, plantInstanceId: plant.id, plantId: plant.plantId, displayName: treatment.name, treatmentPlanId: pendingStep?.plan.id || null, treatmentApplicationBatchId: created.id } })
-    }
-    await emitDomainEvent(tx, { eventType: 'treatment.batch_applied', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role }, correlationId: created.id, idempotencyKey: `treatment-batch:${created.id}`, payload: { subjectId: created.id, displayName: treatment.name, itemCount: plants.length } })
-    return created
-  })
-  await audit(user, 'CREATE', 'TREATMENT_APPLICATION_BATCH', batch.id, `Applied ${treatment.name} to ${plants.length} plants`, { plantCount: plants.length }, collection.id)
+  const batch = await prisma.$transaction(tx => recordBatchTreatmentApplicationsService(tx, { user, collection }, fd))
+  await audit(user, 'CREATE', 'TREATMENT_APPLICATION_BATCH', batch.id, `Applied ${batch.treatmentDefinitionId} to ${selected(fd, 'plantInstanceId').length} plants`, { plantCount: selected(fd, 'plantInstanceId').length }, collection.id)
   redirect(collectionPath(collection.slug, `/treatments?view=batches&batch=${batch.id}`))
 }
 

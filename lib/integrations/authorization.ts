@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { grantsSchema, fail, type Grants, type ResourceScope } from './contracts'
 import { operations, type Operation } from './registry'
 
-export type IntegrationContext = { authorizationId: string; clientId: string; user: AuthUser; grants: Grants; maxPermissions: string[]; disabledOperations: string[] }
+export type IntegrationContext = { requestId?: string; authorizationId: string; clientId: string; user: AuthUser; grants: Grants; maxPermissions: string[]; disabledOperations: string[] }
 
 export { visibleCollectionWhere as visibleCollections } from '@/lib/collection-visibility'
 import { visibleCollectionWhere as visibleCollections } from '@/lib/collection-visibility'

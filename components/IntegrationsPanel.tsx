@@ -109,7 +109,7 @@ export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
       </div>)}</div>
     </Card>
     <Card><h3 className="mb-3 font-bold">Authorize a client</h3><div className="flex flex-wrap gap-2">{data.clients.filter(client => client.enabled && client.type === 'PERSONAL').map(client => <Button key={client.id} onClick={() => start(client)}>{formatTypography(client.name)}</Button>)}</div></Card>
-    {selected && <Card><h3 className="text-xl font-bold">{editing ? 'Review access for' : 'Authorize'} {formatTypography(selected.name)}</h3><p>{formatTypography(selected.description || '')}</p><p>Account: {accountEmail} · Read only · No collection changes</p>
+    {selected && <Card><h3 className="text-xl font-bold">{editing ? 'Review access for' : 'Authorize'} {formatTypography(selected.name)}</h3><p>{formatTypography(selected.description || '')}</p><p>Account: {accountEmail} · Only explicitly selected operations and resources</p>
       <Field label="Authorization duration in days" type="number" min={1} max={selected.type === 'OAUTH' ? 30 : 365} value={days} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setDays(Number(e.target.value)); setReview(false) }} />
       <Field label="Search permissions" value={search} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)} />
       <div className="my-3 flex flex-wrap gap-2"><Button onClick={() => { setGrants(Object.fromEntries(available.filter(op => op.supportedScopes.includes('self')).map(op => [op.permission, [{ type: 'self' }]]))); setReview(false) }}>Minimal connection preset</Button><Button onClick={() => { setGrants({}); setReview(false) }}>Disable all permissions</Button></div>
@@ -118,6 +118,8 @@ export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
         {available.filter(op => op.category === category && `${op.displayName} ${op.description}`.toLowerCase().includes(search.toLowerCase())).map(op => <div key={op.id} className="space-y-2 border-t pt-3">
           <label className="flex items-start gap-2 font-semibold"><input type="checkbox" checked={Boolean(grants[op.permission])} onChange={e => setPermission(op.permission, e.target.checked ? [newScope(op.supportedScopes.includes('collection') ? 'collection' : op.supportedScopes[0])] : undefined)} />{op.displayName}</label>
           <p className="text-sm">{op.description} · {op.accessType} · {op.riskLevel} risk{!grants[op.permission] ? ' · Not granted' : ''}</p>
+          {Boolean(op.dependencies?.length) && <p className="text-sm">Also requires: {op.dependencies!.join(', ')}.</p>}
+          {op.confirmation === 'axildb' && <p className="text-sm">Recording requires approval in your signed-in AxilDB account.</p>}
           <details><summary className="cursor-pointer text-sm">Permission identifier</summary><code>{op.permission}</code></details>
           {grants[op.permission]?.map((scope, index) => <div key={index} className="space-y-2 rounded border p-3">
             <Field label="Resource scope"><select className={control} value={scope.type} onChange={e => setPermission(op.permission, grants[op.permission].map((value, i) => i === index ? newScope(e.target.value as ResourceScope['type']) : value))}>{op.supportedScopes.map(type => <option key={type} value={type}>{scopeLabels[type]}</option>)}</select></Field>

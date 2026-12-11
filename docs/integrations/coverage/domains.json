@@ -1,0 +1,23 @@
+[
+  {"prefix":"account/integrations","domain":"Integration management and approval","status":"web-only-by-design","reason":"Human authorization, approval, revocation and client policy must not be callable by the integration itself."},
+  {"prefix":"account/authorize","domain":"OAuth consent","status":"web-only-by-design","reason":"First-party authenticated human consent."},
+  {"prefix":"api/v1/","domain":"External API","status":"registry-driven","reason":"Exact per-operation contracts, methods, scopes and dependencies are generated below."},
+  {"prefix":"mcp/","domain":"MCP adapter","status":"registry-driven","reason":"Every functional tool invokes the same registered REST service."},
+  {"prefix":".well-known/","domain":"Protocol discovery","status":"protocol-only","reason":"Public OAuth metadata, no collection data."},
+  {"prefix":"oauth/","domain":"OAuth protocol","status":"protocol-only","reason":"Existing first-party provider retained."},
+  {"prefix":"fertilizers/","domain":"Fertilizer products and recipes","status":"partial","reason":"External search/read/create/update/validate/scale; assignments, archival, review flags and scheduling remain web-only."},
+  {"prefix":"treatments/","domain":"Treatment management","status":"partial","reason":"External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, quarantine and reports remain web-only."},
+  {"prefix":"care/","domain":"Care execution and scheduling","status":"partial","reason":"External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."},
+  {"prefix":"instances/","domain":"Plant instances","status":"partial","reason":"External accession search and limited detail projection; acquisition, editing, moving, lifecycle and merging remain deferred."},
+  {"prefix":"plants/","domain":"Botanical definitions","status":"partial","reason":"External search/read; botanical editing and husbandry configuration remain web-only."},
+  {"prefix":"locations/","domain":"Locations","status":"partial","reason":"External scoped search/read; hierarchy mutation remains web-only."},
+  {"prefix":"collections/","domain":"Collections","status":"partial","reason":"External scoped search/read; creation and configuration remain web-only."},
+  {"prefix":"propagations/","domain":"Propagation and lineage","status":"deferred","reason":"Requires shared lineage creation services, parent-role contracts and transaction coverage before external writes."},
+  {"prefix":"blooms/","domain":"Bloom lifecycle","status":"deferred","reason":"Requires shared lifecycle commands and duplicate-active-event protection."},
+  {"prefix":"gallery/","domain":"Media","status":"deferred","reason":"Requires private media projection and authenticated delivery contracts; no filesystem paths exposed."},
+  {"prefix":"server/ai-curator/","domain":"AI Curator","status":"deferred","reason":"Typed pending suggestion submission and authorized review projections are not exposed; no automatic apply."},
+  {"prefix":"server/","domain":"Server administration","status":"excluded","reason":"Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."},
+  {"prefix":"api/integrations/","domain":"Integration browser management","status":"web-only-by-design","reason":"Session-authenticated management endpoints cannot be used as external tools."},
+  {"prefix":"api/","domain":"Existing application APIs","status":"not-an-external-contract","reason":"Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."},
+  {"prefix":"","domain":"Other application surfaces","status":"deferred-or-web-only","reason":"See the repository-wide domain review; no inferred external coverage from a browser page or server action."}
+]

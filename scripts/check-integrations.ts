@@ -18,8 +18,10 @@ async function main() {
   const context: IntegrationContext = { authorizationId: 'grant', clientId: 'client', user: { id: 'user', email: 'test@example.test', role: 'USER' }, grants: {}, maxPermissions: operations.map(op => op.permission), disabledOperations: [] }
   for (const op of operations) {
     assert.throws(() => permissionScopes(context, op), IntegrationError)
-    assert.equal(op.method, 'GET')
-    assert.equal(op.accessType, 'read')
+    assert.ok(['GET','POST'].includes(op.method))
+    assert.equal(op.mcp.annotations.readOnlyHint, op.accessType === 'read')
+    assert.equal(op.defaultGrant, false)
+    assert.ok(openApiDocument().paths[op.path][op.method.toLowerCase()])
     assert.ok(operationMetadata(op).inputSchema)
     assert.ok(openApiDocument().paths[op.path])
     const scopes = [{ type: op.supportedScopes[0], ...(['location','collection','resource'].includes(op.supportedScopes[0]) ? { ids: ['target'] } : {}), ...(op.supportedScopes[0] === 'location' ? { includeDescendants: false } : {}) }]

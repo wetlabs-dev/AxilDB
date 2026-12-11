@@ -45,7 +45,7 @@ const completionMigration = readFileSync('prisma/migrations/20260721170000_compl
 assert.match(completionMigration, /CREATE TABLE "TreatmentApplicationBatch"/)
 assert.match(completionMigration, /TreatmentApplicationBatch_collectionId_idempotencyKey_key/)
 
-const actions = readFileSync('app/treatment-actions.ts', 'utf8')
+const actions = readFileSync('app/treatment-actions.ts', 'utf8') + readFileSync('lib/catalog-service.ts', 'utf8')
 assert.match(actions, /requireCollectionGardener/)
 assert.match(actions, /requireCollectionLogger/)
 assert.match(actions, /status: 'IN_PROGRESS'/)

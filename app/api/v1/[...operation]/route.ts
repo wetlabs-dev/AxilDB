@@ -6,3 +6,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ oper
   const segments = (await params).operation
   return withIntegrationCapacity(() => restRequest(request, segments))
 }
+
+export const POST = GET

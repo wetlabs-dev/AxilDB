@@ -6,7 +6,7 @@ AxilDB is its own OAuth authorization server. External applications use existing
 
 Use `https://YOUR-AXILDB-HOST/mcp` as the remote MCP endpoint and select OAuth in a compatible client. AxilDB publishes discovery automatically. A client supporting dynamic client registration obtains its client ID through `/oauth/register`; no administrator copies a provider client secret into deployment configuration.
 
-The browser opens AxilDB, reuses an existing session or asks you to sign in, and shows the application's registered name, exact return address, account, read permissions and resource selectors. Self-registered names are explicitly unverified. Select the permissions and resources, review the selection, and authorize. Access lasts at most 30 days; Account → Integrations can reduce permissions or revoke it immediately. A denied request returns no code.
+The browser opens AxilDB, reuses an existing session or asks you to sign in, and shows the application's registered name, exact return address, account, operation permissions and resource selectors. Self-registered names are explicitly unverified. Select the permissions and resources, review the selection, and authorize. Access lasts at most 30 days; Account → Integrations can reduce permissions or revoke it immediately. A denied request returns no code.
 
 For ChatGPT, use the custom MCP connection interface available to your account/workspace and enter this MCP URL with OAuth. Availability and labels depend on the client. If the client requires a manually supplied client ID/secret and cannot perform registration, this revision does not provide a separate administrative pre-registration workflow. Do not paste an OpenAI API key, AxilDB password, or database credential into those fields. Actual hosted ChatGPT and Dot connections have not been exercised; see the implementation report for the precise validation boundary.
 
@@ -18,7 +18,9 @@ This process boundary deliberately replaces a separate Compose sidecar: the exis
 
 The existing operation registry, REST dispatcher, MCP SDK transport, shared query service, collection membership model, DTO redaction, and granular grants remain authoritative. OAuth's `axildb.read` scope only identifies the protocol resource; it never grants individual operation permissions.
 
-## Implemented operations
+## Original read operations
+
+The additional writable workflows, permission table, approval steps and examples are documented in [the workflow guide](workflows.md). See [the maintained coverage inventory](coverage/README.md) for supported and deferred domains.
 
 Every entry below is a GET operation under `/api/v1/`. Every permission defaults to denied.
 

@@ -4243,3 +4243,31 @@ model OAuthConsent {
   expiresAt DateTime
   consumedAt DateTime?
 }
+
+// Atomic external operation receipt; retained independently of activity-log retention.
+model IntegrationMutationReceipt {
+  id String @id @default(cuid())
+  authorizationId String
+  operation String
+  key String
+  requestHash String
+  result Json
+  createdAt DateTime @default(now())
+  @@unique([authorizationId, operation, key])
+}
+
+model IntegrationMutationPreview {
+  id String @id @default(cuid())
+  authorizationId String
+  userId String
+  operation String
+  collectionId String
+  parameters Json
+  stateHash String
+  review Json
+  expiresAt DateTime
+  approvedAt DateTime?
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([authorizationId, expiresAt])
+}

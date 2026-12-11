@@ -1,5 +1,7 @@
 'use server'
 
+import { createFertilizerProductService, updateFertilizerProductService, createFertilizerRecipeService, updateFertilizerRecipeService } from '@/lib/catalog-service'
+
 import { selectSpecimenCover } from '@/lib/specimen-photos'
 
 import { redirect } from 'next/navigation'
@@ -266,67 +268,6 @@ async function structuredHusbandryMutationData(fd: FormData, collectionId: strin
     fertilizerRecipeId: draftRecipeId || await verifiedFertilizerRecipeId(collectionId, val(fd, 'fertilizerRecipeId') || null),
     fertilizationCadenceDays: clearableInt(fd, 'fertilizationCadenceDays'),
     fertilizationPaused: checkedValue(fd, 'fertilizationPaused', false),
-  }
-}
-
-function recipeProductRows(fd: FormData) {
-  const productIds = fd.getAll('recipeProductId').map((value) => String(value || '').trim())
-  const amounts = fd.getAll('recipeProductAmount').map((value) => String(value || '').trim())
-  const units = fd.getAll('recipeProductUnit').map((value) => String(value || '').trim())
-  const notes = fd.getAll('recipeProductNotes').map((value) => String(value || '').trim())
-  return productIds
-    .map((productId, index) => ({
-      productId,
-      amount: amounts[index] || null,
-      unit: units[index] || null,
-      notes: notes[index] || null,
-      sortOrder: index,
-    }))
-    .filter((row) => row.productId)
-}
-
-const fertilizerNutrientFields = [
-  'nitrogen',
-  'phosphorus',
-  'potassium',
-  'calcium',
-  'magnesium',
-  'sulfur',
-  'iron',
-  'manganese',
-  'zinc',
-  'copper',
-  'boron',
-  'molybdenum',
-  'chlorine',
-  'nickel',
-  'silicon',
-] as const
-
-function fertilizerProductMutationData(fd: FormData, fallbackName?: string) {
-  const nutrientData = Object.fromEntries(fertilizerNutrientFields.map((field) => [field, clearableDec(fd, field) as any]))
-  return {
-    name: val(fd, 'name') || fallbackName,
-    brand: val(fd, 'brand') || null,
-    productType: val(fd, 'productType') || 'OTHER',
-    ...nutrientData,
-    guaranteedAnalysisNotes: val(fd, 'guaranteedAnalysisNotes') || null,
-    concentrationNotes: val(fd, 'usageNotes') || val(fd, 'concentrationNotes') || null,
-    defaultDilution: val(fd, 'manufacturerRecommendedDilution') || val(fd, 'defaultDilution') || null,
-    manufacturerFeedAmount: val(fd, 'manufacturerFeedAmount') || null,
-    manufacturerFeedUnit: val(fd, 'manufacturerFeedUnit') || null,
-    manufacturerFeedWaterVolume: val(fd, 'manufacturerFeedWaterVolume') || null,
-    manufacturerFeedWaterUnit: val(fd, 'manufacturerFeedWaterUnit') || null,
-    manufacturerFeedNotes: val(fd, 'manufacturerFeedNotes') || null,
-    sourceUrl: val(fd, 'sourceUrl') || null,
-    sourceName: val(fd, 'sourceName') || null,
-    dataConfidence: ['USER_ENTERED', 'AI_DRAFT', 'VERIFIED', 'UNCERTAIN'].includes(val(fd, 'dataConfidence') || '')
-      ? val(fd, 'dataConfidence')
-      : 'USER_ENTERED',
-    aiModel: val(fd, 'aiModel') || null,
-    aiFilledAt: val(fd, 'aiFilledAt') ? new Date(val(fd, 'aiFilledAt')!) : null,
-    notes: val(fd, 'notes') || null,
-    active: checkedValue(fd, 'active', true),
   }
 }
 
@@ -2063,19 +2004,7 @@ export async function savePlantHusbandryGuideField(fd: FormData) {
 
 export async function createFertilizerProduct(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(await collectionSlug(fd))
-  const name = val(fd, 'name')
-  if (!name) throw new Error('Product name is required.')
-  const product = await prisma.$transaction(async (tx) => {
-    const created = await tx.fertilizerProduct.create({ data: {
-      collectionId: collection.id,
-      ...fertilizerProductMutationData(fd, name),
-    } as any })
-    await emitDomainEvent(tx, {
-      eventType: 'fertilizer.product_created', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role },
-      idempotencyKey: `fertilizer-product:${created.id}:created`, payload: { subjectId: created.id, recordId: created.id, recordType: 'FertilizerProduct', displayName: created.name, brand: created.brand, guaranteedAnalysis: { nitrogen: created.nitrogen?.toString(), phosphorus: created.phosphorus?.toString(), potassium: created.potassium?.toString() } },
-    })
-    return created
-  })
+  const product = await prisma.$transaction(tx => createFertilizerProductService(tx, { user, collection }, fd))
   await audit(user, 'CREATE', 'FERTILIZER_PRODUCT', product.id, `Created fertilizer product ${product.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/fertilizers'))
   redirect(collectionPath(collection.slug, '/fertilizers?product=created'))
@@ -2084,15 +2013,7 @@ export async function createFertilizerProduct(fd: FormData) {
 export async function updateFertilizerProduct(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(await collectionSlug(fd))
   const id = val(fd, 'fertilizerProductId')!
-  const product = await prisma.fertilizerProduct.findFirstOrThrow({ where: { id, collectionId: collection.id } })
-  const updated = await prisma.$transaction(async (tx) => {
-    const result = await tx.fertilizerProduct.update({ where: { id }, data: fertilizerProductMutationData(fd, product.name) as any })
-    await emitDomainEvent(tx, {
-      eventType: 'fertilizer.product_updated', collectionId: collection.id, aggregateId: id, actor: { id: user.id, role: user.role },
-      idempotencyKey: `fertilizer-product:${id}:updated:${result.updatedAt.toISOString()}`, payload: { subjectId: id, recordId: id, recordType: 'FertilizerProduct', displayName: result.name, brand: result.brand, guaranteedAnalysis: { nitrogen: result.nitrogen?.toString(), phosphorus: result.phosphorus?.toString(), potassium: result.potassium?.toString() } },
-    })
-    return result
-  })
+  const updated = await prisma.$transaction(tx => updateFertilizerProductService(tx, { user, collection }, fd))
   await audit(user, 'UPDATE', 'FERTILIZER_PRODUCT', id, `Updated fertilizer product ${updated.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/fertilizers'))
   redirect(collectionPath(collection.slug, '/fertilizers?product=updated'))
@@ -2128,42 +2049,7 @@ export async function markFertilizerProductReviewed(fd: FormData) {
 
 export async function createFertilizerRecipe(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(await collectionSlug(fd))
-  const name = val(fd, 'name')
-  if (!name) throw new Error('Recipe name is required.')
-  const productRows = recipeProductRows(fd)
-  const validProductCount = productRows.length
-    ? await prisma.fertilizerProduct.count({ where: { collectionId: collection.id, id: { in: productRows.map((row) => row.productId) } } })
-    : 0
-  if (validProductCount !== productRows.length) throw new Error('One or more fertilizer products are not in this collection.')
-  const recipe = await prisma.$transaction(async (tx) => {
-    const created = await tx.fertilizerRecipe.create({ data: {
-      collectionId: collection.id,
-      name,
-      description: val(fd, 'description') || null,
-      declaredNpk: val(fd, 'declaredNpk') || null,
-      calculatedNpk: val(fd, 'calculatedNpk') || null,
-      applicationMethod: val(fd, 'applicationMethod') || 'ROOT_DRENCH',
-      dilutionInstructions: val(fd, 'dilutionInstructions') || null,
-      doseAmount: val(fd, 'doseAmount') || null,
-      doseUnit: val(fd, 'doseUnit') || null,
-      waterVolume: val(fd, 'waterVolume') || null,
-      waterVolumeUnit: val(fd, 'waterVolumeUnit') || null,
-      strengthLabel: val(fd, 'strengthLabel') || null,
-      frequencyDays: clearableInt(fd, 'frequencyDays'),
-      frequencyNotes: val(fd, 'frequencyNotes') || null,
-      seasonalNotes: val(fd, 'seasonalNotes') || null,
-      safetyNotes: val(fd, 'safetyNotes') || null,
-      notes: val(fd, 'notes') || null,
-      active: checkedValue(fd, 'active', true),
-      draft: checkedValue(fd, 'draft', false),
-      products: { create: productRows },
-    } as any })
-    await emitDomainEvent(tx, {
-      eventType: 'fertilizer.recipe_created', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role },
-      idempotencyKey: `fertilizer-recipe:${created.id}:created`, payload: { subjectId: created.id, recordId: created.id, recordType: 'FertilizerRecipe', displayName: created.name, applicationMethod: created.applicationMethod, strengthLabel: created.strengthLabel },
-    })
-    return created
-  })
+  const recipe = await prisma.$transaction(tx => createFertilizerRecipeService(tx, { user, collection }, fd))
   await audit(user, 'CREATE', 'FERTILIZER_RECIPE', recipe.id, `Created fertilizer recipe ${recipe.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/fertilizers'))
   redirect(collectionPath(collection.slug, '/fertilizers?recipe=created'))
@@ -2172,44 +2058,7 @@ export async function createFertilizerRecipe(fd: FormData) {
 export async function updateFertilizerRecipe(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(await collectionSlug(fd))
   const id = val(fd, 'fertilizerRecipeId')!
-  const recipe = await prisma.fertilizerRecipe.findFirstOrThrow({ where: { id, collectionId: collection.id } })
-  const productRows = recipeProductRows(fd)
-  const validProductCount = productRows.length
-    ? await prisma.fertilizerProduct.count({ where: { collectionId: collection.id, id: { in: productRows.map((row) => row.productId) } } })
-    : 0
-  if (validProductCount !== productRows.length) throw new Error('One or more fertilizer products are not in this collection.')
-  const updated = await prisma.$transaction(async (tx) => {
-    await tx.fertilizerRecipeProduct.deleteMany({ where: { recipeId: id } })
-    const result = await tx.fertilizerRecipe.update({
-      where: { id },
-      data: {
-        name: val(fd, 'name') || recipe.name,
-        description: val(fd, 'description') || null,
-        declaredNpk: val(fd, 'declaredNpk') || null,
-        calculatedNpk: val(fd, 'calculatedNpk') || null,
-        applicationMethod: val(fd, 'applicationMethod') || 'ROOT_DRENCH',
-        dilutionInstructions: val(fd, 'dilutionInstructions') || null,
-        doseAmount: val(fd, 'doseAmount') || null,
-        doseUnit: val(fd, 'doseUnit') || null,
-        waterVolume: val(fd, 'waterVolume') || null,
-        waterVolumeUnit: val(fd, 'waterVolumeUnit') || null,
-        strengthLabel: val(fd, 'strengthLabel') || null,
-        frequencyDays: clearableInt(fd, 'frequencyDays'),
-        frequencyNotes: val(fd, 'frequencyNotes') || null,
-        seasonalNotes: val(fd, 'seasonalNotes') || null,
-        safetyNotes: val(fd, 'safetyNotes') || null,
-        notes: val(fd, 'notes') || null,
-        active: checkedValue(fd, 'active', true),
-        draft: checkedValue(fd, 'draft', false),
-        products: { create: productRows },
-      } as any,
-    })
-    await emitDomainEvent(tx, {
-      eventType: 'fertilizer.recipe_updated', collectionId: collection.id, aggregateId: id, actor: { id: user.id, role: user.role },
-      idempotencyKey: `fertilizer-recipe:${id}:updated:${result.updatedAt.toISOString()}`, payload: { subjectId: id, recordId: id, recordType: 'FertilizerRecipe', displayName: result.name, applicationMethod: result.applicationMethod, strengthLabel: result.strengthLabel },
-    })
-    return result
-  })
+  const updated = await prisma.$transaction(tx => updateFertilizerRecipeService(tx, { user, collection }, fd))
   await audit(user, 'UPDATE', 'FERTILIZER_RECIPE', id, `Updated fertilizer recipe ${updated.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/fertilizers'))
   redirect(collectionPath(collection.slug, '/fertilizers?recipe=updated'))

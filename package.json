@@ -135,8 +135,11 @@
     "lint:integrations": "eslint --config eslint.integrations.config.mjs lib/integrations lib/collection-visibility.ts app/api/integrations app/api/v1 app/mcp app/.well-known app/account/integrations components/IntegrationsPanel.tsx scripts/check-integrations*.ts scripts/prune-integrations.ts lib/oauth app/oauth app/account/authorize components/OAuthConsentPanel.tsx",
     "integrations:prune": "tsx scripts/prune-integrations.ts",
     "check:integrations:ui": "tsx scripts/check-integrations-ui.ts",
-    "prebuild": "node --import tsx scripts/oauth/export-registry.ts",
-    "check:oauth": "node scripts/oauth/check.mjs"
+    "prebuild": "node --import tsx scripts/oauth/export-registry.ts && node --import tsx scripts/integration-coverage.ts",
+    "check:oauth": "node scripts/oauth/check.mjs",
+    "integrations:inventory": "tsx scripts/integration-coverage.ts --write",
+    "check:integration-coverage": "tsx scripts/integration-coverage.ts",
+    "check:integrations:workflows": "tsx scripts/check-integrations-workflows.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

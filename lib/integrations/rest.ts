@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { authenticate, enforceLimits, privateHeaders, problem, recordActivity } from './security'
+import { authenticate, enforceLimits, privateHeaders, problem, recordActivity, readBoundedJson } from './security'
 import { operations } from './registry'
 import { executeOperation } from './service'
 import { fail } from './contracts'
@@ -13,22 +13,26 @@ export async function restRequest(request: Request, segments: string[]) {
   try {
     context = await authenticate(request)
     await enforceLimits(context)
-    if (segments.join('/') === 'openapi.json') return Response.json(openApiDocument(), { headers: { ...privateHeaders, 'X-Request-ID': requestId } })
+    if (request.method === 'GET' && segments.join('/') === 'openapi.json') return Response.json(openApiDocument(), { headers: { ...privateHeaders, 'X-Request-ID': requestId } })
     const op = operations.find(entry => {
       const pattern = entry.path.slice('/api/v1/'.length).split('/')
-      return pattern.length === segments.length && pattern.every((piece, index) => piece === '{id}' || piece === segments[index])
+      return entry.method === request.method && pattern.length === segments.length && pattern.every((piece, index) => piece === '{id}' || piece === segments[index])
     })
     if (!op) return fail(404, 'operation_not_found')
     operation = op.id
     const params = new URL(request.url).searchParams
-    const input: Record<string, string> = {}
+    const input: Record<string, unknown> = request.method === 'GET' ? {} : await readBoundedJson(request) as Record<string, unknown>
+    if (!input || Array.isArray(input) || typeof input !== 'object') return fail(400, 'invalid_input')
     for (const [key, value] of params) {
       if (Object.hasOwn(input, key)) return fail(400, 'duplicate_parameter')
       input[key] = value
     }
-    if (op.path.endsWith('/{id}') && Object.hasOwn(input, 'id')) return fail(400, 'duplicate_parameter')
-    if (op.path.endsWith('/{id}')) input.id = segments[segments.length - 1]
-    const result = await executeOperation(context, op, input)
+    const pattern = op.path.slice('/api/v1/'.length).split('/')
+    const idIndex = pattern.indexOf('{id}')
+    if (idIndex >= 0) { if (Object.hasOwn(input, 'id')) return fail(400,'duplicate_parameter'); input.id = segments[idIndex] }
+    const key = request.headers.get('Idempotency-Key')
+    if (key) { if (input.idempotencyKey && input.idempotencyKey !== key) return fail(400,'idempotency_key_mismatch'); input.idempotencyKey = key }
+    const result = await executeOperation({...context,requestId}, op, input)
     await recordActivity(context, requestId, operation, 'REST', 200, start)
     return Response.json(result, { headers: { ...privateHeaders, 'X-Request-ID': requestId } })
   } catch (error) {

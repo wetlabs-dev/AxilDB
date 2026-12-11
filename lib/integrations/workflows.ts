@@ -1,0 +1,175 @@
+import type { Prisma } from '@prisma/client'
+import { getCareQueue } from '@/lib/care-queue'
+import { careOccurrence } from '@/lib/visible-care-service'
+import { applyCareQueueMutation } from '@/lib/care-queue-mutations'
+import { recordBatchTreatmentApplicationsService } from '@/lib/catalog-service'
+import { treatmentSafetyWarnings } from '@/lib/treatments'
+import { parseDateLocal, dateInputValue, timeZoneForPreference } from '@/lib/time'
+import { resourceWhere, type IntegrationContext } from './authorization'
+import { collectionContext, requestHash, requireCollectionScope } from './mutations'
+import { operations, type Operation } from './registry'
+import { fail } from './contracts'
+import { publicBaseUrl } from './config'
+import { productAccess, readRecipe, validateRecipe } from './catalog'
+import * as schemas from './workflow-contracts'
+
+const findOp=(id:string)=>operations.find(op=>op.id===id)!
+type Care = ReturnType<typeof schemas.carePreview.parse>
+type Treatment = ReturnType<typeof schemas.treatmentPreview.parse>
+export async function workflowTargets(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, data: Care|Treatment) {
+  const actor=await collectionContext(db,context,data.collectionId,'LOGGER')
+  const scope=await resourceWhere(context,op,db)
+  const ids=[...new Set(data.plantInstanceIds)].sort()
+  if(ids.length!==data.plantInstanceIds.length)return fail(400,'duplicate_target')
+  const plants=await db.plantInstance.findMany({where:{AND:[scope.instance,{id:{in:ids},collectionId:data.collectionId,status:'ACTIVE'}]},orderBy:{id:'asc'}})
+  if(plants.length!==ids.length)return fail(404,'target_unavailable')
+  // Both preview and commit permissions independently constrain every target.
+  if(op.handler.endsWith('Preview')) {
+    const commit=findOp(op.handler==='carePreview'?'care.record.commit':'treatments.record.commit')
+    const commitScope=await resourceWhere(context,commit,db)
+    if(await db.plantInstance.count({where:{AND:[commitScope.instance,{id:{in:ids},collectionId:data.collectionId}]}})!==ids.length)return fail(403,'commit_scope_denied')
+  }
+  return {actor,plants,ids}
+}
+async function queue(db: Prisma.TransactionClient, context: IntegrationContext, collectionId:string) {
+  if (await db.plantInstance.count({where:{collectionId,status:'ACTIVE'}})>5000) return fail(422,'collection_too_large_for_queue')
+  const collection=await db.collection.findUniqueOrThrow({where:{id:collectionId}})
+  const timezone=timeZoneForPreference(await db.emailPreference.findUnique({where:{userId:context.user.id}}))
+  const items=await getCareQueue(db,{collectionId,collectionSlug:collection.slug,userId:context.user.id,timezone,persistQuietPlan:false})
+  return {items,timezone}
+}
+export async function previewState(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, data: Care|Treatment) {
+  await db.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${data.collectionId + ':catalog'}, 0))`
+  const {actor,plants,ids}=await workflowTargets(db,context,op,data)
+  const warnings:string[]=[]
+  let extra:unknown
+  let recipeName:string|null=null
+  if('taskType' in data) {
+    const {items,timezone}=await queue(db,context,data.collectionId)
+    const performed=parseDateLocal(data.performedDate,timezone)
+    if(!performed||dateInputValue(performed,timezone)!==data.performedDate||data.performedDate>dateInputValue(new Date(),timezone))return fail(400,'invalid_performed_date')
+    if(data.mode==='PROACTIVE'&&data.occurrences.length)return fail(400,'unexpected_occurrences')
+    const selected=items.filter(item=>item.plantInstanceId&&ids.includes(item.plantInstanceId)&&item.taskType===data.taskType)
+    if(data.mode==='SCHEDULED') {
+      if(data.performedDate!==dateInputValue(new Date(),timezone))return fail(422,'scheduled_completion_requires_today')
+      if(data.occurrences.length!==ids.length||new Set(data.occurrences.map(e=>e.plantInstanceId)).size!==ids.length)return fail(400,'occurrences_required')
+      for(const entry of data.occurrences) {
+        const item=selected.find(i=>i.key===entry.key&&i.plantInstanceId===entry.plantInstanceId)
+        if(!item||careOccurrence(item)!==entry.occurrence||item.reminderId||item.condition||item.bloomEventId)return fail(409,'occurrence_changed')
+        if(item.fertilizerRecipeId&&item.fertilizerRecipeId!==data.fertilizerRecipeId)return fail(409,'recipe_changed')
+      }
+    }
+    let recipe:unknown=null
+    if(data.fertilizerRecipeId) {
+      if(data.taskType!=='FERTILIZE')return fail(400,'unexpected_recipe')
+      await requireCollectionScope(db,context,findOp('recipes.read'),data.collectionId);await productAccess(db,context,data.collectionId)
+      const resolved=await readRecipe(db,data.collectionId,'FERTILIZER',data.fertilizerRecipeId)
+      recipe=resolved;recipeName=resolved.name
+    }
+    const adjustments=await db.plantCareAdjustment.findMany({where:{collectionId:data.collectionId,plantInstanceId:{in:ids}},orderBy:{id:'asc'}})
+    const history=await db.plantCareEvent.groupBy({by:['plantInstanceId'],where:{collectionId:data.collectionId,plantInstanceId:{in:ids}},_count:true,_max:{performedAt:true},orderBy:{plantInstanceId:'asc'}})
+    extra={occurrences:selected.map(i=>[i.key,careOccurrence(i)]).sort(([a],[b])=>a.localeCompare(b)),adjustments,history,recipe,timezone}
+    warnings.push('Record only care that was physically completed. Existing same-day records may be reported as already completed.')
+  } else {
+    if(new Date(data.appliedAt)>new Date())return fail(400,'future_application')
+    await requireCollectionScope(db,context,findOp('recipes.read'),data.collectionId);await productAccess(db,context,data.collectionId)
+    const treatment=await db.treatmentDefinition.findFirst({where:{id:data.treatmentDefinitionId,collectionId:data.collectionId,active:true},include:{products:{include:{product:true}},conditionTypes:true,cautionTags:true}})
+    if(!treatment)return fail(404,'recipe_unavailable')
+    const recipe=await readRecipe(db,data.collectionId,'TREATMENT',treatment.id)
+    recipeName=recipe.name
+    if(!validateRecipe(recipe).structurallyValid)return fail(422,'recipe_incomplete')
+    const states=[]
+    for(const plant of plants) {
+      const [conditions,blooms,quarantines,tags,applications]=await Promise.all([
+        db.plantCondition.findMany({where:{plantInstanceId:plant.id,collectionId:data.collectionId,status:{in:['OPEN','IMPROVING']}},orderBy:{observedAt:'desc'}}),
+        db.bloomEvent.findMany({where:{plantInstanceId:plant.id,collectionId:data.collectionId,bloomEndDate:null},select:{id:true}}),
+        db.plantQuarantine.findMany({where:{plantInstanceId:plant.id,collectionId:data.collectionId,status:'ACTIVE'},select:{id:true}}),
+        db.plantDefinition.findUnique({where:{id:plant.plantDefinitionId},select:{tags:true}}),
+        db.treatmentApplication.aggregate({where:{plantInstanceId:plant.id,collectionId:data.collectionId,treatmentDefinitionId:treatment.id},_count:true,_max:{appliedAt:true,updatedAt:true}}),
+      ])
+      const condition=conditions.find(c=>treatment.conditionTypes.some(t=>t.conditionType===c.category))
+      const plantWarnings=treatmentSafetyWarnings({treatment,conditionCategory:condition?.category,applicableConditionTypes:treatment.conditionTypes.map(c=>c.conditionType),tagCautions:treatment.cautionTags.filter(c=>tags?.tags.some(t=>t.plantTagId===c.plantTagId)),activeBloom:!!blooms.length,activeQuarantine:!!quarantines.length,lastAppliedAt:applications._max.appliedAt??undefined,now:new Date(data.appliedAt)})
+      if(plantWarnings.some(w=>w.severity==='BLOCKING')||(treatment.maximumApplications!=null&&applications._count>=treatment.maximumApplications))return fail(422,'treatment_safety_conflict')
+      for(const warning of plantWarnings)warnings.push(`${plant.plantId}: ${warning.message}`)
+      states.push({conditions,blooms,quarantines,tags,applications})
+    }
+    warnings.push('These quantities are reported facts, not verified pesticide directions. No follow-ups or treatment plan steps will be changed.')
+    extra={treatment,recipe,states}
+  }
+  return {actor,plants,recipeName,hash:requestHash({plants,extra,grants:context.grants,max:context.maxPermissions,disabled:context.disabledOperations}),warnings}
+}
+export async function loadPreview(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, previewId:string) {
+  const preview=await db.integrationMutationPreview.findFirst({where:{id:previewId,authorizationId:context.authorizationId,userId:context.user.id,operation:op.id}})
+  if(!preview)return fail(404,'preview_not_found')
+  const data=op.handler==='careCommit'?schemas.carePreview.parse(preview.parameters):schemas.treatmentPreview.parse(preview.parameters)
+  await workflowTargets(db,context,op,data)
+  if('treatmentDefinitionId' in data || data.fertilizerRecipeId) {
+    await requireCollectionScope(db,context,findOp('recipes.read'),data.collectionId);await productAccess(db,context,data.collectionId)
+  }
+  return {preview,data}
+}
+export async function executeWorkflow(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, input: unknown) {
+  if(op.handler==='carePreview'||op.handler==='treatmentPreview') {
+    const data=op.handler==='carePreview'?schemas.carePreview.parse(input):schemas.treatmentPreview.parse(input)
+    const state=await previewState(db,context,op,data),expiresAt=new Date(Date.now()+15*60000)
+    const targets=state.plants.map(p=>({id:p.id,plantId:p.plantId}))
+    const preview=await db.integrationMutationPreview.create({data:{authorizationId:context.authorizationId,userId:context.user.id,operation:op.handler==='carePreview'?'care.record.commit':'treatments.record.commit',collectionId:data.collectionId,parameters:JSON.parse(JSON.stringify(data)),stateHash:state.hash,review:{targets,warnings:state.warnings,recipeName:state.recipeName},expiresAt}})
+    return {status:'confirmation_required',previewId:preview.id,approvalUrl:`${publicBaseUrl()}/account/integrations/review/${preview.id}`,expiresAt:expiresAt.toISOString(),targets,warnings:state.warnings}
+  }
+  const {previewId}=schemas.commitInput.parse(input)
+  await db.$queryRaw`SELECT "id" FROM "IntegrationMutationPreview" WHERE "id"=${previewId} FOR UPDATE`
+  const {preview,data}=await loadPreview(db,context,op,previewId)
+  if(preview.consumedAt)return fail(409,'preview_already_consumed')
+  if(preview.expiresAt<=new Date())return fail(409,'preview_expired')
+  if(!preview.approvedAt)return fail(409,'confirmation_required')
+  // Lock the fixed target set before validating state and writing. Never rerun a search to expand it.
+  if ('taskType' in data) {
+    await db.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${data.collectionId + ':catalog'}, 0))`
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'care-calendar:' + data.collectionId}, 0))`
+  } else await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${data.collectionId + ':catalog'}, 0))`
+  const ids=[...data.plantInstanceIds].sort()
+  for(const id of ids)await db.$queryRaw`SELECT "id" FROM "PlantInstance" WHERE "id"=${id} FOR UPDATE`
+  const state=await previewState(db,context,op,data)
+  if(state.hash!==preview.stateHash)return fail(409,'preview_stale')
+  let completed=0,alreadyCompleted=0
+  const recordIds:string[]=[]
+  if('taskType' in data) {
+    for(const id of ids) {
+      const fd=new FormData();fd.set('plantInstanceId',id);fd.set('taskType',data.taskType);fd.set('performedAt',data.performedDate);fd.set('notes',data.notes);fd.set('queueCompletion','on')
+      if(data.fertilizerRecipeId)fd.set('fertilizerRecipeId',data.fertilizerRecipeId)
+      const result=await applyCareQueueMutation(db,state.actor,'complete',fd)
+      if(result.skipped)alreadyCompleted++;else completed++
+      if(result.eventId) {
+        recordIds.push(result.eventId)
+        if(!result.skipped) {
+          const event=await db.plantCareEvent.findUniqueOrThrow({where:{id:result.eventId}})
+          await db.plantCareEvent.update({where:{id:event.id},data:{metadata:{...event.metadata as Prisma.JsonObject,integration:{authorizationId:context.authorizationId,clientId:context.clientId,previewId,requestId:context.requestId??null}}}})
+        }
+      }
+    }
+  } else {
+    const fd=new FormData();for(const id of ids)fd.append('plantInstanceId',id)
+    for(const [key,value] of Object.entries(data))if(!['plantInstanceIds','idempotencyKey'].includes(key))fd.set(key,String(value))
+    fd.set('idempotencyKey',`integration:${preview.id}`);fd.set('acknowledgeWarnings','on')
+    const batch=await recordBatchTreatmentApplicationsService(db,state.actor,fd,true)
+    await db.treatmentApplicationBatch.update({where:{id:batch.id},data:{sharedValuesJson:{...batch.sharedValuesJson as Prisma.JsonObject,integration:{authorizationId:context.authorizationId,clientId:context.clientId,previewId,requestId:context.requestId??null}}}})
+    const items=await db.treatmentApplication.findMany({where:{collectionId:data.collectionId,batchItem:{batchId:batch.id}},select:{id:true}})
+    recordIds.push(...items.map(i=>i.id));completed=items.length
+  }
+  await db.integrationMutationPreview.update({where:{id:preview.id},data:{consumedAt:new Date()}})
+  return {status:'completed',previewId,completed,alreadyCompleted,recordIds}
+}
+export async function executeHistory(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, input: unknown) {
+  const data=schemas.activityQuery.parse(input),scope=await resourceWhere(context,op,db)
+  const where={collectionId:data.collectionId,...(data.plantInstanceId?{id:data.plantInstanceId}:{}),AND:[scope.instance]}
+  if(op.handler==='careQueue') {
+    const plants=await db.plantInstance.findMany({where,select:{id:true},take:5001})
+    if(plants.length>5000)return fail(422,'scope_too_large')
+    if(!plants.length)return {items:[],timezone:'UTC',limitedToSupportedPlantTasks:true}
+    const ids=new Set(plants.map(p=>p.id)),result=await queue(db,context,data.collectionId)
+    return {items:result.items.filter(i=>i.plantInstanceId&&ids.has(i.plantInstanceId)&&schemas.careTask.safeParse(i.taskType).success&&!i.condition&&!i.reminderId&&!i.bloomEventId).slice(data.offset,data.offset+data.limit).map(i=>({key:i.key,occurrence:careOccurrence(i),plantInstanceId:i.plantInstanceId,taskType:i.taskType,dueAt:i.dueAt.toISOString(),reason:i.reason??null})),timezone:result.timezone,limitedToSupportedPlantTasks:true}
+  }
+  const page={skip:data.offset,take:data.limit+1},relation={collectionId:data.collectionId,plantInstance:where}
+  const items=op.handler==='careHistory'?(await db.plantCareEvent.findMany({where:relation,orderBy:[{performedAt:'desc'},{id:'asc'}],...page,select:{id:true,plantInstanceId:true,eventType:true,performedAt:true,notes:true}})).map(r=>({...r,performedAt:r.performedAt.toISOString()})):(await db.treatmentApplication.findMany({where:relation,orderBy:[{appliedAt:'desc'},{id:'asc'}],...page,select:{id:true,plantInstanceId:true,appliedAt:true,treatmentNameSnapshot:true,productNameSnapshot:true,doseAmount:true,doseUnit:true,waterVolumeMl:true,notes:true}})).map(r=>({id:r.id,plantInstanceId:r.plantInstanceId,appliedAt:r.appliedAt.toISOString(),treatmentName:r.treatmentNameSnapshot,productName:r.productNameSnapshot,doseAmount:r.doseAmount,doseUnit:r.doseUnit,waterVolumeMl:r.waterVolumeMl,notes:r.notes}))
+  return {items:items.slice(0,data.limit),offset:data.offset,limit:data.limit,hasMore:items.length>data.limit}
+}

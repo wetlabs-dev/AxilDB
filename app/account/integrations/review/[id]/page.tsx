@@ -1,0 +1,75 @@
+import { notFound, redirect } from 'next/navigation'
+import { requireUser } from '@/lib/auth'
+import { requireCollectionLogger } from '@/lib/collections'
+import { prisma } from '@/lib/prisma'
+import { liveContext } from '@/lib/integrations/mutations'
+import { loadPreview, previewState } from '@/lib/integrations/workflows'
+import { operations } from '@/lib/integrations/registry'
+import { formatDateTime, timeZoneForPreference } from '@/lib/time'
+import { carePreview, treatmentPreview } from '@/lib/integrations/workflow-contracts'
+import { formatTypography } from '@/lib/typography'
+export const dynamic = 'force-dynamic'
+
+async function approve(fd: FormData) {
+  'use server'
+  const user=await requireUser(), id=String(fd.get('previewId')||'')
+  if(fd.get('completed')!=='on'||fd.get('warnings')!=='on')throw new Error('Confirm the completed work and review the warnings.')
+  const row=await prisma.integrationMutationPreview.findFirst({where:{id,userId:user.id}})
+  if(!row)notFound()
+  const collection=await prisma.collection.findUniqueOrThrow({where:{id:row.collectionId}})
+  await requireCollectionLogger(collection.slug)
+  await prisma.$transaction(async db=>{
+    await db.$queryRaw`SELECT "id" FROM "IntegrationMutationPreview" WHERE "id"=${id} FOR UPDATE`
+    const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:row.authorizationId}})
+    const context=await liveContext(db,{authorizationId:authorization.id,clientId:authorization.clientId,user,grants:{},maxPermissions:[],disabledOperations:[]})
+    const op=operations.find(o=>o.id===row.operation)!
+    const {preview,data}=await loadPreview(db,context,op,id)
+    if(preview.expiresAt<=new Date()||preview.consumedAt)throw new Error('This review expired or was already used. Request a new preview.')
+    const state=await previewState(db,context,op,data)
+    if(state.hash!==preview.stateHash)throw new Error('The selected records or permissions changed. Request a new preview.')
+    await db.integrationMutationPreview.update({where:{id},data:{approvedAt:new Date()}})
+    await db.auditLog.create({data:{userId:user.id,collectionId:row.collectionId,action:'APPROVE',entityType:'INTEGRATION_PREVIEW',entityId:id,summary:'Approved external recording of completed work'}})
+  },{timeout:15000})
+  redirect(`/account/integrations/review/${encodeURIComponent(id)}?approved=1`)
+}
+export default async function ReviewPage({params}:{params:Promise<{id:string}>}) {
+  const user=await requireUser(),{id}=await params
+  const preview=await prisma.integrationMutationPreview.findFirst({where:{id,userId:user.id}})
+  if(!preview)notFound()
+  const collection=await prisma.collection.findUniqueOrThrow({where:{id:preview.collectionId}})
+  await requireCollectionLogger(collection.slug)
+  // Stored previews do not remain a read channel after access or membership is revoked.
+  await prisma.$transaction(async db=>{
+    const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:preview.authorizationId}})
+    const context=await liveContext(db,{authorizationId:authorization.id,clientId:authorization.clientId,user,grants:{},maxPermissions:[],disabledOperations:[]})
+    await loadPreview(db,context,operations.find(o=>o.id===preview.operation)!,id)
+  })
+  const review=preview.review as {recipeName?:string|null;targets:{id:string;plantId:string}[];warnings:string[]}
+  const data=preview.operation==='care.record.commit'?carePreview.parse(preview.parameters):treatmentPreview.parse(preview.parameters)
+  const timezone=timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:user.id}}))
+  const authorization=await prisma.integrationAuthorization.findUnique({where:{id:preview.authorizationId},include:{client:{select:{name:true}}}})
+  const expired=preview.expiresAt<=new Date()
+  const taskNames={WATER:'Watering',FERTILIZE:'Fertilizing',PRUNE:'Pruning',PEST_CHECK:'Pest inspection',HEALTH_CHECK:'Health inspection'}
+  return <main className="mx-auto max-w-3xl space-y-5 p-6"><h1 className="text-2xl font-bold">Review external recording</h1>
+    <p>This approval permits recording the exact work below. It does not instruct you to perform care or apply a treatment.</p>
+    <h2 className="text-xl font-semibold">Selected plants</h2><ul>{review.targets.map(p=><li key={p.id}>{formatTypography(p.plantId)}</li>)}</ul>
+    <h2 className="text-xl font-semibold">Work to record</h2>
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+      <dt>Requested by</dt><dd>{formatTypography(authorization?.client.name || 'External integration')}</dd>
+      <dt>Activity</dt><dd>{'taskType' in data ? taskNames[data.taskType] : 'Treatment application'}</dd>
+      <dt>Performed</dt><dd>{'taskType' in data ? data.performedDate : formatDateTime(new Date(data.appliedAt),timezone)}</dd>
+      {'mode' in data && <><dt>Recording</dt><dd>{data.mode==='SCHEDULED'?'Complete selected scheduled tasks':'Record proactive care'}</dd></>}
+      {review.recipeName && <><dt>Recipe</dt><dd>{formatTypography(review.recipeName)}</dd></>}
+      {'doseAmount' in data && <><dt>Dose</dt><dd>{formatTypography(`${data.doseAmount} ${data.doseUnit}`)}</dd><dt>Water volume</dt><dd>{formatTypography(`${data.waterVolumeMl} mL`)}</dd><dt>Method</dt><dd>{formatTypography(data.applicationMethod.toLowerCase().replaceAll('_',' '))}</dd></>}
+      <dt>Approval expires</dt><dd>{formatDateTime(preview.expiresAt,timezone)}</dd>
+    </dl>
+    {data.notes && <div><h3 className="font-semibold">Reported notes</h3><p className="whitespace-pre-wrap break-words">{formatTypography(data.notes)}</p></div>}
+    <h2 className="text-xl font-semibold">Warnings</h2><ul>{review.warnings.map((warning,i)=><li key={i}>{formatTypography(warning)}</li>)}</ul>
+    {preview.consumedAt?<p>This preview has been recorded.</p>:expired?<p>This preview expired. Request a new preview from the integration.</p>:preview.approvedAt?<p>Approved. Return to your integration and ask it to commit this preview before it expires.</p>:<form action={approve} className="space-y-4">
+      <input type="hidden" name="previewId" value={id}/>
+      <label className="block"><input type="checkbox" name="completed" required/> I confirm this work was physically completed on the stated date, for these plants, using the stated quantities.</label>
+      <label className="block"><input type="checkbox" name="warnings" required/> I reviewed the warnings and understand that AxilDB has not verified product label directions or compatibility.</label>
+      <button type="submit" className="rounded border px-4 py-2">Approve recording</button>
+    </form>}
+  </main>
+}

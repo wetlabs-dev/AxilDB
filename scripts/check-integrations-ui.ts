@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import { chromium, expect } from '@playwright/test'
 import { prisma } from '../lib/prisma'
 import { hashToken } from '../lib/auth'
+import { dateInputValue } from '../lib/time'
 import { operations } from '../lib/integrations/registry'
 const database = new URL(process.env.DATABASE_URL || '')
 assert(database.hostname === '127.0.0.1' && database.port === '55445' && database.pathname === '/axildb_integrations')
@@ -52,8 +53,40 @@ async function main() {
     assert.equal(csrf.status(), 403)
     await page.getByRole('button', { name: 'Revoke authorization', exact: true }).click()
     await expect(page.getByText(/Revoked · 3 permissions/)).toBeVisible()
+    const type=await prisma.locationType.create({data:{collectionId:collection.id,name:'Review room',abbreviation:'RR'}})
+    const location=await prisma.location.create({data:{collectionId:collection.id,locationTypeId:type.id,name:'Review room',code:'REVIEW'}})
+    const definition=await prisma.plantDefinition.create({data:{collectionId:collection.id,genus:'Hoya',species:'carnosa'}})
+    const plant=await prisma.plantInstance.create({data:{collectionId:collection.id,plantDefinitionId:definition.id,currentLocationId:location.id,plantId:'APPROVAL-TEST',instanceType:'ACQUIRED'}})
+    const apiToken=`axil_${randomUUID()}`
+    const writeAuth=await prisma.integrationAuthorization.create({data:{userId:user.id,clientId:client.id,tokenHash:hashToken(apiToken),expiresAt:new Date(Date.now()+3600000),grantsJson:JSON.stringify(Object.fromEntries(['care.record.preview','care.record.commit'].map(id=>[id,[{type:'collection',ids:[collection.id]}]])))}})
+    const previewResponse=await context.request.post(`${base}/api/v1/care/record/preview`,{headers:{Authorization:`Bearer ${apiToken}`},data:{collectionId:collection.id,plantInstanceIds:[plant.id],taskType:'WATER',performedDate:dateInputValue(new Date(),'America/New_York'),mode:'PROACTIVE',idempotencyKey:randomUUID()}})
+    assert.equal(previewResponse.status(),200,await previewResponse.text())
+    const preview=await previewResponse.json()
+    const commit={previewId:preview.previewId,idempotencyKey:randomUUID()}
+    assert.equal((await context.request.post(`${base}/api/v1/care/record/commit`,{headers:{Authorization:`Bearer ${apiToken}`},data:commit})).status(),409)
+    await page.goto(`${base}/account/integrations/review/${preview.previewId}`)
+    await expect(page.getByRole('heading',{name:'Review external recording'})).toBeVisible()
+    await expect(page.getByText('APPROVAL-TEST',{exact:true})).toBeVisible()
+    await page.getByRole('checkbox',{name:/I confirm this work/}).check()
+    await page.getByRole('checkbox',{name:/I reviewed the warnings/}).check()
+    await page.getByRole('button',{name:'Approve recording'}).click()
+    await expect(page.getByText(/Approved. Return to your integration/)).toBeVisible()
+    assert.ok((await prisma.integrationMutationPreview.findUniqueOrThrow({where:{id:preview.previewId}})).approvedAt)
+    const committed=await context.request.post(`${base}/api/v1/care/record/commit`,{headers:{Authorization:`Bearer ${apiToken}`},data:commit})
+    assert.equal(committed.status(),200,await committed.text())
+    assert.equal((await committed.json()).completed,1)
+    await page.setViewportSize({width:390,height:900});await page.reload()
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    await page.screenshot({path:'/tmp/axildb-integration-ui/approval-mobile.png',fullPage:true})
+    await prisma.integrationMutationReceipt.deleteMany({where:{authorizationId:writeAuth.id}})
+    await prisma.integrationMutationPreview.deleteMany({where:{authorizationId:writeAuth.id}})
+    await prisma.plantCareEvent.deleteMany({where:{collectionId:collection.id}})
+    await prisma.plantInstance.delete({where:{id:plant.id}})
+    await prisma.plantDefinition.delete({where:{id:definition.id}})
+    await prisma.location.delete({where:{id:location.id}})
+    await prisma.locationType.delete({where:{id:type.id}})
     assert.deepEqual(errors, [])
-    console.log('Integration UI passed: consent, preset, scope selection, update, revocation, CSRF rejection, light/dark desktop/mobile, no overflow or page errors. Screenshots: /tmp/axildb-integration-ui')
+    console.log('Integration UI passed: consent, preset, scope selection, update, revocation, CSRF rejection, human approval and committed care, light/dark desktop/mobile, no overflow or page errors. Screenshots: /tmp/axildb-integration-ui')
   } finally {
     await browser.close()
     await prisma.integrationClient.delete({ where: { id: client.id } })

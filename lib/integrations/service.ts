@@ -1,3 +1,7 @@
+import { executeCatalog } from './catalog'
+import { executeWorkflow, executeHistory, loadPreview, workflowTargets } from './workflows'
+import { liveContext, withReceipt, collectionContext, requireCollectionScope } from './mutations'
+import * as workflowSchemas from './workflow-contracts'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { publicBaseUrl } from './config'
@@ -22,6 +26,27 @@ export async function executeOperation(context: IntegrationContext, op: Operatio
 async function executeWithinTransaction(context: IntegrationContext, op: Operation, rawInput: unknown, db: Prisma.TransactionClient) {
   const parsed = op.inputSchema.safeParse(rawInput)
   if (!parsed.success) return fail(400, 'invalid_input')
+  if (op.introduced === 'v2') {
+    context = await liveContext(db, context)
+    await resourceWhere(context, op, db)
+    const input = parsed.data as Record<string, unknown>
+    const catalog = ['products','product','productCreate','productUpdate','recipes','recipe','recipeCreate','recipeUpdate','recipeValidate','recipeScale'].includes(op.handler)
+    const history = ['careHistory','treatmentHistory','careQueue'].includes(op.handler)
+    if (op.accessType === 'write') {
+      if (catalog) {
+        await requireCollectionScope(db,context,op,String(input.collectionId))
+        await collectionContext(db,context,String(input.collectionId),'GARDENER')
+        for (const dependency of op.dependencies ?? []) await requireCollectionScope(db,context,operations.find(o=>o.id===dependency)!,String(input.collectionId))
+      } else if (op.handler.endsWith('Commit')) await loadPreview(db,context,op,String(input.previewId))
+      else {
+        const data=op.handler==='carePreview'?workflowSchemas.carePreview.parse(input):workflowSchemas.treatmentPreview.parse(input)
+        await workflowTargets(db,context,op,data)
+        if ('treatmentDefinitionId' in data || data.fertilizerRecipeId) for(const id of ['recipes.read','products.read']) await requireCollectionScope(db,context,operations.find(o=>o.id===id)!,data.collectionId)
+      }
+    }
+    const run = () => catalog ? executeCatalog(db,context,op,input) : history ? executeHistory(db,context,op,input) : executeWorkflow(db,context,op,input)
+    return op.accessType === 'write' ? withReceipt(db,context,op,input,run) : op.outputSchema.parse(await run())
+  }
   const scope = await resourceWhere(context, op, db)
   const query = parsed.data as Query
   const id = (parsed.data as { id: string }).id

@@ -1,0 +1,5234 @@
+{
+  "schemaVersion": 1,
+  "applicationSurfaces": [
+    {
+      "path": "app/.well-known/oauth-authorization-server/route.ts",
+      "prefix": ".well-known/",
+      "domain": "Protocol discovery",
+      "status": "protocol-only",
+      "reason": "Public OAuth metadata, no collection data."
+    },
+    {
+      "path": "app/.well-known/oauth-protected-resource/mcp/route.ts",
+      "prefix": ".well-known/",
+      "domain": "Protocol discovery",
+      "status": "protocol-only",
+      "reason": "Public OAuth metadata, no collection data."
+    },
+    {
+      "path": "app/.well-known/oauth-protected-resource/route.ts",
+      "prefix": ".well-known/",
+      "domain": "Protocol discovery",
+      "status": "protocol-only",
+      "reason": "Public OAuth metadata, no collection data."
+    },
+    {
+      "path": "app/.well-known/openid-configuration/route.ts",
+      "prefix": ".well-known/",
+      "domain": "Protocol discovery",
+      "status": "protocol-only",
+      "reason": "Public OAuth metadata, no collection data."
+    },
+    {
+      "path": "app/account/authorize/[uid]/decision/route.ts",
+      "prefix": "account/authorize",
+      "domain": "OAuth consent",
+      "status": "web-only-by-design",
+      "reason": "First-party authenticated human consent."
+    },
+    {
+      "path": "app/account/authorize/[uid]/page.tsx",
+      "prefix": "account/authorize",
+      "domain": "OAuth consent",
+      "status": "web-only-by-design",
+      "reason": "First-party authenticated human consent."
+    },
+    {
+      "path": "app/account/integrations/page.tsx",
+      "prefix": "account/integrations",
+      "domain": "Integration management and approval",
+      "status": "web-only-by-design",
+      "reason": "Human authorization, approval, revocation and client policy must not be callable by the integration itself."
+    },
+    {
+      "path": "app/account/integrations/review/[id]/page.tsx",
+      "prefix": "account/integrations",
+      "domain": "Integration management and approval",
+      "status": "web-only-by-design",
+      "reason": "Human authorization, approval, revocation and client policy must not be callable by the integration itself."
+    },
+    {
+      "path": "app/account/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/account/security/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/acquisition-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/acquisitions/bulk/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/acquisitions/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/activity/[id]/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/activity/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/admin-tools/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/ai-curator-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/api/ai/fertilizer-product-fill/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/ai/green-thumb/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/ai/plant-definition-fill/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/ai/plant-description/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/ai/plant-husbandry-fill/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/ai/plant-identification/logs/[id]/apply/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/ai/plant-identification/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/care-queue/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/care-sheets/[id]/pdf/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/care/bulk-preview/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/care/calibration/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/care/complete-visible/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/care/deconflict/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/care/forecast/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/care/quick/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/care/view/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/collections/update/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/exhibits/[slug]/pdf/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/exports/acquisition-provenance/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/exports/plant-definitions/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/exports/plant-substrates/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/exports/substrate-recipes/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/exports/treatments/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/exports/wishlist/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/health/live/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/health/ready/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/integrations/manage/route.ts",
+      "prefix": "api/integrations/",
+      "domain": "Integration browser management",
+      "status": "web-only-by-design",
+      "reason": "Session-authenticated management endpoints cannot be used as external tools."
+    },
+    {
+      "path": "app/api/labels/bulk/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/photos/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/plant-definition-match/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/plant-preview/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/push-subscriptions/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/push-subscriptions/test/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/qr/resolve/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/server/application-updates/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/server/migrations/download/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/server/migrations/report/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/server/runtime/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/taxonomic-authorities/route.ts",
+      "prefix": "api/",
+      "domain": "Existing application APIs",
+      "status": "not-an-external-contract",
+      "reason": "Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."
+    },
+    {
+      "path": "app/api/v1/[...operation]/route.ts",
+      "prefix": "api/v1/",
+      "domain": "External API",
+      "status": "registry-driven",
+      "reason": "Exact per-operation contracts, methods, scopes and dependencies are generated below."
+    },
+    {
+      "path": "app/archived/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/audit/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/auth-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/blooms/page.tsx",
+      "prefix": "blooms/",
+      "domain": "Bloom lifecycle",
+      "status": "deferred",
+      "reason": "Requires shared lifecycle commands and duplicate-active-event protection."
+    },
+    {
+      "path": "app/cadence-research-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/calibration-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/care-cadence-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/care-schedule-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/care-sheet/[token]/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/care-sheets/[id]/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/care-sheets/new/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/care-sheets/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/care/bulk/page.tsx",
+      "prefix": "care/",
+      "domain": "Care execution and scheduling",
+      "status": "partial",
+      "reason": "External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+    },
+    {
+      "path": "app/care/checklist/page.tsx",
+      "prefix": "care/",
+      "domain": "Care execution and scheduling",
+      "status": "partial",
+      "reason": "External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+    },
+    {
+      "path": "app/care/page.tsx",
+      "prefix": "care/",
+      "domain": "Care execution and scheduling",
+      "status": "partial",
+      "reason": "External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+    },
+    {
+      "path": "app/care/quiet-day-review/page.tsx",
+      "prefix": "care/",
+      "domain": "Care execution and scheduling",
+      "status": "partial",
+      "reason": "External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+    },
+    {
+      "path": "app/care/repotting/page.tsx",
+      "prefix": "care/",
+      "domain": "Care execution and scheduling",
+      "status": "partial",
+      "reason": "External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+    },
+    {
+      "path": "app/care/sync/page.tsx",
+      "prefix": "care/",
+      "domain": "Care execution and scheduling",
+      "status": "partial",
+      "reason": "External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+    },
+    {
+      "path": "app/collection-access/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/collection-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/collection-settings/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/collections/new/page.tsx",
+      "prefix": "collections/",
+      "domain": "Collections",
+      "status": "partial",
+      "reason": "External scoped search/read; creation and configuration remain web-only."
+    },
+    {
+      "path": "app/collections/page.tsx",
+      "prefix": "collections/",
+      "domain": "Collections",
+      "status": "partial",
+      "reason": "External scoped search/read; creation and configuration remain web-only."
+    },
+    {
+      "path": "app/event-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/exhibit-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/exhibit-subscription/confirm/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/exhibit-subscription/unsubscribe/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/exhibit/[slug]/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/exhibit/[slug]/print/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/exhibits/[id]/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/exhibits/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/fertilizers/page.tsx",
+      "prefix": "fertilizers/",
+      "domain": "Fertilizer products and recipes",
+      "status": "partial",
+      "reason": "External search/read/create/update/validate/scale; assignments, archival, review flags and scheduling remain web-only."
+    },
+    {
+      "path": "app/following/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/forgot-password/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/gallery/page.tsx",
+      "prefix": "gallery/",
+      "domain": "Media",
+      "status": "deferred",
+      "reason": "Requires private media projection and authenticated delivery contracts; no filesystem paths exposed."
+    },
+    {
+      "path": "app/graphs/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/help/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/id-history/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/instances/[id]/acquisition/page.tsx",
+      "prefix": "instances/",
+      "domain": "Plant instances",
+      "status": "partial",
+      "reason": "External accession search and limited detail projection; acquisition, editing, moving, lifecycle and merging remain deferred."
+    },
+    {
+      "path": "app/instances/[id]/edit/page.tsx",
+      "prefix": "instances/",
+      "domain": "Plant instances",
+      "status": "partial",
+      "reason": "External accession search and limited detail projection; acquisition, editing, moving, lifecycle and merging remain deferred."
+    },
+    {
+      "path": "app/instances/[id]/page.tsx",
+      "prefix": "instances/",
+      "domain": "Plant instances",
+      "status": "partial",
+      "reason": "External accession search and limited detail projection; acquisition, editing, moving, lifecycle and merging remain deferred."
+    },
+    {
+      "path": "app/instances/merge/page.tsx",
+      "prefix": "instances/",
+      "domain": "Plant instances",
+      "status": "partial",
+      "reason": "External accession search and limited detail projection; acquisition, editing, moving, lifecycle and merging remain deferred."
+    },
+    {
+      "path": "app/instances/page.tsx",
+      "prefix": "instances/",
+      "domain": "Plant instances",
+      "status": "partial",
+      "reason": "External accession search and limited detail projection; acquisition, editing, moving, lifecycle and merging remain deferred."
+    },
+    {
+      "path": "app/labels/[id]/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/labels/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/location-environment-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/locations/[id]/page.tsx",
+      "prefix": "locations/",
+      "domain": "Locations",
+      "status": "partial",
+      "reason": "External scoped search/read; hierarchy mutation remains web-only."
+    },
+    {
+      "path": "app/locations/page.tsx",
+      "prefix": "locations/",
+      "domain": "Locations",
+      "status": "partial",
+      "reason": "External scoped search/read; hierarchy mutation remains web-only."
+    },
+    {
+      "path": "app/login/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/magic-fill-review-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/magic-login/route.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/mcp/route.ts",
+      "prefix": "mcp/",
+      "domain": "MCP adapter",
+      "status": "registry-driven",
+      "reason": "Every functional tool invokes the same registered REST service."
+    },
+    {
+      "path": "app/members/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/oauth/[...path]/route.ts",
+      "prefix": "oauth/",
+      "domain": "OAuth protocol",
+      "status": "protocol-only",
+      "reason": "Existing first-party provider retained."
+    },
+    {
+      "path": "app/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/plant-instance-merge-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/plant-tag-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/plant-tags/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/plants/[id]/edit/page.tsx",
+      "prefix": "plants/",
+      "domain": "Botanical definitions",
+      "status": "partial",
+      "reason": "External search/read; botanical editing and husbandry configuration remain web-only."
+    },
+    {
+      "path": "app/plants/[id]/husbandry/page.tsx",
+      "prefix": "plants/",
+      "domain": "Botanical definitions",
+      "status": "partial",
+      "reason": "External search/read; botanical editing and husbandry configuration remain web-only."
+    },
+    {
+      "path": "app/plants/page.tsx",
+      "prefix": "plants/",
+      "domain": "Botanical definitions",
+      "status": "partial",
+      "reason": "External search/read; botanical editing and husbandry configuration remain web-only."
+    },
+    {
+      "path": "app/privacy/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/propagations/[id]/edit/page.tsx",
+      "prefix": "propagations/",
+      "domain": "Propagation and lineage",
+      "status": "deferred",
+      "reason": "Requires shared lineage creation services, parent-role contracts and transaction coverage before external writes."
+    },
+    {
+      "path": "app/propagations/page.tsx",
+      "prefix": "propagations/",
+      "domain": "Propagation and lineage",
+      "status": "deferred",
+      "reason": "Requires shared lineage creation services, parent-role contracts and transaction coverage before external writes."
+    },
+    {
+      "path": "app/provenance-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/provenance/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/register/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/reminders/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/repotting-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/reset-password/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/search/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/server-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/server/ai-curator/page.tsx",
+      "prefix": "server/ai-curator/",
+      "domain": "AI Curator",
+      "status": "deferred",
+      "reason": "Typed pending suggestion submission and authorized review projections are not exposed; no automatic apply."
+    },
+    {
+      "path": "app/server/application-updates/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/care-cadence-research/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/collections/new/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/collections/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/events/[id]/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/events/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/image-moderation/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/incidents/[id]/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/incidents/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/migrations/actions.ts",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/migrations/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/orphaned-images/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/repotting-windows/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/users/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/validated-definitions/[id]/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/validated-definitions/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/settings/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/sitter/[token]/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/splash/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/sports/[id]/cultivar/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/sports/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/substrate-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/substrates/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/taxonomic-authorities/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/terms/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/transfer-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/transfers/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/treatment-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/treatments/apply/page.tsx",
+      "prefix": "treatments/",
+      "domain": "Treatment management",
+      "status": "partial",
+      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, quarantine and reports remain web-only."
+    },
+    {
+      "path": "app/treatments/batch/page.tsx",
+      "prefix": "treatments/",
+      "domain": "Treatment management",
+      "status": "partial",
+      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, quarantine and reports remain web-only."
+    },
+    {
+      "path": "app/treatments/page.tsx",
+      "prefix": "treatments/",
+      "domain": "Treatment management",
+      "status": "partial",
+      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, quarantine and reports remain web-only."
+    },
+    {
+      "path": "app/treatments/plans/[id]/page.tsx",
+      "prefix": "treatments/",
+      "domain": "Treatment management",
+      "status": "partial",
+      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, quarantine and reports remain web-only."
+    },
+    {
+      "path": "app/treatments/reports/page.tsx",
+      "prefix": "treatments/",
+      "domain": "Treatment management",
+      "status": "partial",
+      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, quarantine and reports remain web-only."
+    },
+    {
+      "path": "app/two-factor/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/uploads/[filename]/route.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/users/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/validated-definitions/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/verify-email/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/wishlist/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/workflow-actions.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/workflows/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/workflows/runs/[id]/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    },
+    {
+      "path": "app/workflows/templates/[id]/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "deferred-or-web-only",
+      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+    }
+  ],
+  "operations": [
+    {
+      "id": "site.info.read",
+      "permission": "site.info.read",
+      "displayName": "View server information",
+      "description": "View minimal API capabilities and documentation links.",
+      "category": "Connection",
+      "method": "GET",
+      "path": "/api/v1/info",
+      "supportedScopes": [
+        "self"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v1",
+      "mcp": {
+        "enabled": true,
+        "toolName": "get_server_info",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "info",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "application": {
+            "type": "string",
+            "const": "AxilDB"
+          },
+          "apiVersion": {
+            "type": "string",
+            "const": "v1"
+          },
+          "documentation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application",
+          "apiVersion",
+          "documentation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "account.profile.read",
+      "permission": "account.profile.read",
+      "displayName": "View account context",
+      "description": "View the identifier of the authorizing account.",
+      "category": "Account",
+      "method": "GET",
+      "path": "/api/v1/me",
+      "supportedScopes": [
+        "self"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v1",
+      "mcp": {
+        "enabled": true,
+        "toolName": "get_current_user",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "me",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "collections.list",
+      "permission": "collections.list",
+      "displayName": "List collections",
+      "description": "List explicitly authorized collections that you can currently view.",
+      "category": "Collections",
+      "method": "GET",
+      "path": "/api/v1/collections",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v1",
+      "mcp": {
+        "enabled": true,
+        "toolName": "list_collections",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "collections",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "sort": {
+            "default": "id",
+            "type": "string",
+            "enum": [
+              "id",
+              "name"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "visibility": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "slug",
+                "visibility",
+                "description"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "offset",
+          "limit",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "collections.read",
+      "permission": "collections.read",
+      "displayName": "View a collection",
+      "description": "View details of an authorized collection.",
+      "category": "Collections",
+      "method": "GET",
+      "path": "/api/v1/collections/{id}",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v1",
+      "mcp": {
+        "enabled": true,
+        "toolName": "get_collection",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "collection",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "visibility": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "visibility",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "locations.list",
+      "permission": "locations.list",
+      "displayName": "List locations",
+      "description": "List locations within the selected resource scope.",
+      "category": "Locations",
+      "method": "GET",
+      "path": "/api/v1/locations",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v1",
+      "mcp": {
+        "enabled": true,
+        "toolName": "list_locations",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "locations",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "sort": {
+            "default": "id",
+            "type": "string",
+            "enum": [
+              "id",
+              "name"
+            ]
+          },
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "collectionId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "parentLocationId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "code",
+                "collectionId",
+                "parentLocationId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "offset",
+          "limit",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "locations.read",
+      "permission": "locations.read",
+      "displayName": "View a location",
+      "description": "View an authorized location without revealing excluded relatives.",
+      "category": "Locations",
+      "method": "GET",
+      "path": "/api/v1/locations/{id}",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v1",
+      "mcp": {
+        "enabled": true,
+        "toolName": "get_location",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "location",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parentLocationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code",
+          "collectionId",
+          "parentLocationId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.instances.search",
+      "permission": "plants.instances.search",
+      "displayName": "Search plant instances",
+      "description": "Search accession identifiers within the selected scope.",
+      "category": "Plant instances",
+      "method": "GET",
+      "path": "/api/v1/plant-instances",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v1",
+      "mcp": {
+        "enabled": true,
+        "toolName": "search_plant_instances",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "instances",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantDefinitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "ARCHIVED"
+            ]
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "sort": {
+            "default": "id",
+            "type": "string",
+            "enum": [
+              "id",
+              "name"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "plantId": {
+                  "type": "string"
+                },
+                "instanceType": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "collectionId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "plantDefinitionId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "currentLocationId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "acquisitionDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "plantId",
+                "instanceType",
+                "status",
+                "collectionId",
+                "plantDefinitionId",
+                "currentLocationId",
+                "acquisitionDate",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "offset",
+          "limit",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.instances.read",
+      "permission": "plants.instances.read",
+      "displayName": "View a plant instance",
+      "description": "View accession details within the selected scope.",
+      "category": "Plant instances",
+      "method": "GET",
+      "path": "/api/v1/plant-instances/{id}",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v1",
+      "mcp": {
+        "enabled": true,
+        "toolName": "get_plant_instance",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "instance",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "plantId": {
+            "type": "string"
+          },
+          "instanceType": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plantDefinitionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currentLocationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acquisitionDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "plantId",
+          "instanceType",
+          "status",
+          "collectionId",
+          "plantDefinitionId",
+          "currentLocationId",
+          "acquisitionDate",
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.definitions.search",
+      "permission": "plants.definitions.search",
+      "displayName": "Search botanical definitions",
+      "description": "Search botanical reference data or selected collection definitions.",
+      "category": "Botanical definitions",
+      "method": "GET",
+      "path": "/api/v1/plant-definitions",
+      "supportedScopes": [
+        "global",
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v1",
+      "mcp": {
+        "enabled": true,
+        "toolName": "search_plant_definitions",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "definitions",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "sort": {
+            "default": "id",
+            "type": "string",
+            "enum": [
+              "id",
+              "name"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "genus": {
+                  "type": "string"
+                },
+                "species": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hybridNotation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cultivarName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "authority": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "genus",
+                "species",
+                "hybridNotation",
+                "cultivarName",
+                "authority",
+                "description"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "offset",
+          "limit",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.definitions.read",
+      "permission": "plants.definitions.read",
+      "displayName": "View a botanical definition",
+      "description": "View botanical data without associated accessions or private acquisition information.",
+      "category": "Botanical definitions",
+      "method": "GET",
+      "path": "/api/v1/plant-definitions/{id}",
+      "supportedScopes": [
+        "global",
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v1",
+      "mcp": {
+        "enabled": true,
+        "toolName": "get_plant_definition",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "definition",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "genus": {
+            "type": "string"
+          },
+          "species": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hybridNotation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cultivarName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "genus",
+          "species",
+          "hybridNotation",
+          "cultivarName",
+          "authority",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "products.search",
+      "permission": "products.search",
+      "displayName": "Search products",
+      "description": "Search fertilizer or treatment products in an explicitly authorized collection.",
+      "category": "Products",
+      "method": "GET",
+      "path": "/api/v1/products",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "products_search",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "products",
+      "dependencies": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "collectionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "FERTILIZER",
+                    "TREATMENT"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "manufacturer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "collectionId",
+                "kind",
+                "name",
+                "manufacturer",
+                "active",
+                "updatedAt",
+                "fields"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "offset",
+          "limit",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "products.read",
+      "permission": "products.read",
+      "displayName": "View a product",
+      "description": "Read structured product data and provenance; source URLs are never fetched.",
+      "category": "Products",
+      "method": "GET",
+      "path": "/api/v1/products/{id}",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "products_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "product",
+      "dependencies": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "kind",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "manufacturer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "collectionId",
+          "kind",
+          "name",
+          "manufacturer",
+          "active",
+          "updatedAt",
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "products.update",
+      "permission": "products.update",
+      "displayName": "Update a product",
+      "description": "Update explicitly supplied fields with an expected version. Requires Gardener role; existing recorded snapshots remain unchanged.",
+      "category": "Products",
+      "method": "POST",
+      "path": "/api/v1/products/{id}/update",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "products_update",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "productUpdate",
+      "dependencies": [
+        "products.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "collectionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "kind": {
+                "type": "string",
+                "const": "FERTILIZER"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedUpdatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "fields": {
+                "type": "object",
+                "properties": {
+                  "brand": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "productType": {
+                    "default": "OTHER",
+                    "type": "string",
+                    "enum": [
+                      "LIQUID",
+                      "GRANULAR",
+                      "SLOW_RELEASE",
+                      "ORGANIC",
+                      "MICRONUTRIENT",
+                      "SUPPLEMENT",
+                      "OTHER"
+                    ]
+                  },
+                  "nitrogen": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "phosphorus": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "potassium": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "guaranteedAnalysisNotes": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "concentrationNotes": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "defaultDilution": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "sourceUrl": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https?:\\/\\/"
+                  },
+                  "sourceName": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "additionalProperties": false
+              },
+              "idempotencyKey": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              }
+            },
+            "required": [
+              "collectionId",
+              "kind",
+              "id",
+              "expectedUpdatedAt",
+              "fields",
+              "idempotencyKey"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "collectionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "kind": {
+                "type": "string",
+                "const": "TREATMENT"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedUpdatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "fields": {
+                "type": "object",
+                "properties": {
+                  "manufacturer": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "productType": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "activeIngredient": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "concentration": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "registrationNumber": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "form": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "labelUrl": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https?:\\/\\/"
+                  },
+                  "safetyDataSheetUrl": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https?:\\/\\/"
+                  },
+                  "websiteUrl": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https?:\\/\\/"
+                  },
+                  "labelNotes": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "additionalProperties": false
+              },
+              "idempotencyKey": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              }
+            },
+            "required": [
+              "collectionId",
+              "kind",
+              "id",
+              "expectedUpdatedAt",
+              "fields",
+              "idempotencyKey"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "id",
+          "collectionId",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "products.create",
+      "permission": "products.create",
+      "displayName": "Create a product",
+      "description": "Create a structured product using the web application service. Duplicate candidates are rejected; label verification is never inferred. Requires Gardener role and an idempotency key.",
+      "category": "Products",
+      "method": "POST",
+      "path": "/api/v1/products",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "products_create",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "productCreate",
+      "dependencies": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "collectionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "kind": {
+                "type": "string",
+                "const": "FERTILIZER"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "fields": {
+                "type": "object",
+                "properties": {
+                  "brand": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "productType": {
+                    "default": "OTHER",
+                    "type": "string",
+                    "enum": [
+                      "LIQUID",
+                      "GRANULAR",
+                      "SLOW_RELEASE",
+                      "ORGANIC",
+                      "MICRONUTRIENT",
+                      "SUPPLEMENT",
+                      "OTHER"
+                    ]
+                  },
+                  "nitrogen": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "phosphorus": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "potassium": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "guaranteedAnalysisNotes": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "concentrationNotes": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "defaultDilution": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "sourceUrl": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https?:\\/\\/"
+                  },
+                  "sourceName": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "additionalProperties": false
+              },
+              "idempotencyKey": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              }
+            },
+            "required": [
+              "collectionId",
+              "kind",
+              "name",
+              "fields",
+              "idempotencyKey"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "collectionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "kind": {
+                "type": "string",
+                "const": "TREATMENT"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "fields": {
+                "type": "object",
+                "properties": {
+                  "manufacturer": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "productType": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "activeIngredient": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "concentration": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "registrationNumber": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "form": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "labelUrl": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https?:\\/\\/"
+                  },
+                  "safetyDataSheetUrl": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https?:\\/\\/"
+                  },
+                  "websiteUrl": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https?:\\/\\/"
+                  },
+                  "labelNotes": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "additionalProperties": false
+              },
+              "idempotencyKey": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              }
+            },
+            "required": [
+              "collectionId",
+              "kind",
+              "name",
+              "fields",
+              "idempotencyKey"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "id",
+          "collectionId",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.search",
+      "permission": "recipes.search",
+      "displayName": "Search recipes",
+      "description": "Search fertilizer recipes or treatment definitions in an authorized collection.",
+      "category": "Recipes",
+      "method": "GET",
+      "path": "/api/v1/recipes",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_search",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recipes",
+      "dependencies": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "collectionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "FERTILIZER",
+                    "TREATMENT"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "referenceWater": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 1000000
+                        },
+                        "unit": {
+                          "type": "string",
+                          "enum": [
+                            "ML",
+                            "L",
+                            "US_GAL",
+                            "IMP_GAL"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "unit"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ingredients": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "productId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "unit": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "active": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "productId",
+                      "name",
+                      "amount",
+                      "unit",
+                      "active"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "instructions": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "safetyNotes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "labelVerified": {
+                  "type": "boolean",
+                  "const": false
+                }
+              },
+              "required": [
+                "id",
+                "collectionId",
+                "kind",
+                "name",
+                "description",
+                "active",
+                "updatedAt",
+                "referenceWater",
+                "ingredients",
+                "instructions",
+                "safetyNotes",
+                "labelVerified"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "offset",
+          "limit",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.read",
+      "permission": "recipes.read",
+      "displayName": "View a recipe",
+      "description": "Read a recipe and its ingredient quantities. Requires product read access in the same collection.",
+      "category": "Recipes",
+      "method": "GET",
+      "path": "/api/v1/recipes/{id}",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recipe",
+      "dependencies": [
+        "products.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "kind",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "referenceWater": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000000
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "ML",
+                      "L",
+                      "US_GAL",
+                      "IMP_GAL"
+                    ]
+                  }
+                },
+                "required": [
+                  "amount",
+                  "unit"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "productId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "active": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "productId",
+                "name",
+                "amount",
+                "unit",
+                "active"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "safetyNotes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "labelVerified": {
+            "type": "boolean",
+            "const": false
+          }
+        },
+        "required": [
+          "id",
+          "collectionId",
+          "kind",
+          "name",
+          "description",
+          "active",
+          "updatedAt",
+          "referenceWater",
+          "ingredients",
+          "instructions",
+          "safetyNotes",
+          "labelVerified"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.update",
+      "permission": "recipes.update",
+      "displayName": "Update a recipe",
+      "description": "Replace the structured recipe formulation with an expected version. Preserves recorded application snapshots. Requires Gardener role and related read access.",
+      "category": "Recipes",
+      "method": "POST",
+      "path": "/api/v1/recipes/{id}/update",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_update",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recipeUpdate",
+      "dependencies": [
+        "recipes.read",
+        "products.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "ingredients": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "productId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "amount": {
+                  "type": "number",
+                  "minimum": 1e-8,
+                  "maximum": 1000000
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "ML",
+                    "L",
+                    "MG",
+                    "G",
+                    "TSP",
+                    "TBSP",
+                    "US_FL_OZ",
+                    "OZ_MASS",
+                    "DROPS"
+                  ]
+                },
+                "notes": {
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "productId",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "referenceWater": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "ML",
+                  "L",
+                  "US_GAL",
+                  "IMP_GAL"
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ],
+            "additionalProperties": false
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "safetyNotes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "sourceUrls": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 1000,
+              "pattern": "^https?:\\/\\/"
+            }
+          },
+          "category": {
+            "default": "OTHER",
+            "type": "string",
+            "enum": [
+              "CHEMICAL",
+              "BIOLOGICAL",
+              "MECHANICAL",
+              "ENVIRONMENTAL",
+              "CULTURAL",
+              "PHYSICAL_BARRIER",
+              "ISOLATION",
+              "SANITATION",
+              "PESTICIDE",
+              "FUNGICIDE",
+              "CLEANING",
+              "OTHER"
+            ]
+          },
+          "applicationMethod": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "minimumIntervalDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "maximumApplications": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "kind",
+          "name",
+          "ingredients",
+          "referenceWater",
+          "idempotencyKey",
+          "id",
+          "expectedUpdatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "id",
+          "collectionId",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.create",
+      "permission": "recipes.create",
+      "displayName": "Create a recipe",
+      "description": "Create a usable recipe from existing products and an explicit reference water volume. Requires Gardener role. Structural validation does not verify label safety.",
+      "category": "Recipes",
+      "method": "POST",
+      "path": "/api/v1/recipes",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_create",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recipeCreate",
+      "dependencies": [
+        "products.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "ingredients": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "productId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "amount": {
+                  "type": "number",
+                  "minimum": 1e-8,
+                  "maximum": 1000000
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "ML",
+                    "L",
+                    "MG",
+                    "G",
+                    "TSP",
+                    "TBSP",
+                    "US_FL_OZ",
+                    "OZ_MASS",
+                    "DROPS"
+                  ]
+                },
+                "notes": {
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "productId",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "referenceWater": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "ML",
+                  "L",
+                  "US_GAL",
+                  "IMP_GAL"
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ],
+            "additionalProperties": false
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "safetyNotes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "sourceUrls": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 1000,
+              "pattern": "^https?:\\/\\/"
+            }
+          },
+          "category": {
+            "default": "OTHER",
+            "type": "string",
+            "enum": [
+              "CHEMICAL",
+              "BIOLOGICAL",
+              "MECHANICAL",
+              "ENVIRONMENTAL",
+              "CULTURAL",
+              "PHYSICAL_BARRIER",
+              "ISOLATION",
+              "SANITATION",
+              "PESTICIDE",
+              "FUNGICIDE",
+              "CLEANING",
+              "OTHER"
+            ]
+          },
+          "applicationMethod": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "minimumIntervalDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "maximumApplications": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "kind",
+          "name",
+          "ingredients",
+          "referenceWater",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "id",
+          "collectionId",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.validate",
+      "permission": "recipes.validate",
+      "displayName": "Validate a recipe",
+      "description": "Check structural completeness and explicit units without changing data or validating pesticide label rates.",
+      "category": "Recipes",
+      "method": "GET",
+      "path": "/api/v1/recipes/{id}/validate",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_validate",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recipeValidate",
+      "dependencies": [
+        "products.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "kind",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "structurallyValid": {
+            "type": "boolean"
+          },
+          "labelVerified": {
+            "type": "boolean",
+            "const": false
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "structurallyValid",
+          "labelVerified",
+          "issues",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.scale",
+      "permission": "recipes.scale",
+      "displayName": "Scale a recipe",
+      "description": "Deterministically scale ingredient amounts for an explicit water volume. US and imperial gallons are distinct. Does not record an application or verify label safety.",
+      "category": "Recipes",
+      "method": "POST",
+      "path": "/api/v1/recipes/{id}/scale",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_scale",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recipeScale",
+      "dependencies": [
+        "products.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FERTILIZER",
+              "TREATMENT"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "targetWater": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "ML",
+                  "L",
+                  "US_GAL",
+                  "IMP_GAL"
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "collectionId",
+          "kind",
+          "id",
+          "targetWater"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "recipeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "targetWater": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "ML",
+                  "L",
+                  "US_GAL",
+                  "IMP_GAL"
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "unit"
+            ],
+            "additionalProperties": false
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "productId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "productId",
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "labelVerified": {
+            "type": "boolean",
+            "const": false
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "recipeId",
+          "targetWater",
+          "ingredients",
+          "labelVerified",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.history.read",
+      "permission": "care.history.read",
+      "displayName": "View care history",
+      "description": "Read recorded care for authorized plants; does not expose linked records.",
+      "category": "Care",
+      "method": "GET",
+      "path": "/api/v1/care/history",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_history_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "careHistory",
+      "dependencies": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "plantInstanceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "eventType": {
+                  "type": "string"
+                },
+                "performedAt": {
+                  "type": "string"
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "plantInstanceId",
+                "eventType",
+                "performedAt",
+                "notes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "offset",
+          "limit",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "treatments.history.read",
+      "permission": "treatments.history.read",
+      "displayName": "View treatment history",
+      "description": "Read factual treatment application snapshots for authorized plants.",
+      "category": "Treatments",
+      "method": "GET",
+      "path": "/api/v1/treatments/history",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "treatments_history_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "treatmentHistory",
+      "dependencies": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "plantInstanceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "appliedAt": {
+                  "type": "string"
+                },
+                "treatmentName": {
+                  "type": "string"
+                },
+                "productName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "doseAmount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "doseUnit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "waterVolumeMl": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "plantInstanceId",
+                "appliedAt",
+                "treatmentName",
+                "productName",
+                "doseAmount",
+                "doseUnit",
+                "waterVolumeMl",
+                "notes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "offset",
+          "limit",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.queue.read",
+      "permission": "care.queue.read",
+      "displayName": "View routine care queue",
+      "description": "Read canonical routine plant tasks and exact occurrence identifiers. Excludes reminders, conditions, repotting and unsupported task types.",
+      "category": "Care",
+      "method": "GET",
+      "path": "/api/v1/care/queue",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_queue_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "careQueue",
+      "dependencies": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "occurrence": {
+                  "type": "string"
+                },
+                "plantInstanceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "taskType": {
+                  "type": "string",
+                  "enum": [
+                    "WATER",
+                    "FERTILIZE",
+                    "PRUNE",
+                    "PEST_CHECK",
+                    "HEALTH_CHECK"
+                  ]
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "occurrence",
+                "plantInstanceId",
+                "taskType",
+                "dueAt",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "limitedToSupportedPlantTasks": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "items",
+          "timezone",
+          "limitedToSupportedPlantTasks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.record.preview",
+      "permission": "care.record.preview",
+      "displayName": "Preview care recording",
+      "description": "Review 1–50 explicitly selected plants for reported completed care. Scheduled completion requires current occurrence identifiers. Open approvalUrl in AxilDB; a tool cannot approve.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/record/preview",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_record_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "carePreview",
+      "dependencies": [
+        "care.record.commit"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceIds": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "taskType": {
+            "type": "string",
+            "enum": [
+              "WATER",
+              "FERTILIZE",
+              "PRUNE",
+              "PEST_CHECK",
+              "HEALTH_CHECK"
+            ]
+          },
+          "performedDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "PROACTIVE",
+              "SCHEDULED"
+            ]
+          },
+          "occurrences": {
+            "default": [],
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "plantInstanceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "key": {
+                  "type": "string",
+                  "maxLength": 250
+                },
+                "occurrence": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "plantInstanceId",
+                "key",
+                "occurrence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "fertilizerRecipeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "notes": {
+            "default": "",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceIds",
+          "taskType",
+          "performedDate",
+          "mode",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "approvalUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "plantId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "plantId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "previewId",
+          "approvalUrl",
+          "expiresAt",
+          "targets",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.record.commit",
+      "permission": "care.record.commit",
+      "displayName": "Commit approved care",
+      "description": "Record the exact human-approved care preview atomically. Reject expired, changed or unauthorized targets. Never infer physical completion from a plan.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/record/commit",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_record_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "careCommit",
+      "dependencies": [],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "completed": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "alreadyCompleted": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "recordIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "status",
+          "previewId",
+          "completed",
+          "alreadyCompleted",
+          "recordIds"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "treatments.record.preview",
+      "permission": "treatments.record.preview",
+      "displayName": "Preview treatment recording",
+      "description": "Review 1–50 explicitly selected plants and factual quantities. Requires recipe and product read access. Blocks safety conflicts; never invents label rates or schedules follow-ups.",
+      "category": "Treatments",
+      "method": "POST",
+      "path": "/api/v1/treatments/record/preview",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "treatments_record_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "treatmentPreview",
+      "dependencies": [
+        "treatments.record.commit",
+        "recipes.read",
+        "products.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceIds": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "treatmentDefinitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "appliedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "doseAmount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000
+          },
+          "doseUnit": {
+            "type": "string",
+            "enum": [
+              "ML",
+              "L",
+              "G",
+              "MG",
+              "TSP",
+              "TBSP",
+              "OZ",
+              "FL_OZ",
+              "DROPS",
+              "OTHER"
+            ]
+          },
+          "waterVolumeMl": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000
+          },
+          "applicationMethod": {
+            "type": "string",
+            "enum": [
+              "FOLIAR_SPRAY",
+              "SOIL_DRENCH",
+              "ROOT_DIP",
+              "TOP_DRESS",
+              "SUBSTRATE_APPLICATION",
+              "TRAP",
+              "BARRIER",
+              "MANUAL_REMOVAL",
+              "ENVIRONMENTAL_ADJUSTMENT",
+              "ISOLATION",
+              "PRUNING",
+              "WIPE_DOWN",
+              "DRENCH",
+              "SPOT_TREATMENT",
+              "DIP",
+              "WIPE",
+              "SOIL_AMENDMENT",
+              "OTHER"
+            ]
+          },
+          "notes": {
+            "default": "",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceIds",
+          "treatmentDefinitionId",
+          "appliedAt",
+          "doseAmount",
+          "doseUnit",
+          "waterVolumeMl",
+          "applicationMethod",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "approvalUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "plantId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "plantId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "previewId",
+          "approvalUrl",
+          "expiresAt",
+          "targets",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "treatments.record.commit",
+      "permission": "treatments.record.commit",
+      "displayName": "Commit approved treatment",
+      "description": "Record the exact human-approved treatment batch atomically, retaining recipe snapshots. Does not create or complete treatment plan steps.",
+      "category": "Treatments",
+      "method": "POST",
+      "path": "/api/v1/treatments/record/commit",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "treatments_record_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "treatmentCommit",
+      "dependencies": [
+        "recipes.read",
+        "products.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "completed": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "alreadyCompleted": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "recordIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "status",
+          "previewId",
+          "completed",
+          "alreadyCompleted",
+          "recordIds"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

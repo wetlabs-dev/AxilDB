@@ -5,12 +5,13 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { generateKeyPair, SignJWT } from 'jose'
 import { prisma } from '../lib/prisma'
 import { hashToken } from '../lib/auth'
-import { operations } from '../lib/integrations/registry'
+import { operations as registry } from '../lib/integrations/registry'
 import { restRequest } from '../lib/integrations/rest'
 import { mcpRequest } from '../lib/integrations/mcp'
 import { manage, managementData } from '../lib/integrations/management'
 import type { Grants } from '../lib/integrations/contracts'
 
+const operations = registry.filter(op => op.introduced === 'v1')
 const url = new URL(process.env.DATABASE_URL || '')
 assert(['localhost','127.0.0.1'].includes(url.hostname) && url.port === '55445' && url.pathname === '/axildb_integrations', 'Use the disposable integration database only')
 process.env.AXILDB_EXTERNAL_API_ENABLED = 'true'
