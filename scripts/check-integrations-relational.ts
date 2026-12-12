@@ -70,6 +70,68 @@ async function main() {
     const product=await check('products',{collectionId:collection.id,kind:'FERTILIZER',name:'Explicit product',fields:{},idempotencyKey:randomUUID()})
     const createRecipe=async(name:string,amount=2)=>check('recipes',{collectionId:collection.id,kind:'FERTILIZER',name,ingredients:[{productId:product.id,amount,unit:'G'}],referenceWater:{amount:1,unit:'L'},idempotencyKey:randomUUID()})
     const old=await createRecipe('Source recipe'),keep=await createRecipe('Destination recipe'),overrideRecipe=await createRecipe('Unrelated override',1)
+    // Production regression: normalization must preserve draft status until explicit activation.
+    await prisma.fertilizerRecipe.update({where:{id:keep.id},data:{active:true,draft:true}})
+    const publishDefinition=await prisma.plantDefinition.create({data:{collectionId:collection.id,genus:'Fixture',species:'draft'}})
+    const publishGuide=await prisma.plantHusbandryGuide.create({data:{collectionId:collection.id,plantDefinitionId:publishDefinition.id,fertilizerRecipeId:keep.id,fertilizationMicronutrientNotes:'Retain this guidance'}})
+    const recipeReadPath=`recipes/${keep.id}?collectionId=${collection.id}&kind=FERTILIZER`
+    const draftBefore=(await call(recipeReadPath)).data
+    await check(`recipes/${keep.id}/update`,{collectionId:collection.id,kind:'FERTILIZER',name:'Normalized dilute draft',expectedUpdatedAt:draftBefore.updatedAt,ingredients:[{productId:product.id,amount:1.23,unit:'ML'}],referenceWater:{amount:1,unit:'US_GAL'},idempotencyKey:randomUUID()})
+    const draft=(await call(recipeReadPath)).data
+    assert.equal(draft.active,false);assert.equal(draft.draft,true);assert.equal(draft.lifecycleStatus,'DRAFT')
+    const draftUsage=(await call(`recipes/${keep.id}/usage?collectionId=${collection.id}`)).data
+    const draftSearch=(await call(`recipes?collectionId=${collection.id}&kind=FERTILIZER&limit=100`)).data.items.find((r:{id:string})=>r.id===keep.id)
+    for(const projection of [draftUsage,draftSearch])for(const field of ['active','draft','lifecycleStatus'])assert.equal(projection[field],draft[field])
+    assert.deepEqual((await call(`recipes/${keep.id}/validate?collectionId=${collection.id}&kind=FERTILIZER`)).data.issues,['recipe_draft'])
+    const activationPreview={collectionId:collection.id,mappings:[{sourceId:old.id,destinationId:keep.id}],guidancePolicy:'RETAIN_SOURCE',idempotencyKey:randomUUID()}
+    assert.equal((await check('recipes/consolidate/preview',activationPreview,422)).title,'destination_recipe_draft')
+    const activation={collectionId:collection.id,expectedUpdatedAt:draft.updatedAt,idempotencyKey:randomUUID()}
+    const grantWithoutActivation={...grants};delete grantWithoutActivation['recipes.activate'];await setGrants(grantWithoutActivation)
+    await check(`recipes/${keep.id}/activate`,activation,403)
+    await setGrants(grants)
+    await prisma.integrationClient.update({where:{id:client.id},data:{maxPermissions:JSON.stringify(operations.filter(o=>o.id!=='recipes.activate').map(o=>o.id))}})
+    await check(`recipes/${keep.id}/activate`,activation,403)
+    await prisma.integrationClient.update({where:{id:client.id},data:{maxPermissions:JSON.stringify(operations.map(o=>o.id))}})
+    for(const permission of ['products.read','recipes.read']){const reduced={...grants};delete reduced[permission];await setGrants(reduced);await check(`recipes/${keep.id}/activate`,activation,403)}
+    await setGrants(grants)
+    await check(`recipes/${keep.id}/activate`,{...activation,collectionId:other.id},403)
+    await prisma.collectionMembership.updateMany({where:{collectionId:collection.id,userId:user.id},data:{role:'VIEWER'}})
+    await check(`recipes/${keep.id}/activate`,activation,403)
+    await prisma.collectionMembership.updateMany({where:{collectionId:collection.id,userId:user.id},data:{role:'GARDENER'}})
+    await check(`recipes/${keep.id}/activate`,{...activation,expectedUpdatedAt:new Date(0).toISOString()},409)
+    const rowBefore=await prisma.fertilizerRecipe.findUniqueOrThrow({where:{id:keep.id},include:{products:true}})
+    const activated=await Promise.all([check(`recipes/${keep.id}/activate`,activation),check(`recipes/${keep.id}/activate`,activation)])
+    assert.deepEqual(activated[0],activated[1])
+    await check(`recipes/${keep.id}/activate`,{...activation,expectedUpdatedAt:new Date(0).toISOString()},409)
+    const rowAfter=await prisma.fertilizerRecipe.findUniqueOrThrow({where:{id:keep.id},include:{products:true}})
+    assert.deepEqual({...rowAfter,active:rowBefore.active,draft:rowBefore.draft,updatedAt:rowBefore.updatedAt},rowBefore)
+    assert.deepEqual(await prisma.plantHusbandryGuide.findUniqueOrThrow({where:{id:publishGuide.id}}),publishGuide)
+    const published=(await call(recipeReadPath)).data
+    assert.equal(published.active,true);assert.equal(published.draft,false);assert.equal(published.lifecycleStatus,'ACTIVE')
+    assert.equal((await call(`recipes/${keep.id}/validate?collectionId=${collection.id}&kind=FERTILIZER`)).data.structurallyValid,true)
+    await check('recipes/consolidate/preview',activationPreview) // original blocked request now works
+    const activationSdk=new Client({name:'activation-regression',version:'1'}),activationTransport=new StreamableHTTPClientTransport(new URL(`${base}/mcp`),{requestInit:{headers:{authorization:`Bearer ${token}`}},fetch:async(input,init)=>mcpRequest(new Request(input,init))})
+    await activationSdk.connect(activationTransport)
+    assert.deepEqual((await activationSdk.callTool({name:'recipes_activate',arguments:{...activation,id:keep.id}})).structuredContent,activated[0])
+    await activationSdk.close()
+    const incomplete=await prisma.fertilizerRecipe.create({data:{collectionId:collection.id,name:'Incomplete draft',draft:true,active:false}})
+    assert.equal((await check(`recipes/${incomplete.id}/activate`,{collectionId:collection.id,expectedUpdatedAt:incomplete.updatedAt.toISOString(),idempotencyKey:randomUUID()},422)).title,'recipe_incomplete')
+    assert.equal((await prisma.fertilizerRecipe.findUniqueOrThrow({where:{id:incomplete.id}})).draft,true)
+    const stateRecipe=await createRecipe('State fixture')
+    for(const lifecycleStatus of ['INACTIVE','ARCHIVED'] as const) {
+      const row=await prisma.fertilizerRecipe.update({where:{id:stateRecipe.id},data:{active:false,draft:false,archivedAt:lifecycleStatus==='ARCHIVED'?new Date():null}})
+      const read=(await call(`recipes/${row.id}?collectionId=${collection.id}&kind=FERTILIZER`)).data
+      const usage=(await call(`recipes/${row.id}/usage?collectionId=${collection.id}`)).data
+      assert.equal(read.lifecycleStatus,lifecycleStatus);assert.equal(usage.lifecycleStatus,lifecycleStatus);assert.equal(usage.active,false)
+      assert.equal((await check('recipes/consolidate/preview',{...activationPreview,mappings:[{sourceId:old.id,destinationId:row.id}],idempotencyKey:randomUUID()},422)).title,`destination_recipe_${lifecycleStatus.toLowerCase()}`)
+      if(lifecycleStatus==='INACTIVE') {
+        await check(`recipes/${row.id}/activate`,{collectionId:collection.id,expectedUpdatedAt:row.updatedAt.toISOString(),idempotencyKey:randomUUID()})
+        assert.equal((await call(`recipes/${row.id}?collectionId=${collection.id}&kind=FERTILIZER`)).data.lifecycleStatus,'ACTIVE')
+      }
+      if(lifecycleStatus==='ARCHIVED')assert.equal((await check(`recipes/${row.id}/activate`,{collectionId:collection.id,expectedUpdatedAt:row.updatedAt.toISOString(),idempotencyKey:randomUUID()},422)).title,'recipe_archived')
+    }
+    // Isolate the remaining original consolidation regression fixtures.
+    await prisma.plantHusbandryGuide.delete({where:{id:publishGuide.id}})
     const guide=await prisma.plantHusbandryGuide.create({data:{collectionId:collection.id,plantDefinitionId:definition.id,fertilizerRecipeId:old.id,fertilizationFrequency:'Every 17 days',fertilizationCadenceDays:17,fertilizationMicronutrientNotes:'Preserve plant guidance'}})
     const override=await prisma.plantHusbandryOverride.create({data:{collectionId:collection.id,plantInstanceId:plants[1].id,fertilizerRecipeId:overrideRecipe.id,fertilizationFrequency:'Every 23 days'}})
     await prisma.plantHusbandryOverride.create({data:{collectionId:collection.id,plantInstanceId:plants[2].id,fertilizerRecipeId:old.id}})

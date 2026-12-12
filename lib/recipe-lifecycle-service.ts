@@ -1,3 +1,4 @@
+import { recipeAvailability } from './recipe-availability'
 import type { Prisma } from '@prisma/client'
 import { effectiveFertilizerAssignment } from './fertilizers'
 import { resolveCadence } from './care-cadences'
@@ -39,7 +40,7 @@ export function assignmentFor(plant:RecipeGraph['plants'][number]) {
 export function usageFor(graph:RecipeGraph,id:string) {
   const recipe=graph.recipes.find(r=>r.id===id)!
   const effective=graph.plants.map(assignmentFor).filter(p=>p.recipeId===id)
-  return {recipeId:id,active:recipe.active,archivedAt:recipe.archivedAt?.toISOString()??null,supersededById:recipe.supersededById,definitionIds:graph.guides.filter(g=>g.fertilizerRecipeId===id).map(g=>g.plantDefinitionId),directPlantIds:graph.overrides.filter(o=>o.fertilizerRecipeId===id).map(o=>o.plantInstanceId),effectivePlantIds:effective.map(p=>p.id),inheritedPlantIds:effective.filter(p=>p.source==='definition').map(p=>p.id),potentialPlantIds:graph.plants.filter(p=>p.plantDefinition.husbandryGuide?.fertilizerRecipeId===id||p.husbandryOverride?.fertilizerRecipeId===id).map(p=>p.id),historicalCount:graph.history.filter(h=>h.fertilizerRecipeId===id).reduce((n,h)=>n+h._count,0),pending:{kind:'DERIVED_QUEUE' as const,carePreviewCount:graph.pending.filter(p=>(p.parameters as {fertilizerRecipeId?:string}).fertilizerRecipeId===id).length,scheduledPlantIds:effective.filter(p=>p.cadenceStatus==='SCHEDULED'&&graph.plants.find(x=>x.id===p.id)?.status==='ACTIVE').map(p=>p.id)},guidance:{instructions:recipe.dilutionInstructions,frequencyNotes:recipe.frequencyNotes,seasonalNotes:recipe.seasonalNotes,safetyNotes:recipe.safetyNotes,notes:recipe.notes}}
+  return {recipeId:id,...recipeAvailability(recipe),archivedAt:recipe.archivedAt?.toISOString()??null,supersededById:recipe.supersededById,definitionIds:graph.guides.filter(g=>g.fertilizerRecipeId===id).map(g=>g.plantDefinitionId),directPlantIds:graph.overrides.filter(o=>o.fertilizerRecipeId===id).map(o=>o.plantInstanceId),effectivePlantIds:effective.map(p=>p.id),inheritedPlantIds:effective.filter(p=>p.source==='definition').map(p=>p.id),potentialPlantIds:graph.plants.filter(p=>p.plantDefinition.husbandryGuide?.fertilizerRecipeId===id||p.husbandryOverride?.fertilizerRecipeId===id).map(p=>p.id),historicalCount:graph.history.filter(h=>h.fertilizerRecipeId===id).reduce((n,h)=>n+h._count,0),pending:{kind:'DERIVED_QUEUE' as const,carePreviewCount:graph.pending.filter(p=>(p.parameters as {fertilizerRecipeId?:string}).fertilizerRecipeId===id).length,scheduledPlantIds:effective.filter(p=>p.cadenceStatus==='SCHEDULED'&&graph.plants.find(x=>x.id===p.id)?.status==='ACTIVE').map(p=>p.id)},guidance:{instructions:recipe.dilutionInstructions,frequencyNotes:recipe.frequencyNotes,seasonalNotes:recipe.seasonalNotes,safetyNotes:recipe.safetyNotes,notes:recipe.notes}}
 }
 export async function archiveRecipeService(db:Prisma.TransactionClient,collectionId:string,id:string,supersededById?:string) {
   await lockRecipeGraph(db,collectionId)
@@ -56,13 +57,23 @@ export async function consolidateRecipesService(db:Prisma.TransactionClient,coll
   }
 }
 
+export class RecipeLifecycleError extends Error {
+  constructor(public code: 'recipe_archived' | 'recipe_incomplete') { super(code) }
+}
+export async function activateRecipeService(db:Prisma.TransactionClient,collectionId:string,id:string) {
+  return enableRecipeService(db,collectionId,id,false)
+}
 export async function restoreRecipeService(db:Prisma.TransactionClient,collectionId:string,id:string) {
+  return enableRecipeService(db,collectionId,id,true)
+}
+async function enableRecipeService(db:Prisma.TransactionClient,collectionId:string,id:string,restore:boolean) {
   await lockRecipeGraph(db,collectionId)
   const row=await db.fertilizerRecipe.findFirstOrThrow({where:{id,collectionId},include:{products:{include:{product:true}}}})
+  if(row.archivedAt&&!restore)throw new RecipeLifecycleError('recipe_archived')
   const {scaleIngredients,waterUnits}=await import('./recipe-scaling')
-  if(!row.products.length||row.products.some(p=>!p.product.active||p.product.collectionId!==collectionId))throw new Error('Recipe ingredients are unavailable.')
-  if(!(waterUnits as readonly string[]).includes(row.waterVolumeUnit||''))throw new Error('Recipe water volume is incomplete.')
+  if(!row.products.length||row.products.some(p=>!p.product.active||p.product.collectionId!==collectionId))throw new RecipeLifecycleError('recipe_incomplete')
+  if(!(waterUnits as readonly string[]).includes(row.waterVolumeUnit||''))throw new RecipeLifecycleError('recipe_incomplete')
   const water={amount:Number(row.waterVolume),unit:row.waterVolumeUnit as typeof waterUnits[number]}
-  scaleIngredients(water,water,row.products.map(p=>({productId:p.productId,amount:Number(p.amount),unit:p.unit||''})))
+  try { scaleIngredients(water,water,row.products.map(p=>({productId:p.productId,amount:Number(p.amount),unit:p.unit||''}))) } catch { throw new RecipeLifecycleError('recipe_incomplete') }
   return db.fertilizerRecipe.update({where:{id},data:{archivedAt:null,active:true,draft:false}})
 }

@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { movePlantsService } from '@/lib/plant-movement-service'
 import { evaluatePlantLocationCompatibility, getEffectiveLocationEnvironment, getEffectivePlantEnvironmentRequirements } from '@/lib/location-compatibility'
-import { recipeGraph, lockRecipeGraph, usageFor, assignmentFor, consolidateRecipesService, archiveRecipeService, restoreRecipeService } from '@/lib/recipe-lifecycle-service'
+import { recipeGraph, lockRecipeGraph, usageFor, assignmentFor, consolidateRecipesService, archiveRecipeService, restoreRecipeService, activateRecipeService, RecipeLifecycleError } from '@/lib/recipe-lifecycle-service'
 import { compareRecipes } from '@/lib/recipe-comparison'
 import { resourceWhere, type IntegrationContext } from './authorization'
 import { collectionContext, requestHash, requireCollectionScope } from './mutations'
@@ -39,8 +39,8 @@ async function graph(db:Prisma.TransactionClient,context:IntegrationContext,coll
 }
 async function validateDestination(db:Prisma.TransactionClient,collectionId:string,id:string) {
   const row=await readRecipe(db,collectionId,'FERTILIZER',id)
+  if(row.lifecycleStatus!=='ACTIVE')return fail(422,`destination_recipe_${row.lifecycleStatus.toLowerCase()}`)
   if(!validateRecipe(row).structurallyValid)return fail(422,'destination_recipe_incomplete')
-  if((await db.fertilizerRecipe.findUniqueOrThrow({where:{id}})).archivedAt)return fail(422,'destination_recipe_archived')
 }
 export async function relationalState(db:Prisma.TransactionClient,context:IntegrationContext,op:Operation,input:unknown) {
   const summary:string[]=[],warnings:string[]=[]
@@ -125,7 +125,7 @@ export async function executeRelational(db:Prisma.TransactionClient,context:Inte
     return compareRecipes(recipes.find(r=>r.id===data.sourceId)!,recipes.find(r=>r.id===data.destinationId)!,data.nearTolerancePercent)
   }
   if(op.handler==='assignmentRead')return assignment(db,context,s.assignmentRead.parse(input))
-  if(['assignmentWrite','recipeArchive','recipeRestore'].includes(op.handler)) {
+  if(['assignmentWrite','recipeArchive','recipeRestore','recipeActivate'].includes(op.handler)) {
     const collectionId=String(input.collectionId)
     await lockRecipeGraph(db,collectionId)
     if(op.handler==='assignmentWrite') {
@@ -145,8 +145,15 @@ export async function executeRelational(db:Prisma.TransactionClient,context:Inte
       try{await archiveRecipeService(db,collectionId,data.id)}catch{return fail(409,'recipe_has_dependencies')}
     } else {
       const recipe=await readRecipe(db,collectionId,'FERTILIZER',data.id)
-      if(!validateRecipe({...recipe,active:true}).structurallyValid)return fail(422,'recipe_incomplete')
-      await restoreRecipeService(db,collectionId,data.id)
+      if(op.handler==='recipeActivate'&&recipe.archivedAt)return fail(422,'recipe_archived')
+      if(!validateRecipe(recipe,{ignoreLifecycle:true}).structurallyValid)return fail(422,'recipe_incomplete')
+      try {
+        if(op.handler==='recipeActivate')await activateRecipeService(db,collectionId,data.id)
+        else await restoreRecipeService(db,collectionId,data.id)
+      } catch(error) {
+        if(error instanceof RecipeLifecycleError)return fail(422,error.code)
+        throw error
+      }
     }
     return {status:'completed',ids:[data.id],changed:1}
   }

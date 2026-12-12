@@ -629,7 +629,7 @@
       "prefix": "fertilizers/",
       "domain": "Fertilizer products and recipes",
       "status": "partial",
-      "reason": "External catalog operations, dependency analysis, deterministic comparison, instance assignment, safe archival/restoration and approved atomic consolidation; review flags and arbitrary scheduling configuration remain web-only."
+      "reason": "External catalog operations, dependency analysis, deterministic comparison, instance assignment, explicit draft activation, safe archival/restoration and approved atomic consolidation; review flags and arbitrary scheduling configuration remain web-only."
     },
     {
       "path": "app/following/page.tsx",
@@ -3182,6 +3182,18 @@
                 "active": {
                   "type": "boolean"
                 },
+                "draft": {
+                  "type": "boolean"
+                },
+                "lifecycleStatus": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "DRAFT",
+                    "INACTIVE",
+                    "ARCHIVED"
+                  ]
+                },
                 "archivedAt": {
                   "type": [
                     "string",
@@ -3297,6 +3309,8 @@
                 "name",
                 "description",
                 "active",
+                "draft",
+                "lifecycleStatus",
                 "archivedAt",
                 "supersededById",
                 "updatedAt",
@@ -3425,6 +3439,18 @@
           "active": {
             "type": "boolean"
           },
+          "draft": {
+            "type": "boolean"
+          },
+          "lifecycleStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DRAFT",
+              "INACTIVE",
+              "ARCHIVED"
+            ]
+          },
           "archivedAt": {
             "type": [
               "string",
@@ -3540,6 +3566,8 @@
           "name",
           "description",
           "active",
+          "draft",
+          "lifecycleStatus",
           "archivedAt",
           "supersededById",
           "updatedAt",
@@ -5733,6 +5761,18 @@
           "active": {
             "type": "boolean"
           },
+          "draft": {
+            "type": "boolean"
+          },
+          "lifecycleStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DRAFT",
+              "INACTIVE",
+              "ARCHIVED"
+            ]
+          },
           "archivedAt": {
             "type": [
               "string",
@@ -5840,6 +5880,8 @@
         "required": [
           "recipeId",
           "active",
+          "draft",
+          "lifecycleStatus",
           "archivedAt",
           "supersededById",
           "definitionIds",
@@ -6322,6 +6364,107 @@
         "plants.definitions.read",
         "care.history.read",
         "recipes.usage.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "id",
+          "expectedUpdatedAt",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "status",
+          "ids",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.activate",
+      "permission": "recipes.activate",
+      "displayName": "Activate a fertilizer recipe",
+      "description": "Explicitly publish a structurally complete fertilizer draft or enable an inactive recipe. Requires an expected version, Gardener role and product read access. Does not change formulation, assignments, schedules or history; archived recipes require restore. Does not verify label safety.",
+      "category": "Recipes",
+      "method": "POST",
+      "path": "/api/v1/recipes/{id}/activate",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_activate",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recipeActivate",
+      "dependencies": [
+        "recipes.read",
+        "products.read"
       ],
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",

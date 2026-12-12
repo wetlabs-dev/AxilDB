@@ -18,6 +18,7 @@ Each row is a separate permission. Dependencies must also be granted, within the
 | `care.configuration.recipe.read` / `care_configuration_recipe_read` | View effective recipe assignment | read | site, collection, location, resource | `recipes.read`, `products.read` | No separate approval |
 | `care.configuration.recipe.assign` / `care_configuration_recipe_assign` | Assign a fertilizer recipe | write | site, collection, location, resource | `recipes.read`, `products.read`, `care.configuration.recipe.read` | No separate approval |
 | `recipes.archive` / `recipes_archive` | Archive an unused fertilizer recipe | write | site, collection | `recipes.read`, `products.read`, `plants.instances.read`, `plants.definitions.read`, `care.history.read`, `recipes.usage.read` | No separate approval |
+| `recipes.activate` / `recipes_activate` | Publish a fertilizer draft or enable an inactive recipe | write | site, collection | `recipes.read`, `products.read` | No separate approval |
 | `recipes.restore` / `recipes_restore` | Restore a fertilizer recipe | write | site, collection | `recipes.read`, `products.read` | No separate approval |
 | `recipes.consolidate.preview` / `recipes_consolidate_preview` | Preview recipe consolidation | write | site, collection | `recipes.read`, `products.read`, `plants.instances.read`, `plants.definitions.read`, `care.history.read`, `recipes.usage.read`, `care.configuration.recipe.assign`, `recipes.archive`, `recipes.consolidate.commit` | Browser |
 | `recipes.consolidate.commit` / `recipes_consolidate_commit` | Commit approved consolidation | write | site, collection | `recipes.read`, `products.read`, `plants.instances.read`, `plants.definitions.read`, `care.history.read`, `recipes.usage.read`, `care.configuration.recipe.assign`, `recipes.archive` | Browser |
@@ -33,6 +34,7 @@ Each row is a separate permission. Dependencies must also be granted, within the
 - `GET /api/v1/care/configuration/recipe` — `care.configuration.recipe.read`.
 - `POST /api/v1/care/configuration/recipe/assign` — `care.configuration.recipe.assign`.
 - `POST /api/v1/recipes/{id}/archive` — `recipes.archive`.
+- `POST /api/v1/recipes/{id}/activate` — `recipes.activate`.
 - `POST /api/v1/recipes/{id}/restore` — `recipes.restore`.
 - `POST /api/v1/recipes/consolidate/preview` — `recipes.consolidate.preview`.
 - `POST /api/v1/recipes/consolidate/commit` — `recipes.consolidate.commit`.
@@ -72,6 +74,29 @@ Bulk movement uses the same body with 1–50 distinct plants at `/plant-instance
 - Comparison requires `recipes.compare`, `recipes.read` and `products.read`. Supply explicit source and destination IDs. Product identity, quantity, reference volume, application method and restrictions matter; similar names or NPK labels do not establish equivalence. Metric mass/volume and explicit US/imperial water units are normalized separately. Bare spoons, drops, missing quantities and ambiguous prose require clarification. `nearTolerancePercent` defaults to zero; a nonzero tolerance is an explicit mathematical comparison setting, never a dosing recommendation.
 - Assignment requires `care.configuration.recipe.assign`, `care.configuration.recipe.read`, `recipes.read` and `products.read`. Read `/care/configuration/recipe?collectionId=…&plantInstanceId=…` first, then POST `/care/configuration/recipe/assign` with that `expectedUpdatedAt`, `mode: "SET"` and `recipeId`, or `mode: "INHERIT"` without `recipeId`. Add an idempotency key. `INHERIT` clears only the recipe override; it does not remove other husbandry overrides, unpause fertilizing or alter cadence. No ambiguous null assignment mode is accepted. The read response distinguishes `none`, `disabled`, `definition` and `override`, plus Scheduled, Not Applicable and Not Scheduled cadence states.
 - Archive requires `recipes.archive` and its usage/read dependencies. Restore requires `recipes.restore`, `recipes.read` and `products.read`. Both need `collectionId`, `expectedUpdatedAt` and an idempotency key. Archive refuses current references or outstanding care approvals, even for inactive recipes. Restore validates ingredients and units and never moves former assignments back.
+
+## Publishing an existing draft
+
+Normalizing a recipe with `recipes_update` preserves its existing draft state. Publishing is an explicit operation, not an incidental effect of editing quantities. No duplicate recipe is needed.
+
+1. Add `recipes.activate` to the client’s maximum permissions and explicitly grant it for the collection, together with `recipes.read` and `products.read`. Existing grants are unchanged. A current Gardener role and the existing two-factor setup are required.
+2. Read the existing recipe using `recipes_read` to obtain its current `updatedAt`. Search, read and usage all return consistent fields: `active` is true only for an enabled, non-draft, non-archived recipe; `draft` exposes the draft flag; `lifecycleStatus` is `ACTIVE`, `DRAFT`, `INACTIVE` or `ARCHIVED` (archived takes precedence). Active status alone does not certify formulation completeness or label safety.
+3. Call MCP `recipes_activate` with the existing recipe ID:
+
+```json
+{
+  "id": "existing-dilute-recipe-id",
+  "collectionId": "your-collection-id",
+  "expectedUpdatedAt": "timestamp-returned-by-recipes-read",
+  "idempotencyKey": "publish-existing-dilute-001"
+}
+```
+
+For REST, use `POST /api/v1/recipes/{id}/activate` with the same body except `id`, which is supplied by the path. The operation requires complete, explicit quantities and water units, and active products from the same collection. An archived recipe returns `recipe_archived` and requires the separately authorized restore operation. An incomplete draft returns `recipe_incomplete` without changing its state. A changed version returns `version_conflict`.
+
+On success, the response is `{"status":"completed","ids":["existing-dilute-recipe-id"],"changed":1}`. The same key/body safely returns the original result after a timeout. Only lifecycle fields and the update timestamp change: the formulation, inherited assignments, guidance, cadence and history are preserved. Activation does not verify label directions or chemical equivalence.
+
+4. Read/validate the recipe again, then retry consolidation preview. An unpublished destination now returns `destination_recipe_draft`; disabled, archived and incomplete destinations return `destination_recipe_inactive`, `destination_recipe_archived` and `destination_recipe_incomplete`, respectively. Recipe validation likewise reports `recipe_draft`, `recipe_inactive` or `recipe_archived` instead of the former combined status issue. The eventual consolidation still requires a separate signed-in human approval.
 
 ## Atomic fertilizer consolidation
 
