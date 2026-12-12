@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { Prisma } from '@prisma/client'
 
 export const locationEnvironmentFields = [
   'temperatureMinC', 'temperatureMaxC', 'nighttimeTemperatureMinC', 'nighttimeTemperatureMaxC',
@@ -116,7 +116,7 @@ function hasRequirements(value: any) {
 }
 
 export async function getEffectiveLocationEnvironment(
-  client: PrismaClient,
+  client: Prisma.TransactionClient,
   collectionId: string,
   locationId: string,
 ): Promise<EffectiveLocationEnvironment> {
@@ -165,7 +165,7 @@ export async function getEffectiveLocationEnvironment(
 }
 
 export async function getEffectivePlantEnvironmentRequirements(
-  client: PrismaClient,
+  client: Prisma.TransactionClient,
   collectionId: string,
   input: { plantInstanceId?: string; plantDefinitionId?: string },
 ): Promise<PlantEnvironmentRequirements> {

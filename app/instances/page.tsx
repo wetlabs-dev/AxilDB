@@ -138,7 +138,7 @@ export default async function Instances({
     ],
   }
   const instances = await prisma.plantInstance.findMany({
-    where: instanceWhere,
+    where: { AND: [instanceWhere, collectionWhere] },
     include: { plantDefinition: { include: { tags: { include: { plantTag: true }, orderBy: { plantTag: { name: 'asc' } } } } }, currentLocation: { include: { locationType: true } }, currentSubstrate: { include: { recipeVersion: { include: { recipe: true } } } }, quarantines: { where: { status: 'ACTIVE' }, take: 1 } },
     orderBy: { plantId: 'asc' },
   })

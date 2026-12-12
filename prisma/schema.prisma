@@ -2280,6 +2280,10 @@ model FertilizerRecipe {
   notes                String?
   active               Boolean  @default(true)
   draft                Boolean  @default(false)
+  archivedAt           DateTime?
+  supersededById       String?
+  supersededBy         FertilizerRecipe? @relation("RecipeSupersession", fields: [supersededById], references: [id], onDelete: Restrict)
+  supersededRecipes    FertilizerRecipe[] @relation("RecipeSupersession")
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -4257,6 +4261,7 @@ model IntegrationMutationReceipt {
 }
 
 model IntegrationMutationPreview {
+  deniedAt DateTime?
   id String @id @default(cuid())
   authorizationId String
   userId String

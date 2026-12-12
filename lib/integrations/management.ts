@@ -1,3 +1,4 @@
+import { pruneMutationRecords } from './retention'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
@@ -127,6 +128,7 @@ export async function managementData(user: AuthUser, params: URLSearchParams) {
 }
 
 export async function pruneIntegrationRecords() {
+  await pruneMutationRecords()
   const cutoff = new Date(Date.now() - boundedSetting('AXILDB_INTEGRATION_AUDIT_DAYS', 90, 1, 3650) * 86400000)
   await prisma.$transaction([
     prisma.integrationActivity.deleteMany({ where: { createdAt: { lt: cutoff } } }),

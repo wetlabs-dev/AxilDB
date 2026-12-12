@@ -180,6 +180,7 @@ export async function updateFertilizerRecipeService(db: Prisma.TransactionClient
     ? await db.fertilizerProduct.count({ where: { collectionId: collection.id, id: { in: productRows.map((row) => row.productId) } } })
     : 0
   if (validProductCount !== productRows.length) throw new Error('One or more fertilizer products are not in this collection.')
+  if (recipe.archivedAt) throw new Error('Restore this recipe before editing it.')
   const updated = await withinTransaction(db, async (tx) => {
     await tx.fertilizerRecipeProduct.deleteMany({ where: { recipeId: id } })
     const result = await tx.fertilizerRecipe.update({

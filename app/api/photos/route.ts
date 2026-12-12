@@ -91,7 +91,8 @@ async function handlePost(req: Request) {
   const requestedId = String(form.get('clientUploadId') || '')
   if (requestedId && !/^[0-9a-f-]{36}$/i.test(requestedId)) return redirectBack(req, back, 'upload_failed')
   const photoId = requestedId || randomUUID()
-  const previous = await prisma.photo.findUnique({ where: { id: photoId } })
+  // Global idempotency collision probe; disclose nothing until all four ownership checks pass.
+  const previous = await prisma.photo.findUnique({ where: { id: photoId }, select: { id: true, collectionId: true, entityId: true, entityType: true, uploadedByUserId: true } })
   if (previous) {
     if (previous.collectionId !== collection.id || previous.entityId !== entityId || previous.entityType !== entityType || previous.uploadedByUserId !== user.id) return redirectBack(req, back, 'upload_failed')
     return photoResult(req, back, collection.id, entityType, entityId, previous.id)

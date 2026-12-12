@@ -9,10 +9,10 @@ Run `npm run integrations:inventory` after reviewing a feature change, then `npm
 | Domain | External coverage after this phase | Remaining work |
 | --- | --- | --- |
 | Connection, account, collections, locations | Existing ten scoped read operations retained | Collection/location creation and configuration deliberately withheld |
-| Botanical definitions and accessions | Existing projections retained | Acquisition, editable metadata, movement, notes/tags, lifecycle status and lineage projections |
+| Botanical definitions and accessions | Existing projections; version-checked single movement and approved exact-target bulk movement | Acquisition, editable metadata, notes/tags, lifecycle status and lineage projections |
 | Fertilizer products | Search, read, create, version-checked update; explicit source metadata | Full micronutrient and purchase/inventory fields in external schema; archive/review commands |
 | Treatment products | Search, read, create, version-checked update; label/source URLs stored without fetching | Purchase/lot/storage fields and archival commands |
-| Fertilizer recipes | Search, read, create, replace structured formulation, validate, deterministic scale | Assignment, default/cadence configuration, archive; no inferred density or label rates |
+| Fertilizer recipes | Catalog operations; usage, direct/inherited/effective assignments, deterministic comparison, instance set/inherit, guarded archive/restore, approved atomic consolidation | New destination creation inside consolidation; arbitrary definition default/cadence editing; ambiguous legacy formulations require manual clarification |
 | Treatment recipes | Same operations using actual TreatmentDefinition records | External editing of tag cautions, condition applicability, PPE and detailed safety flags; existing values survive formulation edits |
 | Treatment applications | Exact-target preview → signed-in human approval → atomic commit, including a single target; scoped history | Plan creation/completion, follow-ups, outcome/correction commands, quarantine, reports |
 | Routine care | Canonical queue with occurrence hashes, history, approved scheduled/proactive WATER/FERTILIZE/PRUNE/PEST_CHECK/HEALTH_CHECK | Repotting, reminders, condition/bloom tasks, full forecast/conflict endpoints and schedule mutations |
@@ -30,3 +30,5 @@ Run `npm run integrations:inventory` after reviewing a feature change, then `npm
 The priority workflows are implemented as a substantial bounded phase, not full application parity. Acquisition, propagation, blooms and Curator workflows in the specification are deferred rather than represented by speculative generic mutation tools. Native clients can use the same versioned API and OpenAPI document for the implemented workflows; this is not yet a complete native-client backend.
 
 Historical limitation: new fertilizer care and treatment batches capture formulation/product snapshots. Records created before snapshot support cannot be reconstructed reliably after prior edits; no fabricated historical values are backfilled. Individual legacy web treatment recording retains its existing snapshots until separately consolidated.
+
+The next collection-management stage adds 12 operations (39 total). See [the stage report](../collection-management-report.md) and [permission/workflow guide](../collection-management.md). Dependency analysis is bounded at 250 potentially affected plants, requires complete collection authority, and blocks hidden or malformed references. Pending care approvals are resolved before consolidation. Treatment recipe consolidation remains unsupported; fertilizer recipes do not reference treatment plans.

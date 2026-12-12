@@ -1,3 +1,4 @@
+import { relationalAccess, executeRelational } from './relational'
 import { executeCatalog } from './catalog'
 import { executeWorkflow, executeHistory, loadPreview, workflowTargets } from './workflows'
 import { liveContext, withReceipt, collectionContext, requireCollectionScope } from './mutations'
@@ -26,6 +27,14 @@ export async function executeOperation(context: IntegrationContext, op: Operatio
 async function executeWithinTransaction(context: IntegrationContext, op: Operation, rawInput: unknown, db: Prisma.TransactionClient) {
   const parsed = op.inputSchema.safeParse(rawInput)
   if (!parsed.success) return fail(400, 'invalid_input')
+  if (op.introduced === 'v3') {
+    context = await liveContext(db,context)
+    await resourceWhere(context,op,db)
+    const input=parsed.data as Record<string,unknown>
+    await relationalAccess(db,context,op,input)
+    const run=()=>executeRelational(db,context,op,input)
+    return op.accessType==='write'?withReceipt(db,context,op,input,run):op.outputSchema.parse(await run())
+  }
   if (op.introduced === 'v2') {
     context = await liveContext(db, context)
     await resourceWhere(context, op, db)

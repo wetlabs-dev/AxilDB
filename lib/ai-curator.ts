@@ -812,8 +812,8 @@ async function currentValueForJob(prisma: PrismaClient, job: any) {
       resources,
     }
   }
-  const definition = await prisma.plantDefinition.findUnique({
-    where: { id: job.plantDefinitionId },
+  const definition = await prisma.plantDefinition.findFirst({
+    where: { id: job.plantDefinitionId, collectionId: job.collectionId },
     include: {
       collection: { select: { id: true, name: true, slug: true, description: true, aiFeaturesEnabled: true, aiCuratorEnabled: true } },
       aliases: { select: { name: true, aliasType: true, source: true, confidence: true, notes: true } },
@@ -1087,6 +1087,7 @@ async function hasUsableRepresentativeImageForJob(prisma: PrismaClient, job: any
   const definitionTypePhoto = await prisma.photo.findFirst({
     where: {
       ...usablePhotoWhere,
+      collectionId: job.collectionId,
       entityType: 'PLANT_DEFINITION',
       entityId: job.plantDefinitionId,
       isType: true,
@@ -1104,6 +1105,7 @@ async function hasUsableRepresentativeImageForJob(prisma: PrismaClient, job: any
   const specimenRepresentativePhoto = await prisma.photo.findFirst({
     where: {
       ...usablePhotoWhere,
+      collectionId: job.collectionId,
       entityType: 'PLANT_INSTANCE',
       entityId: { in: instanceIds },
       OR: [{ isType: true }, { isCover: true }],

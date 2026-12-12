@@ -496,42 +496,42 @@
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
     },
     {
       "path": "app/care/checklist/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
     },
     {
       "path": "app/care/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
     },
     {
       "path": "app/care/quiet-day-review/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
     },
     {
       "path": "app/care/repotting/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
     },
     {
       "path": "app/care/sync/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history and approved exact-target recording; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
     },
     {
       "path": "app/collection-access/page.tsx",
@@ -629,7 +629,7 @@
       "prefix": "fertilizers/",
       "domain": "Fertilizer products and recipes",
       "status": "partial",
-      "reason": "External search/read/create/update/validate/scale; assignments, archival, review flags and scheduling remain web-only."
+      "reason": "External catalog operations, dependency analysis, deterministic comparison, instance assignment, safe archival/restoration and approved atomic consolidation; review flags and arbitrary scheduling configuration remain web-only."
     },
     {
       "path": "app/following/page.tsx",
@@ -678,35 +678,35 @@
       "prefix": "instances/",
       "domain": "Plant instances",
       "status": "partial",
-      "reason": "External accession search and limited detail projection; acquisition, editing, moving, lifecycle and merging remain deferred."
+      "reason": "External accession search/read and shared single/bulk movement; acquisition, general metadata, lifecycle and merging remain deferred."
     },
     {
       "path": "app/instances/[id]/edit/page.tsx",
       "prefix": "instances/",
       "domain": "Plant instances",
       "status": "partial",
-      "reason": "External accession search and limited detail projection; acquisition, editing, moving, lifecycle and merging remain deferred."
+      "reason": "External accession search/read and shared single/bulk movement; acquisition, general metadata, lifecycle and merging remain deferred."
     },
     {
       "path": "app/instances/[id]/page.tsx",
       "prefix": "instances/",
       "domain": "Plant instances",
       "status": "partial",
-      "reason": "External accession search and limited detail projection; acquisition, editing, moving, lifecycle and merging remain deferred."
+      "reason": "External accession search/read and shared single/bulk movement; acquisition, general metadata, lifecycle and merging remain deferred."
     },
     {
       "path": "app/instances/merge/page.tsx",
       "prefix": "instances/",
       "domain": "Plant instances",
       "status": "partial",
-      "reason": "External accession search and limited detail projection; acquisition, editing, moving, lifecycle and merging remain deferred."
+      "reason": "External accession search/read and shared single/bulk movement; acquisition, general metadata, lifecycle and merging remain deferred."
     },
     {
       "path": "app/instances/page.tsx",
       "prefix": "instances/",
       "domain": "Plant instances",
       "status": "partial",
-      "reason": "External accession search and limited detail projection; acquisition, editing, moving, lifecycle and merging remain deferred."
+      "reason": "External accession search/read and shared single/bulk movement; acquisition, general metadata, lifecycle and merging remain deferred."
     },
     {
       "path": "app/labels/[id]/page.tsx",
@@ -3182,6 +3182,24 @@
                 "active": {
                   "type": "boolean"
                 },
+                "archivedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "supersededById": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "updatedAt": {
                   "type": "string"
                 },
@@ -3279,6 +3297,8 @@
                 "name",
                 "description",
                 "active",
+                "archivedAt",
+                "supersededById",
                 "updatedAt",
                 "referenceWater",
                 "ingredients",
@@ -3405,6 +3425,24 @@
           "active": {
             "type": "boolean"
           },
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "supersededById": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "updatedAt": {
             "type": "string"
           },
@@ -3502,6 +3540,8 @@
           "name",
           "description",
           "active",
+          "archivedAt",
+          "supersededById",
           "updatedAt",
           "referenceWater",
           "ingredients",
@@ -5226,6 +5266,1552 @@
           "completed",
           "alreadyCompleted",
           "recordIds"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.instances.move",
+      "permission": "plants.instances.move",
+      "displayName": "Move a plant",
+      "description": "Move one active accession using canonical location compatibility and movement history. Requires its current location and independent destination scope. Does not change identity or record care.",
+      "category": "Plant instances",
+      "method": "POST",
+      "path": "/api/v1/plant-instances/move",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "plants_instances_move",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "moveSingle",
+      "dependencies": [
+        "locations.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plants": {
+            "minItems": 1,
+            "maxItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "expectedCurrentLocationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "expectedCurrentLocationId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "destinationLocationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "notes": {
+            "default": "",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "compatibilityAcknowledged": {
+            "default": false,
+            "type": "boolean"
+          },
+          "compatibilityNote": {
+            "default": "",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "plants",
+          "destinationLocationId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "status",
+          "ids",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.instances.move.preview",
+      "permission": "plants.instances.move.preview",
+      "displayName": "Preview plant movement",
+      "description": "Review up to 50 exact accessions and their destination in AxilDB. New plants never join the approved set.",
+      "category": "Plant instances",
+      "method": "POST",
+      "path": "/api/v1/plant-instances/move/preview",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "plants_instances_move_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "movePreview",
+      "dependencies": [
+        "plants.instances.move.commit",
+        "locations.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plants": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "expectedCurrentLocationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "expectedCurrentLocationId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "destinationLocationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "notes": {
+            "default": "",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "compatibilityAcknowledged": {
+            "default": false,
+            "type": "boolean"
+          },
+          "compatibilityNote": {
+            "default": "",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "plants",
+          "destinationLocationId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "RELATIONAL",
+              "MOVEMENT"
+            ]
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "previewId",
+          "approvalUrl",
+          "expiresAt",
+          "purpose",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.instances.move.commit",
+      "permission": "plants.instances.move.commit",
+      "displayName": "Commit approved movement",
+      "description": "Atomically move the exact approved plants after checking current locations, compatibility, roles and scopes again.",
+      "category": "Plant instances",
+      "method": "POST",
+      "path": "/api/v1/plant-instances/move/commit",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "plants_instances_move_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "moveCommit",
+      "dependencies": [
+        "locations.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "status",
+          "ids",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.usage.read",
+      "permission": "recipes.usage.read",
+      "displayName": "View recipe dependencies",
+      "description": "Inspect fertilizer definition defaults, direct overrides, effective and potential plant usage, derived pending care and historical counts. Complete collection authority is required; partial dependency counts are never disclosed. Maximum 250 related plants.",
+      "category": "Recipes",
+      "method": "GET",
+      "path": "/api/v1/recipes/{id}/usage",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_usage_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recipeUsage",
+      "dependencies": [
+        "recipes.read",
+        "products.read",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "care.history.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "recipeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "supersededById": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "definitionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "directPlantIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "effectivePlantIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "inheritedPlantIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "potentialPlantIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "historicalCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "pending": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "DERIVED_QUEUE"
+              },
+              "carePreviewCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "scheduledPlantIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "carePreviewCount",
+              "scheduledPlantIds"
+            ],
+            "additionalProperties": false
+          },
+          "guidance": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "required": [
+          "recipeId",
+          "active",
+          "archivedAt",
+          "supersededById",
+          "definitionIds",
+          "directPlantIds",
+          "effectivePlantIds",
+          "inheritedPlantIds",
+          "potentialPlantIds",
+          "historicalCount",
+          "pending",
+          "guidance"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.compare",
+      "permission": "recipes.compare",
+      "displayName": "Compare fertilizer formulations",
+      "description": "Compare explicit product identities and normalized quantities per liter. Never infer rates from prose or convert mass to volume. Near equivalence requires an explicit tolerance and is not a safety judgment.",
+      "category": "Recipes",
+      "method": "POST",
+      "path": "/api/v1/recipes/compare",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_compare",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recipeCompare",
+      "dependencies": [
+        "recipes.read",
+        "products.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "destinationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "nearTolerancePercent": {
+            "default": 0,
+            "type": "number",
+            "minimum": 0,
+            "maximum": 25
+          }
+        },
+        "required": [
+          "collectionId",
+          "sourceId",
+          "destinationId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "destinationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "IDENTICAL",
+              "EQUIVALENT",
+              "NEAR",
+              "DIFFERENT",
+              "INCOMPLETE",
+              "AMBIGUOUS"
+            ]
+          },
+          "differences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "normalized": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "recipeId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "ingredients": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "productId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "dimension": {
+                        "type": "string"
+                      },
+                      "perLiter": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "productId",
+                      "dimension",
+                      "perLiter"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "recipeId",
+                "ingredients"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "labelVerified": {
+            "type": "boolean",
+            "const": false
+          },
+          "nearTolerancePercent": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "sourceId",
+          "destinationId",
+          "classification",
+          "differences",
+          "normalized",
+          "labelVerified",
+          "nearTolerancePercent"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.configuration.recipe.read",
+      "permission": "care.configuration.recipe.read",
+      "displayName": "View effective recipe assignment",
+      "description": "Read direct, inherited and effective fertilizer assignments, including disabled and unscheduled states. Related recipes require their own read permission.",
+      "category": "Recipes",
+      "method": "GET",
+      "path": "/api/v1/care/configuration/recipe",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_configuration_recipe_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "assignmentRead",
+      "dependencies": [
+        "recipes.read",
+        "products.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "recipeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "override",
+              "definition",
+              "none",
+              "disabled"
+            ]
+          },
+          "cadenceStatus": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "NOT_APPLICABLE",
+              "NOT_SCHEDULED"
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "inheritedRecipeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "directRecipeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cadence": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "interval": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "interval",
+                  "unit"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "recipeId",
+          "source",
+          "cadenceStatus",
+          "updatedAt",
+          "inheritedRecipeId",
+          "directRecipeId",
+          "cadence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.configuration.recipe.assign",
+      "permission": "care.configuration.recipe.assign",
+      "displayName": "Assign a fertilizer recipe",
+      "description": "Set an instance recipe override or explicitly restore inheritance. Does not change cadence, pause state, guidance, manual decisions or historical applications.",
+      "category": "Recipes",
+      "method": "POST",
+      "path": "/api/v1/care/configuration/recipe/assign",
+      "supportedScopes": [
+        "site",
+        "collection",
+        "location",
+        "resource"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_configuration_recipe_assign",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "assignmentWrite",
+      "dependencies": [
+        "recipes.read",
+        "products.read",
+        "care.configuration.recipe.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "SET",
+              "INHERIT"
+            ]
+          },
+          "recipeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceId",
+          "mode",
+          "expectedUpdatedAt",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "status",
+          "ids",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.archive",
+      "permission": "recipes.archive",
+      "displayName": "Archive an unused fertilizer recipe",
+      "description": "Retire a fertilizer recipe only when no default or override still references it. Inactive does not mean unused. Preserve historical applications and all source guidance.",
+      "category": "Recipes",
+      "method": "POST",
+      "path": "/api/v1/recipes/{id}/archive",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_archive",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recipeArchive",
+      "dependencies": [
+        "recipes.read",
+        "products.read",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "care.history.read",
+        "recipes.usage.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "id",
+          "expectedUpdatedAt",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "status",
+          "ids",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.restore",
+      "permission": "recipes.restore",
+      "displayName": "Restore a fertilizer recipe",
+      "description": "Restore a retired fertilizer recipe only after validating its structured formulation and products. Does not restore former assignments.",
+      "category": "Recipes",
+      "method": "POST",
+      "path": "/api/v1/recipes/{id}/restore",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_restore",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recipeRestore",
+      "dependencies": [
+        "recipes.read",
+        "products.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "id",
+          "expectedUpdatedAt",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "status",
+          "ids",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.consolidate.preview",
+      "permission": "recipes.consolidate.preview",
+      "displayName": "Preview recipe consolidation",
+      "description": "Review explicit source-to-existing-destination mappings, every affected dependency, guidance policy and archive effects. Requires separate assignment and archive permissions. No inferred replacements. Up to 20 mappings and 250 effective or potential plants.",
+      "category": "Recipes",
+      "method": "POST",
+      "path": "/api/v1/recipes/consolidate/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_consolidate_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "mergePreview",
+      "dependencies": [
+        "recipes.read",
+        "products.read",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "care.history.read",
+        "recipes.usage.read",
+        "care.configuration.recipe.assign",
+        "recipes.archive",
+        "recipes.consolidate.commit"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "mappings": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "destinationId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "required": [
+                "sourceId",
+                "destinationId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "guidancePolicy": {
+            "type": "string",
+            "const": "RETAIN_SOURCE"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "mappings",
+          "guidancePolicy",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "RELATIONAL",
+              "MOVEMENT"
+            ]
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "previewId",
+          "approvalUrl",
+          "expiresAt",
+          "purpose",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "recipes.consolidate.commit",
+      "permission": "recipes.consolidate.commit",
+      "displayName": "Commit approved consolidation",
+      "description": "Atomically reassign definition defaults and direct overrides, then archive sources. Reject any changed dependency graph. Retain historical records, source guidance and existing scheduling configuration.",
+      "category": "Recipes",
+      "method": "POST",
+      "path": "/api/v1/recipes/consolidate/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "recipes_consolidate_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "mergeCommit",
+      "dependencies": [
+        "recipes.read",
+        "products.read",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "care.history.read",
+        "recipes.usage.read",
+        "care.configuration.recipe.assign",
+        "recipes.archive"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "status",
+          "ids",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "mutations.preview.read",
+      "permission": "mutations.preview.read",
+      "displayName": "View approval status",
+      "description": "Read status only for previews belonging to this authorization and user, with current operation permissions. Never approve or commit automatically.",
+      "category": "Approvals",
+      "method": "GET",
+      "path": "/api/v1/mutations/previews/{id}",
+      "supportedScopes": [
+        "self"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "mutations_preview_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "previewStatus",
+      "dependencies": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "operation": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "denied",
+              "expired",
+              "invalidated",
+              "committed"
+            ]
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "approvalUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "previewId",
+          "operation",
+          "status",
+          "expiresAt",
+          "approvalUrl"
         ],
         "additionalProperties": false
       }

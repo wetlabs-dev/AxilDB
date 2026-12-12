@@ -120,6 +120,7 @@ export async function executeWorkflow(db: Prisma.TransactionClient, context: Int
   await db.$queryRaw`SELECT "id" FROM "IntegrationMutationPreview" WHERE "id"=${previewId} FOR UPDATE`
   const {preview,data}=await loadPreview(db,context,op,previewId)
   if(preview.consumedAt)return fail(409,'preview_already_consumed')
+  if(preview.deniedAt)return fail(409,'preview_denied')
   if(preview.expiresAt<=new Date())return fail(409,'preview_expired')
   if(!preview.approvedAt)return fail(409,'confirmation_required')
   // Lock the fixed target set before validating state and writing. Never rerun a search to expand it.

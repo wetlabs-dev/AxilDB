@@ -15,13 +15,13 @@ export async function productAccess(db: Prisma.TransactionClient, context: Integ
 export async function readRecipe(db: Prisma.TransactionClient, collectionId: string, kind: 'FERTILIZER'|'TREATMENT', id: string) {
   if (kind === 'FERTILIZER') {
     const row = await db.fertilizerRecipe.findFirst({ where: { id,collectionId }, include: { products: { include: { product:true }, orderBy:{ sortOrder:'asc' } } } })
-    if (!row) return fail(404,'resource_not_found')
+    if (!row || row.products.some(p=>p.product.collectionId!==collectionId)) return fail(404,'resource_not_found')
     const reference = schemas.water.safeParse({ amount: Number(row.waterVolume), unit: row.waterVolumeUnit?.toUpperCase() })
-    return { id:row.id,collectionId,kind,name:row.name,description:row.description,active:row.active&&!row.draft,updatedAt:row.updatedAt.toISOString(),referenceWater:reference.success?reference.data:null, ingredients:row.products.map(p=>({productId:p.productId,name:p.product.name,amount:p.amount&&Number.isFinite(Number(p.amount))?Number(p.amount):null,unit:p.unit,active:p.product.active})),instructions:row.dilutionInstructions,safetyNotes:row.safetyNotes,labelVerified:false as const }
+    return { id:row.id,collectionId,kind,name:row.name,description:row.description,active:row.active&&!row.draft&&!row.archivedAt,archivedAt:row.archivedAt?.toISOString()??null,supersededById:row.supersededById,updatedAt:row.updatedAt.toISOString(),referenceWater:reference.success?reference.data:null, ingredients:row.products.map(p=>({productId:p.productId,name:p.product.name,amount:p.amount&&Number.isFinite(Number(p.amount))?Number(p.amount):null,unit:p.unit,active:p.product.active})),instructions:row.dilutionInstructions,safetyNotes:row.safetyNotes,labelVerified:false as const }
   }
   const row = await db.treatmentDefinition.findFirst({ where: { id,collectionId }, include: { products: { include:{product:true},orderBy:{sortOrder:'asc'} } } })
-  if (!row) return fail(404,'resource_not_found')
-  return {id:row.id,collectionId,kind,name:row.name,description:row.description,active:row.active,updatedAt:row.updatedAt.toISOString(),referenceWater:row.defaultWaterVolumeMl&&row.defaultWaterVolumeMl>0?{amount:row.defaultWaterVolumeMl,unit:'ML' as const}:null,ingredients:row.products.map(p=>({productId:p.treatmentProductId,name:p.product.name,amount:p.amount,unit:p.unit,active:p.product.active})),instructions:row.instructions,safetyNotes:row.safetyNotes,labelVerified:false as const}
+  if (!row || row.products.some(p=>p.product.collectionId!==collectionId)) return fail(404,'resource_not_found')
+  return {id:row.id,collectionId,kind,name:row.name,description:row.description,active:row.active,archivedAt:row.archivedAt?.toISOString()??null,supersededById:null,updatedAt:row.updatedAt.toISOString(),referenceWater:row.defaultWaterVolumeMl&&row.defaultWaterVolumeMl>0?{amount:row.defaultWaterVolumeMl,unit:'ML' as const}:null,ingredients:row.products.map(p=>({productId:p.treatmentProductId,name:p.product.name,amount:p.amount,unit:p.unit,active:p.product.active})),instructions:row.instructions,safetyNotes:row.safetyNotes,labelVerified:false as const}
 }
 export function validateRecipe(recipe: Awaited<ReturnType<typeof readRecipe>>) {
   const issues: string[] = []

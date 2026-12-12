@@ -1,5 +1,8 @@
 'use server'
 
+import { movePlantsService } from '@/lib/plant-movement-service'
+import { archiveRecipeService, restoreRecipeService } from '@/lib/recipe-lifecycle-service'
+
 import { createFertilizerProductService, updateFertilizerProductService, createFertilizerRecipeService, updateFertilizerRecipeService } from '@/lib/catalog-service'
 
 import { selectSpecimenCover } from '@/lib/specimen-photos'
@@ -1037,106 +1040,9 @@ export async function batchMovePlantsToLocation(input: {
   compatibilityNote?: string | null
 }) {
   const { user, collection } = await requireCollectionGardener(input.collectionSlug)
-  const plantIds = Array.from(new Set(input.plantInstanceIds.filter(Boolean)))
-  if (!plantIds.length) throw new Error('Select at least one plant to move.')
-  const target = input.destinationLocationId
-    ? await prisma.location.findFirstOrThrow({
-        where: { id: input.destinationLocationId, collectionId: collection.id, status: 'ACTIVE' },
-        include: { locationType: true },
-      })
-    : null
-  if (input.startQuarantine && !isQuarantineLocation(target)) {
-    throw new Error('Quarantine records can only be started from a quarantine-type destination.')
-  }
-  const plants = await prisma.plantInstance.findMany({
-    where: {
-      collectionId: collection.id,
-      status: 'ACTIVE',
-      id: { in: plantIds },
-      NOT: { currentLocationId: target?.id || null },
-    },
-    select: { id: true, plantId: true, currentLocationId: true },
-    orderBy: { plantId: 'asc' },
-  })
-  if (!plants.length) throw new Error('No eligible active plants remain for this move.')
-  const targetEnvironment = target && !input.startQuarantine ? await getEffectiveLocationEnvironment(prisma, collection.id, target.id) : null
-  const compatibilityResults = targetEnvironment
-    ? await Promise.all(plants.map(async (plant) => {
-        const requirements = await getEffectivePlantEnvironmentRequirements(prisma, collection.id, { plantInstanceId: plant.id })
-        return { plant, result: evaluatePlantLocationCompatibility({ plantRequirements: requirements, locationEnvironment: targetEnvironment }) }
-      }))
-    : []
-  const warningResults = compatibilityResults.filter(({ result }) => result.overallStatus === 'CAUTION' || result.overallStatus === 'POOR_MATCH')
-  if (warningResults.length && !input.compatibilityAcknowledged) {
-    throw new Error(`${warningResults.length} plant${warningResults.length === 1 ? '' : 's'} need a location compatibility review before this move.`)
-  }
-  const compatibilityByPlantId = new Map(compatibilityResults.map(({ plant, result }) => [plant.id, result]))
-  const existingQuarantines = input.startQuarantine
-    ? await prisma.plantQuarantine.findMany({
-        where: { collectionId: collection.id, plantInstanceId: { in: plants.map((plant) => plant.id) }, status: 'ACTIVE' },
-        select: { plantInstanceId: true },
-      })
-    : []
-  const alreadyQuarantined = new Set(existingQuarantines.map((entry) => entry.plantInstanceId))
-  const targetReleaseDate = date(input.quarantineTargetReleaseDate || undefined) || addCalendarDays(new Date(), 14)
-  const correlationId = randomUUID()
-  await prisma.$transaction(async (tx) => {
-    for (const plant of plants) {
-      await tx.plantInstance.update({ where: { id: plant.id }, data: { currentLocationId: target?.id || null } })
-      const move = await tx.plantLocationMove.create({ data: {
-        collectionId: collection.id,
-        plantInstanceId: plant.id,
-        fromLocationId: plant.currentLocationId,
-        toLocationId: target?.id || null,
-        movedByUserId: user.id,
-        notes: input.note || null,
-        compatibilityStatus: compatibilityByPlantId.get(plant.id)?.overallStatus || (input.startQuarantine ? 'TEMPORARY_QUARANTINE' : null),
-        compatibilityAcknowledgedAt: warningResults.some((entry) => entry.plant.id === plant.id) ? new Date() : null,
-        compatibilityNote: warningResults.some((entry) => entry.plant.id === plant.id) ? input.compatibilityNote || input.note || null : null,
-      } })
-      if (warningResults.some((entry) => entry.plant.id === plant.id)) {
-        await emitDomainEvent(tx, {
-          eventType: 'plant.location_compatibility_warning_acknowledged', collectionId: collection.id, aggregateId: plant.id,
-          actor: { id: user.id, role: user.role }, correlationId, causationId: move.id,
-          idempotencyKey: `location-compatibility:${move.id}`,
-          payload: { subjectId: move.id, recordId: move.id, recordType: 'PlantLocationMove', plantInstanceId: plant.id, plantId: plant.plantId, displayName: plant.plantId, compatibilityStatus: compatibilityByPlantId.get(plant.id)?.overallStatus, toLocationId: target?.id, summary: input.compatibilityNote || input.note || undefined },
-        })
-      }
-      const from = plant.currentLocationId ? await tx.location.findUnique({ where: { id: plant.currentLocationId } }) : null
-      await emitDomainEvent(tx, {
-        eventType: 'plant.location_moved', collectionId: collection.id, aggregateId: plant.id, actor: { id: user.id, role: user.role }, correlationId,
-        idempotencyKey: `location-move:${move.id}`, payload: { subjectId: move.id, recordId: move.id, recordType: 'PlantLocationMove', plantInstanceId: plant.id, plantId: plant.plantId, displayName: plant.plantId, fromLocation: from ? { id: from.id, name: from.name, code: from.code } : null, toLocation: target ? { id: target.id, name: target.name, code: target.code } : null, summary: input.note || undefined },
-      })
-      if (input.startQuarantine && target && !alreadyQuarantined.has(plant.id)) {
-        const quarantine = await tx.plantQuarantine.create({ data: {
-          collectionId: collection.id, plantInstanceId: plant.id, quarantineLocationId: target.id,
-          reason: input.quarantineReason || 'Quarantine after location move', riskLevel: normalizeQuarantineRiskLevel(input.quarantineRiskLevel),
-          startDate: new Date(), targetReleaseDate, notes: input.note || null,
-          checklistJson: quarantineChecklistItems.map((label) => ({ label, done: false })) as any, createdByUserId: user.id,
-        } })
-        await emitDomainEvent(tx, {
-          eventType: 'quarantine.started', collectionId: collection.id, aggregateId: quarantine.id, occurredAt: quarantine.startDate,
-          actor: { id: user.id, role: user.role }, correlationId, causationId: move.id, idempotencyKey: `quarantine:${quarantine.id}:started`,
-          payload: { subjectId: quarantine.id, recordId: quarantine.id, recordType: 'PlantQuarantine', plantInstanceId: plant.id, plantId: plant.plantId, displayName: plant.plantId, riskLevel: quarantine.riskLevel, location: { id: target.id, name: target.name, code: target.code }, summary: quarantine.reason },
-        })
-      }
-    }
-    if (plants.length > 1) await emitDomainEvent(tx, {
-      eventType: 'location.batch_move_completed', collectionId: collection.id, aggregateId: target?.id || collection.id, actor: { id: user.id, role: user.role }, correlationId,
-      idempotencyKey: `location-batch:${correlationId}`, payload: { subjectId: correlationId, displayName: target?.name || 'No location', plantInstanceIds: plants.map((plant) => plant.id), count: plants.length, toLocationId: target?.id || null },
-    })
-  })
-  await audit(
-    user,
-    'MOVE',
-    plants.length === 1 ? 'PLANT_INSTANCE_LOCATION' : 'PLANT_INSTANCE_LOCATION_BATCH',
-    plants.length === 1 ? plants[0].id : target?.id || collection.id,
-    `Moved ${plants.length} plant${plants.length === 1 ? '' : 's'} to ${target?.code || 'no location'}`,
-    { plantInstanceIds: plants.map((plant) => plant.id), toLocationId: target?.id || null, startQuarantine: Boolean(input.startQuarantine), compatibilityWarningsAcknowledged: warningResults.length, compatibilityNote: input.compatibilityNote || null, note: input.note || null },
-    collection.id,
-  )
-  revalidatePlantLocationSurfaces(collection.slug, plants.map((plant) => plant.id))
-  return { ok: true, movedCount: plants.length, quarantineStartedCount: input.startQuarantine ? plants.filter((plant) => !alreadyQuarantined.has(plant.id)).length : 0 }
+  const result = await prisma.$transaction(db => movePlantsService(db, {user, collection}, input))
+  revalidatePlantLocationSurfaces(collection.slug, input.plantInstanceIds)
+  return result
 }
 
 function quarantineChecklistFromForm(fd: FormData) {
@@ -2069,7 +1975,7 @@ export async function archiveFertilizerRecipe(fd: FormData) {
   const id = val(fd, 'fertilizerRecipeId')!
   const recipe = await prisma.fertilizerRecipe.findFirstOrThrow({ where: { id, collectionId: collection.id } })
   const active = fd.get('active') === 'on'
-  await prisma.fertilizerRecipe.update({ where: { id }, data: { active } })
+  await prisma.$transaction(db => active ? restoreRecipeService(db, collection.id, id) : archiveRecipeService(db, collection.id, id))
   await audit(user, 'UPDATE', 'FERTILIZER_RECIPE', id, `${active ? 'Restored' : 'Archived'} fertilizer recipe ${recipe.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/fertilizers'))
   redirect(collectionPath(collection.slug, `/fertilizers?recipe=${active ? 'restored' : 'archived'}`))

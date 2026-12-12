@@ -11,3 +11,7 @@ Follow [the typographic and editorial standard](docs/design/typography.md) for h
 ## External API and MCP coverage
 
 For application features, API contracts, permissions or shared-service changes, review and update [the integration coverage inventory](docs/integrations/coverage/README.md). Register external functionality once in `lib/integrations/registry.ts`, use shared application services, and keep every new permission default-denied. Document intentional exclusions and incomplete domain coverage honestly. Regenerate with `npm run integrations:inventory` and run `npm run check:integration-coverage`; generated metadata does not replace a semantic coverage review.
+
+## Relational mutation safety
+
+Use the shared movement and recipe lifecycle services for web and external writes. Consolidation must enumerate the complete bounded dependency graph, retain historical records and cadence settings, and commit atomically after browser approval. Distinguish physical-care attestation from approval of record changes. Enforce every compound permission independently, including destination scope. Never expand an approved target set or delete idempotency tombstones. Run `npm run check:integrations:relational` against the disposable fixture database for relevant changes.

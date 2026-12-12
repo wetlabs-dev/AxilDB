@@ -1,3 +1,4 @@
+import { loadRelationalPreview, relationalState } from '@/lib/integrations/relational'
 import { notFound, redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth'
 import { requireCollectionLogger } from '@/lib/collections'
@@ -13,7 +14,8 @@ export const dynamic = 'force-dynamic'
 async function approve(fd: FormData) {
   'use server'
   const user=await requireUser(), id=String(fd.get('previewId')||'')
-  if(fd.get('completed')!=='on'||fd.get('warnings')!=='on')throw new Error('Confirm the completed work and review the warnings.')
+  const denied=fd.get('decision')==='deny'
+  if(!denied&&(fd.get('completed')!=='on'||fd.get('warnings')!=='on'))throw new Error('Confirm the requested changes and review the warnings.')
   const row=await prisma.integrationMutationPreview.findFirst({where:{id,userId:user.id}})
   if(!row)notFound()
   const collection=await prisma.collection.findUniqueOrThrow({where:{id:row.collectionId}})
@@ -23,12 +25,14 @@ async function approve(fd: FormData) {
     const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:row.authorizationId}})
     const context=await liveContext(db,{authorizationId:authorization.id,clientId:authorization.clientId,user,grants:{},maxPermissions:[],disabledOperations:[]})
     const op=operations.find(o=>o.id===row.operation)!
-    const {preview,data}=await loadPreview(db,context,op,id)
-    if(preview.expiresAt<=new Date()||preview.consumedAt)throw new Error('This review expired or was already used. Request a new preview.')
-    const state=await previewState(db,context,op,data)
+    const {preview,data}=op.introduced==='v3'?await loadRelationalPreview(db,context,op,id):await loadPreview(db,context,op,id)
+    if(preview.expiresAt<=new Date()||preview.consumedAt||preview.deniedAt)throw new Error('This review expired or was already used. Request a new preview.')
+    if(!denied) {
+    const state=op.introduced==='v3'?await relationalState(db,context,operations.find(o=>o.id===op.id.replace(/commit$/, 'preview'))!,data):await previewState(db,context,op,data as Parameters<typeof previewState>[3])
     if(state.hash!==preview.stateHash)throw new Error('The selected records or permissions changed. Request a new preview.')
-    await db.integrationMutationPreview.update({where:{id},data:{approvedAt:new Date()}})
-    await db.auditLog.create({data:{userId:user.id,collectionId:row.collectionId,action:'APPROVE',entityType:'INTEGRATION_PREVIEW',entityId:id,summary:'Approved external recording of completed work'}})
+    }
+    await db.integrationMutationPreview.update({where:{id},data:denied?{deniedAt:new Date(),approvedAt:null}:{approvedAt:new Date()}})
+    await db.auditLog.create({data:{userId:user.id,collectionId:row.collectionId,action:denied?'DENY':'APPROVE',entityType:'INTEGRATION_PREVIEW',entityId:id,summary:denied?'Denied external changes':'Approved exact external changes'}})
   },{timeout:15000})
   redirect(`/account/integrations/review/${encodeURIComponent(id)}?approved=1`)
 }
@@ -42,8 +46,30 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
   await prisma.$transaction(async db=>{
     const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:preview.authorizationId}})
     const context=await liveContext(db,{authorizationId:authorization.id,clientId:authorization.clientId,user,grants:{},maxPermissions:[],disabledOperations:[]})
-    await loadPreview(db,context,operations.find(o=>o.id===preview.operation)!,id)
+    const op=operations.find(o=>o.id===preview.operation)!
+    if(op.introduced==='v3')await loadRelationalPreview(db,context,op,id)
+    else await loadPreview(db,context,op,id)
   })
+  if(operations.find(o=>o.id===preview.operation)?.introduced==='v3') {
+    const review=preview.review as {purpose:string;summary:string[];warnings:string[]}
+    const timezone=timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:user.id}}))
+    const authorization=await prisma.integrationAuthorization.findUnique({where:{id:preview.authorizationId},include:{client:{select:{name:true}}}})
+    const available=!preview.consumedAt&&!preview.deniedAt&&preview.expiresAt>new Date()
+    return <main className="mx-auto max-w-3xl space-y-5 break-words p-6">
+      <h1 className="text-2xl font-bold">{review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
+      <p>Requested by {formatTypography(authorization?.client.name||'External integration')}. Approval permits only the exact changes below.</p>
+      <p>Expires {formatDateTime(preview.expiresAt,timezone)}.</p>
+      <h2 className="text-xl font-semibold">Proposed changes</h2><ul className="list-disc space-y-2 pl-5">{review.summary.map((line,i)=><li key={i}>{formatTypography(line)}</li>)}</ul>
+      <h2 className="text-xl font-semibold">Warnings and retained guidance</h2><ul className="list-disc space-y-2 pl-5">{review.warnings.map((line,i)=><li key={i}>{formatTypography(line)}</li>)}</ul>
+      {preview.consumedAt?<p>Committed.</p>:preview.deniedAt?<p>Denied. Request a new preview to propose different changes.</p>:!available?<p>Expired. Request a new preview.</p>:preview.approvedAt?<p>Approved. Return to the integration to commit before expiry.</p>:<form action={approve} className="space-y-4">
+        <input type="hidden" name="previewId" value={id}/>
+        <label className="block"><input type="checkbox" name="completed" required/> I approve these exact record changes.</label>
+        <label className="block"><input type="checkbox" name="warnings" required/> I reviewed the warnings and guidance retention policy.</label>
+        <button type="submit" className="rounded border px-4 py-2">Approve changes</button>
+      </form>}
+      {available&&<form action={approve}><input type="hidden" name="previewId" value={id}/><button name="decision" value="deny" className="rounded border px-4 py-2">Deny changes</button></form>}
+    </main>
+  }
   const review=preview.review as {recipeName?:string|null;targets:{id:string;plantId:string}[];warnings:string[]}
   const data=preview.operation==='care.record.commit'?carePreview.parse(preview.parameters):treatmentPreview.parse(preview.parameters)
   const timezone=timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:user.id}}))
@@ -65,7 +91,7 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
     </dl>
     {data.notes && <div><h3 className="font-semibold">Reported notes</h3><p className="whitespace-pre-wrap break-words">{formatTypography(data.notes)}</p></div>}
     <h2 className="text-xl font-semibold">Warnings</h2><ul>{review.warnings.map((warning,i)=><li key={i}>{formatTypography(warning)}</li>)}</ul>
-    {preview.consumedAt?<p>This preview has been recorded.</p>:expired?<p>This preview expired. Request a new preview from the integration.</p>:preview.approvedAt?<p>Approved. Return to your integration and ask it to commit this preview before it expires.</p>:<form action={approve} className="space-y-4">
+    {preview.consumedAt?<p>This preview has been recorded.</p>:preview.deniedAt?<p>This preview was denied.</p>:expired?<p>This preview expired. Request a new preview from the integration.</p>:preview.approvedAt?<p>Approved. Return to your integration and ask it to commit this preview before it expires.</p>:<form action={approve} className="space-y-4">
       <input type="hidden" name="previewId" value={id}/>
       <label className="block"><input type="checkbox" name="completed" required/> I confirm this work was physically completed on the stated date, for these plants, using the stated quantities.</label>
       <label className="block"><input type="checkbox" name="warnings" required/> I reviewed the warnings and understand that AxilDB has not verified product label directions or compatibility.</label>

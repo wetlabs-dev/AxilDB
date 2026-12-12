@@ -131,7 +131,7 @@ export default async function Plants({
   }
   const [plants, bodies, follows, activeTags, outgoingTransferConnections, completenessByDefinition, curatorSuggestionCounts, curatorWaitingCounts] = await Promise.all([
     prisma.plantDefinition.findMany({
-      where: typographySearchWhere(definitionWhere),
+      where: { AND: [typographySearchWhere(definitionWhere), collectionWhere] },
       include: {
         taxonomicAuthority: true,
         aliases: { orderBy: { name: 'asc' } },

@@ -26,6 +26,8 @@ const collectionModels = [
 const readOps = ['findMany', 'findFirst', 'findUnique', 'findUniqueOrThrow', 'count']
 
 const reviewedAllowlist = [
+  { file: 'app/cadence-research-actions.ts', model: 'plantDefinition', op: 'findMany', reason: 'Internal cache invalidation only; every caller requires server administrator authentication and MFA before resolving the selected research proposals.' },
+  { file: 'lib/ai-curator.ts', model: 'plantDefinition', op: 'count', reason: 'aiCuratorDashboard is called only by the server administrator dashboard after requireServerAdmin; this intentionally reports sitewide operational counts.' },
   ...['location', 'plantInstance'].map((model) => ({
     file: 'lib/integrations/authorization.ts', model, op: 'count',
     reason: 'Grant target validation intersects every selected ID with visibleCollections(user); PostgreSQL isolation tests cover inaccessible collections.',

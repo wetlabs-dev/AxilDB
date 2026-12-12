@@ -131,7 +131,7 @@ async function applyAliasesSuggestion(suggestion: any, overrideValue: unknown) {
     .filter((row) => row.name)
   if (!rows.length) return false
   const existing = await prisma.plantAlias.findMany({
-    where: { plantDefinitionId: suggestion.plantDefinitionId },
+    where: { plantDefinitionId: suggestion.plantDefinitionId, collectionId: suggestion.collectionId },
     select: { name: true, aliasType: true },
   })
   const existingKeys = new Set(existing.map((alias) => `${alias.name.toLowerCase()}::${alias.aliasType}`))

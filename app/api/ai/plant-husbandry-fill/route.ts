@@ -125,7 +125,7 @@ export async function POST(req: Request) {
   const cadenceContext = typeof plant.id === 'string' && await prisma.plantDefinition.findFirst({ where: { id: plant.id, collectionId: collection.id }, select: { id: true } })
     ? await cadenceResearchContext(prisma, collection.id, plant.id) : null
   const repottingWindows = await prisma.repottingWindow.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } })
-  const windowDefinition = cadenceContext ? await prisma.plantDefinition.findUnique({ where: { id: plant.id } }) : null
+  const windowDefinition = cadenceContext ? await prisma.plantDefinition.findFirst({ where: { id: plant.id, collectionId: collection.id } }) : null
   const fertilizerRecipeIds = new Set(fertilizerRecipes.map((recipe) => recipe.id))
   const substrateProfiles = new Map(substrateVersions.map((version) => [version.id, substrateRecipePhysicalProfile(version.components.map((row) => ({ percentByVolume: Number(row.percentByVolume), component: row.component })))]))
   const substrateComponentIds = new Set(substrateComponents.map((component) => component.id))

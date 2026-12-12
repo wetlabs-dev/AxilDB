@@ -1,3 +1,4 @@
+import { pruneMutationRecords } from './retention'
 import { randomUUID } from 'node:crypto'
 import { hashToken } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -42,6 +43,7 @@ export async function enforceRate(key: string, limit = boundedSetting('AXILDB_IN
   if (Date.now() - lastCleanup > 300000) {
     lastCleanup = Date.now()
     try {
+      await pruneMutationRecords()
       await prisma.integrationRateWindow.deleteMany({ where: { expiresAt: { lt: new Date() } } })
       await prisma.integrationLinkRequest.deleteMany({ where: { expiresAt: { lt: new Date() } } })
       await prisma.oAuthConsent.deleteMany({ where: { expiresAt: { lt: new Date() } } })
