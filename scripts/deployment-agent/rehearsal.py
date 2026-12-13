@@ -48,6 +48,10 @@ exec psql -Xq -v ON_ERROR_STOP=1 -U axil_migrate -h db -d axildb'''])
         before = sql('SELECT md5(value::text) FROM "OAuthSecret"')
         from transition_fixture import exercise
         exercise(project+'-db-1',path)
+        import os
+        if os.environ.get('AXILDB_TEST_ROUTING')=='1':
+            import route_fixture
+            route_fixture.exercise(project+'-db-1')
         staged = path/'staged'
         generate(staged)
         # End the session before COMMIT and check that no partial grants survive.

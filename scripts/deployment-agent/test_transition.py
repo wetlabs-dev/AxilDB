@@ -64,11 +64,73 @@ class Transition(unittest.TestCase):
         plan=dict(prepared=now,updated=now,revision='x',inventory='test',review='review')
         data=dict(plan,approved=True,downtime=True,owner='test',riskDecision='reviewed',
                   recoveryEvidence='fixture',validationEvidence='fixture',expires=now+600)
-        with tempfile.TemporaryDirectory() as tmp, patch('pathlib.Path.stat') as check:
-            check.return_value.st_uid=0
-            check.return_value.st_mode=0o100600
-            with patch.object(Path,'read_text',return_value=json.dumps(data)):
-                owner_review(Path(tmp)/'review',plan)
+        with tempfile.TemporaryDirectory() as tmp:
+            review=Path(tmp)/'review'
+            write(review,data)
+            review.chmod(0o600)
+            # Use a real regular file, mocking only the host's root ownership.
+            from types import SimpleNamespace
+            info=SimpleNamespace(st_uid=0,st_mode=review.stat().st_mode)
+            with patch.object(type(review),'stat',return_value=info):
+                owner_review(review,plan)
                 for field in ['revision','review','inventory']:
                     with self.assertRaises(RuntimeError):
-                        owner_review(Path(tmp)/'review',dict(plan,**{field:'stale'}))
+                        owner_review(review,dict(plan,**{field:'stale'}))
+                info.st_mode |= 0o040
+                with self.assertRaisesRegex(RuntimeError,'root-private'):
+                    owner_review(review,plan)
+                info.st_mode &= ~0o040
+                info.st_uid=1000
+                with self.assertRaisesRegex(RuntimeError,'root-private'):
+                    owner_review(review,plan)
+
+    def test_publication_journal_precedes_traffic(self):
+        publish=host['publish']
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            plan=dict(step='verified',approval='digest',dump='digest',recovery={},revision='a'*40,
+                      source={'containers':{}},folder='axilp2'+'b'*16)
+            def blocked_up(folder,name):
+                self.assertEqual(name,'app')
+                self.assertEqual(json.loads((root/'state.json').read_text())['step'],'publishing')
+                raise RuntimeError('simulated proxy interruption')
+            def stub(*args,**kwargs):
+                return ''
+            (root/plan['folder']).mkdir()
+            with patch.dict(publish.__globals__,STATE=root,PLAN=root/'state.json',
+                            digest=lambda path:'digest',check_images=stub,
+                            inspect=lambda name,key:True,run=stub,model=lambda *a:{},
+                            owner_review=stub,check_app=stub,confirm=stub,install_guard=stub,
+                            compose=stub,up=blocked_up):
+                with self.assertRaisesRegex(RuntimeError,'proxy interruption'):
+                    publish(plan)
+                with self.assertRaisesRegex(RuntimeError,'stale'):
+                    host['rollback'](plan)
+
+    def test_failed_stage_restores_original_writers(self):
+        stage=host['stage_cutover']
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            state=root/'state.json'
+            folder=root/'project'
+            folder.mkdir()
+            evidence=root/'owner.json'
+            write(evidence,{})
+            plan=dict(step='prepared',prepared=time.time(),review='review',inventory='digest',
+                      source={'containers':{}},revision='a'*40)
+            calls=[]
+            def stub(*args,**kwargs):
+                calls.append(args)
+                return ''
+            def abort(folder):
+                raise RuntimeError('configuration archive interrupted')
+            with patch.dict(stage.__globals__,STATE=root,HOST=root,PLAN=state,GUARD=root/'guard',
+                            digest=lambda path:'digest',owner_review=stub,check_images=stub,
+                            capacity=stub,confirm=stub,source_identity=lambda:plan['source'],
+                            new_folder=lambda:folder,model=lambda *a:{},stop_agent=stub,
+                            save_recovery=abort,run=stub,legacy={'ready':stub},
+                            inspect=lambda name,key:'healthy' if key=='State.Health.Status' else True):
+                with self.assertRaisesRegex(RuntimeError,'archive interrupted'):
+                    stage(plan,evidence)
+                self.assertEqual(json.loads(state.read_text())['step'],'rolled-back')
+                self.assertIn(('systemctl','start','axildb-deploy.service'),calls)
