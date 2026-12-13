@@ -107,6 +107,17 @@ async function main() {
   const db = new PrismaClient(),
     fetchBefore = globalThis.fetch,
     keyBefore = process.env.OPENAI_API_KEY
+  // Use the same disposable database for setup and the restricted wake.
+  const workerUrl = new URL(process.env.DATABASE_URL!)
+  const restricted = process.env.AXILDB_FIXTURE_WORKER_PASSWORD
+  if (restricted) {
+    assert.equal(workerUrl.hostname, 'localhost')
+    assert.equal(workerUrl.port, '55439')
+    assert.equal(workerUrl.pathname, '/axildb')
+    workerUrl.username = 'axil_worker'
+    workerUrl.password = restricted
+  }
+  const worker = restricted ? new PrismaClient({ datasourceUrl: workerUrl.href }) : db
   const settingsBefore = await db.aiCuratorSettings.findUnique({
     where: { id: 'global' },
   })
@@ -175,7 +186,7 @@ async function main() {
       })
     }
     const limited = await create('Output limit')
-    await processAiCuratorWake(db)
+    await processAiCuratorWake(worker)
     let job = await db.aiCuratorJob.findUniqueOrThrow({
       where: { id: limited.id },
     })
@@ -200,7 +211,7 @@ async function main() {
       where: { id: 'global' },
       data: { dailyBudgetDollars: 0.000001 },
     })
-    assert.equal((await processAiCuratorWake(db)).status, 'WAITING')
+    assert.equal((await processAiCuratorWake(worker)).status, 'WAITING')
     assert.equal(calls, 1, 'Failed response usage must enforce the budget')
     await db.aiCuratorSettings.update({
       where: { id: 'global' },
@@ -215,7 +226,7 @@ async function main() {
       ],
       usage: { input_tokens: 30, output_tokens: 100 },
     }
-    await processAiCuratorWake(db)
+    await processAiCuratorWake(worker)
     assert.equal(
       (await db.aiCuratorJob.findUniqueOrThrow({ where: { id: limited.id } }))
         .status,
@@ -260,7 +271,7 @@ async function main() {
         data: { maxAttempts: 1 },
       })
       payload = { ...body, usage: { input_tokens: 5, output_tokens: 10 } }
-      await processAiCuratorWake(db)
+      await processAiCuratorWake(worker)
       assert.equal(
         (await db.aiCuratorJob.findUniqueOrThrow({ where: { id: test.id } }))
           .status,
@@ -282,7 +293,7 @@ async function main() {
     const invalidRequest = await create('JSON mode request validation')
     responseStatus = 400
     payload = { error: { message: requestFailure } }
-    await processAiCuratorWake(db)
+    await processAiCuratorWake(worker)
     const blockedRequest = await db.aiCuratorJob.findUniqueOrThrow({ where: { id: invalidRequest.id } })
     assert.equal(blockedRequest.status, 'WAITING_FOR_HUMAN')
     assert.equal(blockedRequest.attempts, 1, 'Invalid API requests pause instead of repeating automatically')
@@ -322,6 +333,7 @@ async function main() {
       const { id, createdAt, updatedAt, ...data } = settingsBefore
       await db.aiCuratorSettings.update({ where: { id }, data: {...data,calibrationPolicy:data.calibrationPolicy ?? Prisma.DbNull} })
     }
+    if (worker !== db) await worker.$disconnect()
     await db.$disconnect()
   }
 }

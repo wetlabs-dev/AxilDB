@@ -162,6 +162,16 @@ ROLLBACK;
                            'SELECT md5(value::text) FROM "OAuthSecret"',capture_output=True,text=True)
         if before != restored.stdout.strip():
             raise RuntimeError('Restored OAuth state mismatch')
+        from assurance import drill
+        archive = path/'drill-input'
+        archive.mkdir()
+        for name in ('axildb.dump','uploads.tar.gz','labels.tar.gz'):
+            (archive/name).write_bytes(compose('run','--rm','-T','backups','sh','-ec',
+                'cat backups/*/'+name,stdout=subprocess.PIPE).stdout)
+        drill_dir = path/('axilp2'+secrets.token_hex(8))
+        drill_dir.mkdir()
+        drill(drill_dir,archive,{k:'axil-phase2:'+k for k in ['runner','worker','backup']},
+              'unknown',before)
         print('Rehearsal passed')
     finally:
         compose('down','--volumes')
