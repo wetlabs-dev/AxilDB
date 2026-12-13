@@ -1,0 +1,13 @@
+[Unit]
+Description=AxilDB Phase II private release requests
+
+[Socket]
+ListenStream=/run/axildb-phase2-update.sock
+SocketUser=axildb-deploy
+SocketMode=0600
+Accept=yes
+MaxConnections=2
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

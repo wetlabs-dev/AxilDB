@@ -121,7 +121,7 @@ def unpack(archive, root, category, uid=10001, gid=10001):
     return count
 
 
-def drill(folder, backup, images, revision, fingerprint, *, expected_tables=149):
+def drill(folder, backup, images, revision, fingerprint, *, expected_tables=149, exercise=None):
     generate(folder/'credentials')
     if os.getuid()!=0:  # Disposable Docker Desktop test only
         for p in (folder/'credentials').iterdir():
@@ -159,21 +159,28 @@ def drill(folder, backup, images, revision, fingerprint, *, expected_tables=149)
         compose(folder,'run','--rm','--no-deps','-T','ai-curator','node','-r','./connect.cjs',
                 '-e','const p=new (require("@prisma/client").PrismaClient)();'
                 'p.plantDefinition.findFirst({select:{id:true}}).finally(()=>p.$disconnect())')
+        if exercise:
+            exercise(folder,db)
     finally:
         compose(folder,'down','--volumes')
     print('Isolated database, role, signing state, media and internal readiness checks passed')
 
 
-def backup_test(plan):
+def backup_test(plan, *, stopped=False, expected_tables=149, exercise=None):
     require(shutil.disk_usage(STATE).free>16*2**30,'Insufficient reserve')
     label = 'assurance-'+secrets.token_hex(8)
     backup = STATE/PROJECT/'media/backups'/label
     require(not backup.exists(),'Unexpected backup')
     fingerprint = query(DB,OAUTH).splitlines()[0]
     require(bool(fingerprint),'Missing OAuth state')
-    run('docker','exec','-e','AXILDB_BACKUP_DIR=/app/backups/'+label,PROJECT+'-backups-1',
-        'node','-r','./connect.cjs','-e',
-        'require("child_process").execFileSync("sh",["scripts/backup.sh"])',timeout=1800)
+    env='AXILDB_BACKUP_DIR=/app/backups/'+label
+    command=['node','-r','./connect.cjs','-e',
+             'require("child_process").execFileSync("sh",["scripts/backup.sh"])']
+    if stopped:
+        run('docker','compose','--env-file','/dev/null','-p',PROJECT,'-f',STATE/PROJECT/'compose.json',
+            'run','--rm','--no-deps','--pull','never','-T','-e',env,'backups',*command,timeout=1800)
+    else:
+        run('docker','exec','-e',env,PROJECT+'-backups-1',*command,timeout=1800)
     print('Routine backup',label,flush=True)
     images = plan['tags']
     for key,tag in images.items():
@@ -196,10 +203,11 @@ def backup_test(plan):
                         shutil.copyfileobj(src,out)
         finally:
             os.close(fd)
-        drill(folder,root,images,plan['revision'],fingerprint)
+        drill(folder,root,images,plan['revision'],fingerprint,expected_tables=expected_tables,exercise=exercise)
         write(STATE/(label+'.json'),dict(revision=plan['revision'],backup=label,files={
             p.name:digest(p) for p in root.iterdir() if p.is_file()}))
 
+    return label
 
 if __name__=='__main__':
     require(os.getuid()==0 and os.uname().nodename.split('.')[0]=='web-axildb'

@@ -1,0 +1,23 @@
+[Unit]
+Description=AxilDB guarded Phase II release task
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=exec
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+ExecStart=/usr/bin/python3 -IB /opt/axildb-web-v1/scripts/deployment-agent/web_release.py
+Environment=GIT_TERMINAL_PROMPT=0
+UMask=0077
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/root/axildb-phase2
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+TimeoutStopSec=300
