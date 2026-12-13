@@ -40,9 +40,9 @@ def worker_history(name, c, observation):
             'Recent, repeated or non-worker restarts prevent recovery drill')
 
 
-def live(observation=False):
+def live(observation=False,revision=REV):
     plan = json.loads((STATE/'state.json').read_text())
-    require(plan['step']=='live' and plan['revision']==REV and plan['folder']==PROJECT
+    require(plan['step']=='live' and plan['revision']==revision and plan['folder']==PROJECT
             and Path('/etc/axildb-deploy/phase2-read-only').read_text().strip()==PROJECT,
             'Release or agent guard changed')
     require(run('systemctl','is-active','axildb-deploy.service')=='active','Agent unavailable')
@@ -78,7 +78,7 @@ def live(observation=False):
         print(name,expected,'configuration verified')
     require(run('docker','network','inspect','-f','{{.Internal}}',PROJECT+'_data')=='true',
             'Data network is not internal')
-    require(run('docker','exec',PROJECT+'-app-1','cat','/app/REVISION')==REV,'Wrong app')
+    require(run('docker','exec',PROJECT+'-app-1','cat','/app/REVISION')==revision,'Wrong app')
     return plan
 
 
@@ -196,8 +196,8 @@ def backup_test(plan):
                         shutil.copyfileobj(src,out)
         finally:
             os.close(fd)
-        drill(folder,root,images,REV,fingerprint)
-        write(STATE/(label+'.json'),dict(revision=REV,backup=label,files={
+        drill(folder,root,images,plan['revision'],fingerprint)
+        write(STATE/(label+'.json'),dict(revision=plan['revision'],backup=label,files={
             p.name:digest(p) for p in root.iterdir() if p.is_file()}))
 
 
@@ -207,7 +207,13 @@ if __name__=='__main__':
     os.umask(0o077)
     with (STATE/'lock').open('r') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        plan = live(observation=sys.argv[1:]==['status'])
+        revision = REV
+        journal = STATE/'routine.json'
+        if journal.exists():
+            record = json.loads(journal.read_text())
+            require(record['step'] in ('restored','live','review'),'Resolve maintenance first')
+            revision = record['next' if record['step']=='live' else 'previous']['revision']
+        plan = live(observation=sys.argv[1:]==['status'],revision=revision)
         if sys.argv[1:]==['status']:
             inventory()
         elif sys.argv[1:]==['drill']:

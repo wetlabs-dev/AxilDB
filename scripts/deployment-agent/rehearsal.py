@@ -103,6 +103,8 @@ BEGIN
 END $$;
 ROLLBACK;
 ''')
+        from cold_start import check_cold_start
+        check_cold_start(compose)
         compose('up','-d','app')
         compose('exec','-T','app','node','-e','''(async()=>{
           for(let i=0;i<45;i++){

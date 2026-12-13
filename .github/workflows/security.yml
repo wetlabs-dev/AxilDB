@@ -61,11 +61,14 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts/deployment-agent -p test_phase2.py
           python3 -m unittest discover -s scripts/deployment-agent -p test_transition.py
+          python3 -m unittest discover -s scripts/deployment-agent -p test_assurance.py
+          python3 -m unittest discover -s scripts/deployment-agent -p test_connector.py
+          python3 -m unittest discover -s scripts/deployment-agent -p test_routine_release.py
           sh scripts/deployment-agent/phase-one-smoke.sh
           python3 scripts/deployment-agent/curator_fixture.py
           # Hosted disposable runner only. Match the root-maintained production
           # bind mounts, then check the processes actually run as 10001.
-          sudo -n python3 -B scripts/deployment-agent/phase2.py
+          sudo -n env AXILDB_TEST_ROUTINE=1 python3 -B scripts/deployment-agent/phase2.py
       - name: Source and image assessment
         if: always() && github.event_name != 'pull_request' && !cancelled()
         run: >-
@@ -78,6 +81,9 @@ jobs:
           --image postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
           --image axildb-security-docs:ci
           --image cloudflare/cloudflared:2026.12.0@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096
+      - name: Summarize changed native findings without overriding the scan
+        if: always() && github.event_name != 'pull_request' && !cancelled()
+        run: python3 scripts/security/compare.py security-artifacts >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
