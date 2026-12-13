@@ -59,6 +59,13 @@ async function main() {
     await check('plant-instances/move',{...move,idempotencyKey:randomUUID()},409)
     const profile=await prisma.inspectionProfile.create({data:{collectionId:collection.id,name:'Test',health:14,pest:28}})
     const assignment={collectionId:collection.id,plantInstanceIds:plants.slice(1).map(p=>p.id),profileId:profile.id,idempotencyKey:randomUUID()}
+    assert.equal((await call('care/profiles?collectionId='+collection.id)).data.items[0].id,profile.id)
+    await check('care/inspections/assign/preview',{...assignment,plantInstanceIds:[plants[1].id,plants[1].id]},404)
+    const staleAssignment=await check('care/inspections/assign/preview',{...assignment,idempotencyKey:randomUUID()})
+    await approve(staleAssignment.previewId)
+    await prisma.inspectionProfile.update({where:{id:profile.id},data:{health:7,version:{increment:1}}})
+    await check('care/inspections/assign/commit',{previewId:staleAssignment.previewId,idempotencyKey:randomUUID()},409)
+    assert.equal(await prisma.plantInstance.count({where:{inspectionProfileId:profile.id}}),0)
     const assignmentPreview=await check('care/inspections/assign/preview',assignment)
     const applyProfile={previewId:assignmentPreview.previewId,idempotencyKey:randomUUID()}
     await check('care/inspections/assign/commit',applyProfile,409)

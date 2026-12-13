@@ -59,7 +59,7 @@ async function executeWithinTransaction(context: IntegrationContext, op: Operati
       })
     }
     if(op.handler==='monitor'){
-      const {idempotencyKey,...record}=input
+      const {idempotencyKey: _key,...record}=input
       return withReceipt(db,context,op,input,async()=>{
         await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'care-calendar:'+collectionId},0))`
         try{return await startMonitoring(db,context.user.id,monitoringInput.parse(record))}
@@ -67,7 +67,7 @@ async function executeWithinTransaction(context: IntegrationContext, op: Operati
       })
     }
     if (op.handler === 'observeIssue') {
-      const {idempotencyKey, ...record} = input
+      const {idempotencyKey: _key, ...record} = input
       return withReceipt(db,context,op,input,async () => {
         try { return await observeIssue(db,context.user.id,issueInput.parse(record)) }
         catch { return fail(409,'issue_conflict') }
