@@ -1,5 +1,7 @@
 # Vulnerability management
 
+Start with the [production closeout and operations record](closeout/README.md) for the current two-project topology. Earlier phase documents describe historical deployment states.
+
 The [Phase II host runbook](phase-two-host.md) covers isolated VM preparation, approval, staging, publication and recovery on web-axildb.
 
 For the isolated runtime targets, native results, deployment restrictions and host preflight see the [Phase II candidate review](phase-two.md). The commands below cover the Phase I service layout.
