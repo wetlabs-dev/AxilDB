@@ -69,6 +69,21 @@ exec psql -Xq -v ON_ERROR_STOP=1 -U axil_migrate -h db -d axildb'''])
             raise RuntimeError('Incomplete table ownership transfer')
         if not before or before != sql('SELECT md5(value::text) FROM "OAuthSecret"'):
             raise RuntimeError('OAuth state changed')
+        # Empty collections skip Prisma's nested curator reads. Plan them explicitly.
+        sql('''SET ROLE axil_worker;
+             SELECT id, status, "plantDefinitionId" FROM "PlantDefinitionValidationCandidate" LIMIT 0;
+             SELECT id, status, "validatedPlantDefinitionId" FROM "PlantDefinitionDispute" LIMIT 0;
+             SELECT * FROM "PlantDefinitionSubstrateRecommendation" LIMIT 0;
+             SELECT id, "collectionId", name, description, "intendedUse", "archivedAt" FROM "SubstrateRecipe" LIMIT 0;
+             SELECT id, "plantDefinitionId", "taxonomicAuthorityId", "matchReason", priority, "isSelected" FROM "PlantDefinitionAuthorityMatch" LIMIT 0;
+             SELECT id, "plantDefinitionId", title, body, "urlsJson", "sourceCitation", "occurredAt" FROM "AcquisitionResearchEntry" LIMIT 0;
+             SELECT id, "plantDefinitionId" FROM "PlantObservation" LIMIT 0;
+             SELECT id, "plantDefinitionId" FROM "PlantAcquisitionRecord" LIMIT 0;
+             RESET ROLE;''')
+        for table in ('PlantDefinitionValidationCandidate', 'PlantDefinitionDispute'):
+            if sql(f"""SELECT has_column_privilege('axil_worker','"{table}"','notes','SELECT')
+                     OR has_any_column_privilege('axil_worker','"{table}"','UPDATE')""") != 'f':
+                raise RuntimeError('Excess curator review privilege')
         for role,table,priv in [('axil_worker','OAuthSecret','SELECT'),('axil_backup','User','UPDATE'),
                                 ('axil_app','_prisma_migrations','UPDATE')]:
             if sql(f"""SELECT has_table_privilege('{role}','"{table}"','{priv}')

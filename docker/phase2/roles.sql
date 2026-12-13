@@ -26,6 +26,16 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO axil_app, axil_worker;
 REVOKE ALL ON "_prisma_migrations", "OAuthSecret" FROM axil_app;
 GRANT SELECT ON "OAuthSecret" TO axil_app;
 GRANT SELECT (id, status, "updatedAt") ON "BackupRun" TO axil_worker;
+-- Curator completeness reads pending review identifiers, never review notes.
+GRANT SELECT (id, status, "plantDefinitionId") ON public."PlantDefinitionValidationCandidate" TO axil_worker;
+GRANT SELECT (id, status, "validatedPlantDefinitionId") ON public."PlantDefinitionDispute" TO axil_worker;
+GRANT SELECT ON public."PlantDefinitionSubstrateRecommendation" TO axil_worker;
+GRANT SELECT (id, "collectionId", name, description, "intendedUse", "archivedAt") ON public."SubstrateRecipe" TO axil_worker;
+-- Curator context and relation counts exclude pricing and vendor details.
+GRANT SELECT (id, "plantDefinitionId", "taxonomicAuthorityId", "matchReason", priority, "isSelected") ON public."PlantDefinitionAuthorityMatch" TO axil_worker;
+GRANT SELECT (id, "plantDefinitionId", title, body, "urlsJson", "sourceCitation", "occurredAt") ON public."AcquisitionResearchEntry" TO axil_worker;
+GRANT SELECT (id, "plantDefinitionId") ON public."PlantObservation" TO axil_worker;
+GRANT SELECT (id, "plantDefinitionId") ON public."PlantAcquisitionRecord" TO axil_worker;
 -- New worker tables require review. Avoid blanket access to future secrets.
 GRANT SELECT ON "PlantAlias", "Follow", "User", "Collection", "CollectionMembership", "CollectionExhibit",
  "CollectionExhibitPlant", "PlantInstance", "PlantDefinition", "PlantCareEvent", "PlantTag",
