@@ -144,6 +144,8 @@ def prepare(revision):
         d=folder/'media'/name
         d.mkdir(parents=True,exist_ok=True)
         os.chown(d,10001,10001)
+    (folder/'hold').mkdir()
+    (folder/'hold').chmod(0o755)
     write(folder/'compose.json',model(folder,plan))
     checksum=snapshot(SOURCE,folder)
     try:

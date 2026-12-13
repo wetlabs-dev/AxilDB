@@ -14,6 +14,7 @@ def exercise(source):
         generate(folder/'credentials')
         for file in (folder/'credentials').iterdir():
             file.chmod(0o444)
+        (folder/'hold').mkdir()
         media=folder/'media'
         for sub in ['uploads','labels','backups','backups/.migration']:
             (media/sub).mkdir(parents=True)

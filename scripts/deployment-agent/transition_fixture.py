@@ -18,14 +18,26 @@ def exercise(source, path):
         directory=root/name
         directory.mkdir(parents=True)
         (directory/'fixture').write_text('unchanged')
-    copy_media(target,root,uid=os.getuid(),gid=os.getgid())
+    if os.geteuid()==0:
+        copy_media(target,root)
+    else:
+        copy_media(target,root,uid=os.getuid(),gid=os.getgid())
     images={k:'axil-phase2:'+k for k in ['runner','worker','backup']}
     config=compose_model(target,images,'unknown')
     write(target/'compose.json',config)
     expected=query(source,OAUTH)
     checksum=snapshot(source,target)
     try:
-        restore(target,checksum,expected)
+        try:
+            restore(target,checksum,expected)
+        except RuntimeError:
+            # Diagnostic output limited to this synthetic project. The host
+            # controller never prints resolved config or service logs.
+            import subprocess
+            subprocess.run(['docker','compose','--env-file','/dev/null','-p',target.name,
+                            '-f',str(target/'compose.json'),'up','-d','--no-deps','--no-build',
+                            '--pull','never','--wait','--wait-timeout','20','app'],timeout=60)
+            raise
         if os.environ.get('AXILDB_TEST_FALLBACK')=='1':
             legacy = runpy.run_path(str(Path(__file__).with_name('phase-two-host.py')))
             names = legacy['APPS']

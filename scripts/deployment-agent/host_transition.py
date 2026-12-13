@@ -94,7 +94,7 @@ def compose_model(folder, images, revision, live=None):
         service['volumes'] = [
             bind(folder/'media'/v['source'], v['target'], v['read_only'])
             for v in service['volumes'] if v['source'] != 'hold']
-        service['volumes'].append(bind(folder/'media/backups/.migration','/app/backups/.migration'))
+        service['volumes'].append(bind(folder/'hold','/app/backups/.migration'))
         env = service['environment']
         if live is not None:
             env.update(scoped_environment(name,live[name]))
@@ -145,6 +145,10 @@ def copy_media(folder, source=HOST, uid=10001, gid=10001):
         os.close(root)
     (dest/'backups/.migration').mkdir(mode=0o755)
     (dest/'backups/.migration').chmod(0o755)
+    # Do not bind the same inode over itself on Linux. A separate root-owned
+    # hold directory is mounted read-only at the same path in every service.
+    (folder/'hold').mkdir(mode=0o755)
+    (folder/'hold').chmod(0o755)
     return hashes
 
 
