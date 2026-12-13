@@ -32,7 +32,8 @@ def patch(original,source,target):
 
 
 def check_service(service,c):
-    require(set(service)<=set('image restart command networks environment depends_on'.split())
+    require(set(service)<=set('image restart command networks environment entrypoint'.split())
+            and service.get('entrypoint',['cloudflared'])==['cloudflared']
             and set(service.get('networks',{}))=={'default'}
             and service.get('restart')==c['HostConfig']['RestartPolicy']['Name']
             and service.get('command')==c['Config']['Cmd'] and not c['Mounts']

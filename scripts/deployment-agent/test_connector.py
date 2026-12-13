@@ -40,6 +40,19 @@ class ConnectorTests(unittest.TestCase):
                 self.assertEqual(calls,[('up','-d','--no-deps','--no-build','--pull','never',
                                          '--force-recreate','cloudflared')]*2)
 
+    def test_production_entrypoint(self):
+        c=dict(Image=cf.OLD,Config=dict(Cmd=['tunnel','run'],Entrypoint=['cloudflared'],
+               User='65532:65532',Env=['TUNNEL_TOKEN=fixture']),
+               HostConfig=dict(RestartPolicy=dict(Name='unless-stopped'),PortBindings={},Privileged=False),
+               Mounts=[],NetworkSettings=dict(Networks={'axildb_default':{}}))
+        service=dict(command=['tunnel','run'],entrypoint=['cloudflared'],networks={'default':{}},
+                     restart='unless-stopped',environment=dict(TUNNEL_TOKEN='fixture'))
+        with patch.object(cf,'run',return_value='[]'):
+            cf.check_service(service,c)
+            for key,value in [('entrypoint',['sh']),('environment',{}),('command',['different'])]:
+                with self.assertRaises(RuntimeError):
+                    cf.check_service(dict(service,**{key:value}),c)
+
     def test_rejects_unreviewed_configuration(self):
         with self.assertRaises(RuntimeError):
             cf.check_service({'privileged':True},{})
