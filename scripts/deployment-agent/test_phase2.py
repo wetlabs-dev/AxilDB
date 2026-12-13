@@ -59,6 +59,8 @@ class StorageTests(unittest.TestCase):
                     os.close(dst)
             self.assertEqual(copy('a'), copy('b'))
             self.assertEqual((Path(tmp)/'a/uploads/photo').read_bytes(), b'original')
+            with self.assertRaises(ValueError):
+                copy('source/public/uploads/stage')
             link = source/'public/labels/link'
             link.symlink_to(photo)
             with self.assertRaises(ValueError):
@@ -67,3 +69,45 @@ class StorageTests(unittest.TestCase):
             os.link(photo, link)
             with self.assertRaises(ValueError):
                 copy('d')
+
+
+class ProductionReviewTests(unittest.TestCase):
+    def test_read_only_review_and_public_revision_mismatch(self):
+        import json
+        import runpy
+        from unittest.mock import patch
+        module = runpy.run_path(str(Path(__file__).with_name('phase-two-preflight.py')))
+        inventory = module['inventory']
+        config = dict(project='axildb', repository='/opt/axildb',
+                      compose_files=['/opt/axildb/docker-compose.yml',
+                                     '/etc/axildb/production.compose.yml',
+                                     '/etc/axildb/deployment-connection.json'])
+        revision = module['BASE']
+        def read(*args):
+            if args[0] == 'systemctl':
+                return 'active'
+            if args[0] == 'curl':
+                return json.dumps(dict(status='ready',revision=revision))
+            self.assertEqual(args[0], 'docker')
+            if args[1] == 'port':
+                return ''
+            if args[1] == 'exec':
+                self.assertEqual(args[-2:], ('cat','/app/REVISION'))
+                return revision
+            self.assertEqual(args[1], 'inspect')
+            if 'Mounts' in args[3]:
+                return json.dumps([dict(Name='axildb_axildb_pgdata',Destination='/var/lib/postgresql/data')])
+            return '"running"' if 'Status' in args[3] else 'sha256:fixture'
+        with patch.dict(inventory.__globals__, read=read), patch('os.uname') as uname, \
+             patch('sqlite3.connect') as db, patch('shutil.disk_usage') as usage, \
+             patch.object(Path,'read_text',return_value=json.dumps(config)), \
+             patch.object(Path,'exists',return_value=False), patch.object(Path,'is_file',return_value=True):
+            uname.return_value.machine='x86_64'
+            usage.return_value.free=20*1024**3
+            db.return_value.__enter__.return_value.execute.return_value.fetchone.return_value=None
+            result=inventory()
+            self.assertFalse(result['executable'])
+            self.assertEqual(len(result['runningImages']),10)
+            revision='different'
+            with self.assertRaisesRegex(SystemExit,'public release'):
+                inventory()

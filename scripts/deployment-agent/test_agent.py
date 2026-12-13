@@ -227,6 +227,13 @@ class Tests(unittest.TestCase):
         self.git("push", "origin", "main")
         self.new = self.git("rev-parse", "HEAD")
 
+    def test_supporting_service_change_without_compose_requires_maintenance(self):
+        (self.repo / "Caddyfile").write_text("localhost")
+        self.git("add", "Caddyfile")
+        self.git("commit", "-m", "supporting service change")
+        with self.assertRaisesRegex(RuntimeError, "maintenance required for Caddy"):
+            self.agent.verify_topology(self.new, self.git("rev-parse", "HEAD"))
+
     def test_cache_cleanup_confirmation_durable_scope_and_measurement(self):
         request = {"protocol": 1, "operation": "CLEAN_BUILD_CACHE", "actor": "admin", "requestId": "e" * 32, "confirmed": True}
         with self.assertRaises(RuntimeError):

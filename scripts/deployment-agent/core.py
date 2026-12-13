@@ -893,6 +893,16 @@ class Agent:
             not changed,
             "Compose topology changed; review and deploy host configuration manually before remote upgrades",
         )
+        # Runtime targets and role grants can change without any Compose diff.
+        # Routine upgrades only recreate application services.
+        from maintenance import infrastructure_scope
+        paths = self.git("diff", "--no-renames", "--name-only", current, target, "--",
+                         "Dockerfile", "Caddyfile", "docker", "scripts/oauth/database-role.sql",
+                         "scripts/deployment-agent/phase2.py", "scripts/deployment-agent/storage_stage.py")
+        scope = infrastructure_scope(paths.splitlines())
+        if scope:
+            raise RuntimeError("Owner infrastructure maintenance required for " +
+                               ", ".join(scope) + ". Routine upgrades cannot apply these changes.")
 
     def validate_services(self, config):
         services = config.get("services", {})

@@ -142,3 +142,20 @@ def host_review(agent, current, target):
             raise ValueError("Missing running service")
         images[service] = agent.run(["docker", "inspect", "--format", "{{.Image}}", ids[0]])
     return review(current, target, *configs, images)
+
+
+def infrastructure_scope(paths):
+    """Summarize trusted Git path categories without returning configuration."""
+    scope = set()
+    for path in paths:
+        if path in ('docker/phase2/roles.sql', 'scripts/oauth/database-role.sql'):
+            scope.add('database privileges and credentials')
+        elif path in ('Caddyfile', 'docker/security/Caddy.Dockerfile'):
+            scope.add('Caddy')
+        elif path == 'docker/security/Docs.Dockerfile':
+            scope.add('offline documentation')
+        elif path == 'scripts/deployment-agent/storage_stage.py':
+            scope.add('storage ownership')
+        elif path:
+            scope.add('runtime images and provisioning')
+    return sorted(scope)

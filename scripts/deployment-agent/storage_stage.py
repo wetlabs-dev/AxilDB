@@ -64,6 +64,20 @@ def stage(root, private_destination, uid=10001, gid=10001):
     """Source is the installation root. Destination must be outside it."""
     if os.listdir(private_destination) or os.fstat(private_destination).st_mode & 0o077:
         raise ValueError('Expected empty private stage')
+    # Reject a destination nested inside any part of the source tree.
+    ancestor = os.dup(private_destination)
+    try:
+        while True:
+            if os.path.samestat(os.fstat(ancestor), os.fstat(root)):
+                raise ValueError('Destination must be outside the installation')
+            parent = os.open('..', FLAGS | os.O_DIRECTORY, dir_fd=ancestor)
+            if os.path.samestat(os.fstat(parent), os.fstat(ancestor)):
+                os.close(parent)
+                break
+            os.close(ancestor)
+            ancestor = parent
+    finally:
+        os.close(ancestor)
     result = {}
     for name in MANAGED:
         parent = os.dup(root) if name == 'backups' else os.open(
