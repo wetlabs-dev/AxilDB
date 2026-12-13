@@ -141,7 +141,10 @@
     "check:integration-coverage": "tsx scripts/integration-coverage.ts",
     "check:integrations:workflows": "tsx scripts/check-integrations-workflows.ts",
     "check:integrations:relational": "tsx scripts/check-integrations-relational.ts",
-    "check:recipe-comparison": "tsx scripts/check-recipe-comparison.ts"
+    "check:recipe-comparison": "tsx scripts/check-recipe-comparison.ts",
+    "security:scan": "node scripts/security/scan.mjs",
+    "security:tools": "node scripts/security/install-tools.mjs",
+    "check:security": "node --test scripts/security/*.test.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -200,5 +203,9 @@
       "postcss": "^8.5.35"
     },
     "brace-expansion@1": "^1.1.21"
+  },
+  "engines": {
+    "node": ">=22.24.0 <23",
+    "npm": ">=11.20.0 <12"
   }
 }

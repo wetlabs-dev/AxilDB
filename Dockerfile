@@ -1,4 +1,16 @@
-FROM node:22-alpine AS deps
+FROM node:22.24.0-alpine3.24@sha256:c61d3350ca158f233d0089b94230c2225bbad04cf25d7c7b9f7dd1a113ff8a75 AS base
+# Refresh distribution fixes and npm’s independent bundled dependency tree.
+RUN apk upgrade --no-cache && npm install --global npm@11.20.0
+# npm upstream still bundles vulnerable tar/glob/HTTP copies. Keep the reviewed
+# toolchain graph separate from application dependencies; see docs/security.
+RUN cp -a /usr/local/lib/node_modules/npm /opt/npm-security
+COPY docker/security/npm/package*.json /opt/npm-security/
+RUN npm ci --prefix /opt/npm-security --ignore-scripts --omit=dev --no-audit \
+    && rm -rf /usr/local/lib/node_modules/npm \
+    && mv /opt/npm-security /usr/local/lib/node_modules/npm \
+    && npm --version
+
+FROM base AS deps
 WORKDIR /app
 RUN apk add --no-cache openssl
 COPY package*.json ./
@@ -9,13 +21,13 @@ RUN --mount=type=cache,id=axildb-npm,target=/root/.npm,sharing=locked \
       --fetch-retries=5 --fetch-retry-mintimeout=10000 \
       --fetch-retry-maxtimeout=60000 --fetch-timeout=120000
 
-FROM node:22-alpine AS builder
+FROM base AS builder
 WORKDIR /app
 ARG NODE_BUILD_MEMORY_MB=2048
 ARG GIT_COMMIT=unknown
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_OPTIONS="--max-old-space-size=${NODE_BUILD_MEMORY_MB}"
-RUN apk add --no-cache openssl postgresql-client python3
+RUN apk add --no-cache openssl postgresql16-client python3
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN if [ "$GIT_COMMIT" != "unknown" ]; then printf '%s\n' "$GIT_COMMIT" > REVISION; elif [ ! -f REVISION ]; then printf 'unknown\n' > REVISION; fi
@@ -25,8 +37,11 @@ RUN npm run build
 FROM deps AS production-deps
 RUN npm prune --omit=dev --ignore-scripts --no-audit
 
-FROM node:22-alpine AS runner
+FROM base AS runner
 WORKDIR /app
+# The server and OAuth supervisor invoke Node directly; no installer is needed.
+RUN rm -rf /usr/local/lib/node_modules/npm /opt/npm-security /opt/yarn-* \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn /usr/local/bin/yarnpkg
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000

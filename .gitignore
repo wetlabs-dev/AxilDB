@@ -15,3 +15,6 @@ backups
 npm-debug.log*
 
 __pycache__/
+
+.security-tools/
+security-artifacts/

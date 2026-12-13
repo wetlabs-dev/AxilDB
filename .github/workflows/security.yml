@@ -1,0 +1,63 @@
+name: Security assessment
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 9 * * 1'
+  pull_request:
+    paths:
+      - '**/package*.json'
+      - '**/Dockerfile'
+      - 'docker/**'
+      - 'docker-compose.yml'
+      - '.github/**'
+      - 'scripts/security/**'
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  assess:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install --global npm@11.20.0
+      - run: npm ci
+      - run: npm run security:tools
+      - run: npm run check:security
+      - name: Source assessment
+        if: github.event_name == 'pull_request'
+        run: npm run security:scan
+      - name: Build release candidates
+        if: github.event_name != 'pull_request'
+        run: |
+          docker build --pull --target runner -t axildb-security-app:ci .
+          docker build --target builder -t axildb-security-worker:ci .
+          docker build --pull -f docker/security/Caddy.Dockerfile -t axildb-security-caddy:ci .
+          docker build --pull -f docker/security/Docs.Dockerfile -t axildb-security-docs:ci .
+          docker pull postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+      - name: Source and image assessment
+        if: github.event_name != 'pull_request'
+        run: >-
+          npm run security:scan --
+          --image axildb-security-app:ci
+          --image axildb-security-worker:ci
+          --image axildb-security-caddy:ci
+          --image postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+          --image axildb-security-docs:ci
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: security-assessment
+          path: security-artifacts/
+          retention-days: 30
+          if-no-files-found: warn

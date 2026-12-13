@@ -1,6 +1,8 @@
 services:
   caddy:
-    image: caddy:2-alpine
+    build:
+      context: .
+      dockerfile: docker/security/Caddy.Dockerfile
     restart: unless-stopped
     depends_on:
       - app
@@ -12,14 +14,14 @@ services:
       - caddy_data:/data
       - caddy_config:/config
   db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
     restart: unless-stopped
     environment:
       POSTGRES_USER: plants
       POSTGRES_PASSWORD: plants
       POSTGRES_DB: axildb
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - axildb_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -218,7 +220,9 @@ services:
       - ./backups:/app/backups
     command: sh -c "while true; do npm run backup:worker -- --once; sleep $${BACKUP_WORKER_INTERVAL_SECONDS:-300}; done"
   docs:
-    image: mcr.microsoft.com/playwright:v1.60.0-noble
+    build:
+      context: .
+      dockerfile: docker/security/Docs.Dockerfile
     profiles:
       - docs
     working_dir: /app

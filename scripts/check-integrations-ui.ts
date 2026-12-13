@@ -11,8 +11,9 @@ assert(database.hostname === '127.0.0.1' && database.port === '55445' && databas
 const base = 'http://localhost:3105'
 async function main() {
   const suffix = randomUUID()
+  const collectionName = `Integration UI Collection ${suffix}`
   const user = await prisma.user.create({ data: { email: `integration-ui-${suffix}@example.test`, passwordHash: 'fixture', role: 'SERVER_ADMIN', twoFactor: { create: { enabledAt: new Date(), secretCiphertext: 'fixture' } } } })
-  const collection = await prisma.collection.create({ data: { name: 'Integration UI Collection', slug: `ui-${suffix}`, isDefault: true } })
+  const collection = await prisma.collection.create({ data: { name: collectionName, slug: `ui-${suffix}`, isDefault: true } })
   const client = await prisma.integrationClient.create({ data: { name: 'UI reader', type: 'PERSONAL', maxPermissions: JSON.stringify(operations.map(op => op.permission)) } })
   const token = randomBytes(32).toString('hex')
   await prisma.session.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 3600000), twoFactorVerifiedAt: new Date() } })
@@ -37,7 +38,7 @@ async function main() {
     await page.getByRole('checkbox', { name: 'View a plant instance', exact: true }).first().check()
     await expect(page.getByLabel('Search eligible resources')).toBeVisible()
     await page.getByLabel('Search eligible resources').fill('Integration UI')
-    await page.getByRole('checkbox', { name: 'Integration UI Collection', exact: true }).check()
+    await page.getByRole('checkbox', { name: collectionName, exact: true }).check()
     await page.getByRole('button', { name: 'Review final authorization' }).click()
     await page.getByRole('button', { name: 'Confirm authorization' }).click()
     await expect(page.getByText('Changes saved.', { exact: true })).toBeVisible()
@@ -131,6 +132,9 @@ async function main() {
   } finally {
     await browser.close()
     await prisma.integrationClient.delete({ where: { id: client.id } })
+    // Explicitly remove fixture join rows before cascading their two parents.
+    await prisma.fertilizerRecipeProduct.deleteMany({ where: { recipe: { collectionId: collection.id } } })
+    await prisma.fertilizerRecipe.updateMany({ where: { collectionId: collection.id }, data: { supersededById: null } })
     await prisma.collection.delete({ where: { id: collection.id } })
     await prisma.user.delete({ where: { id: user.id } })
   }

@@ -16,3 +16,6 @@ backups
 
 .env*
 **/agent.key
+
+.security-tools
+security-artifacts

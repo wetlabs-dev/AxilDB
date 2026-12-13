@@ -15,3 +15,7 @@ For application features, API contracts, permissions or shared-service changes, 
 ## Relational mutation safety
 
 Use the shared movement and recipe lifecycle services for web and external writes. Consolidation must enumerate the complete bounded dependency graph, retain historical records and cadence settings, and commit atomically after browser approval. Distinguish physical-care attestation from approval of record changes. Enforce every compound permission independently, including destination scope. Never expand an approved target set or delete idempotency tombstones. Run `npm run check:integrations:relational` against the disposable fixture database for relevant changes.
+
+## Dependency and container security
+
+Follow [the vulnerability management guide](docs/security/README.md). Justify new dependencies, preserve lockfile integrity, use the supported Node runtime in `.nvmrc`, and install with `npm ci`. After dependency or image changes, run `npm run security:scan` with the affected built images and relevant regression tests. Review transitive and bundled tooling/native dependencies as well as root npm results. Refresh advisory databases, record image digests, and preserve SBOM/scan artifacts. Scanner failures are blockers, not clean results. Never suppress findings or accept residual risk without documented evidence and owner approval. Preserve TLS, authorization, MFA, secret handling and production data. Do not deploy or rotate production credentials during assessment without explicit authorization.
