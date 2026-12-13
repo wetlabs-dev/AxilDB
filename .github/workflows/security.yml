@@ -45,8 +45,11 @@ jobs:
           docker build --pull -f docker/security/Caddy.Dockerfile -t axildb-security-caddy:ci .
           docker build --pull -f docker/security/Docs.Dockerfile -t axildb-security-docs:ci .
           docker pull postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
-      - name: Source and image assessment
+      - name: Native amd64 runtime and disposable database checks
         if: github.event_name != 'pull_request'
+        run: sh scripts/deployment-agent/phase-one-smoke.sh
+      - name: Source and image assessment
+        if: always() && github.event_name != 'pull_request' && !cancelled()
         run: >-
           npm run security:scan --
           --image axildb-security-app:ci

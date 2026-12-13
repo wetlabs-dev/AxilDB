@@ -12,7 +12,7 @@ id axildb-deploy >/dev/null 2>&1 || useradd --system --gid axildb-deploy --home-
 usermod -a -G docker axildb-deploy
 install -d -m 0755 /opt/axildb-deploy
 install -d -m 0750 -o root -g axildb-deploy /etc/axildb-deploy
-install -m 0644 "$SOURCE_DIR/core.py" "$SOURCE_DIR/agent.py" /opt/axildb-deploy/
+install -m 0644 "$SOURCE_DIR/core.py" "$SOURCE_DIR/maintenance.py" "$SOURCE_DIR/agent.py" /opt/axildb-deploy/
 # Deliberately does not overwrite an existing operator configuration or authentication key.
 if [ -f /etc/axildb-deploy/config.json ]; then
   cmp -s "$1" /etc/axildb-deploy/config.json || { echo 'Existing configuration differs. Review and replace it manually first.' >&2; exit 1; }
