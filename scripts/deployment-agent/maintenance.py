@@ -17,17 +17,18 @@ def classify(old, new):
         expected = copy.deepcopy(old)
         services = expected["services"]
         db = services["db"]
-        if db["image"] != "postgres:16-alpine" or len(db["ports"]) != 1:
+        if db["image"] != "postgres:16-alpine" or len(db.get("ports", [])) > 1:
             return "D"
-        port = db["ports"][0]
-        if (port["target"], str(port["published"]), port.get("host_ip"),
+        port = db["ports"][0] if db.get("ports") else None
+        if port is not None and (port["target"], str(port["published"]), port.get("host_ip"),
                 port.get("protocol", "tcp")) != (5432, "5433", None, "tcp"):
             return "D"
         if not any(v.get("type") == "volume" and v.get("source") == "axildb_pgdata"
                    and v.get("target") == "/var/lib/postgresql/data" for v in db["volumes"]):
             return "D"
         db["image"] = POSTGRES
-        port["host_ip"] = "127.0.0.1"
+        if port is not None:
+            port["host_ip"] = "127.0.0.1"
         if expected == new:
             return "C"
         for name, image, file in (
@@ -57,7 +58,7 @@ def review(current, target, old, new, images, timestamp=None):
     stamp = int(time.time()) if timestamp is None else timestamp
     plan = dict(current=current, target=target, category="C", expires=stamp + 900,
                 previousImages=images, postgres=POSTGRES, databaseMajor=16,
-                changes=["Rebuild Caddy", "Bind PostgreSQL to loopback",
+                changes=["Rebuild Caddy", "Keep PostgreSQL unpublished" if not new["services"]["db"].get("ports") else "Bind PostgreSQL to loopback",
                          "Recreate application and workers", "Keep docs profile offline"],
                 prerequisites=["Verified database and media restore", "Configuration and key recovery",
                                "Native amd64 validation", "Owner risk and downtime review"],
@@ -75,14 +76,14 @@ def revalidate(plan, current, target, old, new, images, now):
         raise ValueError("Expired or stale maintenance review")
 
 
-def resolved(repo, revision, project, env, overlay=None):
+def resolved(repo, revision, project, env, overlays=()):
     import subprocess
     if revision not in (BASE, TARGET):
         raise ValueError("Unreviewed revision")
     source = subprocess.check_output(["git", "-C", str(repo), "show", revision + ":docker-compose.yml"])
     command = ["docker", "compose", "--project-directory", str(repo), "--project-name", project,
                "--env-file", str(env), "--profile", "docs", "-f", "-"]
-    if overlay:
+    for overlay in overlays:
         command.extend(["-f", str(overlay)])
     result = subprocess.run(command + ["config", "--format", "json"], input=source,
                             capture_output=True, timeout=60)
@@ -94,11 +95,14 @@ def resolved(repo, revision, project, env, overlay=None):
 def host_review(agent, current, target):
     from pathlib import Path
     c = agent.c
+    production = Path("/etc/axildb/production.compose.yml")
+    connection = Path("/etc/axildb/deployment-connection.json")
     if (current, target) != (BASE, TARGET) or c.compose_files not in (
+            [c.repository / "docker-compose.yml", production, connection],
             [c.repository / "docker-compose.yml"],
             [c.repository / "docker-compose.yml", Path("/etc/axildb/deployment-connection.json")]):
         raise ValueError("Unreviewed release or Compose override")
-    overlay = c.compose_files[1] if len(c.compose_files) == 2 else None
+    overlay = connection if connection in c.compose_files else None
     if overlay:
         data = json.loads(overlay.read_text())
         if set(data) != {"services"} or not set(data["services"]) <= {"app", "events"}:
@@ -115,10 +119,24 @@ def host_review(agent, current, target):
                     "AXILDB_DEPLOY_AGENT_SOCKET": "/run/axildb-deploy/agent.sock",
                     "AXILDB_DEPLOY_AGENT_KEY_FILE": "/run/axildb-deploy-key/agent.key"}:
                 raise ValueError("Unreviewed deployment environment")
-    configs = [resolved(c.repository, revision, c.project, c.env_file, overlay)
+    configs = [resolved(c.repository, revision, c.project, c.env_file, c.compose_files[1:])
                for revision in (current, target)]
+    if production in c.compose_files:
+        for config in configs:
+            services = config["services"]
+            tunnel = services["cloudflared"]
+            if (services["db"].get("ports") or tunnel.get("ports")
+                    or tunnel.get("image") != "cloudflare/cloudflared:latest"
+                    or tunnel.get("volumes") or tunnel.get("network_mode")
+                    or any(service.get("privileged") for service in services.values())
+                    or config["volumes"]["axildb_pgdata"]["name"] != "axildb_axildb_pgdata"
+                    or not any(m.get("source") == "/etc/axildb/Caddyfile"
+                               and m.get("target") == "/etc/caddy/Caddyfile"
+                               and m.get("read_only") is True
+                               for m in services["caddy"]["volumes"])):
+                raise ValueError("Unexpected production topology")
     images = {}
-    for service in [*c.services, "db", "caddy"]:
+    for service in [*c.services, "db", "caddy"] + (["cloudflared"] if production in c.compose_files else []):
         ids = agent.run(agent.compose("ps", "-q", service)).split()
         if len(ids) != 1:
             raise ValueError("Missing running service")

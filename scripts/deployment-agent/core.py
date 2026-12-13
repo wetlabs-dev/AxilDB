@@ -884,7 +884,7 @@ class Agent:
             except Exception:
                 raise RuntimeError("Compose topology changed. Unsupported change or incomplete host inventory. Host review required.") from None
             raise RuntimeError(
-                "Privileged Phase I maintenance required. PostgreSQL 16 must restart with a loopback port. "
+                "Privileged Phase I maintenance required. PostgreSQL 16 requires a restart. Preserve private access. "
                 "Rebuild Caddy, app and workers. Keep docs offline. Expect downtime. Verify restore, "
                 "rollback images, x64 results and security risks with the host owner. "
                 "Routine approval cannot authorize this change. Review expires in 15 minutes. "

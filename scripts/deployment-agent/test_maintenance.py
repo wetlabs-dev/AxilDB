@@ -41,3 +41,15 @@ class Maintenance(unittest.TestCase):
             changed = copy.deepcopy(self.new)
             changed["services"]["db"][key] = value
             self.assertEqual(classify(self.old, changed), "D")
+
+    def test_production_private_database(self):
+        for config in (self.old, self.new):
+            del config["services"]["db"]["ports"]
+            config["services"]["cloudflared"] = {"image": "cloudflare/cloudflared:latest"}
+        plan = review(BASE, TARGET, self.old, self.new, self.images)
+        self.assertIn("Keep PostgreSQL unpublished", plan["changes"])
+        self.new["services"]["db"]["ports"] = [{"target": 5432, "published": "5433"}]
+        self.assertEqual(classify(self.old, self.new), "D")
+        del self.new["services"]["db"]["ports"]
+        self.new["services"]["cloudflared"]["command"] = "changed"
+        self.assertEqual(classify(self.old, self.new), "D")
