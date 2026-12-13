@@ -69,6 +69,14 @@ END $$;""")
     return '\n'.join(sql)
 
 
+def volume(spec):
+    # Prevent Docker from copying root-owned image directories over empty
+    # volumes whose ownership was already set by the initializer.
+    source, target, *flags = spec.split(':')
+    return dict(type='volume', source=source, target=target,
+                read_only='ro' in flags, volume=dict(nocopy=True))
+
+
 def manifest(directory):
     services = {
         'db': dict(image=POSTGRES, networks=['data'],
@@ -96,7 +104,7 @@ def manifest(directory):
             tmpfs=['/tmp:rw,nosuid,nodev,noexec,size=128m,mode=1777'] +
                   (['/app/.next/cache:rw,nosuid,nodev,noexec,size=128m,uid=10001,gid=10001'] if app else []),
             pids_limit=256, networks=['data'] + (['frontend'] if app else []),
-            volumes=mounts, secrets=[dict(source=role, target='database')],
+            volumes=[volume(m) for m in mounts], secrets=[dict(source=role, target='database')],
             environment=dict(AXILDB_ROLE='axil_' + role, NEXT_PUBLIC_APP_URL='https://example.test'),
             command=['node', '-r', './connect.cjs', 'scripts/oauth/start-app.mjs'] if app else
                     ['sh', 'loop.sh', WORKERS[name][0], str(WORKERS[name][1])])

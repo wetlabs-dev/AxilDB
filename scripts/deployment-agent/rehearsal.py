@@ -14,7 +14,7 @@ def run(path, generate, provision, manifest, workers):
     for file in directory.iterdir():
         file.chmod(0o444)
     config['services']['setup'] = dict(image='axil-phase2:builder', networks=['data'],
-        secrets=['admin'], volumes=['uploads:/media/uploads','labels:/media/labels','backups:/archive'],
+        secrets=['admin'], volumes=['uploads:/media/uploads','labels:/media/labels','backups:/archive','hold:/hold'],
         command=['sh','-ec','''chown 10001:10001 /media/uploads /media/labels /archive
 export DATABASE_URL="postgresql://plants:$$(cat /run/secrets/admin)@db:5432/axildb"
 sh scripts/deploy-migrations.sh
@@ -53,14 +53,48 @@ node scripts/oauth/provision.mjs'''])
           }
           process.exit(1)
         })()''')
+        compose('exec','-T','app','node','-e',r'''
+          const fs=require('fs'), assert=require('assert')
+          const found=new Set()
+          for (const pid of fs.readdirSync('/proc').filter(x=>/^\d+$/.test(x))) {
+            const cmd=fs.readFileSync('/proc/'+pid+'/cmdline','utf8').split('\0')
+            for (const entry of ['server.js','scripts/oauth/launch.mjs','scripts/oauth/start-app.mjs']) {
+              if (!cmd.includes(entry) && !(entry==='server.js' && cmd[0].startsWith('next-server'))) continue
+              const status=fs.readFileSync('/proc/'+pid+'/status','utf8')
+              assert(/^Uid:\s+10001\s+10001/m.test(status))
+              assert(/^Gid:\s+10001\s+10001/m.test(status))
+              assert(/^CapEff:\s+0+$/m.test(status))
+              assert(/^NoNewPrivs:\s+1$/m.test(status))
+              found.add(entry)
+            }
+          }
+          assert.equal(found.size,3,[...found].join(','))
+          assert.deepEqual(fs.readdirSync('/run/secrets'),['database'])
+          for (const folder of ['public/uploads','public/labels']) {
+            fs.writeFileSync(folder+'/fixture','media')
+          }
+          assert.throws(()=>fs.writeFileSync('/app/forbidden','x'))
+        ''')
+        compose('run','--rm','-T','setup','touch','/hold/outbound-hold.json')
+        for name,(entry,_) in workers.items():
+            paused = compose('run','--rm','-T',name,'node','-r','./connect.cjs',
+                             'workers/'+entry+'.js','--once',stdout=subprocess.PIPE,text=True)
+            if 'Migration hold: worker paused.' not in paused.stdout:
+                raise RuntimeError('Migration hold failed for '+name)
+        compose('run','--rm','-T','setup','unlink','/hold/outbound-hold.json')
         for name,(entry,_) in workers.items():
             compose('run','--rm','-T',name,'sh','-ec',
                     'test "$(id -u)" = 10001; if command -v npm; then exit 1; fi; test ! -w /app; '
+                    'test "$(ls /run/secrets)" = database; if touch /app/public/uploads/forbidden 2>/dev/null; then exit 1; fi; '
+                    'if touch /app/backups/.migration/forbidden 2>/dev/null; then exit 1; fi; '
                     'grep -q "^CapEff:.*0000000000000000" /proc/self/status; '
                     'grep -q "^NoNewPrivs:.*1" /proc/self/status; '
                     'node -r ./connect.cjs workers/'+entry+'.js --once')
         compose('run','--rm','-T','backups','node','-r','./connect.cjs','-e',
                 """require('child_process').execFileSync('sh',['scripts/backup.sh'],{stdio:'inherit'})""")
+        for category in ['uploads','labels']:
+            compose('run','--rm','-T','backups','sh','-ec',
+                    f'test "$(tar -xzOf backups/*/{category}.tar.gz public/{category}/fixture)" = media')
         sql('CREATE DATABASE restore_test')
         compose('exec','-T','db','sh','-ec','pg_restore --exit-on-error --no-owner --no-acl -U plants -d restore_test',
                 input=compose('run','--rm','-T','backups','sh','-ec','cat backups/*/axildb.dump',

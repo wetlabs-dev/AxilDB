@@ -46,6 +46,8 @@ jobs:
           docker build --target worker -t axil-phase2:worker .
           docker build --target backup -t axil-phase2:backup .
           mkdir -p security-artifacts
+          docker build --target bundles -t axil-phase2:bundles .
+          docker run --rm --network none axil-phase2:bundles cat /worker-inputs.json > security-artifacts/worker-inputs.json
           docker image inspect --format '{{.Architecture}} {{.Id}} {{.Size}} {{.RepoTags}}' axil-phase2:{runner,worker,backup,builder} > security-artifacts/runtime-images.txt
           docker build --pull -f docker/security/Caddy.Dockerfile -t axildb-security-caddy:ci .
           docker build --pull -f docker/security/Docs.Dockerfile -t axildb-security-docs:ci .
@@ -53,6 +55,7 @@ jobs:
       - name: Native amd64 runtime and disposable database checks
         if: github.event_name != 'pull_request'
         run: |
+          python3 -m unittest discover -s scripts/deployment-agent -p test_phase2.py
           sh scripts/deployment-agent/phase-one-smoke.sh
           python3 scripts/deployment-agent/phase2.py
       - name: Source and image assessment
