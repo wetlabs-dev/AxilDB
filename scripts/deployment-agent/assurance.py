@@ -1,4 +1,5 @@
 """Phase II owner console. No web, MCP or agent dispatch."""
+import datetime
 import fcntl
 import json
 import os
@@ -26,7 +27,20 @@ def inspect(name):
     return json.loads(run('docker', 'inspect', '--type', 'container', name))[0]
 
 
-def live():
+def worker_history(name, c, observation):
+    count = c['RestartCount']
+    print(name, 'restarts',count,'started',c['State']['StartedAt'])
+    if not count:
+        return
+    print('REVIEW REQUIRED: historical restarts')
+    if observation:
+        return
+    age = datetime.datetime.now(datetime.timezone.utc)-datetime.datetime.fromisoformat(c['State']['StartedAt'])
+    require(name in APPS[1:] and count==1 and age.total_seconds()>=600,
+            'Recent, repeated or non-worker restarts prevent recovery drill')
+
+
+def live(observation=False):
     plan = json.loads((STATE/'state.json').read_text())
     require(plan['step']=='live' and plan['revision']==REV and plan['folder']==PROJECT
             and Path('/etc/axildb-deploy/phase2-read-only').read_text().strip()==PROJECT,
@@ -39,7 +53,8 @@ def live():
             'runner' if name=='app' else 'backup' if name=='backups' else 'worker']
         h = c['HostConfig']
         require(c['Image']==expected and c['State']['Status']=='running'
-                and not c['RestartCount'] and not c['State']['OOMKilled'], 'Review '+name)
+                and not c['State']['OOMKilled'], 'Review '+name)
+        worker_history(name,c,observation)
         require(not h['PortBindings'] and not h['Privileged'], 'Exposure drift '+name)
         nets = set(c['NetworkSettings']['Networks'])
         expected_nets = {PROJECT+'_data'}
@@ -56,7 +71,11 @@ def live():
                     and 'ALL' in h['CapDrop'] and not h['CapAdd']
                     and any(x in h['SecurityOpt'] for x in ('no-new-privileges:true','no-new-privileges')),
                     'Runtime privilege drift '+name)
-        print(name,expected,'OK')
+            proc = run('docker','exec',container,'cat','/proc/1/status')
+            fields = dict(x.split(':',1) for x in proc.splitlines() if ':' in x)
+            require(set(fields['Uid'].split())=={'10001'} and int(fields['CapEff'],16)==0
+                    and fields['NoNewPrivs'].strip()=='1','Effective privilege drift '+name)
+        print(name,expected,'configuration verified')
     require(run('docker','network','inspect','-f','{{.Internal}}',PROJECT+'_data')=='true',
             'Data network is not internal')
     require(run('docker','exec',PROJECT+'-app-1','cat','/app/REVISION')==REV,'Wrong app')
@@ -74,7 +93,6 @@ def inventory():
     print('Free GiB',shutil.disk_usage(STATE).free//2**30)
     print('Worker outcomes since current app startup')
     started = inspect(PROJECT+'-app-1')['State']['StartedAt']
-    import datetime
     stamp = datetime.datetime.fromisoformat(started).astimezone(datetime.timezone.utc).replace(tzinfo=None).isoformat()
     print(query(DB, f"""SELECT "workerName",status,count(*),max("finishedAt") FROM "ServerWorkerRun"
         WHERE "startedAt">='{stamp}' GROUP BY 1,2 ORDER BY 1,2;
@@ -189,7 +207,7 @@ if __name__=='__main__':
     os.umask(0o077)
     with (STATE/'lock').open('r') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        plan = live()
+        plan = live(observation=sys.argv[1:]==['status'])
         if sys.argv[1:]==['status']:
             inventory()
         elif sys.argv[1:]==['drill']:
