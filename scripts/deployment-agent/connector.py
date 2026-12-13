@@ -33,7 +33,7 @@ def patch(original,source,target):
 
 def check_service(service,c):
     require(set(service)<=set('image restart command networks environment entrypoint'.split())
-            and service.get('entrypoint',['cloudflared'])==['cloudflared']
+            and service.get('entrypoint') in (None,['cloudflared'])
             and set(service.get('networks',{}))=={'default'}
             and service.get('restart')==c['HostConfig']['RestartPolicy']['Name']
             and service.get('command')==c['Config']['Cmd'] and not c['Mounts']
@@ -41,6 +41,9 @@ def check_service(service,c):
             and c['Config']['User']=='65532:65532' and c['Config']['Entrypoint']==['cloudflared']
             and set(c['NetworkSettings']['Networks'])=={'axildb_default'},
             'Unexpected tunnel configuration or command drift')
+    if service.get('entrypoint') is None:
+        require(json.loads(run('docker','image','inspect','--format','{{json .Config.Entrypoint}}',
+                               c['Image']))==['cloudflared'],'Unexpected inherited entrypoint')
     actual = dict(v.split('=',1) for v in c['Config']['Env'])
     expected = dict(v.split('=',1) for v in json.loads(run('docker','image','inspect',
                     '--format','{{json .Config.Env}}',c['Image'])) or [])
@@ -129,6 +132,8 @@ def execute(action):
     for image,version in [(NEW,'2026.12.0'),(PREVIOUS,'2026.11.0')]:
         require(run('docker','image','inspect','--format','{{.Id}} {{.Architecture}} {{.Config.User}}',
                     image)==image.split('@')[1]+' amd64 65532:65532','Wrong tunnel image')
+        require(json.loads(run('docker','image','inspect','--format','{{json .Config.Entrypoint}}',
+                               image))==['cloudflared'],'Image default changed')
         require('version '+version+' ' in run('docker','run','--rm','--network','none',
                 '--pull','never',image,'--version'),'Wrong connector version')
     if action=='prepare':

@@ -49,7 +49,11 @@ class ConnectorTests(unittest.TestCase):
                      restart='unless-stopped',environment=dict(TUNNEL_TOKEN='fixture'))
         with patch.object(cf,'run',return_value='[]'):
             cf.check_service(service,c)
-            for key,value in [('entrypoint',['sh']),('environment',{}),('command',['different'])]:
+            with patch.object(cf,'run',side_effect=['["cloudflared"]','[]']):
+                cf.check_service(dict(service,entrypoint=None),c)
+            with self.assertRaises(RuntimeError):
+                cf.check_service(dict(service,entrypoint=None),c)
+            for key,value in [('entrypoint',[]),('entrypoint',['sh']),('environment',{}),('command',['different'])]:
                 with self.assertRaises(RuntimeError):
                     cf.check_service(dict(service,**{key:value}),c)
 
