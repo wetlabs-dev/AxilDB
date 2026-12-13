@@ -19,6 +19,12 @@ def run(path, generate, provision, manifest, workers):
 export DATABASE_URL="postgresql://plants:$$(cat /run/secrets/admin)@db:5432/axildb"
 sh scripts/deploy-migrations.sh
 node scripts/oauth/provision.mjs'''])
+    config['services']['migration-check'] = dict(
+        image='axil-phase2:backup', networks=['data'], user='10001:10001',
+        secrets=['migrate'], cap_drop=['ALL'], read_only=True,
+        security_opt=['no-new-privileges:true'],
+        command=['sh','-ec','''export PGPASSWORD="$$(cat /run/secrets/migrate)"
+exec psql -Xq -v ON_ERROR_STOP=1 -U axil_migrate -h db -d axildb'''])
     source = path/'compose.json'
     source.write_text(json.dumps(config))
     def compose(*args, **kwargs):
@@ -33,7 +39,14 @@ node scripts/oauth/provision.mjs'''])
         before = sql('SELECT md5(value::text) FROM "OAuthSecret"')
         staged = path/'staged'
         generate(staged)
-        sql(provision(staged))
+        # End the session before COMMIT and check that no partial grants survive.
+        transaction = provision(staged)
+        if not transaction.endswith('COMMIT;'):
+            raise RuntimeError('Expected one transaction')
+        sql(transaction.removesuffix('COMMIT;'))
+        if sql("SELECT count(*) FROM pg_roles WHERE rolname='axil_app'") != '0':
+            raise RuntimeError('Incomplete role transition survived disconnection')
+        sql(transaction)
         # Reapply the desired generation twice, simulating recovery after interruption.
         for _ in range(2):
             sql(provision(directory))
@@ -44,6 +57,20 @@ node scripts/oauth/provision.mjs'''])
             if sql(f"""SELECT has_table_privilege('{role}','"{table}"','{priv}')
               OR has_schema_privilege('{role}','public','CREATE')""") != 'f':
                 raise RuntimeError('Excess privilege')
+        compose('run','--rm','-T','migration-check', text=True, input='''
+BEGIN;
+CREATE TABLE public.phase2_probe(id integer PRIMARY KEY);
+DO $$
+BEGIN
+ IF NOT has_table_privilege('axil_app','phase2_probe','INSERT') OR
+    NOT has_table_privilege('axil_backup','phase2_probe','SELECT') OR
+    has_table_privilege('axil_worker','phase2_probe','SELECT') OR
+    has_table_privilege('axil_backup','phase2_probe','UPDATE') THEN
+   RAISE EXCEPTION 'Unexpected default privileges';
+ END IF;
+END $$;
+ROLLBACK;
+''')
         compose('up','-d','app')
         compose('exec','-T','app','node','-e','''(async()=>{
           for(let i=0;i<45;i++){
