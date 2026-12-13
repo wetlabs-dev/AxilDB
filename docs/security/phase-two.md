@@ -1,5 +1,7 @@
 # Phase II candidate review
 
+**Update.** Use the [host transition and recovery procedure](phase-two-host.md) for the new maintenance controller. This document records the earlier isolation review and baseline. The host procedure supersedes its preflight and open engineering checklist.
+
 ## Release decision
 
 Hold production at `14f6de68a9cec3ad0b870351dc1ae443a9830080`. The four later Phase I commits through `63a73ee` provide review, discovery, a native smoke test and a one-time host procedure. The host procedure pinned a single upgrade and verified image identity, public readiness and a readable backup. Routine agent topology rejection still applies. Do not reuse that script for Phase II.
@@ -93,7 +95,7 @@ On the VM, run this block as one command. It stages only the verified helper in 
 
 Expect the full Phase I revision, ten running image IDs, free bytes and `executable: false`. Stop on any mismatch. Leave the current containers, role passwords, storage, agent configuration and Phase I backup untouched. Existing checkpoints, if any, remain owner-managed.
 
-## Outstanding maintenance work and stop conditions
+## Original maintenance requirements before the host controller
 
 1. **Release review.** Resolve the failing gate and verify the exact final image digests, including the currently deployed images. The repository agent now blocks supporting-service, role and runtime changes even without a Compose diff. The installed host agent has not received this update. An owner-authorized bootstrap must retain its key, group, state and authenticated socket. Test restoration of the previous unit and binaries independently.
 2. **Production overlay.** Reconcile the host-only Compose and connection overlays with a production manifest. Preserve Caddy’s ports, certificates and routing, the separately managed Cloudflared tunnel, the private database and the agent’s app/events-only socket. Verify supplemental group access for UID 10001. Deliver SMTP, VAPID and AI credentials only where required. The isolated networks deliberately have no egress. No reviewed production manifest exists yet.

@@ -1,5 +1,7 @@
 # Vulnerability management
 
+The [Phase II host runbook](phase-two-host.md) covers isolated VM preparation, approval, staging, publication and recovery on web-axildb.
+
 For the isolated runtime targets, native results, deployment restrictions and host preflight see the [Phase II candidate review](phase-two.md). The commands below cover the Phase I service layout.
 
 This process covers source dependencies, npm’s separately bundled toolchain, built server and worker images, PostgreSQL, Caddy and the optional documentation image. It does not certify the production VM, Docker daemon, Cloudflared or Hyper-V host.
