@@ -178,7 +178,7 @@
   "devDependencies": {
     "@playwright/test": "^1.60.0",
     "@types/dagre": "^0.7.52",
-    "@types/node": "^22.9.0",
+    "@types/node": "^26.6.11",
     "@types/oidc-provider": "^9.16.0",
     "@types/pdfkit": "^0.13.8",
     "@types/pg": "^8.23.1",
