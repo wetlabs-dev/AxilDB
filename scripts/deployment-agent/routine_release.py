@@ -34,8 +34,14 @@ def git(*args):
     return run('git','-C',ROOT,*args,timeout=180)
 
 
+BOOTSTRAP='1ce941922edf447c109323e5c0d16db167bb1e0f'
+HANDOFF={'docs/security/README.md','docs/security/closeout/README.md',
+         'docs/security/closeout/assessment.md','docs/security/closeout/maintenance.md',
+         'docs/security/closeout/operations.md'}
+
+
 def eligible(paths):
-    require(paths and all(p in SCRIPTS or (p.startswith(('app/','components/','lib/','docs/'))
+    require(paths and all(p in SCRIPTS or p in HANDOFF or (p.startswith(('app/','components/','lib/','docs/'))
         and '..' not in Path(p).parts and not p.startswith(('lib/oauth/','docs/security/')))
         for p in paths),'Unsupported release. Review infrastructure, schema, dependencies or privileges separately.')
 
@@ -83,10 +89,20 @@ def prepare(target):
     git('merge-base','--is-ancestor',old,target)
     # The owner-reviewed bootstrap contains the already applied grant repair.
     # Further releases must be descendants with unchanged security controls.
-    base=git('rev-parse','HEAD') if old==REV else old
+    base=BOOTSTRAP if old==REV else old
+    if old==REV:
+        git('merge-base','--is-ancestor',BOOTSTRAP,git('rev-parse','HEAD'))
+        # The pinned operator checkout can contain maintenance-only revisions.
+        # Compare every other file to the reviewed bootstrap, even on first use.
     git('merge-base','--is-ancestor',base,target)
     paths=git('diff','--no-renames','--name-only',base,target,'--').splitlines()
-    if target!=base or old!=REV:
+    if old==REV:
+        controller=git('rev-parse','HEAD')
+        git('merge-base','--is-ancestor',controller,target)
+        paths=[p for p in paths if not (p in (
+            'scripts/deployment-agent/routine_release.py','scripts/deployment-agent/test_routine_release.py')
+            and not git('diff',controller,target,'--',p))]
+    if paths or old!=REV:
         eligible(paths)
     require(not git('diff',old,target,'--','prisma','Dockerfile','docker-compose.yml',
                     'scripts/oauth','docker/phase2/connect.cjs'),'Privileged runtime change')

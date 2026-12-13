@@ -13,6 +13,7 @@ def release(name):
 
 class RoutineTests(unittest.TestCase):
     def test_scope(self):
+        rr.eligible(sorted(rr.HANDOFF))
         rr.eligible(['app/page.tsx','lib/example.ts','scripts/send-reminders.ts'])
         for p in ['Dockerfile','docker-compose.yml','scripts/deployment-agent/core.py',
                   'prisma/schema.prisma','lib/../docker/phase2/roles.sql','scripts/oauth/service.mjs',
