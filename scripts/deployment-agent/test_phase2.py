@@ -111,3 +111,22 @@ class ProductionReviewTests(unittest.TestCase):
             revision='different'
             with self.assertRaisesRegex(SystemExit,'public release'):
                 inventory()
+
+
+class HostScopeTests(unittest.TestCase):
+    def test_production_environment_boundaries(self):
+        from host_scope import scoped_environment
+        expected = {
+            'TOTP_ENCRYPTION_KEY': {'app'},
+            'OPENAI_API_KEY': {'app', 'image-moderation', 'ai-curator'},
+            'SMTP_PASSWORD': {'app', 'events', 'metrics', 'reminders'},
+            'VAPID_PRIVATE_KEY': {'app', 'events', 'metrics', 'reminders'},
+            'DATABASE_URL': set(), 'AXILDB_DATABASE_PASSWORD': set(),
+            'AXILDB_DATABASE_URL': set(), 'AXILDB_DOCS_PASSWORD': set(),
+            'AXILDB_DOCS_TOTP_SECRET': set(), 'TUNNEL_TOKEN': set(),
+            'UNREVIEWED': set(),
+        }
+        for key, allowed in expected.items():
+            actual = {name for name in ['app', *phase2.WORKERS]
+                      if key in scoped_environment(name, {key: 'fixture'})}
+            self.assertEqual(actual, allowed, key)

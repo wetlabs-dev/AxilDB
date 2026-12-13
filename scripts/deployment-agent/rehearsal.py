@@ -2,6 +2,7 @@
 import json
 import secrets
 import subprocess
+from host_scope import attach_fixture, check_fixture
 
 
 def run(path, generate, provision, manifest, workers):
@@ -25,6 +26,7 @@ node scripts/oauth/provision.mjs'''])
         security_opt=['no-new-privileges:true'],
         command=['sh','-ec','''export PGPASSWORD="$$(cat /run/secrets/migrate)"
 exec psql -Xq -v ON_ERROR_STOP=1 -U axil_migrate -h db -d axildb'''])
+    attach_fixture(config)
     source = path/'compose.json'
     source.write_text(json.dumps(config))
     def compose(*args, **kwargs):
@@ -34,8 +36,15 @@ exec psql -Xq -v ON_ERROR_STOP=1 -U axil_migrate -h db -d axildb'''])
         return compose('exec','-T','db','psql','-XAtq','-v','ON_ERROR_STOP=1','-U','plants','axildb',
                        input=statement,text=True,stdout=subprocess.PIPE).stdout.strip()
     try:
+        check_fixture(compose)
         compose('up','--wait','db')
         compose('run','--rm','setup')
+        ownership = "SELECT tableowner,count(*) FROM pg_tables WHERE schemaname='public' GROUP BY tableowner"
+        if sql(ownership) != 'plants|149':
+            raise RuntimeError('Fixture differs from the reviewed Phase I table ownership')
+        if sql("""SELECT rolname,rolsuper,rolcreatedb,rolcreaterole,rolcanlogin FROM pg_roles
+                  WHERE left(rolname,3) <> 'pg_' ORDER BY rolname""") != 'axildb_oauth|f|f|f|t\nplants|t|t|t|t':
+            raise RuntimeError('Fixture differs from the reviewed Phase I login roles')
         before = sql('SELECT md5(value::text) FROM "OAuthSecret"')
         staged = path/'staged'
         generate(staged)
@@ -50,6 +59,8 @@ exec psql -Xq -v ON_ERROR_STOP=1 -U axil_migrate -h db -d axildb'''])
         # Reapply the desired generation twice, simulating recovery after interruption.
         for _ in range(2):
             sql(provision(directory))
+        if sql(ownership) != 'axil_migrate|149':
+            raise RuntimeError('Incomplete table ownership transfer')
         if not before or before != sql('SELECT md5(value::text) FROM "OAuthSecret"'):
             raise RuntimeError('OAuth state changed')
         for role,table,priv in [('axil_worker','OAuthSecret','SELECT'),('axil_backup','User','UPDATE'),
