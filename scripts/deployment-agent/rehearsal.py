@@ -46,6 +46,8 @@ exec psql -Xq -v ON_ERROR_STOP=1 -U axil_migrate -h db -d axildb'''])
                   WHERE left(rolname,3) <> 'pg_' ORDER BY rolname""") != 'axildb_oauth|f|f|f|t\nplants|t|t|t|t':
             raise RuntimeError('Fixture differs from the reviewed Phase I login roles')
         before = sql('SELECT md5(value::text) FROM "OAuthSecret"')
+        from transition_fixture import exercise
+        exercise(project+'-db-1',path)
         staged = path/'staged'
         generate(staged)
         # End the session before COMMIT and check that no partial grants survive.

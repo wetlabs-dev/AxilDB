@@ -56,6 +56,7 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           python3 -m unittest discover -s scripts/deployment-agent -p test_phase2.py
+          python3 -m unittest discover -s scripts/deployment-agent -p test_transition.py
           sh scripts/deployment-agent/phase-one-smoke.sh
           python3 scripts/deployment-agent/phase2.py
       - name: Source and image assessment

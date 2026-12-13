@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 import uuid
 
 PROTOCOL = 1
+PHASE_TWO_GUARD = Path("/etc/axildb-deploy/phase2-read-only")
 STAGES = (
     "QUEUED",
     "PREFLIGHT",
@@ -1426,27 +1427,47 @@ print(hashlib.sha256(r.stdout+schema).hexdigest())
 
     def status(self):
         deployed = self.store.meta("deployed")
-        try:
-            current, _ = self.installation()
-        except Exception as error:
-            current = deployed.get("revision") if deployed else None
-            health = {"status": "unavailable", "message": self.redact(str(error))}
+        guarded = PHASE_TWO_GUARD.exists()
+        if guarded:
+            current = None
+            try:
+                project = PHASE_TWO_GUARD.read_text().strip()
+                if not re.fullmatch("axilp2[a-f0-9]{16}", project):
+                    raise RuntimeError("Invalid maintenance project")
+                name = project + "-app-1"
+                revision = self.run(["docker", "exec", name, "cat", "/app/REVISION"]).strip()
+                if not SHA.fullmatch(revision):
+                    raise RuntimeError("Invalid running revision")
+                current = revision
+                script = "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>r.json()).then(v=>console.log(JSON.stringify(v)))"
+                data = json.loads(self.run(["docker", "exec", name, "node", "-e", script], timeout=15))
+                if data.get("status") != "ready" or data.get("revision") != current:
+                    raise RuntimeError("Maintenance release unavailable")
+                health = {"status": "ready", "revision": current}
+            except Exception:
+                health = {"status": "unavailable", "message": "Phase II release unavailable"}
         else:
             try:
-                health = self.health(current)
+                current, _ = self.installation()
             except Exception as error:
+                current = deployed.get("revision") if deployed else None
                 health = {"status": "unavailable", "message": self.redact(str(error))}
+            else:
+                try:
+                    health = self.health(current)
+                except Exception as error:
+                    health = {"status": "unavailable", "message": self.redact(str(error))}
         active = self.store.active()
         history = self.store.history()
         return {
             "protocol": PROTOCOL,
             "application": "AxilDB",
-            "capabilities": ["migration-sql-review-v1", "build-cache-cleanup-v1"],
+            "capabilities": [] if guarded else ["migration-sql-review-v1", "build-cache-cleanup-v1"],
             "revision": current,
             "branch": self.c.branch,
             "deployedAt": deployed.get("deployedAt") if deployed else None,
             "health": health,
-            "checked": self.store.meta("checked"),
+            "checked": None if guarded else self.store.meta("checked"),
             "activeJob": self.public_job(active) if active else None,
             "history": [self.public_job(j) for j in history],
             "lastSuccessfulUpgrade": next(
@@ -1478,6 +1499,8 @@ print(hashlib.sha256(r.stdout+schema).hexdigest())
         if not isinstance(request, dict) or request.get("protocol") != PROTOCOL:
             raise ValueError("Unsupported deployment protocol")
         operation = request.get("operation")
+        if PHASE_TWO_GUARD.exists() and operation not in ("STATUS", "JOB", "EVENTS", "NOTIFICATIONS"):
+            raise RuntimeError("Phase II host maintenance controls this installation")
         actor = request.get("actor")
         fields = {
             "STATUS": set(),
@@ -1600,6 +1623,8 @@ print(hashlib.sha256(r.stdout+schema).hexdigest())
             self.local.job = None
 
     def worker_once(self):
+        if PHASE_TWO_GUARD.exists():
+            return
         with self.operation_lock:
             job = self.store.active()
             if not job:

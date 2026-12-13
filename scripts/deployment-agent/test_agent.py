@@ -227,6 +227,16 @@ class Tests(unittest.TestCase):
         self.git("push", "origin", "main")
         self.new = self.git("rev-parse", "HEAD")
 
+    def test_phase_two_guard_blocks_mutation(self):
+        guard=self.root/"guard"
+        guard.write_text("axilp2"+"a"*16)
+        with patch("core.PHASE_TWO_GUARD",guard):
+            for operation in ("START_UPGRADE","ROLLBACK","CLEAN_BUILD_CACHE","RECONCILE"):
+                with self.assertRaisesRegex(RuntimeError,"maintenance"):
+                    self.agent.dispatch(dict(protocol=1,operation=operation,actor="owner"))
+            self.assertEqual(self.agent.status()["capabilities"],[])
+            self.assertIsNone(self.agent.worker_once())
+
     def test_supporting_service_change_without_compose_requires_maintenance(self):
         (self.repo / "Caddyfile").write_text("localhost")
         self.git("add", "Caddyfile")
