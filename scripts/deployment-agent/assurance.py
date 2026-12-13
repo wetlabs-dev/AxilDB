@@ -121,7 +121,7 @@ def unpack(archive, root, category, uid=10001, gid=10001):
     return count
 
 
-def drill(folder, backup, images, revision, fingerprint):
+def drill(folder, backup, images, revision, fingerprint, *, expected_tables=149):
     generate(folder/'credentials')
     if os.getuid()!=0:  # Disposable Docker Desktop test only
         for p in (folder/'credentials').iterdir():
@@ -148,7 +148,7 @@ def drill(folder, backup, images, revision, fingerprint):
     write(folder/'compose.json',config)
     db = folder.name+'-db-1'
     try:
-        restore(folder,digest(backup/'axildb.dump'))
+        restore(folder,digest(backup/'axildb.dump'),expected_tables=expected_tables)
         require(query(db,OAUTH).splitlines()[0]==fingerprint, 'Signing state changed')
         query(db,'''SET ROLE axil_app; SELECT id FROM "Collection" LIMIT 1;
               SET ROLE axil_worker; SELECT id,status,"plantDefinitionId"

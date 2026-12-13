@@ -20,7 +20,7 @@ export async function loadCareEvidence(db: DB, collectionId: string, definitionI
   const baseline = cadenceBaseline(current, activity === 'FERTILIZING' ? recipe?.id : null)
   const windowDays = Math.min(36500, Math.max(policy.categories[activity].windowDays, (current?.interval || 1) * (current?.unit === 'YEAR' ? 366 : current?.unit === 'MONTH' ? 31 : current?.unit === 'WEEK' ? 7 : 1)*3))
   const start = new Date(Math.max(afterDays(now,-windowDays).getTime(),boundary?.getTime() || 0))
-  const instances = await db.plantInstance.findMany({where:{collectionId,plantDefinitionId:definitionId},select:{id:true,status:true,currentLocationId:true,acquisitionDate:true,createdAt:true,careCadenceOverrides:{where:{activity}},husbandryOverride:{select:{fertilizerRecipeId:true}}},orderBy:{id:'asc'},take:policy.maxInstances+1})
+  const instances = await db.plantInstance.findMany({where:{collectionId,plantDefinitionId:definitionId},select:{id:true,status:true,inspectionProfileId:true,inspectionWatches:{where:{activity:{in:[activity,"BOTH"]},startsAt:{lte:now},AND:[{OR:[{endedAt:null},{endedAt:{gte:start}}]},{OR:[{endsAt:null},{endsAt:{gte:start}}]}]},select:{id:true},take:1},currentLocationId:true,acquisitionDate:true,createdAt:true,careCadenceOverrides:{where:{activity}},husbandryOverride:{select:{fertilizerRecipeId:true}}},orderBy:{id:'asc'},take:policy.maxInstances+1})
   const active = instances.filter(i=>i.status === 'ACTIVE'), ids = active.map(i=>i.id)
   const [events,moves,substrates,adjustments,identityChanges,repottings] = await Promise.all([
     ids.length ? db.plantCareEvent.findMany({where:{collectionId,plantInstanceId:{in:ids},eventType:category.event,performedAt:{gte:start,lte:now}},select:{id:true,plantInstanceId:true,performedAt:true,createdAt:true,metadata:true,fertilizerRecipeId:true},orderBy:[{performedAt:'desc'},{id:'asc'}],take:policy.maxEvents+1}) : [],
@@ -39,7 +39,7 @@ export async function loadCareEvidence(db: DB, collectionId: string, definitionI
   const boundaries = new Map(active.map(i=>[i.id,Math.max((i.acquisitionDate || i.createdAt).getTime(), moves.find(m=>m.plantInstanceId===i.id)?._max.movedAt?.getTime() || 0, (activity==='REPOTTING'?0:substrates.find(m=>m.plantInstanceId===i.id)?._max.changedAt?.getTime() || 0), (['WATERING','FERTILIZING'].includes(activity)?repottings.find(m=>m.plantInstanceId===i.id)?._max.performedAt?.getTime() || 0:0), identityChanges.find(m=>m.entityId===i.id)?._max.createdAt?.getTime() || 0, boundary?.getTime() || 0)]))
   const cohortFor = (id: string) => {
     const i = byInstance.get(id)!
-    return i.careCadenceOverrides.length || activity === 'FERTILIZING' && i.husbandryOverride?.fertilizerRecipeId ? 'OVERRIDE' : 'INHERITED'
+    return i.careCadenceOverrides.length || ['GENERAL_INSPECTION','PEST_INSPECTION'].includes(activity) && (i.inspectionProfileId || i.inspectionWatches?.length) || activity === 'FERTILIZING' && i.husbandryOverride?.fertilizerRecipeId ? 'OVERRIDE' : 'INHERITED'
   }
   for (const e of events) {
     if (cohortFor(e.plantInstanceId) !== 'INHERITED') { exclude('Explicit instance override'); continue }

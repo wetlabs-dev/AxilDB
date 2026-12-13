@@ -1,0 +1,65 @@
+.inspections {
+  max-width: 72rem;
+  margin: auto;
+  padding: 1rem;
+  display: grid;
+  gap: 1rem;
+  color: var(--ax-text);
+  overflow-wrap: anywhere;
+}
+.inspections :is(section, article, details, fieldset) {
+  min-width: 0;
+  border: 1px solid var(--ax-border);
+  border-radius: 0.8rem;
+  background: var(--ax-surface);
+  padding: 1rem;
+}
+.inspections :is(section, article, form, fieldset, details[open]) > * + * {
+  margin-top: 0.65rem;
+}
+.inspections :is(summary, button, a) {
+  cursor: pointer;
+  font-weight: 600;
+}
+.inspections a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.inspections :is(h2, legend) {
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+.inspections label {
+  display: block;
+  font-size: 0.9rem;
+}
+.inspections :is(input:not([type='checkbox']), select, textarea, button) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--ax-border);
+  background: var(--ax-surface);
+  color: inherit;
+}
+.inspections input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  vertical-align: middle;
+}
+.inspections button {
+  width: fit-content;
+  background: var(--ax-primary-wash);
+  padding-inline: 1rem;
+}
+.inspections .fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.8rem;
+  align-items: end;
+}
+.inspections small {
+  color: var(--ax-muted);
+}

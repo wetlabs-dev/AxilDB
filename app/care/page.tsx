@@ -58,6 +58,7 @@ export default async function CareQueuePage({ searchParams }: { searchParams: Pr
     : []
 
   return <CareQueueProvider collectionSlug={context.collection.slug} userId={context.user?.id || 'public'} initialItems={allItems} snapshotAt={snapshotAt} timezone={timezone}>
+    {canAct && <a className="care-cadences-edit-all inline-block" href={`/c/${context.collection.slug}/care/inspections`}>Inspections and plant issues</a>}
     <CareQueueView key={`${context.user?.id || 'public'}:${context.collection.id}`} initialPreference={viewPreference} canRemember={Boolean(context.user)} collectionSlug={context.collection.slug} canAct={canAct} timezone={timezone} filter={filter} search={search} grouping={grouping} locationSort={locationSort} selectedLocationParam={params.location} locations={locations} substrateVersions={substrateVersions} workflowTemplates={workflowTemplates.map(template => ({ id: template.id, name: template.name }))} />
   </CareQueueProvider>
 }

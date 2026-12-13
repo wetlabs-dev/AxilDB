@@ -1,5 +1,6 @@
+import { inspectionCadence } from '@/lib/inspections'
 import type { Prisma, PrismaClient } from '@prisma/client'
-import { cadenceActivities, resolveCadence, resolveInitialCareSchedule, validateCadenceState } from '@/lib/care-cadences'
+import { cadenceActivities, resolveInitialCareSchedule, validateCadenceState } from '@/lib/care-cadences'
 import { effectiveFertilizerAssignment } from '@/lib/fertilizers'
 import { calendarSchedule } from '@/lib/care-calendar'
 import { forecastConfiguration } from '@/lib/care-forecast-service'
@@ -21,8 +22,8 @@ export async function auditCareScheduleBatch(db: PrismaClient | Prisma.Transacti
   const take = Math.min(250, options.batchSize || 100)
   const plants = await db.plantInstance.findMany({
     where: { collectionId, status: 'ACTIVE', ...(options.after ? { id: { gt: options.after } } : {}) }, orderBy: { id: 'asc' }, take,
-    include: { careCadenceOverrides: true, careAdjustments: { where: { collectionId } }, currentLocation: { select: { name: true } },
-      plantDefinition: { include: { careCadences: true, husbandryGuide: { include: { fertilizerRecipe: true } } } },
+    include: { inspectionProfile: true, inspectionWatches: { where: { endedAt: null } }, careCadenceOverrides: true, careAdjustments: { where: { collectionId } }, currentLocation: { select: { name: true } },
+      plantDefinition: { include: { inspectionProfile: true, careCadences: true, husbandryGuide: { include: { fertilizerRecipe: true } } } },
       husbandryOverride: { include: { fertilizerRecipe: true } } },
   })
   const events = plants.length ? await db.plantCareEvent.groupBy({ by: ['plantInstanceId', 'eventType'], where: { collectionId, plantInstanceId: { in: plants.map(p => p.id) }, eventType: { in: cadenceActivities.map(c => c.event) } }, _max: { performedAt: true } }) : []
@@ -31,13 +32,13 @@ export async function auditCareScheduleBatch(db: PrismaClient | Prisma.Transacti
   const rows: Array<Record<string, unknown>> = []
   let obligations = 0, applied = 0
   for (const plant of plants) for (const { activity, task, event } of cadenceActivities) {
-    const effective = resolveCadence(activity, plant.plantDefinition.careCadences, plant.careCadenceOverrides)
+    const effective = inspectionCadence(activity, plant, now, timezone)
     const decision = plant.careCadenceOverrides.find(c => c.activity === activity) || plant.plantDefinition.careCadences.find(c => c.activity === activity)
     const adjustment = plant.careAdjustments.find(a => a.taskType === task)
     const lastCompleted = last.get(`${plant.id}:${event}`)
     const hasRecipe = Boolean(effectiveFertilizerAssignment(plant.plantDefinition.husbandryGuide, plant.husbandryOverride).recipe?.active)
     let discrepancy: string | undefined
-    try { validateCadenceState(activity, effective.status, decision?.interval, decision?.unit) } catch { discrepancy = 'INVALID_CADENCE' }
+    try { validateCadenceState(activity, effective.status, effective.cadence?.interval ?? decision?.interval, effective.cadence?.unit ?? decision?.unit) } catch { discrepancy = 'INVALID_CADENCE' }
     if (effective.status !== 'SCHEDULED' && !discrepancy) continue
     obligations++
     const schedule = resolveInitialCareSchedule({ ...effective, cadence: discrepancy ? null : effective.cadence, lastCompleted, lifecycleDate: plant.propagationDate || plant.acquisitionDate, createdAt: plant.createdAt, initialAnchorAt: adjustment?.initialAnchorAt, nextDueAt: adjustment?.nextDueAt, snoozedUntil: adjustment?.snoozedUntil, disabled: adjustment?.disabled, hasRecipe, timezone })

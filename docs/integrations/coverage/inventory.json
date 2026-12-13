@@ -506,6 +506,20 @@
       "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
     },
     {
+      "path": "app/care/inspections/actions.ts",
+      "prefix": "care/",
+      "domain": "Care execution and scheduling",
+      "status": "partial",
+      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+    },
+    {
+      "path": "app/care/inspections/page.tsx",
+      "prefix": "care/",
+      "domain": "Care execution and scheduling",
+      "status": "partial",
+      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+    },
+    {
       "path": "app/care/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
@@ -1228,6 +1242,983 @@
     }
   ],
   "operations": [
+    {
+      "id": "care.profiles.read",
+      "permission": "care.profiles.read",
+      "displayName": "List inspection profiles",
+      "description": "List active and archived profile IDs, versions and both intervals.",
+      "category": "Care",
+      "method": "GET",
+      "path": "/api/v1/care/profiles",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_profiles_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "profiles",
+      "dependencies": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "name": {
+                  "type": "string"
+                },
+                "health": {
+                  "type": "number"
+                },
+                "healthUnit": {
+                  "type": "string"
+                },
+                "pest": {
+                  "type": "number"
+                },
+                "pestUnit": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "number"
+                },
+                "archived": {
+                  "type": "boolean"
+                },
+                "coordinate": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "health",
+                "healthUnit",
+                "pest",
+                "pestUnit",
+                "version",
+                "archived",
+                "coordinate"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.inspections.assign.preview",
+      "permission": "care.inspections.assign.preview",
+      "displayName": "Preview inspection assignment",
+      "description": "Review a profile assignment or clear the instance profile for up to 50 exact plants. Requires browser approval.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/inspections/assign/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_inspections_assign_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "profilePreview",
+      "dependencies": [
+        "care.inspections.assign.commit",
+        "care.profiles.read",
+        "care.inspections.read",
+        "plants.instances.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceIds": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "profileId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceIds",
+          "profileId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "RELATIONAL",
+              "MOVEMENT",
+              "INSPECTION"
+            ]
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "previewId",
+          "approvalUrl",
+          "expiresAt",
+          "purpose",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.inspections.assign.commit",
+      "permission": "care.inspections.assign.commit",
+      "displayName": "Commit an approved inspection assignment",
+      "description": "Apply the exact reviewed assignment without changing individual overrides or recording physical care.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/inspections/assign/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v3",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_inspections_assign_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "profileCommit",
+      "dependencies": [
+        "care.profiles.read",
+        "care.inspections.read",
+        "plants.instances.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "status",
+          "ids",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.inspections.read",
+      "permission": "care.inspections.read",
+      "displayName": "Review inspection settings",
+      "description": "Read effective intervals and monitoring dates for one active plant.",
+      "category": "Care",
+      "method": "GET",
+      "path": "/api/v1/care/inspections",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_inspections_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "inspection",
+      "dependencies": [
+        "plants.instances.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "schedules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "activity": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "interval": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "activity",
+                "source",
+                "interval",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "monitoring": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "activity": {
+                  "type": "string"
+                },
+                "interval": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reviewAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "activity",
+                "interval",
+                "unit",
+                "startsAt",
+                "endsAt",
+                "reviewAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "schedules",
+          "monitoring"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.inspections.monitor",
+      "permission": "care.inspections.monitor",
+      "displayName": "Start monitoring",
+      "description": "Start one explicitly requested watch. Monitoring never completes care or resolves issues.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/inspections/monitor",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_inspections_monitor",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "monitor",
+      "dependencies": [
+        "plants.instances.read",
+        "care.inspections.read",
+        "care.issues.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "activity": {
+            "type": "string",
+            "enum": [
+              "GENERAL_INSPECTION",
+              "PEST_INSPECTION",
+              "BOTH"
+            ]
+          },
+          "interval": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "DAY",
+              "WEEK",
+              "MONTH",
+              "YEAR"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "reviewAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "issueId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceId",
+          "activity",
+          "interval",
+          "unit",
+          "reason",
+          "startsAt",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.issues.read",
+      "permission": "care.issues.read",
+      "displayName": "Review plant issues",
+      "description": "List structured observations in a collection, newest first. Evidence is user supplied.",
+      "category": "Care",
+      "method": "GET",
+      "path": "/api/v1/care/issues",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_issues_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "issues",
+      "dependencies": [
+        "plants.instances.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "plantInstanceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "title": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "Open",
+                    "Monitoring",
+                    "Resolved",
+                    "Dismissed",
+                    "Recurring"
+                  ]
+                },
+                "observations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "severity": {
+                        "type": "string",
+                        "enum": [
+                          "Unspecified",
+                          "Minor",
+                          "Moderate",
+                          "Severe",
+                          "Critical"
+                        ]
+                      },
+                      "trend": {
+                        "type": "string",
+                        "enum": [
+                          "Unknown",
+                          "Stable",
+                          "Improving",
+                          "Worsening",
+                          "Persistent"
+                        ]
+                      },
+                      "certainty": {
+                        "type": "string",
+                        "enum": [
+                          "Observed symptom",
+                          "Suspected",
+                          "Probable",
+                          "Confirmed",
+                          "Ruled out"
+                        ]
+                      },
+                      "structures": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "extent": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "notes": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "observedAt": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "Open",
+                          "Monitoring",
+                          "Resolved",
+                          "Dismissed",
+                          "Recurring"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "severity",
+                      "trend",
+                      "certainty",
+                      "observedAt",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "plantInstanceId",
+                "title",
+                "category",
+                "status",
+                "observations"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.issues.observe",
+      "permission": "care.issues.observe",
+      "displayName": "Record a plant issue",
+      "description": "Record one user-reported observation. Include the exact title, issue ID and version to update an issue. Never infer confirmation or completion.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/issues/observe",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v2",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_issues_observe",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "observeIssue",
+      "dependencies": [
+        "plants.instances.read",
+        "care.issues.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "Unspecified",
+              "Minor",
+              "Moderate",
+              "Severe",
+              "Critical"
+            ]
+          },
+          "trend": {
+            "type": "string",
+            "enum": [
+              "Unknown",
+              "Stable",
+              "Improving",
+              "Worsening",
+              "Persistent"
+            ]
+          },
+          "certainty": {
+            "type": "string",
+            "enum": [
+              "Observed symptom",
+              "Suspected",
+              "Probable",
+              "Confirmed",
+              "Ruled out"
+            ]
+          },
+          "structures": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "extent": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "issueId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Open",
+              "Monitoring",
+              "Resolved",
+              "Dismissed",
+              "Recurring"
+            ]
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "severity",
+          "trend",
+          "certainty",
+          "collectionId",
+          "plantInstanceId",
+          "title",
+          "status",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      }
+    },
     {
       "id": "site.info.read",
       "permission": "site.info.read",
@@ -5574,7 +6565,8 @@
             "type": "string",
             "enum": [
               "RELATIONAL",
-              "MOVEMENT"
+              "MOVEMENT",
+              "INSPECTION"
             ]
           },
           "summary": {
@@ -6060,7 +7052,7 @@
       "permission": "care.configuration.recipe.read",
       "displayName": "View effective recipe assignment",
       "description": "Read direct, inherited and effective fertilizer assignments, including disabled and unscheduled states. Related recipes require their own read permission.",
-      "category": "Recipes",
+      "category": "Care",
       "method": "GET",
       "path": "/api/v1/care/configuration/recipe",
       "supportedScopes": [
@@ -6217,7 +7209,7 @@
       "permission": "care.configuration.recipe.assign",
       "displayName": "Assign a fertilizer recipe",
       "description": "Set an instance recipe override or explicitly restore inheritance. Does not change cadence, pause state, guidance, manual decisions or historical applications.",
-      "category": "Recipes",
+      "category": "Care",
       "method": "POST",
       "path": "/api/v1/care/configuration/recipe/assign",
       "supportedScopes": [
@@ -6752,7 +7744,8 @@
             "type": "string",
             "enum": [
               "RELATIONAL",
-              "MOVEMENT"
+              "MOVEMENT",
+              "INSPECTION"
             ]
           },
           "summary": {

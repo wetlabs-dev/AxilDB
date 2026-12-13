@@ -27,6 +27,7 @@ export function definitionHasRecipe(d: Pick<ResearchDefinition, 'husbandryGuide'
   )
 }
 export function cadenceActivityState(d: ResearchDefinition, activity: string) {
+  if (d.inspectionProfileId && ['GENERAL_INSPECTION','PEST_INSPECTION'].includes(activity)) return 'CONFIGURED'
   const configured = d.careCadences.find((c) => c.activity === activity)
   if (configured)
     return configured.status === 'NOT_APPLICABLE'

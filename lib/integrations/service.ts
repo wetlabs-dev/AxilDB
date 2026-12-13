@@ -1,3 +1,6 @@
+import {inspectionActivities,inspectionCadence,inspectionInclude} from '../inspections'
+import { observeIssue,startMonitoring } from '../plant-issues'
+import { profileQuery,monitoringInput,issueQuery, issueInput } from '../issue-contracts'
 import { relationalAccess, executeRelational } from './relational'
 import { executeCatalog } from './catalog'
 import { executeWorkflow, executeHistory, loadPreview, workflowTargets } from './workflows'
@@ -27,6 +30,61 @@ export async function executeOperation(context: IntegrationContext, op: Operatio
 async function executeWithinTransaction(context: IntegrationContext, op: Operation, rawInput: unknown, db: Prisma.TransactionClient) {
   const parsed = op.inputSchema.safeParse(rawInput)
   if (!parsed.success) return fail(400, 'invalid_input')
+  if (['profiles','inspection','monitor','issues','observeIssue'].includes(op.handler)) {
+    context = await liveContext(db,context)
+    const input = parsed.data as Record<string,unknown>
+    const collectionId = String(input.collectionId)
+    await requireCollectionScope(db,context,op,collectionId)
+    for (const id of op.dependencies ?? []) await requireCollectionScope(db,context,operations.find(o => o.id === id)!,collectionId)
+    await collectionContext(db,context,collectionId,'GARDENER')
+    if(op.handler==='profiles'){
+      const {offset,limit}=profileQuery.parse(input)
+      const rows=await db.inspectionProfile.findMany({where:{collectionId},orderBy:{id:'asc'},skip:offset,take:limit+1,
+        select:{id:true,name:true,health:true,healthUnit:true,pest:true,pestUnit:true,coordinate:true,version:true,archived:true}})
+      return op.outputSchema.parse({items:rows.slice(0,limit),hasMore:rows.length>limit})
+    }
+    if(op.handler==='inspection'){
+      const plant=await db.plantInstance.findFirst({where:{id:String(input.plantInstanceId),collectionId,status:'ACTIVE'},include:inspectionInclude})
+      if(!plant) return fail(404,'resource_not_found')
+      const now=new Date()
+      const pref=await db.emailPreference.findUnique({where:{userId:context.user.id}})
+      return op.outputSchema.parse({
+        schedules:inspectionActivities.map(activity=>{
+          const r=inspectionCadence(activity,plant,now,pref?.timezone||undefined)
+          return {activity,source:r.source,interval:r.cadence?.interval??null,unit:r.cadence?.unit??null}
+        }),
+        monitoring:plant.inspectionWatches.filter(w=>!w.endsAt||w.endsAt>now).map(w=>({
+          id:w.id,activity:w.activity,interval:w.interval,unit:w.unit,startsAt:w.startsAt.toISOString(),
+          endsAt:w.endsAt?.toISOString()??null,reviewAt:w.reviewAt?.toISOString()??null}))
+      })
+    }
+    if(op.handler==='monitor'){
+      const {idempotencyKey,...record}=input
+      return withReceipt(db,context,op,input,async()=>{
+        await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'care-calendar:'+collectionId},0))`
+        try{return await startMonitoring(db,context.user.id,monitoringInput.parse(record))}
+        catch{return fail(409,'monitoring_conflict')}
+      })
+    }
+    if (op.handler === 'observeIssue') {
+      const {idempotencyKey, ...record} = input
+      return withReceipt(db,context,op,input,async () => {
+        try { return await observeIssue(db,context.user.id,issueInput.parse(record)) }
+        catch { return fail(409,'issue_conflict') }
+      })
+    }
+    const {plantInstanceId,offset,limit} = issueQuery.parse(input)
+    const rows = await db.plantIssue.findMany({
+      where:{plant:{collectionId,status:'ACTIVE'},plantInstanceId},orderBy:[{updatedAt:'desc'},{id:'asc'}],
+      take:limit+1,skip:offset,select:{id:true,title:true,category:true,plantInstanceId:true,status:true,version:true,
+        observations:{orderBy:[{recordedAt:'desc'},{id:'desc'}],take:10}},
+    })
+    return op.outputSchema.parse({hasMore:rows.length>limit,items:rows.slice(0,limit).map(row => ({
+      ...row,observations:row.observations.map(o=>({status:o.status,observedAt:o.observedAt.toISOString(),severity:o.severity,
+        trend:o.trend,certainty:o.certainty,extent:o.extent??undefined,structures:o.structures??undefined,
+        evidence:o.evidence??undefined,notes:o.notes??undefined}))
+    }))})
+  }
   if (op.introduced === 'v3') {
     context = await liveContext(db,context)
     await resourceWhere(context,op,db)

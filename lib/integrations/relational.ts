@@ -12,10 +12,11 @@ import { readRecipe, validateRecipe } from './catalog'
 import { commitInput } from './workflow-contracts'
 import * as s from './relational-contracts'
 const operation=(id:string)=>operations.find(o=>o.id===id)!
+const profile=(op:Operation)=>op.id.startsWith('care.inspections.assign.')
 const movement=(op:Operation)=>op.id.startsWith('plants.instances.move')
 export async function relationalAccess(db:Prisma.TransactionClient,context:IntegrationContext,op:Operation,input:Record<string,unknown>) {
   if(op.handler==='previewStatus')return
-  if(op.handler==='moveCommit'||op.handler==='mergeCommit'){await loadRelationalPreview(db,context,op,String(input.previewId));return}
+  if(op.handler==='profileCommit'||op.handler==='moveCommit'||op.handler==='mergeCommit'){await loadRelationalPreview(db,context,op,String(input.previewId));return}
   const collectionId=String(input.collectionId)
   if(op.accessType==='write')await collectionContext(db,context,collectionId,'GARDENER')
   if(movement(op)) {
@@ -45,7 +46,22 @@ async function validateDestination(db:Prisma.TransactionClient,collectionId:stri
 export async function relationalState(db:Prisma.TransactionClient,context:IntegrationContext,op:Operation,input:unknown) {
   const summary:string[]=[],warnings:string[]=[]
   let state:unknown
-  if(movement(op)) {
+  if(profile(op)) {
+    const data=s.profileAssignment.parse(input)
+    await relationalAccess(db,context,op,data)
+    const {collectionId,plantInstanceIds,profileId}=data
+    const destination=profileId?await db.inspectionProfile.findFirst({where:{id:profileId,collectionId,archived:false}}):null
+    if(profileId&&!destination)return fail(404,'profile_unavailable')
+    const plants=await db.plantInstance.findMany({where:{collectionId,id:{in:plantInstanceIds},status:'ACTIVE'},orderBy:{id:'asc'},
+      select:{id:true,plantId:true,inspectionAssignedAt:true,inspectionProfile:true,
+        inspectionWatches:{where:{endedAt:null},orderBy:{id:'asc'},select:{id:true,endsAt:true}},
+        careCadenceOverrides:{orderBy:{activity:'asc'}},plantDefinition:{select:{id:true,inspectionProfile:true,careCadences:{orderBy:{activity:'asc'}}}}}})
+    if(plants.length!==plantInstanceIds.length)return fail(404,'target_unavailable')
+    for(const p of plants)summary.push(p.plantId+' ('+p.id+') · '+(p.inspectionProfile?.name??'Inherited')+' → '+(destination?.name??'Inherited'))
+    if(destination)summary.push('Health '+destination.health+' '+destination.healthUnit+' · Pest '+destination.pest+' '+destination.pestUnit)
+    warnings.push('Individual overrides and temporary monitoring remain in effect. No physical care is recorded.')
+    state={plants,destination}
+  } else if(movement(op)) {
     const data=s.move.parse(input)
     await relationalAccess(db,context,op,data)
     if(new Set(data.plants.map(p=>p.id)).size!==data.plants.length)return fail(400,'duplicate_target')
@@ -90,8 +106,8 @@ export async function relationalState(db:Prisma.TransactionClient,context:Integr
 export async function loadRelationalPreview(db:Prisma.TransactionClient,context:IntegrationContext,op:Operation,id:string) {
   const preview=await db.integrationMutationPreview.findFirst({where:{id,authorizationId:context.authorizationId,userId:context.user.id,operation:op.id}})
   if(!preview)return fail(404,'preview_not_found')
-  const data=movement(op)?s.move.parse(preview.parameters):s.merge.parse(preview.parameters)
-  const previewOp=operation(movement(op)?'plants.instances.move.preview':'recipes.consolidate.preview')
+  const data=profile(op)?s.profileAssignment.parse(preview.parameters):movement(op)?s.move.parse(preview.parameters):s.merge.parse(preview.parameters)
+  const previewOp=operation(op.id.replace(/commit$/, 'preview'))
   // Authorization only here; changed state must not prevent a previously committed receipt replay.
   await relationalAccess(db,context,previewOp,data)
   return {preview,data}
@@ -110,7 +126,7 @@ export async function executeRelational(db:Prisma.TransactionClient,context:Inte
     let invalid=false
     if(target.introduced==='v3') {
       const {data}=await loadRelationalPreview(db,context,target,row.id)
-      if(!row.consumedAt&&!row.deniedAt&&row.expiresAt>new Date())try{invalid=(await relationalState(db,context,operation(movement(target)?'plants.instances.move.preview':'recipes.consolidate.preview'),data)).hash!==row.stateHash}catch{invalid=true}
+      if(!row.consumedAt&&!row.deniedAt&&row.expiresAt>new Date())try{invalid=(await relationalState(db,context,operation(target.id.replace(/commit$/, 'preview')),data)).hash!==row.stateHash}catch{invalid=true}
     } else {
       const {loadPreview,previewState}=await import('./workflows')
       const {data}=await loadPreview(db,context,target,row.id)
@@ -167,11 +183,11 @@ export async function executeRelational(db:Prisma.TransactionClient,context:Inte
     await movePlantsService(db,actor,{...data,collectionSlug:actor.collection.slug,plantInstanceIds:data.plants.map(p=>p.id),note:data.notes})
     return {status:'completed',ids:data.plants.map(p=>p.id),changed:data.plants.length}
   }
-  if(op.handler==='movePreview'||op.handler==='mergePreview') {
-    const data=movement(op)?s.move.parse(input):s.merge.parse(input)
+  if(op.handler==='profilePreview'||op.handler==='movePreview'||op.handler==='mergePreview') {
+    const data=profile(op)?s.profileAssignment.parse(input):movement(op)?s.move.parse(input):s.merge.parse(input)
     const state=await relationalState(db,context,op,data),expiresAt=new Date(Date.now()+15*60000)
-    const purpose=movement(op)?'MOVEMENT':'RELATIONAL'
-    const preview=await db.integrationMutationPreview.create({data:{authorizationId:context.authorizationId,userId:context.user.id,operation:movement(op)?'plants.instances.move.commit':'recipes.consolidate.commit',collectionId:data.collectionId,parameters:JSON.parse(JSON.stringify(data)),stateHash:state.hash,review:{purpose,summary:state.summary,warnings:state.warnings},expiresAt}})
+    const purpose=profile(op)?'INSPECTION':movement(op)?'MOVEMENT':'RELATIONAL'
+    const preview=await db.integrationMutationPreview.create({data:{authorizationId:context.authorizationId,userId:context.user.id,operation:op.id.replace(/preview$/, 'commit'),collectionId:data.collectionId,parameters:JSON.parse(JSON.stringify(data)),stateHash:state.hash,review:{purpose,summary:state.summary,warnings:state.warnings},expiresAt}})
     return {status:'confirmation_required',previewId:preview.id,approvalUrl:`${publicBaseUrl()}/account/integrations/review/${preview.id}`,expiresAt:expiresAt.toISOString(),purpose,summary:state.summary,warnings:state.warnings}
   }
   const {previewId}=commitInput.parse(input)
@@ -179,15 +195,27 @@ export async function executeRelational(db:Prisma.TransactionClient,context:Inte
   const {preview,data}=await loadRelationalPreview(db,context,op,previewId)
   if(preview.consumedAt||preview.deniedAt||preview.expiresAt<=new Date()||!preview.approvedAt)return fail(409,'preview_not_approved_or_available')
   const actor=await collectionContext(db,context,data.collectionId,'GARDENER')
-  if('plants' in data) {
+  if('plantInstanceIds' in data) {
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'care-calendar:' + data.collectionId}, 0))`
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(186104,1)`
+    for(const id of [...data.plantInstanceIds].sort())await db.$queryRaw`SELECT id FROM "PlantInstance" WHERE id=${id} AND "collectionId"=${data.collectionId} FOR UPDATE`
+  } else if('plants' in data) {
     await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'care-calendar:' + data.collectionId}, 0))`
     for(const id of data.plants.map(p=>p.id).sort())await db.$queryRaw`SELECT "id" FROM "PlantInstance" WHERE "id"=${id} FOR UPDATE`
   } else await lockRecipeGraph(db,data.collectionId)
-  const previewOp=operation(movement(op)?'plants.instances.move.preview':'recipes.consolidate.preview')
+  const previewOp=operation(op.id.replace(/commit$/, 'preview'))
   const state=await relationalState(db,context,previewOp,data)
   if(state.hash!==preview.stateHash)return fail(409,'preview_stale')
   let ids:string[],changed:number
-  if('plants' in data) {
+  if('plantInstanceIds' in data) {
+    ids=data.plantInstanceIds
+    const before=await db.plantInstance.findMany({where:{collectionId:data.collectionId,id:{in:ids}},select:{id:true,inspectionProfileId:true}})
+    const targets=before.filter(p=>p.inspectionProfileId!==data.profileId).map(p=>p.id)
+    changed=(await db.plantInstance.updateMany({where:{collectionId:data.collectionId,id:{in:targets},status:'ACTIVE'},
+      data:{inspectionProfileId:data.profileId,inspectionAssignedAt:data.profileId?new Date():null}})).count
+    if(changed!==targets.length)return fail(409,'preview_stale')
+    await db.auditLog.create({data:{collectionId:data.collectionId,userId:context.user.id,action:'ASSIGN',entityType:'INSPECTION',entityId:previewId,metadata:JSON.stringify({before,profileId:data.profileId})}})
+  } else if('plants' in data) {
     await movePlantsService(db,actor,{...data,collectionSlug:actor.collection.slug,plantInstanceIds:data.plants.map(p=>p.id),note:data.notes,compatibilityAcknowledged:true})
     ids=data.plants.map(p=>p.id);changed=ids.length
   } else {

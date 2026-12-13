@@ -39,6 +39,19 @@ async function main() {
     const definition=await prisma.plantDefinition.create({data:{collectionId:collection.id,genus:'Hoya',species:'carnosa'}})
     const plants=[]
     for(let i=0;i<2;i++)plants.push(await prisma.plantInstance.create({data:{collectionId:collection.id,plantId:`TEST-${i}`,plantDefinitionId:definition.id,currentLocationId:location.id,instanceType:'ACQUIRED',status:'ACTIVE'}}))
+    const target={collectionId:collection.id,plantInstanceId:plants[0].id}
+    const issueInput={...target,title:'Thrips',severity:'Minor',trend:'Stable',certainty:'Suspected',status:'Open',idempotencyKey:randomUUID()}
+    await check('care/issues/observe',{...issueInput,collectionId:other.id},404)
+    const issue=await check('care/issues/observe',issueInput)
+    assert.deepEqual(await check('care/issues/observe',issueInput),issue)
+    const params=new URLSearchParams(target).toString()
+    assert.equal((await check('care/issues?'+params,undefined)).items[0].id,issue.id)
+    const monitor={...target,issueId:issue.id,interval:3,unit:'DAY',activity:'PEST_INSPECTION',reason:'Follow up',startsAt:new Date().toISOString(),idempotencyKey:randomUUID()}
+    await check('care/inspections/monitor',{...monitor,plantInstanceId:plants[1].id},409)
+    const watch=await check('care/inspections/monitor',monitor)
+    const settings=await check('care/inspections?'+params,undefined)
+    assert.equal(settings.monitoring[0].id,watch.id)
+    assert.equal(settings.schedules[1].interval,3)
     const common={collectionId:collection.id,kind:'TREATMENT'}
     const create={...common,name:'Test product',fields:{manufacturer:'Fixture',activeIngredient:'User supplied; no rate advice'},idempotencyKey:randomUUID()}
     assert.equal((await call('products',create,null)).status,401)

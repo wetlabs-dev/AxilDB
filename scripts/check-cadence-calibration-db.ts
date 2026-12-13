@@ -9,7 +9,7 @@ import { processAiCuratorWake, recoverCadenceResearchLeases } from '../lib/ai-cu
 import { actionableCadenceWhere, isActionableCadenceProposal } from '../lib/cadence-review'
 const url=new URL(process.env.DATABASE_URL || '')
 assert.ok(['127.0.0.1','localhost'].includes(url.hostname) && url.pathname==='/axildb_calibration_test','Use the disposable calibration test database.')
-const db=new PrismaClient(),now=new Date('2026-11-18T17:00:00Z'),days=(n:number)=>new Date(now.getTime()+n*86400000)
+const db=new PrismaClient(),now=new Date(new Date().toISOString().slice(0,10)+'T12:00:00Z'),days=(n:number)=>new Date(now.getTime()+n*86400000)
 async function main(){
  const user=await db.user.create({data:{email:`cal-${randomUUID()}@example.test`,passwordHash:'fixture'}})
  const c=await db.collection.create({data:{name:'Calibration fixture',slug:`cal-${randomUUID()}`,aiFeaturesEnabled:true,aiCuratorEnabled:true}})

@@ -1,3 +1,4 @@
+import { inspectionEvidence } from './inspection-evidence'
 import { loadCareEvidence, assessCareEvidence, cadenceBaseline, careEvidenceSnapshot } from '@/lib/metrics/care-history-adapter'
 export { loadCareEvidence, assessCareEvidence, cadenceBaseline, careEvidenceSnapshot } from '@/lib/metrics/care-history-adapter'
 export type { CareEvidence } from '@/lib/metrics/care-history-adapter'
@@ -75,7 +76,9 @@ export async function runCalibrationJob(db: PrismaClient, job: {id:string;plantD
   if (changedManually) result = {...result,outcome:'CALIBRATING',proposed:null,reason:'Cadence changed; collect new evidence from this baseline.'}
   let interpretation: CalibrationInterpretation | undefined
   if (result.proposed && interpret) {
-    interpretation = await interpret({plantIdentity:evidence.plantIdentity,activity,current:evidence.current?{activity:evidence.current.activity,status:evidence.current.status,interval:evidence.current.interval,unit:evidence.current.unit}:null,statistics:evidence.summary,seasonal:evidence.seasonal,warnings:evidence.warnings,husbandry:evidence.husbandryContext,proposal:result.proposed})
+    const issueSummary = ['GENERAL_INSPECTION','PEST_INSPECTION'].includes(activity)
+      ? await inspectionEvidence(db,job.collectionId,job.plantDefinitionId) : undefined
+    interpretation = await interpret({issueSummary,plantIdentity:evidence.plantIdentity,activity,current:evidence.current?{activity:evidence.current.activity,status:evidence.current.status,interval:evidence.current.interval,unit:evidence.current.unit}:null,statistics:evidence.summary,seasonal:evidence.seasonal,warnings:evidence.warnings,husbandry:evidence.husbandryContext,proposal:result.proposed})
     if (!interpretation || typeof interpretation.supportChange!=='boolean' || typeof interpretation.reasoning!=='string' || interpretation.reasoning.length>2000) throw new Error('Invalid calibration interpretation.')
     if (!interpretation.supportChange) result={...result,outcome:'INCONCLUSIVE',proposed:null,reason:interpretation.reasoning}
   }

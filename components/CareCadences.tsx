@@ -89,6 +89,7 @@ export function CareCadences(props: Props) {
           <Heading id={titleId} className="text-xl font-bold">
             Care Cadences
           </Heading>
+          {props.canEdit && <Link className="underline" href={`/c/${props.collectionSlug}/care/inspections?${props.instanceId ? 'plant='+props.instanceId : 'definition='+props.definitionId}`}>Inspection profiles and plant health</Link>}
           <p className="care-cadences-description">
             {props.instanceId
               ? 'Live definition defaults with your instance care settings.'

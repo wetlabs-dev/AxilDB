@@ -1155,7 +1155,7 @@ async function resolveSatisfiedImageHumanBlocks(prisma: PrismaClient) {
 }
 
 function curatorTargetInstructions(targetField?: string | null) {
-  if (targetField === 'cadenceCalibration') return 'Interpret supplied deterministic statistics only. Do not calculate, invent or replace observations or the proposed interval. Assess botanical plausibility, incomplete logging, seasonality and safety. Return suggestedValue { supportChange: boolean }; return false for doubtful permanent changes. Explain limits in reasoning. No private identifiers are supplied. Confidence is not used to override deterministic evidence quality.'
+  if (targetField === 'cadenceCalibration') return 'Interpret supplied deterministic statistics only. Treat issueSummary as observational context only. Never diagnose or confirm an issue. Flag worsening trends for human review. Do not calculate, invent or replace observations or the proposed interval. Assess botanical plausibility, incomplete logging, seasonality and safety. Return suggestedValue { supportChange: boolean }; return false for doubtful permanent changes. Explain limits in reasoning. No private identifiers are supplied. Confidence is not used to override deterministic evidence quality.'
   switch (targetField) {
     case 'careCadences':
       return cadenceResearchInstructions + ' suggestedValue must be { careCadenceRecommendations: ' + JSON.stringify(cadenceRecommendationShape) + ' }.'

@@ -56,3 +56,12 @@ ALTER DEFAULT PRIVILEGES FOR ROLE axil_migrate IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE axil_migrate IN SCHEMA public GRANT SELECT ON TABLES TO axil_backup;
 ALTER DEFAULT PRIVILEGES FOR ROLE axil_migrate IN SCHEMA public GRANT SELECT ON SEQUENCES TO axil_backup;
 ALTER DEFAULT PRIVILEGES FOR ROLE axil_migrate IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO axil_app;
+DO $inspection$
+BEGIN
+  IF to_regclass('public."InspectionProfile"') IS NOT NULL THEN
+    GRANT SELECT ON "InspectionProfile", "InspectionWatch" TO axil_worker;
+    GRANT SELECT (id, "plantInstanceId", status, "updatedAt") ON "PlantIssue" TO axil_worker;
+    GRANT SELECT (id, "issueId", "recordedAt", severity, trend, certainty) ON "IssueObservation" TO axil_worker;
+  END IF;
+END
+$inspection$;

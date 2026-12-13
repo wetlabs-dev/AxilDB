@@ -26,10 +26,10 @@ def exercise(source, path):
     config=compose_model(target,images,'unknown')
     write(target/'compose.json',config)
     expected=query(source,OAUTH)
-    checksum=snapshot(source,target)
+    checksum=snapshot(source,target,expected_tables=153)
     try:
         try:
-            restore(target,checksum,expected)
+            restore(target,checksum,expected,expected_tables=153)
         except RuntimeError:
             # Diagnostic output limited to this synthetic project. The host
             # controller never prints resolved config or service logs.
@@ -55,7 +55,7 @@ def exercise(source, path):
             require(query(target.name+'-db-1',OAUTH)==expected,'Image rollback changed OAuth state')
             print('Fallback images passed',flush=True)
         compose(target,'stop','app','db')
-        require(query(source,TABLES)=='plants|149' and query(source,OAUTH)==expected,
+        require(query(source,TABLES)=='plants|153' and query(source,OAUTH)==expected,
                 'Original project changed')
         up(target,'db')
         require(query(target.name+'-db-1',OAUTH)==expected,'Restart lost OAuth data')

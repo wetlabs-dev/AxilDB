@@ -40,7 +40,7 @@ exec psql -Xq -v ON_ERROR_STOP=1 -U axil_migrate -h db -d axildb'''])
         compose('up','--wait','db')
         compose('run','--rm','setup')
         ownership = "SELECT tableowner,count(*) FROM pg_tables WHERE schemaname='public' GROUP BY tableowner"
-        if sql(ownership) != 'plants|149':
+        if sql(ownership) != 'plants|153':
             raise RuntimeError('Fixture differs from the reviewed Phase I table ownership')
         if sql("""SELECT rolname,rolsuper,rolcreatedb,rolcreaterole,rolcanlogin FROM pg_roles
                   WHERE left(rolname,3) <> 'pg_' ORDER BY rolname""") != 'axildb_oauth|f|f|f|t\nplants|t|t|t|t':
@@ -65,7 +65,7 @@ exec psql -Xq -v ON_ERROR_STOP=1 -U axil_migrate -h db -d axildb'''])
         # Reapply the desired generation twice, simulating recovery after interruption.
         for _ in range(2):
             sql(provision(directory))
-        if sql(ownership) != 'axil_migrate|149':
+        if sql(ownership) != 'axil_migrate|153':
             raise RuntimeError('Incomplete table ownership transfer')
         if not before or before != sql('SELECT md5(value::text) FROM "OAuthSecret"'):
             raise RuntimeError('OAuth state changed')
@@ -173,7 +173,7 @@ ROLLBACK;
         drill_dir = path/('axilp2'+secrets.token_hex(8))
         drill_dir.mkdir()
         drill(drill_dir,archive,{k:'axil-phase2:'+k for k in ['runner','worker','backup']},
-              'unknown',before)
+              'unknown',before,expected_tables=153)
         print('Rehearsal passed')
     finally:
         compose('down','--volumes')

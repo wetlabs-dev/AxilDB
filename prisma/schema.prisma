@@ -251,6 +251,8 @@ model User {
 }
 
 model Collection {
+  inspectionProfiles InspectionProfile[]
+  inspectionCombined Boolean @default(false)
   metricCalibrations MetricCalibrationState[]
   careQueueOperations CareQueueOperation[]
   id                         String    @id @default(cuid())
@@ -1408,6 +1410,10 @@ model FollowNotification {
 }
 
 model PlantDefinition {
+  inspectionProfileId String?
+  inspectionAssignedAt DateTime?
+  inspectionProfile InspectionProfile? @relation(fields: [inspectionProfileId], references: [id], onDelete: Restrict)
+  @@index([inspectionProfileId])
   metricCalibrations MetricCalibrationState[]
   primaryRepottingWindowId String?
   alternateRepottingWindowId String?
@@ -2521,6 +2527,12 @@ model PlantAlias {
 }
 
 model PlantInstance {
+  inspectionProfileId String?
+  inspectionAssignedAt DateTime?
+  inspectionProfile InspectionProfile? @relation(fields: [inspectionProfileId], references: [id], onDelete: Restrict)
+  @@index([inspectionProfileId])
+  inspectionWatches InspectionWatch[]
+  issues PlantIssue[]
   repottingQueueItems RepottingQueueItem[]
   careCadenceOverrides PlantInstanceCareCadenceOverride[]
   id                            String    @id @default(cuid())
@@ -4275,4 +4287,78 @@ model IntegrationMutationPreview {
   consumedAt DateTime?
   createdAt DateTime @default(now())
   @@index([authorizationId, expiresAt])
+}
+
+model InspectionProfile {
+  id String @id @default(cuid())
+  collectionId String
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  name String
+  description String?
+  health Int
+  healthUnit String @default("DAY")
+  pest Int
+  pestUnit String @default("DAY")
+  coordinate Boolean @default(true)
+  starter String?
+  archived Boolean @default(false)
+  version Int @default(1)
+  updatedAt DateTime @updatedAt
+  definitions PlantDefinition[]
+  instances PlantInstance[]
+  @@unique([collectionId, name])
+  @@unique([collectionId, starter])
+}
+
+model InspectionWatch {
+  id String @id @default(cuid())
+  plantInstanceId String
+  plant PlantInstance @relation(fields: [plantInstanceId], references: [id], onDelete: Cascade)
+  activity String
+  interval Int
+  unit String
+  startsAt DateTime
+  endsAt DateTime?
+  reviewAt DateTime?
+  endedAt DateTime?
+  reason String
+  issueId String?
+  issue PlantIssue? @relation(fields: [issueId], references: [id], onDelete: Restrict)
+  @@index([plantInstanceId, endedAt])
+}
+
+model PlantIssue {
+  id String @id @default(cuid())
+  plantInstanceId String
+  plant PlantInstance @relation(fields: [plantInstanceId], references: [id], onDelete: Cascade)
+  title String
+  category String
+  status String @default("Open")
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  observations IssueObservation[]
+  watches InspectionWatch[]
+  @@index([plantInstanceId, status])
+}
+
+model IssueObservation {
+  id String @id @default(cuid())
+  issueId String
+  issue PlantIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  userId String
+  recordedAt DateTime @default(now())
+  observedAt DateTime
+  status String
+  severity String
+  certainty String
+  extent String?
+  structures String?
+  trend String
+  notes String?
+  evidence String?
+  photoId String?
+  treatmentId String?
+  eventIds String[]
+  @@index([issueId, recordedAt])
 }

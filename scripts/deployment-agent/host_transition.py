@@ -58,8 +58,8 @@ def query(container, sql):
                '-U','plants','axildb',input=sql.encode(),timeout=120)
 
 
-def snapshot(container, folder):
-    require(query(container, TABLES)=='plants|149','Unexpected source ownership')
+def snapshot(container, folder, *, expected_tables=149):
+    require(query(container, TABLES)==f'plants|{expected_tables}','Unexpected source ownership')
     require(query(container, """SELECT rolname,rolsuper,rolcreatedb,rolcreaterole,rolcanlogin
         FROM pg_roles WHERE left(rolname,3)<>'pg_' ORDER BY rolname""") ==
         'axildb_oauth|f|f|f|t\nplants|t|t|t|t','Unexpected source roles')
@@ -152,7 +152,7 @@ def copy_media(folder, source=HOST, uid=10001, gid=10001):
     return hashes
 
 
-def restore(folder, expected_digest, expected_oauth=None):
+def restore(folder, expected_digest, expected_oauth=None, *, expected_tables=149):
     dump=folder/'database.dump'
     require(digest(dump)==expected_digest,'Backup digest changed')
     db=folder.name+'-db-1'
@@ -174,7 +174,7 @@ def restore(folder, expected_digest, expected_oauth=None):
             'OAuth state differs from checkpoint')
     query(db,'BEGIN;\n'+(ROOT/'scripts/oauth/database-role.sql').read_text()+'\nCOMMIT;')
     query(db,provision(folder/'credentials'))
-    require(query(db,TABLES)=='axil_migrate|149' and query(db,OAUTH)==before,
+    require(query(db,TABLES)==f'axil_migrate|{expected_tables}' and query(db,OAUTH)==before,
             'Ownership or authorization state mismatch')
     up(folder,'app')
     check_app(folder)

@@ -1,5 +1,6 @@
+import { inspectionCadence } from '@/lib/inspections'
 import { conditionPriority, conditionFollowUpDays } from '@/lib/care-queue-view'
-import { cadenceActivities, cadenceLabel, resolveCadence, resolveInitialCareSchedule } from '@/lib/care-cadences'
+import { cadenceActivities, cadenceLabel, resolveInitialCareSchedule } from '@/lib/care-cadences'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import type { PlantImageFrame } from '@/components/PlantImage'
 import { resolveCalendarPlan } from '@/lib/care-calendar-store'
@@ -274,11 +275,11 @@ export async function getCareQueue(
   const instances = await prisma.plantInstance.findMany({
     where: { collectionId, status: 'ACTIVE' },
     include: {
-      careCadenceOverrides: true,
+      inspectionProfile: true, inspectionWatches: { where: { endedAt: null } }, careCadenceOverrides: true,
       repottingQueueItems: { where: { status: 'QUEUED' } },
       plantDefinition: {
         include: {
-          careCadences: true,
+          inspectionProfile: true, careCadences: true,
           primaryRepottingWindow: true,
           alternateRepottingWindow: true,
           husbandryGuide: { include: { fertilizerRecipe: { include: { products: { include: { product: true }, orderBy: { sortOrder: 'asc' } } } } } },
@@ -407,7 +408,7 @@ export async function getCareQueue(
 
     const fertilizer = effectiveFertilizerAssignment(instance.plantDefinition.husbandryGuide, instance.husbandryOverride)
     for (const { activity, label, task, event } of cadenceActivities) {
-      const { cadence, activatedAt } = resolveCadence(activity, instance.plantDefinition.careCadences, instance.careCadenceOverrides)
+      const { cadence, activatedAt } = inspectionCadence(activity, instance, now, timezone)
       if (!cadence) continue
       if (task === 'REPOT' && instance.repottingQueueItems.length) continue
       if (activity === 'FERTILIZING' && (!fertilizer.recipe?.active)) continue
