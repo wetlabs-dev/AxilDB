@@ -23,3 +23,14 @@ test('preserves every occurrence without inflating identical package findings', 
   assert.equal(findings[0].occurrences.length, 2)
   assert.equal(findings[0].kev, true)
 })
+
+import { reviewExceptions } from './policy.mjs'
+test('exceptions expire, require evidence and cannot wildcard images', () => {
+  const record = { id: '1', advisory: 'CVE-example', component: 'tar', version: '7.5.24',
+    imageDigest: 'sha256:' + 'a'.repeat(64), severity: 'HIGH', context: 'build',
+    applicability: 'pending', blocker: 'compatibility', mitigations: 'isolation', risk: 'high',
+    owner: 'test', followUp: 'upgrade', status: 'proposed', review: '2026-12-01', expires: '2027-01-01' }
+  assert.equal(reviewExceptions([record], Date.parse('2027-01-01'))[0].state, 'expired')
+  assert.throws(() => reviewExceptions([{...record, status: 'approved'}]))
+  assert.throws(() => reviewExceptions([{...record, imageDigest: '*'}]))
+})

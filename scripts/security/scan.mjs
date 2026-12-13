@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { consolidate, gate, freshDatabase } from './policy.mjs'
+import { consolidate, gate, freshDatabase, reviewExceptions } from './policy.mjs'
 
 const args = process.argv.slice(2), images = []
 let out = resolve('security-artifacts'), tools = resolve('.security-tools')
@@ -85,6 +85,11 @@ const findings = consolidate(reports, kev.vulnerabilities)
 const secrets = existsSync(join(out, 'secrets.json')) ? parse('secrets', readFileSync(join(out, 'secrets.json'), 'utf8')) : []
 if (!existsSync(join(out, 'secrets.json'))) failures.push('missing secrets report')
 if (!Array.isArray(secrets)) failures.push('invalid secrets report')
+try {
+  const decisions = reviewExceptions(JSON.parse(readFileSync('docs/security/exceptions.json', 'utf8')))
+  save('exception-review.json', decisions)
+  if (decisions.some(d => ['expired', 'review-due'].includes(d.state))) failures.push('Exception review overdue')
+} catch { failures.push('Invalid exception register') }
 const status = gate({ failures, findings, npmAudits, secrets: Array.isArray(secrets) ? secrets : [] })
 save('findings.json', findings)
 save('assessment.json', { ...metadata, ended: new Date().toISOString(), status, failures, runs, candidatePackageFindings: findings.length, uniqueAdvisoryIds: new Set(findings.map(v => v.id)).size })

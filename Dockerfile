@@ -37,7 +37,14 @@ RUN npm run build
 FROM deps AS production-deps
 RUN npm prune --omit=dev --ignore-scripts --no-audit
 
-FROM base AS runner
+FROM deps AS bundles
+COPY . .
+RUN node_modules/.bin/esbuild scripts/send-reminders.ts scripts/process-image-moderation.ts \
+    scripts/process-ai-curator.ts scripts/process-domain-events.ts scripts/collect-server-metrics.ts \
+    scripts/run-backup-worker.ts --platform=node --target=node22 --bundle --external:@prisma/client \
+    --outdir=/workers --metafile=/worker-inputs.json
+
+FROM base AS runtime
 WORKDIR /app
 # The server and OAuth supervisor invoke Node directly; no installer is needed.
 RUN rm -rf /usr/local/lib/node_modules/npm /opt/npm-security /opt/yarn-* \
@@ -47,7 +54,24 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 RUN apk add --no-cache openssl
+COPY docker/phase2/connect.cjs ./
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/REVISION ./REVISION
+FROM runtime AS worker
+COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
+COPY --from=bundles /workers ./workers
+COPY docker/phase2/loop.sh ./
+USER 10001:10001
+CMD ["sh", "loop.sh"]
+
+FROM worker AS backup
+USER root
+RUN apk add --no-cache python3 postgresql16-client
+COPY scripts/migration/engine.py scripts/migration/routine.py ./scripts/migration/
+COPY scripts/backup.sh ./scripts/
+USER 10001:10001
+
+FROM runtime AS runner
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./

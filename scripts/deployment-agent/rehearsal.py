@@ -1,0 +1,74 @@
+"""Disposable network and project for native or local smoke tests."""
+import json
+import secrets
+import subprocess
+
+
+def run(path, generate, provision, manifest, workers):
+    project = 'axiltest' + secrets.token_hex(8)
+    directory = path/'credentials'
+    generate(directory)
+    config = manifest(directory)
+    # Bind-backed fixture credentials must cross Docker Desktop UID mapping.
+    # Only this private temp directory contains them, never production secrets.
+    for file in directory.iterdir():
+        file.chmod(0o444)
+    config['services']['setup'] = dict(image='axil-phase2:builder', networks=['data'],
+        secrets=['admin'], volumes=['uploads:/media/uploads','labels:/media/labels','backups:/archive'],
+        command=['sh','-ec','''chown 10001:10001 /media/uploads /media/labels /archive
+export DATABASE_URL="postgresql://plants:$$(cat /run/secrets/admin)@db:5432/axildb"
+sh scripts/deploy-migrations.sh
+node scripts/oauth/provision.mjs'''])
+    source = path/'compose.json'
+    source.write_text(json.dumps(config))
+    def compose(*args, **kwargs):
+        return subprocess.run(['docker','compose','-p',project,'-f',str(source),*args],
+                              cwd=path, check=True, timeout=240, **kwargs)
+    def sql(statement):
+        return compose('exec','-T','db','psql','-XAtq','-v','ON_ERROR_STOP=1','-U','plants','axildb',
+                       input=statement,text=True,stdout=subprocess.PIPE).stdout.strip()
+    try:
+        compose('up','--wait','db')
+        compose('run','--rm','setup')
+        before = sql('SELECT md5(value::text) FROM "OAuthSecret"')
+        staged = path/'staged'
+        generate(staged)
+        sql(provision(staged))
+        # Reapply the desired generation twice, simulating recovery after interruption.
+        for _ in range(2):
+            sql(provision(directory))
+        if not before or before != sql('SELECT md5(value::text) FROM "OAuthSecret"'):
+            raise RuntimeError('OAuth state changed')
+        for role,table,priv in [('axil_worker','OAuthSecret','SELECT'),('axil_backup','User','UPDATE'),
+                                ('axil_app','_prisma_migrations','UPDATE')]:
+            if sql(f"""SELECT has_table_privilege('{role}','"{table}"','{priv}')
+              OR has_schema_privilege('{role}','public','CREATE')""") != 'f':
+                raise RuntimeError('Excess privilege')
+        compose('up','-d','app')
+        compose('exec','-T','app','node','-e','''(async()=>{
+          for(let i=0;i<45;i++){
+            try{if((await fetch("http://127.0.0.1:3000/api/health/ready")).ok &&
+                   (await fetch("http://127.0.0.1:3001/health/ready")).ok) return}catch{}
+            await new Promise(r=>setTimeout(r,1000))
+          }
+          process.exit(1)
+        })()''')
+        for name,(entry,_) in workers.items():
+            compose('run','--rm','-T',name,'sh','-ec',
+                    'test "$(id -u)" = 10001; if command -v npm; then exit 1; fi; test ! -w /app; '
+                    'grep -q "^CapEff:.*0000000000000000" /proc/self/status; '
+                    'grep -q "^NoNewPrivs:.*1" /proc/self/status; '
+                    'node -r ./connect.cjs workers/'+entry+'.js --once')
+        compose('run','--rm','-T','backups','node','-r','./connect.cjs','-e',
+                """require('child_process').execFileSync('sh',['scripts/backup.sh'],{stdio:'inherit'})""")
+        sql('CREATE DATABASE restore_test')
+        compose('exec','-T','db','sh','-ec','pg_restore --exit-on-error --no-owner --no-acl -U plants -d restore_test',
+                input=compose('run','--rm','-T','backups','sh','-ec','cat backups/*/axildb.dump',
+                              stdout=subprocess.PIPE).stdout)
+        restored = compose('exec','-T','db','psql','-XAtq','-U','plants','restore_test','-c',
+                           'SELECT md5(value::text) FROM "OAuthSecret"',capture_output=True,text=True)
+        if before != restored.stdout.strip():
+            raise RuntimeError('Restored OAuth state mismatch')
+        print('Rehearsal passed')
+    finally:
+        compose('down','--volumes')

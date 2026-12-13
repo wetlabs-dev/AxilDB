@@ -19,3 +19,7 @@ Use the shared movement and recipe lifecycle services for web and external write
 ## Dependency and container security
 
 Follow [the vulnerability management guide](docs/security/README.md). Justify new dependencies, preserve lockfile integrity, use the supported Node runtime in `.nvmrc`, and install with `npm ci`. After dependency or image changes, run `npm run security:scan` with the affected built images and relevant regression tests. Review transitive and bundled tooling/native dependencies as well as root npm results. Refresh advisory databases, record image digests, and preserve SBOM/scan artifacts. Scanner failures are blockers, not clean results. Never suppress findings or accept residual risk without documented evidence and owner approval. Preserve TLS, authorization, MFA, secret handling and production data. Do not deploy or rotate production credentials during assessment without explicit authorization.
+
+## Phase II runtime changes
+
+Exercise the isolated rehearsal in scripts/deployment-agent/phase2.py after building runner, worker, backup and builder. Check the effective UID, capabilities, mount permissions, network boundaries, secret scope, migration hold and restored OAuth state. Preserve the native amd64 assessment and bundle input inventory alongside image digests. Keep routine topology rejection in place. Require a fresh verified recovery point and explicit owner approval before any production ownership, role or credential change. Review docs/security/exceptions.json without suppressing raw findings.

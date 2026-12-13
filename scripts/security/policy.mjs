@@ -30,3 +30,21 @@ export function freshDatabase(updatedAt, now = Date.now()) {
   const updated = Date.parse(updatedAt)
   return Number.isFinite(updated) && updated <= now + 300000 && now - updated <= 48 * 3600000
 }
+
+// Review records never suppress raw scanner evidence or bypass the release gate.
+export function reviewExceptions(records, now = Date.now()) {
+  if (!Array.isArray(records)) throw new Error('Expected exception register')
+  const ids = new Set()
+  const required = ['id', 'advisory', 'component', 'version', 'imageDigest', 'severity',
+    'context', 'applicability', 'blocker', 'mitigations', 'risk', 'owner', 'followUp']
+  return records.map(record => {
+    if (required.some(k => typeof record[k] !== 'string' || !record[k].trim() || record[k].includes('*')) ||
+        ids.has(record.id) || !/^sha256:[a-f0-9]{64}$/.test(record.imageDigest) ||
+        !['proposed', 'approved', 'rejected'].includes(record.status) ||
+        (record.status === 'approved' && !record.evidence?.trim())) throw new Error('Invalid exception scope or evidence')
+    ids.add(record.id)
+    const review = Date.parse(record.review), expires = Date.parse(record.expires)
+    if (!(review <= expires)) throw new Error('Invalid exception dates')
+    return { id: record.id, state: expires <= now ? 'expired' : review <= now ? 'review-due' : record.status }
+  })
+}

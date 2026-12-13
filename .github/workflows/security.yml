@@ -11,6 +11,7 @@ on:
       - 'docker-compose.yml'
       - '.github/**'
       - 'scripts/security/**'
+      - 'scripts/deployment-agent/**'
   push:
     tags: ['v*']
 permissions:
@@ -40,20 +41,28 @@ jobs:
       - name: Build release candidates
         if: github.event_name != 'pull_request'
         run: |
-          docker build --pull --target runner -t axildb-security-app:ci .
-          docker build --target builder -t axildb-security-worker:ci .
+          docker build --pull --target runner -t axil-phase2:runner -t axildb-security-app:ci .
+          docker build --target builder -t axil-phase2:builder -t axildb-security-worker:ci .
+          docker build --target worker -t axil-phase2:worker .
+          docker build --target backup -t axil-phase2:backup .
+          mkdir -p security-artifacts
+          docker image inspect --format '{{.Architecture}} {{.Id}} {{.Size}} {{.RepoTags}}' axil-phase2:{runner,worker,backup,builder} > security-artifacts/runtime-images.txt
           docker build --pull -f docker/security/Caddy.Dockerfile -t axildb-security-caddy:ci .
           docker build --pull -f docker/security/Docs.Dockerfile -t axildb-security-docs:ci .
           docker pull postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
       - name: Native amd64 runtime and disposable database checks
         if: github.event_name != 'pull_request'
-        run: sh scripts/deployment-agent/phase-one-smoke.sh
+        run: |
+          sh scripts/deployment-agent/phase-one-smoke.sh
+          python3 scripts/deployment-agent/phase2.py
       - name: Source and image assessment
         if: always() && github.event_name != 'pull_request' && !cancelled()
         run: >-
           npm run security:scan --
           --image axildb-security-app:ci
           --image axildb-security-worker:ci
+          --image axil-phase2:worker
+          --image axil-phase2:backup
           --image axildb-security-caddy:ci
           --image postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
           --image axildb-security-docs:ci
