@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import sys
 import subprocess
 import tempfile
 import threading
@@ -575,6 +576,22 @@ class Tests(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
+
+            # Run the actual installer probe under isolated Python against the
+            # authenticated fixture socket, without touching systemd or production.
+            config = self.root / "probe.json"
+            config.write_text(json.dumps({**self.raw, "socket": str(self.root / "transport.sock")}))
+            config.chmod(0o600)
+            here = Path(__file__).resolve().parent
+            installer = (here / "install-web.sh").read_text()
+            probe = installer.split("function probe() {", 1)[1].split("}", 1)[0]
+            self.assertIn("/usr/bin/python3 -IB ", probe)
+            subprocess.run(
+                ["bash", "-euo", "pipefail", "-c",
+                 'config="$1"\n' + probe.replace("/usr/bin/python3", '"$2"'),
+                 "probe", str(config), sys.executable],
+                cwd=here.parents[1], check=True, timeout=15,
+            )
 
             def request(body, headers):
                 conn = http.client.HTTPConnection("local")

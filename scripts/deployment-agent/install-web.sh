@@ -30,7 +30,7 @@ PY
 }
 idle_agent
 function probe() {
-  /usr/bin/python3 -IB /opt/axildb-deploy/agent.py --config "$config" --probe | grep -F 'readiness: ready'
+  /usr/bin/python3 -IB scripts/deployment-agent/web_bridge.py --config "$config" --probe | grep -F 'readiness: ready'
 }
 function revert() {
   systemctl stop axildb-deploy.service
