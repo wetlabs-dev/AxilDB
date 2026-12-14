@@ -1,3 +1,4 @@
+import {intelligence} from '../collection-intelligence'
 import {botanical} from './botanical'
 import {IntegrationError} from './contracts'
 import {inspectionActivities,inspectionCadence,inspectionInclude} from '../inspections'
@@ -32,15 +33,15 @@ export async function executeOperation(context: IntegrationContext, op: Operatio
 async function executeWithinTransaction(context: IntegrationContext, op: Operation, rawInput: unknown, db: Prisma.TransactionClient) {
   const parsed = op.inputSchema.safeParse(rawInput)
   if (!parsed.success) return fail(400, 'invalid_input')
-  if (op.id.startsWith('botany.') && op.introduced==='v2') {
+  if ((op.id.startsWith('botany.') || op.id.startsWith('intelligence.')) && op.introduced==='v2') {
     context=await liveContext(db,context)
     const input=parsed.data as Record<string,unknown>
     const collectionId=String(input.collectionId)
     for(const required of [op,...(op.dependencies??[]).map(id=>operations.find(entry=>entry.id===id)!)])await requireCollectionScope(db,context,required,collectionId)
     await collectionContext(db,context,collectionId,'GARDENER')
     const run=async()=>{
-      try{return await botanical(db,context,op.handler,input)}
-      catch(error){if(error instanceof IntegrationError||op.accessType==='read')throw error;return fail(409,'botanical_conflict')}
+      try{if(op.id.startsWith("intelligence."))return await intelligence(db,context,op.handler,input);return await botanical(db,context,op.handler,input)}
+      catch(error){if(error instanceof IntegrationError||op.accessType==='read')throw error;return fail(409,op.id.startsWith('intelligence.')?'intelligence_conflict':'botanical_conflict')}
     }
     return op.accessType==='write'?withReceipt(db,context,op,input,run):op.outputSchema.parse(await run())
   }

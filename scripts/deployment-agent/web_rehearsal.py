@@ -13,6 +13,10 @@ from assurance import drill
 def main(root, current=False):
     revision = '4f5f4f223706003c04405e6b7718af2b523e00b2' if current else REV
     prefix = 'axil-botany-old:' if current else 'axil-web-old:'
+    if sys.argv[1:]==['--intelligence']:
+        current=True
+        revision='be000dd55b542f61b22a0ad9dc800d63b3b33982'
+        prefix='axil-intel-old:'
     old=dict(revision=revision,tags={k:prefix+k for k in ('runner','worker','backup')})
     new=dict(revision='unknown',tags={k:'axil-phase2:'+k for k in old['tags']})
     folder=root/('axilp2'+secrets.token_hex(8))

@@ -164,7 +164,7 @@ export default async function CadenceResearchPage({
         </p>
         <p className="text-sm">
           Confidence: {p.confidence.toLowerCase()} · {p.status} ·{' '}
-          {p.source === 'LEGACY_RECOVERY'
+          {p.provider === 'External integration' ? 'External integration · unverified evidence' : p.source === 'LEGACY_RECOVERY'
             ? 'Recovered from previous cadence data'
             : p.source.replaceAll('_', ' ')}{' '}
           · {p.researchedAt.toISOString().slice(0, 10)}
