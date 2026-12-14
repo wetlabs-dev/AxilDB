@@ -179,9 +179,10 @@ export default async function Inspections({
       ['HEALTH_CHECK', 'PEST_CHECK'].includes(i.taskType) &&
       dateInputValue(i.dueAt, timezone) <= today
   )
+  const plantsById = new Map(plants.map((p) => [p.id, p]))
   const sessions = new Map<string, typeof due>()
   for (const item of due) {
-    const p = plants.find((p) => p.id === item.plantInstanceId)
+    const p = plantsById.get(item.plantInstanceId ?? '')
     const coordinate =
       (p?.inspectionProfile || p?.plantDefinition.inspectionProfile)
         ?.coordinate ?? true
@@ -440,7 +441,12 @@ export default async function Inspections({
     <main className="inspections">
       <a href={collectionPath(slug, '/care')}>Back to care</a>
       <h1 className="text-2xl font-bold">Inspections and plant health</h1>
-      {query.error && (
+      {query.error === 'details' ? (
+        <p role="alert">
+          Nothing was saved. Care notes require a completed check. Select or
+          name an issue to save observation details or links.
+        </p>
+      ) : query.error && (
         <p role="alert">
           Nothing was saved. Check dates, duplicate names, active issues and
           permissions. Refresh before retrying.
@@ -534,7 +540,7 @@ export default async function Inspections({
                   .map((i) => i.title)}
               />
               <p>
-                These details apply to all selected issues. Submit separately if
+                Select or name an issue to save these details. They apply to all selected issues. Submit separately if
                 the observations differ.
               </p>
               {details()}

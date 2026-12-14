@@ -220,10 +220,18 @@ export async function saveInspection(fd: FormData) {
                 )
               ),
             ]
+            const checked = get('HEALTH_CHECK') || get('PEST_CHECK')
+            const issueDetails = [
+              'extent', 'structures', 'evidence', 'notes', 'photo', 'treatment', 'event',
+            ].some((field) => get(field))
+            if ((!titles.length && issueDetails) || (!checked && get('careNotes'))) {
+              params.set('error', 'details')
+              throw new Error('Unassigned inspection details.')
+            }
             if (
               titles.length > 15 ||
               (id && titles.length !== 1) ||
-              (!titles.length && !get('HEALTH_CHECK') && !get('PEST_CHECK'))
+              (!titles.length && !checked)
             )
               throw new Error('Select a check or issue.')
             for (const title of titles) {
@@ -260,7 +268,7 @@ export async function saveInspection(fd: FormData) {
     )
     params.set('saved', '1')
   } catch {
-    params.set('error', '1')
+    if (!params.has('error')) params.set('error', '1')
   }
   revalidatePath('/care', 'layout')
   revalidatePath(path)

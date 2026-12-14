@@ -1,6 +1,6 @@
 # Inspections and plant health
 
-Implementation reviewed on December 13, 2026. The feature is on the inspection-management branch. Treat it as a development build. The owner-operated routine updater rejects this migration and the role changes. Production remains on its existing release.
+Implementation reviewed on December 13, 2026. Use the [Phase II web updater](security/web-updater.md) for this release. The legacy routine updater rejects this migration and the role changes. Production remains on its existing release.
 
 ## Using the feature
 
@@ -91,7 +91,7 @@ Keep the Phase II guard enabled. Use only read-only discovery on the VM at this 
 
 Compare with [the current production baseline](security/closeout/operations.md). Before any upgrade obtain explicit approval and a fresh off-host recovery point covering PostgreSQL, media, agent state, configuration and secrets. Rehearse the exact native Linux amd64 images, migration and new grants on a restored copy, including existing OAuth state. Review scan results and retain digests and SBOMs. New tables require app access, backup reads and restricted worker reads in `docker/phase2/roles.sql`. The worker uses selected issue columns only. Schema-owner default grants alone do not provision all worker reads.
 
-A reviewed schema-capable release procedure must stop writers, apply the migration once as the migration owner, install the reviewed grants and replace the application and six worker containers together. Verify readiness, existing MFA and OAuth, the pre-existing schedule baseline, inspection capture, reminders, Curator, media and a fresh isolated restore. Keep the previous images and recovery point. Rehearse rollback before opening writes. After writes, preserve changed records and reconcile them before any snapshot restore. The current routine controller and web updater cannot perform this change. No production mutation commands are authorized by this report.
+A reviewed schema-capable release procedure must stop writers, apply the migration once as the migration owner, install the reviewed grants and replace the application and six worker containers together. Verify readiness, existing MFA and OAuth, the pre-existing schedule baseline, inspection capture, reminders, Curator, media and a fresh isolated restore. Keep the previous images and recovery point. Rehearse rollback before opening writes. After writes, preserve changed records and reconcile them before any snapshot restore. The upgraded web service handles the reviewed migration and grants during the first update. No production mutation commands are authorized by this report.
 
 ## Outstanding work
 
@@ -99,4 +99,4 @@ A reviewed schema-capable release procedure must stop writers, apply the migrati
 - Curator uses aggregate issue evidence during existing cadence calibration. Dedicated profile and watch recommendations with approval and application remain open.
 - External profile editing, definition assignments, individual overrides, ending watches, bulk issue changes, full history pagination and evidence attachments remain outside the exposed API.
 - The catalog supports free-text additions per issue. Collection-wide custom catalog maintenance, new photo capture inside the form, dedicated recurrence links and nearby-plant pest analysis remain open.
-- Large collections need pagination and performance testing. Browser verification covered both themes but did not cover every workflow. The production schema upgrade, native release assessment and deployment remain pending.
+- Large collections need pagination and performance testing. Browser verification covered both themes but did not cover every workflow. Publishing to main leaves the production schema and running images unchanged until the owner deploys through Application Updates.
