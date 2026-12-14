@@ -134,3 +134,17 @@ export const reviewed = z.strictObject({
 })
 
 export const compare = target.extend({ photoIds: z.array(id).min(2).max(4) })
+export const metadata = target.extend({
+  ...writeIdentity,
+  edits: z
+    .array(
+      z.strictObject({
+        photoId: id,
+        caption: text.nullable().optional(),
+        source: z.string().trim().min(1).max(500).nullable().optional(),
+        cover: z.literal(true).optional(),
+      })
+    )
+    .min(1)
+    .max(12),
+})

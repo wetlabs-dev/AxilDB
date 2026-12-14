@@ -185,6 +185,58 @@ async function main() {
       const timeline = await check('media/timeline/read', target)
       assert.equal(timeline.items[0].id, photo.id)
       assert(!JSON.stringify(timeline).includes(filename))
+      const edits = {
+        ...target,
+        idempotencyKey: randomUUID(),
+        edits: [
+          {
+            photoId: photo.id,
+            cover: true,
+            source: 'Owner',
+            caption: 'First bloom',
+          },
+        ],
+      }
+      const pending = await check('media/metadata/preview', edits)
+      const apply = {
+        collectionId,
+        previewId: pending.previewId,
+        idempotencyKey: randomUUID(),
+      }
+      await check('media/metadata/commit', apply, 409)
+      await prisma.integrationMutationPreview.update({
+        where: { id: pending.previewId },
+        data: { approvedAt: new Date() },
+      })
+      await check('media/metadata/commit', apply)
+      assert.equal(
+        (await prisma.photo.findUniqueOrThrow({ where: { id: photo.id } }))
+          .isCover,
+        true
+      )
+      const stale = await check('media/metadata/preview', {
+        ...edits,
+        idempotencyKey: randomUUID(),
+      })
+      await prisma.integrationMutationPreview.update({
+        where: { id: stale.previewId },
+        data: { approvedAt: new Date() },
+      })
+      await check('media/caption/update', {
+        ...image,
+        expectedCaption: 'First bloom',
+        caption: 'Changed',
+        idempotencyKey: randomUUID(),
+      })
+      await check(
+        'media/metadata/commit',
+        {
+          collectionId,
+          previewId: stale.previewId,
+          idempotencyKey: randomUUID(),
+        },
+        409
+      )
       const actual = await sdk.callTool({
         name: 'media_image_read',
         arguments: image,

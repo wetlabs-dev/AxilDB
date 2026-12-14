@@ -30,7 +30,7 @@ export async function executeOperation(context: IntegrationContext, op: Operatio
   return prisma.$transaction(async db => {
     await db.$executeRaw`SET LOCAL statement_timeout = '10s'`
     return executeWithinTransaction(context, op, rawInput, db)
-  }, { maxWait: 3000, timeout: 15000,...(op.introduced==='v4'?{isolationLevel:'Serializable' as const}:op.id.startsWith('intelligence.')&&op.accessType==='read'?{isolationLevel:'RepeatableRead' as const}:{}) })
+  }, { maxWait: 3000, timeout: 15000,...(op.introduced==='v4'||op.id==='media.metadata.commit'?{isolationLevel:'Serializable' as const}:op.id.startsWith('intelligence.')&&op.accessType==='read'?{isolationLevel:'RepeatableRead' as const}:{}) })
 }
 async function executeWithinTransaction(context: IntegrationContext, op: Operation, rawInput: unknown, db: Prisma.TransactionClient) {
   const parsed = op.inputSchema.safeParse(rawInput)

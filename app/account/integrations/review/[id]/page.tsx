@@ -1,3 +1,4 @@
+import {reviewPhotos} from '@/lib/integrations/photo-review'
 import {ExhibitApproval} from '@/components/ExhibitApproval'
 import {checkExhibit} from '@/lib/integrations/exhibit'
 import {loadChange} from '@/lib/integrations/configuration'
@@ -28,7 +29,8 @@ async function approve(fd: FormData) {
     const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:row.authorizationId}})
     const context=await liveContext(db,{authorizationId:authorization.id,clientId:authorization.clientId,user,grants:{},maxPermissions:[],disabledOperations:[]})
     const op=operations.find(o=>o.id===row.operation)!
-    if(op.id==='documents.share.commit'){
+    if(op.id==='media.metadata.commit')await reviewPhotos(db,context,id)
+    else if(op.id==='documents.share.commit'){
       const {row:current,q}=await checkExhibit(db,id,context)
       if(current.consumedAt||current.approvedAt)throw Error('This review is closed.')
       if(!denied){
@@ -63,22 +65,23 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
     const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:preview.authorizationId}})
     const context=await liveContext(db,{authorizationId:authorization.id,clientId:authorization.clientId,user,grants:{},maxPermissions:[],disabledOperations:[]})
     const op=operations.find(o=>o.id===preview.operation)!
-    if(op.id==='documents.share.commit')await checkExhibit(db,id,context)
+    if(op.id==='media.metadata.commit')await reviewPhotos(db,context,id)
+    else if(op.id==='documents.share.commit')await checkExhibit(db,id,context)
     else if(op.introduced==='v4')await loadChange(db,context,op,id,false)
     else if(op.introduced==='v3')await loadRelationalPreview(db,context,op,id)
     else await loadPreview(db,context,op,id)
   })
-  if(preview.operation==='documents.share.commit'||['v3','v4'].includes(operations.find(o=>o.id===preview.operation)?.introduced??'')) {
+  if(preview.operation==='media.metadata.commit'||preview.operation==='documents.share.commit'||['v3','v4'].includes(operations.find(o=>o.id===preview.operation)?.introduced??'')) {
     const review=preview.review as {purpose:string;summary:string[];warnings:string[]}
     const timezone=timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:user.id}}))
     const authorization=await prisma.integrationAuthorization.findUnique({where:{id:preview.authorizationId},include:{client:{select:{name:true}}}})
     const available=!preview.consumedAt&&!preview.deniedAt&&preview.expiresAt>new Date()
     return <main className="mx-auto max-w-3xl space-y-5 break-words p-6">
-      <h1 className="text-2xl font-bold">{review.purpose==='EXHIBIT'?'Review temporary exhibit':review.purpose==='CONFIGURATION'?'Review collection changes':review.purpose==='RETIREMENT'?'Review accession retirement':review.purpose==='CULTIVAR'?'Review cultivar promotion':review.purpose==='PARENTAGE'?'Review parentage correction':review.purpose==='PROPAGATION'?'Review propagation and new accessions':review.purpose==='INSPECTION'?'Review inspection assignments':review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
+      <h1 className="text-2xl font-bold">{review.purpose==='PHOTOS'?'Review photo changes':review.purpose==='EXHIBIT'?'Review temporary exhibit':review.purpose==='CONFIGURATION'?'Review collection changes':review.purpose==='RETIREMENT'?'Review accession retirement':review.purpose==='CULTIVAR'?'Review cultivar promotion':review.purpose==='PARENTAGE'?'Review parentage correction':review.purpose==='PROPAGATION'?'Review propagation and new accessions':review.purpose==='INSPECTION'?'Review inspection assignments':review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
       <p>Requested by {formatTypography(authorization?.client.name||'External integration')}. Approval permits only the exact changes below.</p>
       <p>Expires {formatDateTime(preview.expiresAt,timezone)}.</p>
-      <h2 className="text-xl font-semibold">Proposed changes</h2><ul className="list-disc space-y-2 pl-5">{review.summary.map((line,i)=><li key={i}>{review.purpose==='EXHIBIT'?line:formatTypography(line)}</li>)}</ul>
-      <h2 className="text-xl font-semibold">Warnings and retained guidance</h2><ul className="list-disc space-y-2 pl-5">{review.warnings.map((line,i)=><li key={i}>{review.purpose==='EXHIBIT'?line:formatTypography(line)}</li>)}</ul>
+      <h2 className="text-xl font-semibold">Proposed changes</h2><ul className="list-disc space-y-2 pl-5">{review.summary.map((line,i)=><li key={i}>{['EXHIBIT','PHOTOS'].includes(review.purpose)?line:formatTypography(line)}</li>)}</ul>
+      <h2 className="text-xl font-semibold">Warnings and retained guidance</h2><ul className="list-disc space-y-2 pl-5">{review.warnings.map((line,i)=><li key={i}>{['EXHIBIT','PHOTOS'].includes(review.purpose)?line:formatTypography(line)}</li>)}</ul>
       {preview.consumedAt?<p>Committed.</p>:preview.deniedAt?<p>Denied. Request a new preview to propose different changes.</p>:!available?<p>Expired. Request a new preview.</p>:preview.approvedAt?<p>Approved. Return to the integration to commit before expiry.</p>:<form action={approve} className="space-y-4">
         {review.purpose==='EXHIBIT'&&<ExhibitApproval id={id}/>}
         <input type="hidden" name="previewId" value={id}/>

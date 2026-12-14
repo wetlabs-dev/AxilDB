@@ -1,3 +1,4 @@
+import { photoChange } from './photo-review'
 import { exhibit } from './exhibit'
 import type { Prisma } from '@prisma/client'
 import { constants } from 'node:fs'
@@ -72,6 +73,7 @@ export async function media(
     where: { id: collectionId },
     select: { name: true, slug: true },
   })
+  if (op.startsWith('media.metadata.')) return photoChange(db, ctx, op, input)
   if (op.startsWith('documents.share.')) return exhibit(db, ctx, op, input)
   if (op === 'documents.templates.read') return { items: labelFormatOptions }
   if (op.startsWith('documents.'))
