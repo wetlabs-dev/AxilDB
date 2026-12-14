@@ -9,7 +9,7 @@ Run `npm run integrations:inventory` after reviewing a feature change, then `npm
 | Domain | External coverage after this phase | Remaining work |
 | --- | --- | --- |
 | Connection, account, collections, locations | Existing ten scoped read operations retained | Collection/location creation and configuration deliberately withheld |
-| Botanical definitions and accessions | Existing projections; version-checked single movement and approved exact-target bulk movement | Acquisition, editable metadata, notes/tags, lifecycle status and lineage projections |
+| Botanical definitions and accessions | Existing projections; version-checked single movement and approved exact-target bulk movement | Shared definition edits, notes and tags. See the lifecycle rows below. |
 | Fertilizer products | Search, read, create, version-checked update; explicit source metadata | Full micronutrient and purchase/inventory fields in external schema; archive/review commands |
 | Treatment products | Search, read, create, version-checked update; label/source URLs stored without fetching | Purchase/lot/storage fields and archival commands |
 | Fertilizer recipes | Catalog operations; usage, direct/inherited/effective assignments, deterministic comparison, instance set/inherit, explicit activation, guarded archive/restore, approved atomic consolidation | New destination creation inside consolidation; arbitrary definition default/cadence editing; ambiguous legacy formulations require manual clarification |
@@ -19,9 +19,11 @@ Run `npm run integrations:inventory` after reviewing a feature change, then `npm
 | Plant issues | List issues with up to ten latest observations per issue and append a version-checked observation or report one concern | Photos, care and treatment links, multi-issue capture, bulk changes and full observation pagination are excluded |
 | Routine care | Canonical queue with occurrence hashes, history, approved scheduled/proactive WATER/FERTILIZE/PRUNE/PEST_CHECK/HEALTH_CHECK | Repotting, reminders, condition/bloom tasks, full forecast/conflict endpoints and schedule mutations |
 | Calendar and quiet days | Canonical queue logic and collection calendar locking reused | No external quiet-day or manual-reschedule modification |
-| Acquisitions, provenance, wishlist, transfers | Not exposed | Shared acquisition commands and careful private financial/source projections |
-| Propagation, sports, identity history | Not exposed | Parent-role-aware shared creation and lineage contracts |
-| Bloom management | Not exposed | Shared open/update/close event lifecycle and duplicate protection |
+| Acquisitions, provenance, wishlist, transfers | Separately granted source, identifier, label and dated acquisition links | Prices, notes, ownership history, corrections and transfers |
+| Propagation and lineage | Scoped graph, event history, outcomes, reviewed creation and single-link correction | Removal, bulk corrections, pollination attempts, pollen inventories and seed lots |
+| Sports and identity | Suspected sports, observations, approved cultivar creation and registration projection | Registration verification, shared taxonomy edits and automatic stability conclusions |
+| Lifecycle | Milestones and reviewed single retirement with active workflow checks | Dormancy, ownership transfer and batch retirement |
+| Bloom management | Distinct event history, opening, peak and closure by ID and version | Corrections, pollination and media |
 | Substrates and repotting | Not exposed | Versioned recipes and canonical repot transaction services |
 | AI Curator and Green Thumb | Not exposed | Permission-scoped suggestion reads and typed pending-only submission; never automatic apply |
 | Photos, gallery, media moderation | Not exposed | Safe metadata and authenticated delivery; no upload/filesystem tools |
@@ -29,7 +31,7 @@ Run `npm run integrations:inventory` after reviewing a feature change, then `npm
 | Notifications, reminders, following, workflows | Not exposed | User ownership, schedule semantics, bounded event contracts |
 | User/member management, site settings, backups, maintenance, permanent deletion | Excluded | Separate security-focused assignment |
 
-The priority workflows are implemented as a substantial bounded phase, not full application parity. Acquisition, propagation, blooms and Curator workflows in the specification are deferred rather than represented by speculative generic mutation tools. Native clients can use the same versioned API and OpenAPI document for the implemented workflows; this is not yet a complete native-client backend.
+[Botanical lifecycle implementation and limits](../botanical-lifecycle.md) covers the scoped botanical operations, their review requirements and their remaining gaps.
 
 Historical limitation: new fertilizer care and treatment batches capture formulation/product snapshots. Records created before snapshot support cannot be reconstructed reliably after prior edits; no fabricated historical values are backfilled. Individual legacy web treatment recording retains its existing snapshots until separately consolidated.
 

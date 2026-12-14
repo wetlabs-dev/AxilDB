@@ -1,3 +1,11 @@
+import {commitRetirement,retirementState} from './retirement'
+import {retire} from './botanical-contracts'
+import {repairState,commitRepair} from './parentage'
+const correction=(op:Operation)=>op.id.startsWith('botany.parentage.')
+const promotion=(op:Operation)=>op.id.startsWith('botany.cultivars.')
+import {promote,repair,propagate} from './botanical-contracts'
+import {promotionState,commitPromotion,propagationState,commitPropagation} from './botanical'
+const propagation=(op:Operation)=>op.id.startsWith('botany.propagations.')
 import type { Prisma } from '@prisma/client'
 import { movePlantsService } from '@/lib/plant-movement-service'
 import { evaluatePlantLocationCompatibility, getEffectiveLocationEnvironment, getEffectivePlantEnvironmentRequirements } from '@/lib/location-compatibility'
@@ -16,7 +24,7 @@ const profile=(op:Operation)=>op.id.startsWith('care.inspections.assign.')
 const movement=(op:Operation)=>op.id.startsWith('plants.instances.move')
 export async function relationalAccess(db:Prisma.TransactionClient,context:IntegrationContext,op:Operation,input:Record<string,unknown>) {
   if(op.handler==='previewStatus')return
-  if(op.handler==='profileCommit'||op.handler==='moveCommit'||op.handler==='mergeCommit'){await loadRelationalPreview(db,context,op,String(input.previewId));return}
+  if(op.handler==='retireCommit'||op.handler==='promotionCommit'||op.handler==='repairCommit'||op.handler==='propagationCommit'||op.handler==='profileCommit'||op.handler==='moveCommit'||op.handler==='mergeCommit'){await loadRelationalPreview(db,context,op,String(input.previewId));return}
   const collectionId=String(input.collectionId)
   if(op.accessType==='write')await collectionContext(db,context,collectionId,'GARDENER')
   if(movement(op)) {
@@ -46,6 +54,10 @@ async function validateDestination(db:Prisma.TransactionClient,collectionId:stri
 export async function relationalState(db:Prisma.TransactionClient,context:IntegrationContext,op:Operation,input:unknown) {
   const summary:string[]=[],warnings:string[]=[]
   let state:unknown
+  if(op.handler==='retirePreview')return retirementState(db,context,retire.parse(input))
+  if(promotion(op))return promotionState(db,context,promote.parse(input))
+  if(correction(op))return repairState(db,context,repair.parse(input))
+  if(propagation(op))return propagationState(db,context,propagate.parse(input))
   if(profile(op)) {
     const data=s.profileAssignment.parse(input)
     await relationalAccess(db,context,op,data)
@@ -103,10 +115,19 @@ export async function relationalState(db:Prisma.TransactionClient,context:Integr
   }
   return {hash:requestHash({state,grants:context.grants,max:context.maxPermissions,disabled:context.disabledOperations}),summary,warnings}
 }
+function reviewInput(op:Operation,input:unknown){
+ if(op.handler==='retirePreview'||op.handler==='retireCommit')return retire.parse(input)
+ if(promotion(op))return promote.parse(input)
+ if(correction(op))return repair.parse(input)
+ if(propagation(op))return propagate.parse(input)
+ if(profile(op))return s.profileAssignment.parse(input)
+ if(movement(op))return s.move.parse(input)
+ return s.merge.parse(input)
+}
 export async function loadRelationalPreview(db:Prisma.TransactionClient,context:IntegrationContext,op:Operation,id:string) {
   const preview=await db.integrationMutationPreview.findFirst({where:{id,authorizationId:context.authorizationId,userId:context.user.id,operation:op.id}})
   if(!preview)return fail(404,'preview_not_found')
-  const data=profile(op)?s.profileAssignment.parse(preview.parameters):movement(op)?s.move.parse(preview.parameters):s.merge.parse(preview.parameters)
+  const data=reviewInput(op,preview.parameters)
   const previewOp=operation(op.id.replace(/commit$/, 'preview'))
   // Authorization only here; changed state must not prevent a previously committed receipt replay.
   await relationalAccess(db,context,previewOp,data)
@@ -183,10 +204,10 @@ export async function executeRelational(db:Prisma.TransactionClient,context:Inte
     await movePlantsService(db,actor,{...data,collectionSlug:actor.collection.slug,plantInstanceIds:data.plants.map(p=>p.id),note:data.notes})
     return {status:'completed',ids:data.plants.map(p=>p.id),changed:data.plants.length}
   }
-  if(op.handler==='profilePreview'||op.handler==='movePreview'||op.handler==='mergePreview') {
-    const data=profile(op)?s.profileAssignment.parse(input):movement(op)?s.move.parse(input):s.merge.parse(input)
+  if(op.handler==='retirePreview'||op.handler==='promotionPreview'||op.handler==='repairPreview'||op.handler==='propagationPreview'||op.handler==='profilePreview'||op.handler==='movePreview'||op.handler==='mergePreview') {
+    const data=reviewInput(op,input)
     const state=await relationalState(db,context,op,data),expiresAt=new Date(Date.now()+15*60000)
-    const purpose=profile(op)?'INSPECTION':movement(op)?'MOVEMENT':'RELATIONAL'
+    const purpose=op.handler==='retirePreview'?'RETIREMENT':promotion(op)?'CULTIVAR':correction(op)?'PARENTAGE':propagation(op)?'PROPAGATION':profile(op)?'INSPECTION':movement(op)?'MOVEMENT':'RELATIONAL'
     const preview=await db.integrationMutationPreview.create({data:{authorizationId:context.authorizationId,userId:context.user.id,operation:op.id.replace(/preview$/, 'commit'),collectionId:data.collectionId,parameters:JSON.parse(JSON.stringify(data)),stateHash:state.hash,review:{purpose,summary:state.summary,warnings:state.warnings},expiresAt}})
     return {status:'confirmation_required',previewId:preview.id,approvalUrl:`${publicBaseUrl()}/account/integrations/review/${preview.id}`,expiresAt:expiresAt.toISOString(),purpose,summary:state.summary,warnings:state.warnings}
   }
@@ -195,6 +216,10 @@ export async function executeRelational(db:Prisma.TransactionClient,context:Inte
   const {preview,data}=await loadRelationalPreview(db,context,op,previewId)
   if(preview.consumedAt||preview.deniedAt||preview.expiresAt<=new Date()||!preview.approvedAt)return fail(409,'preview_not_approved_or_available')
   const actor=await collectionContext(db,context,data.collectionId,'GARDENER')
+  if('reason' in data && 'plantInstanceId' in data)return commitRetirement(db,context,data,previewId,preview.stateHash)
+  if('cultivarName' in data)return commitPromotion(db,context,data,previewId,preview.stateHash)
+  if('linkId' in data)return commitRepair(db,context,data,previewId,preview.stateHash)
+  if('childCount' in data)return commitPropagation(db,context,data,previewId,preview.stateHash)
   if('plantInstanceIds' in data) {
     await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'care-calendar:' + data.collectionId}, 0))`
     await db.$executeRaw`SELECT pg_advisory_xact_lock(186104,1)`

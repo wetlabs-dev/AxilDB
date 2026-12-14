@@ -28,7 +28,7 @@ export default async function Propagations() {
   const { collection } = context
   const collectionWhere = { collectionId: collection.id }
   const sortKey = await sortPreference(user?.id, 'propagations', 'dateDesc', propagationSortOptions.map((option) => option.value))
-  const [instances, events, acquiredPropagations, locations] = await Promise.all([
+  const [instances, events, acquiredPropagations, locations,definitions] = await Promise.all([
     prisma.plantInstance.findMany({
       where: { ...collectionWhere, status: 'ACTIVE' },
       include: { plantDefinition: true },
@@ -48,6 +48,7 @@ export default async function Propagations() {
       orderBy: { propagationDate: 'desc' },
     }),
     prisma.location.findMany({ where: { collectionId: collection.id, status: 'ACTIVE' }, include: { locationType: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
+    prisma.plantDefinition.findMany({where:collectionWhere,select:{id:true,genus:true,species:true,cultivarName:true,hybridNotation:true},orderBy:[{genus:'asc'},{species:'asc'}]}),
   ])
 
   const instanceIds = Array.from(new Set(events.flatMap((event) => [
@@ -139,10 +140,21 @@ export default async function Propagations() {
                 ))}
               </select>
             </label>
-            <Field label="Number of child plants to create" name="childCount" type="number" required defaultValue="1" min="1" max="50" />
+            <fieldset className="grid gap-2 text-sm">
+              <legend className="font-medium">Seed propagation only</legend>
+              <label><input type="checkbox" name="unknownPollen" /> Pollen parent unknown</label>
+              <label><input type="checkbox" name="selfPollination" /> Both selections refer to a confirmed self-pollination</label>
+              <label>Definition for the offspring
+                <select name="childDefinitionId" className="w-full rounded-md border p-2">
+                  <option value="">Select a definition for seeds</option>
+                  {definitions.map(d=><option key={d.id} value={d.id}>{plantDisplayName(d)}</option>)}
+                </select>
+              </label>
+            </fieldset>
+            <Field label="Number of child plants to create"  name="childCount" type="number" required defaultValue="1" min="1" max="50" />
             <PlantInstanceTypeSelect name="childInstanceType" defaultValue="PROPAGATION" values={plantInstanceTypes.filter((type) => type !== 'MOTHER' && type !== 'ACQUIRED_PROPAGATION')} />
             <p className="rounded-md border border-[#d6dfc9] bg-[#f5f4e8] px-3 py-2 text-sm text-stone-700 lg:col-span-2">
-              Child plant IDs will be generated from the parent definition, propagation date, method, and sequence.
+              Child plant IDs will be generated from the selected or inherited definition, propagation date, method, and sequence.
             </p>
             <label className="grid gap-1 text-sm font-medium">Child location<select name="currentLocationId" className="rounded-md border border-stone-300 bg-[#fffdf7] px-2.5 py-1.5 text-sm font-normal"><option value="">No location</option>{locations.map((location) => <option key={location.id} value={location.id}>{locationPathWithCodes(location.id, locations)}</option>)}</select></label>
             <label className="grid gap-1 text-sm font-medium">
@@ -215,7 +227,7 @@ export default async function Propagations() {
                     Children: {event.children.map((child) => child.childPlantInstance.plantId).join(', ') || '—'}
                   </p>
                   <p className="mt-1 line-clamp-2 text-xs text-stone-600">
-                    Parents: {event.parents.map((parent) => parent.parentPlantInstance.plantId).join(', ') || '—'}
+                    Parents: {event.parents.map((parent) => parent.parentRole.toLowerCase().replaceAll('_',' ') + ' · ' + parent.parentPlantInstance.plantId).join(', ') || '—'}
                   </p>
                 </div>
               </Link>

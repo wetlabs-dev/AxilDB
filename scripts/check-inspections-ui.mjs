@@ -58,6 +58,25 @@ try {
     .context()
     .addCookies([{ name: 'axildb_session', value: token, url: base }])
   page.setDefaultTimeout(8000)
+  if(process.env.BOTANICAL_SCREENSHOTS){
+    await page.goto(base+'/c/'+collection.slug+'/propagations')
+    await page.getByText('Add propagation event',{exact:true}).click()
+    await page.locator('[name=method]').selectOption('SEED')
+    await page.locator('[name=unknownPollen]').check()
+    await page.locator('[name=childDefinitionId]').selectOption(definition.id)
+    await page.locator('[name=childInstanceType]').selectOption('SEED')
+    await page.locator('[name=date]').fill('2025-03-01')
+    for(const width of [390,1280]){
+      await page.setViewportSize({width,height:900})
+      await page.screenshot({path:process.env.BOTANICAL_SCREENSHOTS+'/propagation-'+width+'.png',fullPage:true})
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    }
+    await page.getByRole('button',{name:'Create propagation'}).click()
+    await expect.poll(()=>db.propagationEvent.count({where:{collectionId}})).toBe(1)
+    assert.equal(await db.parentageLink.count({where:{propagationEvent:{collectionId}}}),1)
+    await page.goto(base+'/c/'+collection.slug+'/sports')
+    await expect(page.getByText('Sport Stability Review',{exact:true})).toBeVisible()
+  }
   const path =
     base + '/c/' + collection.slug + '/care/inspections?plant=' + plant.id
   const start = performance.now()

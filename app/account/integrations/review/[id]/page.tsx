@@ -56,14 +56,14 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
     const authorization=await prisma.integrationAuthorization.findUnique({where:{id:preview.authorizationId},include:{client:{select:{name:true}}}})
     const available=!preview.consumedAt&&!preview.deniedAt&&preview.expiresAt>new Date()
     return <main className="mx-auto max-w-3xl space-y-5 break-words p-6">
-      <h1 className="text-2xl font-bold">{review.purpose==='INSPECTION'?'Review inspection assignments':review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
+      <h1 className="text-2xl font-bold">{review.purpose==='RETIREMENT'?'Review accession retirement':review.purpose==='CULTIVAR'?'Review cultivar promotion':review.purpose==='PARENTAGE'?'Review parentage correction':review.purpose==='PROPAGATION'?'Review propagation and new accessions':review.purpose==='INSPECTION'?'Review inspection assignments':review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
       <p>Requested by {formatTypography(authorization?.client.name||'External integration')}. Approval permits only the exact changes below.</p>
       <p>Expires {formatDateTime(preview.expiresAt,timezone)}.</p>
       <h2 className="text-xl font-semibold">Proposed changes</h2><ul className="list-disc space-y-2 pl-5">{review.summary.map((line,i)=><li key={i}>{formatTypography(line)}</li>)}</ul>
       <h2 className="text-xl font-semibold">Warnings and retained guidance</h2><ul className="list-disc space-y-2 pl-5">{review.warnings.map((line,i)=><li key={i}>{formatTypography(line)}</li>)}</ul>
       {preview.consumedAt?<p>Committed.</p>:preview.deniedAt?<p>Denied. Request a new preview to propose different changes.</p>:!available?<p>Expired. Request a new preview.</p>:preview.approvedAt?<p>Approved. Return to the integration to commit before expiry.</p>:<form action={approve} className="space-y-4">
         <input type="hidden" name="previewId" value={id}/>
-        <label className="block"><input type="checkbox" name="completed" required/> I approve these exact record changes.</label>
+        <label className="block"><input type="checkbox" name="completed" required/> {review.purpose==='CULTIVAR'?'I have assessed stability and approve this cultivar promotion.':'I approve these exact record changes.'}</label>
         <label className="block"><input type="checkbox" name="warnings" required/> I reviewed the warnings and guidance retention policy.</label>
         <button type="submit" className="rounded border px-4 py-2">Approve changes</button>
       </form>}

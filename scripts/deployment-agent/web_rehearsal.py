@@ -10,8 +10,10 @@ from host_transition import (compose_model, compose, up, write, generate, query,
 from assurance import drill
 
 
-def main(root):
-    old=dict(revision=REV,tags={k:'axil-web-old:'+k for k in ('runner','worker','backup')})
+def main(root, current=False):
+    revision = '4f5f4f223706003c04405e6b7718af2b523e00b2' if current else REV
+    prefix = 'axil-botany-old:' if current else 'axil-web-old:'
+    old=dict(revision=revision,tags={k:prefix+k for k in ('runner','worker','backup')})
     new=dict(revision='unknown',tags={k:'axil-phase2:'+k for k in old['tags']})
     folder=root/('axilp2'+secrets.token_hex(8))
     folder.mkdir()
@@ -24,8 +26,8 @@ def main(root):
         path.chmod(0o777)
     for name in ['labels','uploads']:
         (folder/'media'/name/'fixture').write_text('preserved')
-    config=compose_model(folder,old['tags'],REV)
-    config['services']['setup']=dict(image='axil-web-old:builder',networks=['data'],
+    config=compose_model(folder,old['tags'],revision)
+    config['services']['setup']=dict(image=prefix+'builder',networks=['data'],
         secrets=['admin'],command=['sh','-ec','''export DATABASE_URL="postgresql://plants:$$(cat /run/secrets/admin)@db:5432/axildb"
 sh scripts/deploy-migrations.sh
 node scripts/oauth/provision.mjs'''])
@@ -35,7 +37,7 @@ node scripts/oauth/provision.mjs'''])
         up(folder,'db')
         compose(folder,'run','--rm','--no-deps','-T','setup')
         query(db,provision(folder/'credentials'))
-        require(not schema(db),'Expected old schema')
+        require(schema(db)==current,'Unexpected baseline schema')
         before=query(db,OAUTH)
         up(folder,'app')
         check_app(folder)
@@ -45,10 +47,12 @@ node scripts/oauth/provision.mjs'''])
                 '-e','require("child_process").execFileSync("sh",["scripts/backup.sh"])')
         isolated=root/('axilp2'+secrets.token_hex(8))
         isolated.mkdir()
-        drill(isolated,folder/'media/backups/web-test',old['tags'],REV,before.splitlines()[0],
-              exercise=lambda path,clone:exercise(path,clone,old,new,False))
-        require(not schema(db) and query(db,OAUTH)==before,'Rehearsal changed source')
-        migrate(db)
+        drill(isolated,folder/'media/backups/web-test',old['tags'],revision,before.splitlines()[0],
+              expected_tables=153 if current else 149,
+              exercise=lambda path,clone:exercise(path,clone,old,new,current))
+        require(schema(db)==current and query(db,OAUTH)==before,'Rehearsal changed source')
+        if not current:
+            migrate(db)
         permissions(db)
         require(query(db,OAUTH)==before,'Migration changed OAuth')
         print('Web release rehearsal passed')
@@ -58,4 +62,4 @@ node scripts/oauth/provision.mjs'''])
 
 if __name__=='__main__':
     with TemporaryDirectory(prefix='axil-web-fixture-') as tmp:
-        main(Path(tmp))
+        main(Path(tmp),sys.argv[1:]==['--botanical'])

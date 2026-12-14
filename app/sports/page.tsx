@@ -33,7 +33,7 @@ export default async function SportReview() {
     }),
     prisma.propagationEvent.findMany({
       where: collectionWhere,
-      include: { children: { include: { childPlantInstance: true } } },
+      include: { parents:true, children: { include: { childPlantInstance: true } } },
       orderBy: { date: 'desc' },
     }),
   ])
@@ -57,7 +57,7 @@ export default async function SportReview() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-3xl font-bold">Sport Stability Review</h2>
-          <p className="mt-1 text-sm text-stone-600">Review suspected sports, log true-to-type propagation records, mark reverted branches, and start the cultivar wizard when a line reaches three true propagations.</p>
+          <p className="mt-1 text-sm text-stone-600">Review suspected sports, log true-to-type propagation records, mark reverted branches, and start the cultivar wizard after reviewing three distinct true propagations or a true result at generation three or later.</p>
         </div>
         <SortControl
           section="sports"
@@ -71,7 +71,7 @@ export default async function SportReview() {
       <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
         {sortedSports.map((sport) => {
           const trueCount = sport.sportRecords.filter((record) => record.propagatedTrue).length
-          const eligible = sport.sportRecords.some((record) => record.propagatedTrue && record.generationNumber >= 3) || trueCount >= 3
+          const eligible = sport.isSportCandidate && !['REGISTERED','REVERTED'].includes(sport.sportStatus) && (sport.sportRecords.some(r=>r.propagatedTrue&&r.generationNumber>=3)||new Set(sport.sportRecords.filter(r=>r.propagatedTrue).map(r=>r.propagationEventId)).size>=3)
 
           return (
             <Card key={sport.id} className="flex h-full flex-col overflow-hidden p-0">
@@ -91,7 +91,7 @@ export default async function SportReview() {
               <div className="space-y-3 border-t border-stone-200 p-3 text-xs">
                 {canEditInCollection(user, context) && eligible && <LinkButton className="w-full px-2 py-1.5 text-xs" href={collectionPath(collection.slug, `/sports/${sport.id}/cultivar`)}>Create cultivar</LinkButton>}
 
-                {canCreateInCollection(user, context) && sport.sportStatus !== 'REVERTED' && (
+                {canCreateInCollection(user, context) && sport.isSportCandidate && sport.sportStatus !== 'REVERTED' && (
                   <details className="rounded-md border border-stone-200 bg-white/60 p-2">
                     <summary className="cursor-pointer font-medium">Add stability record</summary>
                     <form action={createSportStabilityRecord} className="mt-3 grid gap-2">
@@ -101,7 +101,7 @@ export default async function SportReview() {
                       <label className="grid gap-1 text-xs font-medium">
                         Propagation event
                         <select className="rounded-md border px-2 py-1 font-normal" name="propagationEventId">
-                          {events.map((event) => (
+                          {events.filter(event=>event.method!=='SEED'&&event.parents.some(p=>p.parentRole==='SOURCE_PARENT'&&p.parentPlantInstanceId===sport.id)&&event.children.length).map((event) => (
                             <option key={event.id} value={event.id}>
                               {formatDate(event.date)} · {event.method} · {event.children.map((child) => child.childPlantInstance.plantId).join(', ')}
                             </option>

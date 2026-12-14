@@ -1,4 +1,6 @@
 'use server'
+import {promoteCultivar} from '@/lib/cultivar-service'
+import {suspectSport,archiveAccession,createPropagation,startBloom,establishPlant,recordStability} from '@/lib/botanical-lifecycle'
 
 import { movePlantsService } from '@/lib/plant-movement-service'
 import { archiveRecipeService, restoreRecipeService } from '@/lib/recipe-lifecycle-service'
@@ -159,8 +161,6 @@ const photoFramingData = (fd: FormData) => ({
   focalX: boundedFloat(val(fd, 'focalX'), 50, 0, 100),
   focalY: boundedFloat(val(fd, 'focalY'), 50, 0, 100),
 })
-const isSportLine = (status?: string | null) =>
-  !!status && !['NONE', 'UNSTABLE', 'REVERTED'].includes(status)
 
 function aliasRows(fd: FormData) {
   const names = fd.getAll('aliasName').map((value) => String(value || '').trim())
@@ -2361,20 +2361,7 @@ export async function archivePlantInstance(fd: FormData) {
   await prisma.plantInstance.findFirstOrThrow({ where: { id, collectionId: collection.id }, select: { id: true } })
 
   const archivedAt = new Date()
-  const instance = await prisma.$transaction(async (tx) => {
-    const updated = await tx.plantInstance.update({ where: { id }, data: {
-      status: 'ARCHIVED',
-      archiveDate: archivedAt,
-      archiveReason: clearableVal(fd, 'archiveReason'),
-      archiveNotes: clearableVal(fd, 'archiveNotes'),
-    } })
-    await emitDomainEvent(tx, {
-      eventType: 'plant.archived', collectionId: collection.id, aggregateId: id, actor: { id: user.id, role: user.role }, occurredAt: archivedAt,
-      idempotencyKey: `plant:${id}:archived:${archivedAt.toISOString()}`,
-      payload: { subjectId: id, plantInstanceId: id, plantId: updated.plantId, displayName: updated.plantId, summary: updated.archiveReason || updated.archiveNotes || undefined },
-    })
-    return updated
-  })
+  const instance = await prisma.$transaction(tx=>archiveAccession(tx,user,collection.id,id,archivedAt,clearableVal(fd,'archiveReason'),clearableVal(fd,'archiveNotes')))
   await audit(user, 'ARCHIVE', 'PLANT_INSTANCE', id, `Archived plant instance ${instance.plantId}`, undefined, collection.id)
   await notifyFollowers(prisma, {
     collectionId: collection.id,
@@ -2739,44 +2726,7 @@ export async function markPlantInstanceEstablished(fd: FormData) {
   if (!establishedPlantInstanceTypes.includes(newType as any)) throw new Error('Established plants can be marked as Mother or Propagation.')
   const establishedAt = date(val(fd, 'establishedAt')) || new Date()
   const notes = val(fd, 'notes')
-  const plant = await prisma.plantInstance.findFirstOrThrow({
-    where: {
-      id: plantInstanceId,
-      collectionId: collection.id,
-      status: 'ACTIVE',
-      instanceType: { in: ['SEED', 'CORM', 'TISSUE_CULTURE'] },
-    },
-    select: { id: true, plantId: true, instanceType: true },
-  })
-  const previousType = plant.instanceType
-  const correlationId = randomUUID()
-
-  await prisma.$transaction(async (tx) => {
-    await tx.plantInstance.update({
-      where: { id: plantInstanceId },
-      data: { instanceType: newType, establishedAt, propagationEstablishedAt: establishedAt },
-    })
-    if (notes) {
-      await tx.note.create({ data: { collectionId: collection.id, entityType: 'PLANT_INSTANCE', entityId: plantInstanceId, note: notes } })
-    }
-    await tx.plantCareAdjustment.updateMany({
-      where: { collectionId: collection.id, plantInstanceId, taskType: 'PROPAGATION_CHECK' },
-      data: { snoozedUntil: null, disabled: true },
-    })
-    await emitDomainEvent(tx, {
-      eventType: 'plant.established', collectionId: collection.id, aggregateId: plantInstanceId,
-      actor: { id: user.id, role: user.role }, occurredAt: establishedAt, correlationId,
-      idempotencyKey: `plant:${plantInstanceId}:established:${establishedAt.toISOString()}`,
-      payload: { subjectId: plantInstanceId, plantInstanceId, plantId: plant.plantId, displayName: plant.plantId, previousType, newType, notes },
-    })
-    await emitDomainEvent(tx, {
-      eventType: 'plant.lifecycle_type_changed', collectionId: collection.id, aggregateId: plantInstanceId,
-      actor: { id: user.id, role: user.role }, occurredAt: establishedAt, correlationId,
-      idempotencyKey: `plant:${plantInstanceId}:lifecycle-established:${establishedAt.toISOString()}`,
-      payload: { subjectId: plantInstanceId, plantInstanceId, plantId: plant.plantId, displayName: plant.plantId, previousType, newType, notes },
-    })
-  })
-
+  const {plant,previousType}=await prisma.$transaction(tx=>establishPlant(tx,user,collection.id,plantInstanceId,newType,establishedAt,notes))
   await audit(user, 'ESTABLISH', 'PLANT_INSTANCE', plantInstanceId, `Marked ${plant.plantId} established as ${plantInstanceTypeLabel(newType)}`, { previousType, newType, establishedAt, notes }, collection.id)
   revalidateDestination(destination)
   redirect(destination)
@@ -2920,27 +2870,7 @@ export async function markSportCandidate(fd: FormData) {
   await assertPlantInstanceAcceptsChanges(collection.id, id)
   const observation = val(fd, 'observation')
 
-  await prisma.plantInstance.findFirstOrThrow({ where: { id, collectionId: collection.id }, select: { id: true } })
-  const instance = await prisma.plantInstance.update({
-    where: { id },
-    data: {
-      isSportCandidate: true,
-      sportStatus: 'SUSPECTED',
-      sportDescription: observation || null,
-    },
-  })
-
-  if (observation) {
-    await prisma.note.create({
-      data: {
-        collectionId: collection.id,
-        entityType: 'PLANT_INSTANCE',
-        entityId: id,
-        note: `Sport suspected: ${observation}`,
-      },
-    })
-  }
-
+  const instance=await prisma.$transaction(tx=>suspectSport(tx,collection.id,id,observation))
   await audit(user, 'UPDATE', 'PLANT_INSTANCE', id, `Marked plant instance ${instance.plantId} as a suspected sport`, undefined, collection.id)
   await notifyFollowers(prisma, {
     collectionId: collection.id,
@@ -3290,24 +3220,8 @@ export async function updatePhotoCaption(fd: FormData) {
 export async function openBloomEvent(fd: FormData) {
   const { user, collection } = await requireCollectionLogger(await collectionSlug(fd))
   const plantInstanceId = val(fd, 'plantInstanceId')!
-  await prisma.plantInstance.findFirstOrThrow({ where: { id: plantInstanceId, collectionId: collection.id }, select: { id: true } })
-
-  const plant = await prisma.plantInstance.findFirstOrThrow({ where: { id: plantInstanceId, collectionId: collection.id } })
-  const bloom = await prisma.$transaction(async (tx) => {
-    const created = await tx.bloomEvent.create({ data: {
-      collectionId: collection.id,
-      plantInstanceId,
-      bloomStartDate: date(val(fd, 'bloomStartDate'))!,
-      firstBloom: !!fd.get('firstBloom'),
-      notes: val(fd, 'notes'),
-    } })
-    await emitDomainEvent(tx, {
-      eventType: 'bloom.started', collectionId: collection.id, aggregateId: created.id, occurredAt: created.bloomStartDate,
-      actor: { id: user.id, role: user.role }, visibility: 'PUBLIC', idempotencyKey: `bloom:${created.id}:started`,
-      payload: { subjectId: created.id, recordId: created.id, recordType: 'BloomEvent', plantInstanceId, plantId: plant.plantId, displayName: plant.plantId, firstBloom: created.firstBloom, flowerCount: created.flowerCount, summary: created.notes || undefined },
-    })
-    return created
-  })
+  const {bloom,plant}=await prisma.$transaction(tx=>startBloom(tx,user,collection.id,plantInstanceId,
+    date(val(fd,'bloomStartDate'))!,!!fd.get('firstBloom'),undefined,val(fd,'notes')))
   await audit(user, 'CREATE', 'BLOOM_EVENT', bloom.id, `Opened bloom event for plant instance ${plantInstanceId}`, undefined, collection.id)
   const instance = plant
   if (instance) {
@@ -3448,84 +3362,12 @@ export async function createPropagationEvent(fd: FormData) {
   const childLocationId = clearableVal(fd, 'currentLocationId')
   const childInstanceType = plantInstanceTypeValue(val(fd, 'childInstanceType'), childTypeForPropagationMethod(method))
 
-  if (method === 'SEED' && !parent2) {
-    throw new Error('Sexual reproduction requires two parent plants.')
-  }
-
-  const parentPlant = await prisma.plantInstance.findFirstOrThrow({ where: { id: parent1, collectionId: collection.id } })
-  if (childLocationId) await prisma.location.findFirstOrThrow({ where: { id: childLocationId, collectionId: collection.id, status: 'ACTIVE' }, select: { id: true } })
-  if (parent2) {
-    await prisma.plantInstance.findFirstOrThrow({ where: { id: parent2, collectionId: collection.id }, select: { id: true } })
-  }
-  const childSportStatus = isSportLine(parentPlant.sportStatus) ? 'CANDIDATE' : 'NONE'
-  const childSportDescription = isSportLine(parentPlant.sportStatus)
-    ? `Derived from sport line ${parentPlant.plantId}. Confirm whether the trait propagates true.`
-    : undefined
-
-  const childCodes: string[] = []
-  const childIds: string[] = []
-  const correlationId = randomUUID()
-  const event = await prisma.$transaction(async (tx) => {
-    const createdEvent = await tx.propagationEvent.create({ data: {
-      collectionId: collection.id,
-      method,
-      date: eventDate,
-      notes: val(fd, 'notes'),
-      successStatus: val(fd, 'successStatus') || 'PENDING',
-      parents: {
-        create: [
-          { parentPlantInstanceId: parent1, parentRole: method === 'SEED' ? 'SEED_PARENT' : 'SOURCE_PARENT' },
-          ...(parent2 ? [{ parentPlantInstanceId: parent2, parentRole: 'POLLEN_PARENT' }] : []),
-        ],
-      },
-    } })
-    await emitDomainEvent(tx, {
-      eventType: 'propagation.started', collectionId: collection.id, aggregateId: createdEvent.id, occurredAt: eventDate,
-      actor: { id: user.id, role: user.role }, correlationId, idempotencyKey: `propagation:${createdEvent.id}:started`,
-      payload: { subjectId: createdEvent.id, recordId: createdEvent.id, recordType: 'PropagationEvent', plantInstanceId: parent1, plantId: parentPlant.plantId, displayName: parentPlant.plantId, method, status: createdEvent.successStatus, summary: createdEvent.notes || undefined },
-    })
-    for (let index = 0; index < childCount; index += 1) {
-      const plantId = await generatePlantId(tx, {
-      collectionId: collection.id,
-      plantDefinitionId: parentPlant.plantDefinitionId,
-      date: eventDate,
-      instanceType: childInstanceType,
-      method,
-    })
-      childCodes.push(plantId)
-
-      const child = await tx.plantInstance.create({
-      data: {
-        collectionId: collection.id,
-        plantDefinitionId: parentPlant.plantDefinitionId,
-        plantId,
-        instanceType: childInstanceType,
-        propagationDate: eventDate,
-        sownAt: childInstanceType === 'SEED' ? eventDate : null,
-        cormStartedAt: childInstanceType === 'CORM' ? eventDate : null,
-        deflaskedAt: childInstanceType === 'TISSUE_CULTURE' ? eventDate : null,
-        currentLocationId: childLocationId,
-        isSportCandidate: isSportLine(parentPlant.sportStatus),
-        sportStatus: childSportStatus,
-        sportDescription: childSportDescription,
-      },
-    })
-      childIds.push(child.id)
-
-      await tx.propagationChild.create({ data: { propagationEventId: createdEvent.id, childPlantInstanceId: child.id } })
-      await emitDomainEvent(tx, {
-        eventType: 'propagation.child_created', collectionId: collection.id, aggregateId: createdEvent.id, occurredAt: child.createdAt,
-        actor: { id: user.id, role: user.role }, correlationId, causationId: createdEvent.id,
-        idempotencyKey: `propagation:${createdEvent.id}:child:${child.id}`, payload: { subjectId: child.id, recordId: createdEvent.id, recordType: 'PropagationEvent', plantInstanceId: child.id, plantId: child.plantId, displayName: child.plantId, parentPlantInstanceId: parent1, parentPlantId: parentPlant.plantId, method },
-      })
-      await emitDomainEvent(tx, {
-        eventType: 'plant.created', collectionId: collection.id, aggregateId: child.id, occurredAt: child.createdAt,
-        actor: { id: user.id, role: user.role }, correlationId, causationId: createdEvent.id,
-        idempotencyKey: `plant:${child.id}:created`, payload: { subjectId: child.id, plantInstanceId: child.id, plantId: child.plantId, displayName: child.plantId, instanceType: child.instanceType, propagationEventId: createdEvent.id },
-      })
-    }
-    return createdEvent
-  })
+  if(method==='SEED'&&!val(fd,'childDefinitionId'))throw new Error('Select a definition for the seed accessions.')
+  const {event,childIds,childCodes,parentPlant}=await prisma.$transaction(tx=>createPropagation(tx,user,{
+    collectionId:collection.id,method,parent1,parent2,eventDate,childCount,childLocationId,childInstanceType,
+    successStatus:val(fd,'successStatus')||'PENDING',notes:val(fd,'notes'),selfPollination:!!fd.get('selfPollination'),unknownPollen:!!fd.get('unknownPollen'),
+    childDefinitionId:method==='SEED'?val(fd,'childDefinitionId'):undefined,
+  }))
   await audit(user, 'CREATE', 'PROPAGATION_EVENT', event.id, `Created ${method} propagation event`, { childCodes }, collection.id)
   await notifyFollowers(prisma, {
     collectionId: collection.id,
@@ -3545,6 +3387,7 @@ export async function updatePropagationEvent(fd: FormData) {
   const { user, collection } = await requireCollectionAdmin(await collectionSlug(fd))
   const id = val(fd, 'id')!
   const before = await prisma.propagationEvent.findFirstOrThrow({ where: { id, collectionId: collection.id } })
+  if((before.method==='SEED')!==(val(fd,'method')==='SEED'))throw new Error('Changing the reproductive mode requires a parentage review.')
   const event = await prisma.$transaction(async (tx) => {
     const updated = await tx.propagationEvent.update({ where: { id }, data: {
       method: val(fd, 'method')!,
@@ -3584,32 +3427,7 @@ export async function deletePropagationEvent(fd: FormData) {
 export async function createSportStabilityRecord(fd: FormData) {
   const { user, collection } = await requireCollectionLogger(await collectionSlug(fd))
   const plantInstanceId = val(fd, 'plantInstanceId')!
-  await prisma.plantInstance.findFirstOrThrow({ where: { id: plantInstanceId, collectionId: collection.id }, select: { id: true } })
-  await prisma.propagationEvent.findFirstOrThrow({ where: { id: val(fd, 'propagationEventId')!, collectionId: collection.id }, select: { id: true } })
-  const propagatedTrue = !!fd.get('propagatedTrue')
-  const record = await prisma.sportStabilityRecord.create({
-    data: {
-      plantInstanceId,
-      propagationEventId: val(fd, 'propagationEventId')!,
-      propagatedTrue,
-      generationNumber: Number(val(fd, 'generationNumber') || 1),
-      notes: val(fd, 'notes'),
-    },
-  })
-
-  const trueRecords = await prisma.sportStabilityRecord.findMany({
-    where: { plantInstanceId, propagatedTrue: true },
-    select: { generationNumber: true },
-  })
-  const trueCount = trueRecords.length
-  const maxGeneration = trueRecords.reduce((max, item) => Math.max(max, item.generationNumber), 0)
-  const nextStatus = trueCount >= 3 || maxGeneration >= 3 ? 'STABLE' : propagatedTrue ? 'CANDIDATE' : 'REVERTED'
-
-  await prisma.plantInstance.update({
-    where: { id: plantInstanceId },
-    data: { isSportCandidate: nextStatus !== 'REVERTED', sportStatus: nextStatus },
-  })
-
+  const record=await prisma.$transaction(tx=>recordStability(tx,collection.id,plantInstanceId,val(fd,'propagationEventId')!,Number(val(fd,'generationNumber')||1),!!fd.get('propagatedTrue'),val(fd,'notes')))
   await audit(user, 'CREATE', 'SPORT_STABILITY_RECORD', record.id, `Added sport stability record`, undefined, collection.id)
   const instance = await prisma.plantInstance.findFirst({ where: { id: plantInstanceId, collectionId: collection.id } })
   if (instance) {
@@ -3618,7 +3436,7 @@ export async function createSportStabilityRecord(fd: FormData) {
       actorUserId: user.id,
       eventType: 'SPORT',
       subject: `Sport stability updated for ${instance.plantId}`,
-      body: val(fd, 'notes') || `Sport status is now ${nextStatus.toLowerCase()}.`,
+      body: val(fd, 'notes') || 'A propagation observation was recorded for review.',
       recordPath: collectionPath(collection.slug, `/instances/${plantInstanceId}`),
       plantInstanceIds: [plantInstanceId],
       plantDefinitionIds: [instance.plantDefinitionId],
@@ -3632,42 +3450,8 @@ export async function createCultivarFromSport(fd: FormData) {
   const { user, collection } = await requireCollectionAdmin(await collectionSlug(fd))
   const plantInstanceId = val(fd, 'plantInstanceId')!
 
-  const inst = await prisma.plantInstance.findFirstOrThrow({
-    where: { id: plantInstanceId, collectionId: collection.id },
-    include: { plantDefinition: true },
-  })
-
-  const cultivarName = val(fd, 'cultivarName')!
-  const identity = normalizePlantDefinitionIdentity({
-    genus: val(fd, 'genus') || inst.plantDefinition.genus,
-    species: speciesVal(fd),
-    cultivarName,
-  })
-  const def = await prisma.plantDefinition.create({
-    data: {
-      collectionId: collection.id,
-      genus: identity.genus,
-      species: identity.species,
-      hybridNotation: val(fd, 'hybridNotation') || inst.plantDefinition.hybridNotation,
-      cultivarName,
-      identificationStatus: identity.identificationStatus,
-      authority: val(fd, 'authority'),
-      cultivarRegistrationNumber: val(fd, 'cultivarRegistrationNumber'),
-      taxonomicAuthorityId: val(fd, 'taxonomicAuthorityId'),
-      taxonomicAuthoritySource: val(fd, 'taxonomicAuthorityId') ? 'MANUAL' : 'AUTO',
-      confidence: 'CONFIRMED',
-      description: val(fd, 'description') || inst.sportDescription,
-      notes: `Created from stable sport lineage of ${inst.plantId}.`,
-    },
-  })
-
-  await prisma.plantInstance.update({
-    where: { id: plantInstanceId },
-    data: { plantDefinitionId: def.id, sportStatus: 'REGISTERED', isSportCandidate: false },
-  })
-  await audit(user, 'CREATE', 'PLANT_DEFINITION', def.id, `Created cultivar ${def.cultivarName} from sport ${inst.plantId}`, undefined, collection.id)
-  await audit(user, 'UPDATE', 'PLANT_INSTANCE', plantInstanceId, `Reassigned sport ${inst.plantId} to new cultivar ${def.cultivarName}`, undefined, collection.id)
-
+  if(!fd.get('assessed'))throw new Error('Confirm your own stability review.')
+  await prisma.$transaction(tx=>promoteCultivar(tx,user.id,{collectionId:collection.id,plantInstanceId,cultivarName:val(fd,'cultivarName')!},{authority:val(fd,'authority'),description:val(fd,'description'),taxonomicAuthorityId:val(fd,'taxonomicAuthorityId'),cultivarRegistrationNumber:val(fd,'cultivarRegistrationNumber')}))
   redirect(collectionPath(collection.slug, `/instances/${plantInstanceId}`))
 }
 
