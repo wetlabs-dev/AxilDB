@@ -25,8 +25,8 @@ Run `npm run integrations:inventory` after reviewing a feature change, then `npm
 | Lifecycle | Milestones and reviewed single retirement with active workflow checks | Dormancy, ownership transfer and batch retirement |
 | Bloom management | Distinct event history, opening, peak and closure by ID and version | Corrections, pollination and media |
 | Substrates and repotting | Not exposed | Versioned recipes and canonical repot transaction services |
-| AI Curator and Green Thumb | Collection job metadata, pending count, bounded research triage and external advice | No provider execution, private prompts, automatic application or Green Thumb access |
-| [Collection intelligence](../collection-intelligence.md) | Collection reports, workload and inspection simulations, advisory inbox and on-demand watches | Human review and administrator approval are web-only. No autonomous scheduling or cross-collection aggregation |
+| AI Curator and Green Thumb | Job reasons, retry and result projections, reviewed missing cadence jobs and external advice | No arbitrary provider calls, private prompts, automatic application or Green Thumb access |
+| [Collection intelligence](../collection-intelligence.md) | Fingerprint drill-down, workload and inspection simulations, reviewed configurations, location pest records and on-demand watches | Daily, weekly, monthly and event watches are configured in the browser. No cross-collection aggregation |
 | Photos, gallery, media moderation | Not exposed | Safe metadata and authenticated delivery; no upload/filesystem tools |
 | Labels, exports, graphs, care sheets, sitter/exhibits | Not exposed | Deliberate external projections and sharing controls |
 | Notifications, reminders, following, workflows | Not exposed | User ownership, schedule semantics, bounded event contracts |

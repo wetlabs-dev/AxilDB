@@ -20,5 +20,5 @@ export const compareOutput=z.object({sourceId:id,destinationId:id,classification
 export const previewOutput=z.object({status:z.literal('confirmation_required'),previewId:id,approvalUrl:z.string(),expiresAt:z.string(),purpose:z.enum(['RELATIONAL','MOVEMENT','INSPECTION','PROPAGATION','PARENTAGE','CULTIVAR','RETIREMENT']),summary:z.array(z.string()),warnings:z.array(z.string())}).strict()
 export const statusOutput=z.object({previewId:id,operation:z.string(),status:z.enum(['pending','approved','denied','expired','invalidated','committed']),expiresAt:z.string(),approvalUrl:z.string()}).strict()
 export const profileAssignment=z.object({
-  collectionId:id,plantInstanceIds:z.array(id).min(1).max(50),profileId:id.nullable(),...writeIdentity,
+  collectionId:id,plantInstanceIds:z.array(id).min(1).max(50),profileId:id.nullable(),overridePolicy:z.enum(['KEEP','CLEAR']).default('KEEP'),...writeIdentity,
 }).strict()

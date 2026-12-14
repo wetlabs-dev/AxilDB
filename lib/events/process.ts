@@ -84,11 +84,14 @@ export async function processDomainEventBatch(prisma: PrismaClient, config = eve
   const recovered = await recoverStaleEventClaims(prisma, config.staleMinutes)
   const events = await claimEvents(prisma, config.batchSize)
   const counts = { claimed: events.length, processed: 0, failed: 0, deadLettered: 0, staleRecovered: recovered.count }
+  const changedCollections=new Set<string>()
   for (const event of events) {
     const result = await processEvent(prisma, event, config.maxAttempts)
-    if (result === 'PROCESSED') counts.processed += 1
+    if (result === 'PROCESSED') { counts.processed += 1; if(event.collectionId)changedCollections.add(event.collectionId) }
     else if (result === 'FAILED') counts.failed += 1
     else counts.deadLettered += 1
   }
+  // Move event watches forward. The periodic worker remains the recovery path.
+  if(changedCollections.size)await prisma.aiCuratorSuggestion.updateMany({where:{phase:'COLLECTION_INTELLIGENCE',suggestionType:'SCHEDULE',status:'WATCHING',collectionId:{in:[...changedCollections]},suggestedValue:{path:['frequency'],equals:'EVENT'}},data:{status:'TRIGGERED'}}).catch(()=>console.warn('Watch notification deferred until the next scheduled scan.'))
   return counts
 }

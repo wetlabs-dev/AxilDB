@@ -1,3 +1,12 @@
+import {
+  comparisons,
+  drill,
+  pest,
+  attentionFingerprint,
+  missingSources,
+} from './collection-audit'
+import * as audit from './integrations/audit-contracts'
+import { careTaskTypes } from './care-queue'
 import { inspectionActivities, inspectionCadence } from './inspections'
 import { cadenceDueAt } from './care-cadences'
 import { dateInputValue, addCalendarDays } from './time'
@@ -27,7 +36,7 @@ export async function attention(db: DB, collectionId: string) {
   const active = await db.plantInstance.count({ where })
   const count = (filter: Prisma.PlantInstanceWhereInput) =>
     db.plantInstance.count({ where: { ...where, ...filter } })
-  return report(
+  const reportData = report(
     [
       metric(
         'No inspection profile',
@@ -67,6 +76,14 @@ export async function attention(db: DB, collectionId: string) {
     ],
     'Counts cover active accessions. Categories may overlap. Missing configuration may be intentional.'
   )
+  return {
+    ...reportData,
+    fingerprint: await attentionFingerprint(db, collectionId),
+    metrics: reportData.metrics.map((m, i) => ({
+      ...m,
+      key: ['profile', 'placement', 'issues', 'repotting', 'sports'][i],
+    })),
+  }
 }
 export async function summary(db: DB, collectionId: string) {
   const where = { collectionId }
@@ -169,7 +186,8 @@ export async function acquisitions(db: DB, collectionId: string) {
   const purchases = await db.plantAcquisitionRecord.count({
     where: { collectionId },
   })
-  return report(
+  const missing = await missingSources(db, collectionId)
+  const data = report(
     [
       metric(
         'Wishlist overlap',
@@ -184,108 +202,36 @@ export async function acquisitions(db: DB, collectionId: string) {
       ),
       metric(
         'Acquisitions without a source',
-        await db.plantAcquisitionRecord.count({
-          where: {
-            collectionId,
-            vendor: null,
-            distributorId: null,
-            sellerId: null,
-            sellerStorefrontId: null,
-          },
-        }),
+        missing.items.length,
         purchases,
         'Review provenance before relying on acquisition history.'
       ),
     ],
     'Exact local definition matches only. No price or seller assessment.'
   )
+  return { ...data, fingerprint: missing.fingerprint }
 }
 export async function environment(db: DB, collectionId: string) {
-  const where = { collectionId, status: 'ACTIVE' }
-  const n = await db.plantInstance.count({ where })
-  const plants = await db.plantInstance.findMany({
-    where,
-    orderBy: { id: 'asc' },
-    take: 500,
-    select: {
-      currentLocation: {
-        select: {
-          collectionId: true,
-          environmentProfile: {
-            select: {
-              collectionId: true,
-              temperatureMinC: true,
-              temperatureMaxC: true,
-              humidityMinPercent: true,
-              humidityMaxPercent: true,
-            },
-          },
-        },
-      },
-      plantDefinition: {
-        select: {
-          collectionId: true,
-          husbandryGuide: {
-            select: {
-              collectionId: true,
-              sourcePlantDefinitionId: true,
-              environmentTemperatureMinC: true,
-              environmentTemperatureMaxC: true,
-              environmentHumidityMinPercent: true,
-              environmentHumidityMaxPercent: true,
-            },
-          },
-        },
-      },
-      husbandryOverride: { select: { id: true } },
-    },
-  })
-  const metrics = ['Temperature', 'Humidity'].map((label, i) => {
-    let sample = 0,
-      count = 0
-    for (const p of plants) {
-      const g = p.plantDefinition.husbandryGuide,
-        l = p.currentLocation?.environmentProfile
-      if (
-        !g ||
-        !l ||
-        p.husbandryOverride ||
-        g.sourcePlantDefinitionId ||
-        p.plantDefinition.collectionId !== collectionId ||
-        p.currentLocation?.collectionId !== collectionId ||
-        l.collectionId !== collectionId ||
-        g.collectionId !== collectionId
-      )
-        continue
-      const [a, b, c, d] = i
-        ? [
-            g.environmentHumidityMinPercent,
-            g.environmentHumidityMaxPercent,
-            l.humidityMinPercent,
-            l.humidityMaxPercent,
-          ]
-        : [
-            g.environmentTemperatureMinC,
-            g.environmentTemperatureMaxC,
-            l.temperatureMinC,
-            l.temperatureMaxC,
-          ]
-      if (a == null || b == null || c == null || d == null || a > b || c > d)
-        continue
-      sample++
-      if (a > d || b < c) count++
+  const { rows, fingerprint } = await comparisons(db, collectionId)
+  const metrics = (['temperature', 'humidity'] as const).map((k) => {
+    const eligible = rows.filter((r) => r[k].result !== 'excluded')
+    return {
+      ...metric(
+        (k === 'humidity' ? 'Humidity' : 'Temperature') + ' range mismatch',
+        eligible.filter((r) => r[k].result === 'affected').length,
+        eligible.length,
+        'Verify measurements before moving plants.'
+      ),
+      key: k,
     }
-    return metric(
-      label + ' range mismatch',
-      count,
-      sample,
-      'Configured ranges do not overlap. Verify local conditions before moving plants.'
-    )
   })
-  return report(
+  return {
     metrics,
-    `Evaluated up to ${plants.length} of ${n} active accessions in ID order. Missing ranges, linked guides and overrides excluded. Profiles are not sensor readings.`
-  )
+    fingerprint,
+    limitations: [
+      `Of ${rows.length} active plants, incomplete or inverted ranges are excluded separately. Location bounds inherit independently. Verify recorded conditions.`,
+    ],
+  }
 }
 export async function workload(
   db: DB,
@@ -305,33 +251,77 @@ export async function workload(
   const timezone = timeZoneForPreference(
     await db.emailPreference.findUnique({ where: { userId } })
   )
-  const items = (
-    await getCareQueue(db, {
-      collectionId,
-      collectionSlug: collection.slug,
-      userId,
-      timezone,
-      persistQuietPlan: false,
-    })
-  ).filter(
+  const now = new Date()
+  const items = await getCareQueue(db, {
+    collectionId,
+    collectionSlug: collection.slug,
+    userId,
+    timezone,
+    persistQuietPlan: false,
+    now,
+  })
+  const today = dateInputValue(now, timezone)
+  const due = items.filter((i) => dateInputValue(i.dueAt, timezone) <= today)
+  const checks = due.filter(
     (i) =>
-      i.source === 'derived' &&
-      !i.condition &&
-      !i.reminderId &&
-      !i.bloomEventId &&
-      i.plantInstanceId &&
-      ['WATER', 'FERTILIZE', 'PRUNE'].includes(i.taskType)
+      ['HEALTH_CHECK', 'PEST_CHECK'].includes(i.taskType) &&
+      i.key === i.taskType + ':' + i.plantInstanceId
+  )
+  const profiles = await db.plantInstance.findMany({
+    where: {
+      collectionId,
+      id: { in: [...new Set(checks.map((i) => i.plantInstanceId!))] },
+    },
+    select: {
+      id: true,
+      inspectionProfile: { select: { coordinate: true } },
+      plantDefinition: {
+        select: { inspectionProfile: { select: { coordinate: true } } },
+      },
+    },
+  })
+  const coordinate = new Map(
+    profiles.map((p) => [
+      p.id,
+      (p.inspectionProfile ?? p.plantDefinition.inspectionProfile)
+        ?.coordinate ?? true,
+    ])
+  )
+  const sessions = new Set(
+    checks.map((i) =>
+      collection.inspectionCombined && coordinate.get(i.plantInstanceId!)
+        ? i.plantInstanceId
+        : i.key
+    )
   )
   const fertilizer = items.filter((i) => i.taskType === 'FERTILIZE')
   return report(
     [
       metric(
         'Overdue tasks',
-        items.filter((i) => i.overdueDays > 0).length,
+        items.filter((i) => dateInputValue(i.dueAt, timezone) < today).length,
         items.length,
         'Review the oldest tasks first.'
       ),
-      ...['WATER', 'FERTILIZE', 'PRUNE'].map((k) =>
+      metric(
+        'Due today',
+        due.filter((i) => dateInputValue(i.dueAt, timezone) === today).length,
+        items.length,
+        'Excludes earlier dates.'
+      ),
+      metric(
+        'Upcoming',
+        items.length - due.length,
+        items.length,
+        'Later queue dates.'
+      ),
+      metric(
+        'Inspection sessions',
+        sessions.size,
+        checks.length,
+        'Due and overdue routine checks grouped by profile preference.'
+      ),
+      ...careTaskTypes.map((k) =>
         metric(
           k,
           items.filter((i) => i.taskType === k).length,
@@ -354,23 +344,91 @@ export async function workload(
         )} sessions.`
       ),
     ],
-    'Snapshot of watering, pruning and fertilizer queue entries only. Simulation assumes equal effort and no new tasks. Schedules remain unchanged.'
+    `Open queue on ${today} in ${timezone}. Counts include condition tasks, reminders and treatments. Combined visits do not reduce individual task totals. Completed entries excluded.`
   )
 }
 const phase = 'COLLECTION_INTELLIGENCE'
 const suggestionType = 'ADVICE'
+function deferral(reason: string) {
+  if (/OPENAI_API_KEY/.test(reason))
+    return ['PROVIDER_UNAVAILABLE', 'Provider configuration missing']
+  if (/participating/.test(reason))
+    return ['DISABLED', 'Collection participation disabled']
+  if (/budget/i.test(reason)) return ['BUDGET', 'Budget limit']
+  if (/429|rate limit/i.test(reason))
+    return ['RATE_LIMIT', 'Provider rate limit']
+  if (/timeout|timed out/i.test(reason)) return ['TIMEOUT', 'Provider timeout']
+  if (/permission denied/i.test(reason))
+    return ['ACCESS', 'Worker permissions require review']
+  if (/json|response|schema/i.test(reason))
+    return ['RESPONSE', 'Provider response validation failed']
+  return ['RETRY', 'Retry pending · review administrator diagnostics']
+}
 export async function curator(db: DB, collectionId: string) {
   const jobs = await db.aiCuratorJob.findMany({
     where: { collectionId },
     orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
     take: 20,
-    select: { id: true, status: true, jobType: true, updatedAt: true },
+    select: {
+      id: true,
+      status: true,
+      jobType: true,
+      updatedAt: true,
+      attempts: true,
+      maxAttempts: true,
+      nextRetryAt: true,
+      blockingReason: true,
+      plantDefinitionId: true,
+      cadenceProposals: {
+        where: { plantDefinition: { collectionId } },
+        take: 6,
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          activity: true,
+          status: true,
+          applicability: true,
+          interval: true,
+          unit: true,
+          confidence: true,
+          rationale: true,
+          sourceReferences: true,
+        },
+      },
+    },
   })
   return {
     jobs: jobs.map((j) => ({
       id: j.id,
       status: j.status,
       kind: j.jobType,
+      attempts: j.attempts,
+      maxAttempts: j.maxAttempts,
+      retryAt: j.nextRetryAt?.toISOString() ?? null,
+      definitionId: j.plantDefinitionId,
+      reasonCode:
+        j.status === 'DEFERRED' ? deferral(j.blockingReason ?? '')[0] : null,
+      reason:
+        j.status === 'DEFERRED' ? deferral(j.blockingReason ?? '')[1] : null,
+      proposals: j.cadenceProposals.map(
+        ({ sourceReferences, rationale, ...p }) => ({
+          ...p,
+          rationale: rationale.slice(0, 500),
+          sources: Array.isArray(sourceReferences)
+            ? sourceReferences
+                .flatMap((r) =>
+                  r &&
+                  typeof r === 'object' &&
+                  !Array.isArray(r) &&
+                  typeof r.url === 'string' &&
+                  /^https:\/\/[^@/?#\s]+(?:[/?#]|$)/.test(r.url)
+                    ? [r.url.slice(0, 400)]
+                    : []
+                )
+                .slice(0, 5)
+            : [],
+        })
+      ),
       updatedAt: j.updatedAt.toISOString(),
     })),
     pendingSuggestions: await db.aiCuratorSuggestion.count({
@@ -414,8 +472,10 @@ export async function inbox(db: DB, collectionId: string, offset = 0) {
           : r.status,
       updatedAt: r.updatedAt.toISOString(),
       implementation:
-        implementations.find((i) => i.recoveryKey === 'advice:' + r.id)
-          ?.status ?? null,
+        r.targetEntityType === 'IMPLEMENTATION'
+          ? 'COMMITTED'
+          : implementations.find((i) => i.recoveryKey === 'advice:' + r.id)
+              ?.status ?? null,
       corroboration: references(r.supportingReferences)
         .slice(1)
         .map((v) => v.evidence),
@@ -681,11 +741,18 @@ async function monitor(
   const alerts = (await attention(db, collectionId)).metrics.filter(
     (m) => m.count >= state.threshold
   )
-  const changed = hash(state.alerts) !== hash(alerts)
+  const sourceDataHash = hash([
+    alerts,
+    await attentionFingerprint(db, collectionId),
+  ])
+  const changed =
+    alerts.length > 0
+      ? sourceDataHash !== row.sourceDataHash
+      : state.alerts.length > 0
   const data = { ...state, lastRun: new Date().toISOString(), alerts, changed }
   await db.aiCuratorSuggestion.update({
     where: { id: row.id },
-    data: { suggestedValue: data },
+    data: { suggestedValue: data, sourceDataHash },
   })
   return data
 }
@@ -699,6 +766,23 @@ export async function intelligence(
     collectionId: input.collectionId,
   })
   switch (handler) {
+    case 'intelMissing': {
+      const { limit, offset, fingerprint } = audit.sourceQuery.parse(input)
+      const records = await missingSources(db, c)
+      if (fingerprint && records.fingerprint !== fingerprint)
+        return fail(409, 'assessment_changed')
+      return {
+        fingerprint: records.fingerprint,
+        total: records.items.length,
+        items: records.items.slice(offset, offset + limit),
+        hasMore: records.items.length > offset + limit,
+      }
+    }
+    case 'intelDrill':
+      return drill(db, ctx.user.id, audit.drill.parse(input))
+    case 'intelPests':
+    case 'intelObserve':
+      return pest(db, input, handler === 'intelObserve')
     case 'intelSimulation':
       return simulation(
         db,

@@ -1,3 +1,4 @@
+import {processWatches} from '../lib/collection-watch'
 import { migrationOutboundHeld } from '../lib/migration-hold'
 import { prisma } from '../lib/prisma'
 import { processAiCuratorWake } from '../lib/ai-curator'
@@ -7,6 +8,7 @@ const startedAt = new Date()
 
 async function main() {
   if (await migrationOutboundHeld()) { console.info('Migration hold: worker paused.'); return }
+  await processWatches(prisma).catch(()=>console.error('Collection watch cycle failed. Retry on next wake.'))
   const result = await processAiCuratorWake(prisma)
   await recordServerWorkerRun(prisma, {
     workerName: 'ai-curator',

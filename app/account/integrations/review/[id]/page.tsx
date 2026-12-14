@@ -1,3 +1,4 @@
+import {loadChange} from '@/lib/integrations/configuration'
 import { loadRelationalPreview, relationalState } from '@/lib/integrations/relational'
 import { notFound, redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth'
@@ -25,11 +26,16 @@ async function approve(fd: FormData) {
     const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:row.authorizationId}})
     const context=await liveContext(db,{authorizationId:authorization.id,clientId:authorization.clientId,user,grants:{},maxPermissions:[],disabledOperations:[]})
     const op=operations.find(o=>o.id===row.operation)!
+    if(op.introduced==='v4'){
+      const {row:current}=await loadChange(db,context,op,id,!denied)
+      if(current.expiresAt<=new Date()||current.deniedAt||current.consumedAt)throw Error('This review is unavailable.')
+    }else{
     const {preview,data}=op.introduced==='v3'?await loadRelationalPreview(db,context,op,id):await loadPreview(db,context,op,id)
     if(preview.expiresAt<=new Date()||preview.consumedAt||preview.deniedAt)throw new Error('This review expired or was already used. Request a new preview.')
     if(!denied) {
     const state=op.introduced==='v3'?await relationalState(db,context,operations.find(o=>o.id===op.id.replace(/commit$/, 'preview'))!,data):await previewState(db,context,op,data as Parameters<typeof previewState>[3])
     if(state.hash!==preview.stateHash)throw new Error('The selected records or permissions changed. Request a new preview.')
+    }
     }
     await db.integrationMutationPreview.update({where:{id},data:denied?{deniedAt:new Date(),approvedAt:null}:{approvedAt:new Date()}})
     await db.auditLog.create({data:{userId:user.id,collectionId:row.collectionId,action:denied?'DENY':'APPROVE',entityType:'INTEGRATION_PREVIEW',entityId:id,summary:denied?'Denied external changes':'Approved exact external changes'}})
@@ -47,16 +53,17 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
     const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:preview.authorizationId}})
     const context=await liveContext(db,{authorizationId:authorization.id,clientId:authorization.clientId,user,grants:{},maxPermissions:[],disabledOperations:[]})
     const op=operations.find(o=>o.id===preview.operation)!
-    if(op.introduced==='v3')await loadRelationalPreview(db,context,op,id)
+    if(op.introduced==='v4')await loadChange(db,context,op,id,false)
+    else if(op.introduced==='v3')await loadRelationalPreview(db,context,op,id)
     else await loadPreview(db,context,op,id)
   })
-  if(operations.find(o=>o.id===preview.operation)?.introduced==='v3') {
+  if(['v3','v4'].includes(operations.find(o=>o.id===preview.operation)?.introduced??'')) {
     const review=preview.review as {purpose:string;summary:string[];warnings:string[]}
     const timezone=timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:user.id}}))
     const authorization=await prisma.integrationAuthorization.findUnique({where:{id:preview.authorizationId},include:{client:{select:{name:true}}}})
     const available=!preview.consumedAt&&!preview.deniedAt&&preview.expiresAt>new Date()
     return <main className="mx-auto max-w-3xl space-y-5 break-words p-6">
-      <h1 className="text-2xl font-bold">{review.purpose==='RETIREMENT'?'Review accession retirement':review.purpose==='CULTIVAR'?'Review cultivar promotion':review.purpose==='PARENTAGE'?'Review parentage correction':review.purpose==='PROPAGATION'?'Review propagation and new accessions':review.purpose==='INSPECTION'?'Review inspection assignments':review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
+      <h1 className="text-2xl font-bold">{review.purpose==='CONFIGURATION'?'Review collection changes':review.purpose==='RETIREMENT'?'Review accession retirement':review.purpose==='CULTIVAR'?'Review cultivar promotion':review.purpose==='PARENTAGE'?'Review parentage correction':review.purpose==='PROPAGATION'?'Review propagation and new accessions':review.purpose==='INSPECTION'?'Review inspection assignments':review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
       <p>Requested by {formatTypography(authorization?.client.name||'External integration')}. Approval permits only the exact changes below.</p>
       <p>Expires {formatDateTime(preview.expiresAt,timezone)}.</p>
       <h2 className="text-xl font-semibold">Proposed changes</h2><ul className="list-disc space-y-2 pl-5">{review.summary.map((line,i)=><li key={i}>{formatTypography(line)}</li>)}</ul>

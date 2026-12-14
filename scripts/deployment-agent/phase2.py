@@ -65,7 +65,7 @@ BEGIN
 END $$;""")
         value = verifier((directory / name).read_text())
         sql.append(f"ALTER ROLE {role} LOGIN PASSWORD '{value}';")
-    sql.extend([(ROOT/'docker/phase2/roles.sql').read_text(), 'COMMIT;'])
+    sql.extend([(ROOT/'docker/phase2/roles.sql').read_text(), (ROOT/'scripts/deployment-agent/cadence-reader.sql').read_text(), 'COMMIT;'])
     return '\n'.join(sql)
 
 

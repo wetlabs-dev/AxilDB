@@ -1,5 +1,5 @@
 [
-  {"prefix":"care/intelligence/","domain":"Collection intelligence","status":"partial","reason":"Scoped reports, external review proposals and manual threshold watches. Decisions and outcomes require a gardener in the browser. No automatic implementation."},
+  {"prefix":"care/intelligence/","domain":"Collection intelligence","status":"partial","reason":"Scoped findings, area observations, previewed profile, override, monitoring, location and guide changes. Timed watches are browser-owned. No automated treatment."},
   {"prefix":"account/integrations","domain":"Integration management and approval","status":"web-only-by-design","reason":"Human authorization, approval, revocation and client policy must not be callable by the integration itself."},
   {"prefix":"account/authorize","domain":"OAuth consent","status":"web-only-by-design","reason":"First-party authenticated human consent."},
   {"prefix":"api/v1/","domain":"External API","status":"registry-driven","reason":"Exact per-operation contracts, methods, scopes and dependencies are generated below."},
@@ -17,7 +17,7 @@
   {"prefix":"sports/","domain":"Sport and cultivar development","status":"partial","reason":"Read and append scoped observations. Browser-reviewed candidate promotion reassigns one accession. Registration submissions and independent registration verification are excluded."},
   {"prefix":"blooms/","domain":"Bloom lifecycle","status":"partial","reason":"Accession history and distinct open, peak and close commands. No external deletion or pollination records."},
   {"prefix":"gallery/","domain":"Media","status":"deferred","reason":"Requires private media projection and authenticated delivery contracts; no filesystem paths exposed."},
-  {"prefix":"server/ai-curator/","domain":"AI Curator","status":"partial","reason":"Collection job metadata, pending count and external research triage only. Settings, provider execution and application remain internal."},
+  {"prefix":"server/ai-curator/","domain":"AI Curator","status":"partial","reason":"Safe job diagnostics and cadence results. Manager-approved missing cadence research uses the existing worker. Provider settings stay internal."},
   {"prefix":"server/","domain":"Server administration","status":"excluded","reason":"Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."},
   {"prefix":"api/integrations/","domain":"Integration browser management","status":"web-only-by-design","reason":"Session-authenticated management endpoints cannot be used as external tools."},
   {"prefix":"api/","domain":"Existing application APIs","status":"not-an-external-contract","reason":"Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."},

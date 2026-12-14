@@ -8,6 +8,7 @@ export const scenario = scope.extend({
 })
 export const metric = z
   .object({
+    key: z.string().optional(),
     measure: z.string(),
     count: z.number(),
     sample: z.number(),
@@ -28,7 +29,28 @@ export const jobs = z
         .object({
           id,
           status: z.string(),
+          definitionId: id.nullable(),
+          reasonCode: z.string().nullable(),
+          proposals: z.array(
+            z
+              .object({
+                id,
+                activity: z.string(),
+                interval: z.number().nullable(),
+                unit: z.string().nullable(),
+                status: z.string(),
+                applicability: z.string(),
+                confidence: z.string(),
+                rationale: z.string(),
+                sources: z.array(z.string()),
+              })
+              .strict()
+          ),
           kind: z.string(),
+          attempts: z.number(),
+          maxAttempts: z.number(),
+          retryAt: z.string().nullable(),
+          reason: z.string().nullable(),
           updatedAt: z.string(),
         })
         .strict()

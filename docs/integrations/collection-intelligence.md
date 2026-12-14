@@ -14,11 +14,11 @@ The REST prefix is `/api/v1/intelligence/`. Replace each slash in a relative rou
 | attention/read | Profile, location, issue, repotting and sport counts. Counts can overlap |
 | history/read | Recorded outcomes by propagation method, open blooms, issue categories and reported effectiveness |
 | patterns/read | Current location groups with affected accession counts |
-| environment/read | Non-overlapping temperature and humidity ranges among directly comparable profiles |
+| environment/read | Non-overlapping temperature and humidity ranges with inherited values |
 | acquisitions/read | Wishlist overlap and missing acquisition sources without sellers or prices |
-| workload/read | Session estimate for routine queue tasks with optional capacity from 1 to 500 |
+| workload/read | All open care queue categories, due today, overdue, upcoming and inspection session counts with optional capacity from 1 to 500 |
 | inspections/read | Compare with an optional active profileId using canonical overrides and watches |
-| curator/read | Twenty latest jobs and pending native suggestion count |
+| curator/read | Twenty latest jobs, categorized deferrals, retries and untrusted cadence results |
 | recommendations/read | Twenty-five external proposals at a time with offset and review outcomes |
 | recommendations/submit | Evidence-backed advice about a local definition |
 | research/request | Human review of an identity, husbandry, propagation or habitat question |
@@ -48,12 +48,28 @@ An example submission follows. Replace both IDs with authorized IDs.
 3. For accepted general or pest inspection advice, send the missing interval to administrator review. This creates a pending AI research proposal labeled **External integration**. An existing interval or pending review blocks preparation. An administrator can inspect the interval in **Care cadence research** and approve or reject it. Review is independent of the submitting integration. Approved changes follow the existing cadence service. Other advice requires the normal product workflow, including separate movement approvals.
 4. Review the resulting status. Record feedback on accepted advice only. Feedback does not attest to physical care.
 
-## Limits and operation
+## Investigate findings
 
-Reports are snapshots. Inspection comparison considers the next interval from today for up to 500 active local plants. It is not a recurring calendar forecast. Direct environmental comparisons exclude overrides, incomplete or linked guides and inherited placement estimates. Current location patterns use up to 100 groups. Queue analysis supports up to 5,000 active plants. History uses bounded group counts. No diagnoses or purchasing decisions are inferred.
+Use `details/read` with a collection ID, metric, result, limit and offset. Use the fingerprint returned by the originating report on subsequent requests. Refresh on `assessment_changed`. Environmental metrics are `humidity` and `temperature`. Attention metrics are `profile`, `placement`, `issues`, `repotting` and `sports`. Start directly with `configuration` or `fertilizer` for effective intervals or missing recipes. Choose `affected`, `excluded`, `matched` or `all`. Location sources follow the two required-range sources in minimum and maximum order. Celsius and percentage bounds are inclusive. Results are recorded profiles, not sensor readings. Missing or reversed bounds are excluded.
 
-Research requests are triage items. They never spend provider credits. Existing administrator-controlled Curator jobs remain independent. A watch runs on explicit request only. Poll with a fresh key, and notify only on changed results. Identical counts can hide turnover. No scheduled delivery, background AI dispatch or event subscriptions are installed. Reconfiguration resets comparison history. Each invocation rechecks live grants. New recommendations are limited to 100 per collection per rolling day.
+Use `sources/read` with the acquisition fingerprint for missing source IDs. Use `pests/record` only for physical observations explicitly reported by the user. Supply locationId, pest, evidence, observedAt, observed true and an idempotency key. Review location records with `pests/read`. These observations never create plant issues.
 
-The release uses existing Curator suggestions in a separate phase and existing cadence approvals. No schema, role, agent, credential, or container changes. Use the Updates page to check, preflight, back up and upgrade. Keep the verified recovery point. Returning to the previous image hides the new dashboard. Existing approved intervals and pending administrator reviews persist. Review pending proposals separately before rollback. Do not restore an older database over newer writes.
+## Prepare a change
 
-Run `node --import tsx scripts/check-integrations-intelligence.ts` and `node scripts/check-intelligence-ui.mjs` against separate disposable local integration fixtures. Use `scripts/deployment-agent/web_rehearsal.py --intelligence` with baseline images tagged axil-intel-old and candidate images tagged axil-phase2.
+For each route below, POST to its preview endpoint, show the exact returned approval URL to the user and wait for browser approval. Then POST to commit with the same collectionId, previewId and a new idempotencyKey. For example, use `profiles/preview` then `profiles/commit`. Both permissions and the underlying read scopes are needed. Retry identical commits with the same key. Changes invalidate stale previews. Use `mutations.preview.read` to check status.
+
+- Profiles accept health and pest intervals with units, coordination and archive flags. Omit profileId for creation. Existing care inspection assignment accepts overridePolicy KEEP or CLEAR. CLEAR removes only general and pest overrides for the exact approved plants.
+- Overrides accept one active plantInstanceId, activity and SET with interval and unit or CLEAR. Watches end an existing temporary watch by plantInstanceId and watchId. Continue using the existing inspection monitor operation to start one.
+- Locations and guides accept locationId or definitionId respectively, dimension humidity or temperature, min, max and evidence. These manager-only changes update one local range. Linked guides require separate review. Other fields remain unchanged.
+- Cadences accept definitionId and kind MISSING_CADENCES. A manager must explicitly approve queued research. The native Curator worker enforces participation, provider validation and budget. One request per definition per rolling day, with no concurrent duplicate. The queue is owned by the approving collection after commit. Review returned sources as untrusted text. Advice never records a physical action.
+- An optional accepted recommendationId can link a compatible definition to a guide, interval override, watch end or research request. A committed request records the preview link independently of feedback. Job completion and biological outcomes are separate.
+
+## Monitoring and limits
+
+The dashboard supports personal daily, weekly, monthly and event watches for active plants missing placements or having open or recurring issues. It uses the scheduling user’s saved timezone. Events advance the watch to the next worker cycle with hourly reconciliation. Each wake processes up to five watches. A changed membership, status or issue update changes the digest. The dashboard and audit log retain change information. External threshold watches remain explicitly invoked and scoped to each authorization. No outbound alert or autonomous treatment is sent.
+
+Accession reports support up to 5,000 active plants. Inspection simulation samples up to 500 plants and considers the next interval. History and location groups remain bounded. No full recurring calendar projection, arbitrary guide editing, seller analysis or scheduled cross-collection polling is provided.
+
+## Operations
+
+The release follows the routine Updates path from 46a4ed6. The previously repaired production database already received worker cadence reads. Fresh Phase II provisioning includes scripts/deployment-agent/cadence-reader.sql. Research preview fails closed when the reader permission is missing. This release contains no schema DDL. Existing grants and credentials stay intact. Check the target and off-host recovery point, run preflight, approve the update and verify worker health and OAuth. Image rollback preserves new records. Disable watches and resolve pending jobs before a planned rollback. Never overwrite later writes with an old database snapshot.

@@ -71,7 +71,8 @@ export async function relationalState(db:Prisma.TransactionClient,context:Integr
     if(plants.length!==plantInstanceIds.length)return fail(404,'target_unavailable')
     for(const p of plants)summary.push(p.plantId+' ('+p.id+') · '+(p.inspectionProfile?.name??'Inherited')+' → '+(destination?.name??'Inherited'))
     if(destination)summary.push('Health '+destination.health+' '+destination.healthUnit+' · Pest '+destination.pest+' '+destination.pestUnit)
-    warnings.push('Individual overrides and temporary monitoring remain in effect. No physical care is recorded.')
+    for(const p of plants)for(const o of p.careCadenceOverrides.filter(o=>['GENERAL_INSPECTION','PEST_INSPECTION'].includes(o.activity)))summary.push(p.plantId+' · '+o.activity+' · '+o.mode+' · '+data.overridePolicy)
+    warnings.push(data.overridePolicy==='CLEAR'?'Remove both individual inspection overrides. Temporary monitoring stays active.':'Individual overrides and temporary monitoring remain in effect. No physical care is recorded.')
     state={plants,destination}
   } else if(movement(op)) {
     const data=s.move.parse(input)
@@ -145,7 +146,11 @@ export async function executeRelational(db:Prisma.TransactionClient,context:Inte
     if(!row)return fail(404,'preview_not_found')
     const target=operation(row.operation)
     let invalid=false
-    if(target.introduced==='v3') {
+    if(target.introduced==='v4'){
+      const {loadChange}=await import('./configuration')
+      await loadChange(db,context,target,row.id,false)
+      if(!row.consumedAt&&!row.deniedAt&&row.expiresAt>new Date())try{await loadChange(db,context,target,row.id,true)}catch{invalid=true}
+    }else if(target.introduced==='v3') {
       const {data}=await loadRelationalPreview(db,context,target,row.id)
       if(!row.consumedAt&&!row.deniedAt&&row.expiresAt>new Date())try{invalid=(await relationalState(db,context,operation(target.id.replace(/commit$/, 'preview')),data)).hash!==row.stateHash}catch{invalid=true}
     } else {
@@ -239,6 +244,7 @@ export async function executeRelational(db:Prisma.TransactionClient,context:Inte
     changed=(await db.plantInstance.updateMany({where:{collectionId:data.collectionId,id:{in:targets},status:'ACTIVE'},
       data:{inspectionProfileId:data.profileId,inspectionAssignedAt:data.profileId?new Date():null}})).count
     if(changed!==targets.length)return fail(409,'preview_stale')
+    if(data.overridePolicy==='CLEAR')await db.plantInstanceCareCadenceOverride.deleteMany({where:{plantInstanceId:{in:ids},activity:{in:['GENERAL_INSPECTION','PEST_INSPECTION']}}})
     await db.auditLog.create({data:{collectionId:data.collectionId,userId:context.user.id,action:'ASSIGN',entityType:'INSPECTION',entityId:previewId,metadata:JSON.stringify({before,profileId:data.profileId})}})
   } else if('plants' in data) {
     await movePlantsService(db,actor,{...data,collectionSlug:actor.collection.slug,plantInstanceIds:data.plants.map(p=>p.id),note:data.notes,compatibilityAcknowledged:true})

@@ -1,3 +1,4 @@
+import {configuration} from './configuration'
 import {intelligence} from '../collection-intelligence'
 import {botanical} from './botanical'
 import {IntegrationError} from './contracts'
@@ -28,11 +29,15 @@ export async function executeOperation(context: IntegrationContext, op: Operatio
   return prisma.$transaction(async db => {
     await db.$executeRaw`SET LOCAL statement_timeout = '10s'`
     return executeWithinTransaction(context, op, rawInput, db)
-  }, { maxWait: 3000, timeout: 15000 })
+  }, { maxWait: 3000, timeout: 15000,...(op.introduced==='v4'?{isolationLevel:'Serializable' as const}:op.id.startsWith('intelligence.')&&op.accessType==='read'?{isolationLevel:'RepeatableRead' as const}:{}) })
 }
 async function executeWithinTransaction(context: IntegrationContext, op: Operation, rawInput: unknown, db: Prisma.TransactionClient) {
   const parsed = op.inputSchema.safeParse(rawInput)
   if (!parsed.success) return fail(400, 'invalid_input')
+  if(op.introduced==='v4'){
+    try{return await configuration(db,await liveContext(db,context),op,parsed.data as Record<string,unknown>)}
+    catch(error){if(error instanceof IntegrationError)throw error;return fail(409,'configuration_changed_or_unavailable')}
+  }
   if ((op.id.startsWith('botany.') || op.id.startsWith('intelligence.')) && op.introduced==='v2') {
     context=await liveContext(db,context)
     const input=parsed.data as Record<string,unknown>

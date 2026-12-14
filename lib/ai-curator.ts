@@ -1736,3 +1736,11 @@ export async function recoverCadenceResearchLeases(prisma: PrismaClient, now = n
   for (const job of stale) await prisma.aiCuratorJob.updateMany({ where: { id: job.id, status: 'RUNNING', claimedAt: job.claimedAt }, data: { status: job.attempts >= job.maxAttempts ? 'WAITING_FOR_HUMAN' : 'DEFERRED', claimedBy: null, claimedAt: null, nextRetryAt: new Date(now.getTime() + 60_000), blockingReason: 'Worker lease expired; bounded retry after restart.' } })
   return stale.length
 }
+
+export async function queueReviewedResearch(tx:Prisma.TransactionClient,collectionId:string,definitionId:string){
+ await tx.$executeRaw`SELECT pg_advisory_xact_lock(186104, 1)`
+ const settings=await tx.aiCuratorSettings.findUniqueOrThrow({where:{id:'global',enabled:true}})
+ const d=await tx.plantDefinition.findFirstOrThrow({where:{id:definitionId,collectionId,collection:{aiFeaturesEnabled:true,aiCuratorEnabled:true,status:'ACTIVE'}},include:researchDefinitionInclude})
+ if(!missingActivities(d,false).length||await tx.aiCuratorJob.findFirst({where:{collectionId,plantDefinitionId:definitionId,targetField:'careCadences',OR:[{status:{in:ACTIVE_JOB_STATUSES}},{createdAt:{gte:new Date(Date.now()-86400000)}}]}}))throw Error('Research unavailable or already requested')
+ return tx.aiCuratorJob.create({ data: { collectionId: d.collectionId!, plantDefinitionId: d.id, phase: 'ENRICHMENT', jobType: 'CADENCE_RESEARCH', targetEntityType: 'PLANT_DEFINITION', targetEntityId: d.id, targetField: 'careCadences', priority: 1000, reason: 'Research missing care cadences', estimatedCostDollars: estimatedJobCost(settings.model).toFixed(6), maxAttempts: settings.maxAttempts, model: settings.model, promptVersion: settings.promptVersion } })
+}

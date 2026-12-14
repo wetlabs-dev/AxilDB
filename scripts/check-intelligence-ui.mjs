@@ -111,6 +111,13 @@ try {
           fullPage: true,
         })
     }
+  await page.getByText('Collection watch', { exact: false }).first().click()
+  await page.locator('select[name=frequency]').selectOption('WEEKLY')
+  await page.getByRole('button', { name: 'Save watch' }).click()
+  await page.getByText('Collection watch · WEEKLY').waitFor()
+  await page.locator('select[name=metric]').selectOption('profile')
+  await page.getByRole('button', { name: 'Show records' }).click()
+  await page.getByText('TEST-001', { exact: false }).first().waitFor()
   await page.getByLabel('Compare the light range').check()
   await page.locator('select[name=decision]').selectOption('ACCEPTED')
   await page.getByRole('button', { name: 'Save decision' }).click()

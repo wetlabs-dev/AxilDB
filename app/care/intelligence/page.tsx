@@ -1,3 +1,6 @@
+import { configureWatch, savedWatch } from '@/lib/collection-watch'
+import { drill, missingSources } from '@/lib/collection-audit'
+import { drill as querySchema } from '@/lib/integrations/audit-contracts'
 import '../inspections/inspection.css'
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
@@ -17,6 +20,16 @@ import {
   decide,
 } from '@/lib/collection-intelligence'
 
+async function schedule(form: FormData) {
+  'use server'
+  const { collection, user } = await requireCollectionGardener()
+  if (form.get('collectionId') !== collection.id)
+    throw Error('Collection changed')
+  await prisma.$transaction((db) =>
+    configureWatch(db, collection.id, user.id, String(form.get('frequency')))
+  )
+  revalidatePath(collectionPath(collection.slug, '/care/intelligence'))
+}
 async function review(form: FormData) {
   'use server'
   const { collection, user } = await requireCollectionGardener()
@@ -43,6 +56,10 @@ export default async function Intelligence({
   searchParams,
 }: {
   searchParams: Promise<{
+    metric?: string
+    result?: string
+    page?: string
+    fingerprint?: string
     profile?: string
     capacity?: string
     offset?: string
@@ -96,6 +113,34 @@ export default async function Intelligence({
   })
   const selected = profiles.find((p) => p.id === params.profile)
   const checks = await simulation(prisma, id, user.id, selected?.id)
+  const gaps = await missingSources(prisma, id)
+  const observations = await prisma.note.findMany({
+    where: { collectionId: id, entityType: 'AREA_PEST_OBSERVATION' },
+    orderBy: { createdAt: 'desc' },
+    take: 20,
+  })
+  const areas = await prisma.location.findMany({
+    where: {
+      collectionId: id,
+      id: { in: observations.map((o) => o.entityId) },
+    },
+    select: { id: true, name: true },
+  })
+  const watch = await savedWatch(prisma, id, user.id)
+  const query = querySchema.safeParse({
+    collectionId: id,
+    metric: params.metric,
+    result: params.result,
+    offset: params.page ?? 0,
+    limit: 25,
+  })
+  const details = query.success
+    ? await drill(prisma, user.id, query.data)
+    : null
+  const stale =
+    !!details &&
+    !!params.fingerprint &&
+    params.fingerprint !== details.fingerprint
   const reports = [
     ['Collection overview', overview],
     ['Needs attention', audit],
@@ -120,6 +165,160 @@ export default async function Intelligence({
         {collection.name} · Each count includes its comparison group. A group of
         zero means there’s no evidence to assess.
       </p>
+      <details>
+        <summary>Collection watch · {watch?.frequency ?? 'OFF'}</summary>
+        <p>
+          Watch open issues and missing placements. Changes appear here after
+          the worker runs.
+        </p>
+        {watch && (
+          <p>
+            {watch.message} · {watch.revision} changes · {watch.timezone}
+          </p>
+        )}
+        <form action={schedule}>
+          <input type="hidden" name="collectionId" value={id} />
+          <label>
+            Check frequency
+            <select name="frequency" defaultValue={watch?.frequency ?? 'OFF'}>
+              <option value="OFF">Off</option>
+              <option value="DAILY">Daily</option>
+              <option value="WEEKLY">Weekly</option>
+              <option value="MONTHLY">Monthly</option>
+              <option value="EVENT">On collection events</option>
+            </select>
+          </label>
+          <button>Save watch</button>
+        </form>
+      </details>
+      <details>
+        <summary>Missing acquisition sources · {gaps.items.length}</summary>
+        {gaps.items.slice(0, 50).map((g) => (
+          <p key={g.id}>
+            Record {g.id} ·{' '}
+            {g.plantInstanceIds.map((i) => (
+              <a key={i} href={collectionPath(slug, '/instances/' + i)}>
+                {i}{' '}
+              </a>
+            ))}
+          </p>
+        ))}
+      </details>
+      <details>
+        <summary>Recent area pest observations</summary>
+        {!observations.length && <p>No area observations recorded.</p>}
+        {observations.map((row) => {
+          const area = areas.find((a) => a.id === row.entityId)
+          if (!area) return null
+          try {
+            const entry = JSON.parse(row.note)
+            return (
+              <p key={row.id}>
+                {area.name} · {String(entry.pest)} · {String(entry.observedAt)}{' '}
+                · {String(entry.evidence)}
+              </p>
+            )
+          } catch {
+            return null
+          }
+        })}
+      </details>
+      <section id="findings">
+        <h2>Explore findings</h2>
+        <form action={path + '#findings'}>
+          <div className="fields">
+            <label>
+              Measure
+              <select name="metric" defaultValue={params.metric ?? 'humidity'}>
+                {[
+                  'humidity',
+                  'temperature',
+                  'configuration',
+                  'profile',
+                  'fertilizer',
+                  'issues',
+                  'placement',
+                  'repotting',
+                  'sports',
+                ].map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Records
+              <select name="result" defaultValue={params.result ?? 'affected'}>
+                {['affected', 'excluded', 'matched', 'all'].map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <button>Show records</button>
+        </form>
+        {stale ? (
+          <p>The assessment changed. Run the search again.</p>
+        ) : (
+          details &&
+          query.success && (
+            <>
+              <p>{details.total} records</p>
+              {details.items.map((item) => (
+                <details key={item.id}>
+                  <summary>
+                    {item.plantId} ·{' '}
+                    <BotanicalName
+                      value={{
+                        genus: item.genus ?? '',
+                        species: item.species,
+                        cultivarName: item.cultivarName,
+                      }}
+                    />{' '}
+                    · {item.reason}
+                  </summary>
+                  {item.required.length > 0 && (
+                    <p>
+                      Required{' '}
+                      {item.required.map((n) => n ?? 'unknown').join(' – ')} ·
+                      Observed{' '}
+                      {item.observed.map((n) => n ?? 'unknown').join(' – ')}{' '}
+                      {query.data.metric === 'humidity' ? '%' : '°C'}
+                    </p>
+                  )}
+                  {item.cadences.map((c) => (
+                    <p key={c.activity}>
+                      {c.activity} · {c.source} · {c.interval} {c.unit}
+                    </p>
+                  ))}
+                  <a href={collectionPath(slug, '/instances/' + item.id)}>
+                    View accession
+                  </a>
+                </details>
+              ))}
+              {details.hasMore && (
+                <a
+                  href={
+                    path +
+                    '?metric=' +
+                    query.data.metric +
+                    '&result=' +
+                    query.data.result +
+                    '&page=' +
+                    (query.data.offset + 25) +
+                    '&fingerprint=' +
+                    details.fingerprint +
+                    '#findings'
+                  }
+                >
+                  Next records
+                </a>
+              )}
+            </>
+          )
+        )}
+      </section>
       {reports.map(([title, r]) => (
         <section key={title}>
           <h2>{title}</h2>
@@ -160,6 +359,21 @@ export default async function Intelligence({
                 {r.metrics.map((m) => (
                   <article key={m.measure}>
                     <strong>{m.measure}</strong>
+                    {'key' in m && typeof m.key === 'string' && (
+                      <a
+                        href={
+                          path +
+                          '?metric=' +
+                          m.key +
+                          '&result=affected&fingerprint=' +
+                          r.fingerprint +
+                          '#findings'
+                        }
+                      >
+                        {' '}
+                        View records
+                      </a>
+                    )}
                     <p className="text-xl">
                       {m.count} of {m.sample}
                     </p>
@@ -182,7 +396,13 @@ export default async function Intelligence({
         </summary>
         {jobs.jobs.map((j) => (
           <p key={j.id}>
-            {j.kind} · {j.status}
+            {j.kind} · {j.status} · {j.attempts} of {j.maxAttempts} attempts{' '}
+            {j.reason} {j.retryAt}{' '}
+            {j.proposals.map((p) => (
+              <span className="block" key={p.id}>
+                {p.activity} · {p.status} · {p.rationale}
+              </span>
+            ))}
           </p>
         ))}
         {!jobs.jobs.length && <p>No recent jobs.</p>}

@@ -1,3 +1,9 @@
+import { PrismaClient } from '@prisma/client'
+import {
+  ensureAiCuratorSettings,
+  processAiCuratorWake,
+} from '../lib/ai-curator'
+import { configureWatch, watchCycle, savedWatch } from '../lib/collection-watch'
 import { approveCadenceProposal } from '../lib/cadence-research'
 import { decide } from '../lib/collection-intelligence'
 import assert from 'node:assert/strict'
@@ -45,7 +51,7 @@ async function main() {
       slug: `workflow-${suffix}`,
       visibility: 'PRIVATE',
       memberships: {
-        create: { userId: user.id, role: 'GARDENER', status: 'ACTIVE' },
+        create: { userId: user.id, role: 'MANAGER', status: 'ACTIVE' },
       },
     },
   })
@@ -177,6 +183,176 @@ async function main() {
       arguments: { collectionId },
     })
     assert(!result.isError, JSON.stringify(result))
+    const change = async (kind: string, params: Record<string, unknown>) => {
+      const base = 'intelligence/' + kind
+      const preview = await check(base + '/preview', {
+        collectionId,
+        ...params,
+        idempotencyKey: randomUUID(),
+      })
+      const payload = {
+        collectionId,
+        previewId: preview.previewId,
+        idempotencyKey: randomUUID(),
+      }
+      await check(base + '/commit', payload, 409)
+      if (process.env.TEST_APPROVAL_BROWSER === '1' && kind === 'cadences') {
+        const { chromium } = await import('@playwright/test')
+        const browser = await chromium.launch({ channel: 'chrome' })
+        const session = randomUUID()
+        const url = 'http://127.0.0.1:3105'
+        try {
+          await prisma.session.create({
+            data: {
+              userId: user.id,
+              tokenHash: hashToken(session),
+              expiresAt: new Date(Date.now() + 60000),
+              twoFactorVerifiedAt: new Date(),
+            },
+          })
+          const page = await browser.newPage()
+          await page
+            .context()
+            .addCookies([{ name: 'axildb_session', value: session, url }])
+          await page.goto(
+            url + '/account/integrations/review/' + preview.previewId
+          )
+          await page.locator('[name=completed]').check({ timeout: 8000 })
+          await page.locator('[name=warnings]').check()
+          await page.getByRole('button', { name: 'Approve changes' }).click()
+          await page
+            .getByText(
+              'Approved. Return to the integration to commit before expiry.'
+            )
+            .waitFor({ timeout: 8000 })
+          console.log('Browser approval of exact research preview passed')
+        } finally {
+          await browser.close()
+        }
+      } else
+        await prisma.integrationMutationPreview.update({
+          where: { id: preview.previewId },
+          data: { approvedAt: new Date() },
+        })
+      const receipt = await check(base + '/commit', payload)
+      assert.deepEqual(receipt, await check(base + '/commit', payload))
+      return receipt.id as string
+    }
+    const profileId = await change('profiles', {
+      name: 'Weekly review',
+      health: 7,
+      healthUnit: 'DAY',
+      pest: 7,
+      pestUnit: 'DAY',
+      coordinate: true,
+      archived: false,
+    })
+    await change('overrides', {
+      plantInstanceId: plants[0].id,
+      activity: 'PEST_INSPECTION',
+      change: 'SET',
+      unit: 'DAY',
+      interval: 5,
+    })
+    const assignment = await check('care/inspections/assign/preview', {
+      collectionId,
+      plantInstanceIds: [plants[0].id],
+      profileId,
+      overridePolicy: 'CLEAR',
+      idempotencyKey: randomUUID(),
+    })
+    await prisma.integrationMutationPreview.update({
+      where: { id: assignment.previewId },
+      data: { approvedAt: new Date() },
+    })
+    await check('care/inspections/assign/commit', {
+      previewId: assignment.previewId,
+      idempotencyKey: randomUUID(),
+    })
+    assert.equal(
+      await prisma.plantInstanceCareCadenceOverride.count({
+        where: { plantInstanceId: plants[0].id },
+      }),
+      0
+    )
+    await change('locations', {
+      locationId: source.id,
+      dimension: 'humidity',
+      min: 30,
+      max: 40,
+      evidence: 'Fixture measurements',
+    })
+    await change('guides', {
+      definitionId: definition.id,
+      dimension: 'humidity',
+      min: 60,
+      max: 80,
+      evidence: 'Fixture ranges',
+    })
+    const report = await check(
+      'intelligence/environment/read' + query,
+      undefined
+    )
+    const detail =
+      'intelligence/details/read' +
+      query +
+      '&metric=humidity&result=affected&limit=2&fingerprint=' +
+      report.fingerprint
+    const found = await check(detail, undefined)
+    assert.equal(found.total, 3)
+    assert.equal(found.hasMore, true)
+    assert.deepEqual(found.items[0].observed, [30, 40])
+    await check('intelligence/pests/record', {
+      collectionId,
+      locationId: source.id,
+      pest: 'Fungus gnats',
+      evidence: 'Seen in this area',
+      observedAt: new Date().toISOString(),
+      observed: true,
+      idempotencyKey: randomUUID(),
+    })
+    assert.equal(
+      (
+        await check(
+          'intelligence/pests/read' + query + '&locationId=' + source.id,
+          undefined
+        )
+      ).items.length,
+      1
+    )
+    assert.equal(
+      await prisma.plantIssue.count({ where: { plant: { collectionId } } }),
+      0
+    )
+    await prisma.$transaction((tx) =>
+      configureWatch(tx, collectionId, user.id, 'WEEKLY')
+    )
+    const now = Date.now()
+    for (const [index, missing] of [0, 0, 1, -1].entries()) {
+      await prisma.plantInstance.updateMany({
+        where: { collectionId },
+        data: { currentLocationId: source.id },
+      })
+      if (missing >= 0)
+        await prisma.plantInstance.update({
+          where: { id: plants[missing].id },
+          data: { currentLocationId: null },
+        })
+      await prisma.$transaction((tx) =>
+        watchCycle(tx, new Date(now + index * 8 * 86400000))
+      )
+      assert.equal(
+        (await savedWatch(prisma, collectionId, user.id))?.revision,
+        [1, 1, 2, 3][index]
+      )
+      if (!index) await check(detail, undefined, 409)
+    }
+    assert.equal(
+      await prisma.plantCareEvent.count({
+        where: { plantInstanceId: plants[0].id },
+      }),
+      0
+    )
     const body = {
       collectionId,
       definitionId: definition.id,
@@ -299,6 +475,99 @@ async function main() {
         ).changed,
         changed
       )
+    if (process.env.INTELLIGENCE_RESTRICTED) {
+      const workerUrl = new URL(process.env.DATABASE_URL!)
+      workerUrl.username = 'axil_worker'
+      const worker = new PrismaClient({ datasourceUrl: workerUrl.href })
+      const old = globalThis.fetch
+      const originalKey = process.env.OPENAI_API_KEY
+      try {
+        await ensureAiCuratorSettings(prisma)
+        await prisma.aiCuratorSettings.update({
+          where: { id: 'global' },
+          data: { enabled: true, concurrency: 1 },
+        })
+        await prisma.collection.update({
+          where: { id: collectionId },
+          data: { aiCuratorEnabled: true, aiFeaturesEnabled: true },
+        })
+        const jobId = await change('cadences', {
+          definitionId: definition.id,
+          kind: 'MISSING_CADENCES',
+        })
+        await prisma.aiCuratorJob.update({
+          where: { id: jobId },
+          data: { priority: 100000 },
+        })
+        await worker.$transaction((tx) =>
+          watchCycle(tx, new Date(Date.now() + 40 * 86400000))
+        )
+        process.env.OPENAI_API_KEY = 'fixture'
+        let calls = 0
+        globalThis.fetch = async () => {
+          calls++
+          const careCadenceRecommendations = [
+            'WATERING',
+            'FERTILIZING',
+            'REPOTTING',
+            'PEST_INSPECTION',
+            'GENERAL_INSPECTION',
+            'PRUNING',
+          ].map((activity) => ({
+            activity,
+            confidence: 'LOW',
+            rationale: 'Limited fixture evidence for an initial review.',
+            applicability:
+              activity === 'PEST_INSPECTION'
+                ? 'RECOMMENDED'
+                : 'INSUFFICIENT_INFORMATION',
+            recommendedInterval: activity === 'PEST_INSPECTION' ? 7 : null,
+            recommendedUnit: activity === 'PEST_INSPECTION' ? 'DAY' : null,
+            sourceReferences: [
+              { title: 'Example', url: 'https://example.org/reference' },
+            ],
+          }))
+          return new Response(
+            JSON.stringify({
+              status: 'completed',
+              output_text: JSON.stringify({
+                suggestedValue: { careCadenceRecommendations },
+                confidence: 0.5,
+                reasoning: 'Review evidence.',
+              }),
+              usage: { input_tokens: 100, output_tokens: 500 },
+            })
+          )
+        }
+        console.log((await processAiCuratorWake(worker)).summary)
+        const job = await prisma.aiCuratorJob.findUniqueOrThrow({
+          where: { id: jobId },
+        })
+        assert.equal(
+          job.status,
+          'COMPLETED',
+          job.blockingReason ?? 'Job incomplete'
+        )
+        assert.equal(calls, 1)
+        globalThis.fetch = old
+        const status = await check(
+          'intelligence/curator/read' + query,
+          undefined
+        )
+        assert(
+          status.jobs.find((j: { id: string }) => j.id === jobId).proposals
+            .length > 0
+        )
+        console.log(
+          'Restricted worker schedule, provider execution and result retrieval passed'
+        )
+      } finally {
+        globalThis.fetch = old
+        if (originalKey === undefined) delete process.env.OPENAI_API_KEY
+        else process.env.OPENAI_API_KEY = originalKey
+        await worker.$disconnect()
+      }
+    }
     await setGrants({ ...grants, 'care.issues.read': [] })
     await check('intelligence/attention/read' + query, undefined, 403)
     await sdk.close()
