@@ -1,8 +1,10 @@
 import { prisma } from '@/lib/prisma'
-import { privateHeaders } from '@/lib/integrations/security'
+import { enforceRate, privateHeaders } from '@/lib/integrations/security'
 import { checkExhibit } from '@/lib/integrations/exhibit'
 import { reportPdf } from '@/lib/integrations/reports'
 import { createHash } from 'node:crypto'
+import { ResourceSlots } from '@/lib/image-processing'
+const downloads = new ResourceSlots(2)
 export async function POST(req: Request) {
   const unavailable = () =>
     new Response(null, { status: 404, headers: privateHeaders })
@@ -10,7 +12,11 @@ export async function POST(req: Request) {
     req.headers.get('authorization') || ''
   )
   if (!match) return unavailable()
+  const release = downloads.acquire()
+  if (!release)
+    return new Response(null, { status: 429, headers: privateHeaders })
   try {
+    await enforceRate('recipient-exhibit', 90)
     const hash = createHash('sha256').update(match[2]).digest('hex')
     const lines = await prisma.$transaction(async (db) => {
       const record = await db.integrationMutationPreview.findFirst({
@@ -26,6 +32,16 @@ export async function POST(req: Request) {
       })
       if (!record) return null
       const { lines } = await checkExhibit(db, record.id)
+      await db.auditLog.create({
+        data: {
+          userId: record.userId,
+          collectionId: record.collectionId,
+          entityId: record.id,
+          entityType: 'EXHIBIT_SHARE',
+          action: 'DOWNLOAD',
+          summary: 'Temporary exhibit requested by a link holder',
+        },
+      })
       return lines
     })
     if (!lines) return unavailable()
@@ -38,5 +54,7 @@ export async function POST(req: Request) {
     })
   } catch {
     return unavailable()
+  } finally {
+    release()
   }
 }

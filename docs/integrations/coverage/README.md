@@ -23,12 +23,12 @@ Run `npm run integrations:inventory` after reviewing a feature change, then `npm
 | Propagation and lineage | Scoped graph, event history, outcomes, reviewed creation and single-link correction | Removal, bulk corrections, pollination attempts, pollen inventories and seed lots |
 | Sports and identity | Suspected sports, observations, approved cultivar creation and registration projection | Registration verification, shared taxonomy edits and automatic stability conclusions |
 | Lifecycle | Milestones and reviewed single retirement with active workflow checks | Dormancy, ownership transfer and batch retirement |
-| Bloom management | Distinct event history, opening, peak and closure by ID and version | Corrections, pollination and media |
+| Bloom management | Distinct event history, opening, peak and closure by ID and version | Corrections and pollination. Approved bloom images appear in the specimen timeline. |
 | Substrates and repotting | Not exposed | Versioned recipes and canonical repot transaction services |
 | AI Curator and Green Thumb | Job reasons, retry and result projections, reviewed missing cadence jobs and external advice | No arbitrary provider calls, private prompts, automatic application or Green Thumb access |
 | [Collection intelligence](../collection-intelligence.md) | Fingerprint drill-down, workload and inspection simulations, reviewed configurations, location pest records and on-demand watches | Daily, weekly, monthly and event watches are configured in the browser. No cross-collection aggregation |
-| Photos, gallery, media moderation | Not exposed | Safe metadata and authenticated delivery; no upload/filesystem tools |
-| Labels, exports, graphs, care sheets, sitter/exhibits | Not exposed | Deliberate external projections and sharing controls |
+| Photos, gallery, media moderation | Approved specimen and bloom timelines, JPEG retrieval and comparison, documentation gaps, visual suggestions, own captions and reviewed specimen metadata and cover selection | Signed-in browser uploads, moderation controls and original files remain separate. No external archive, deletion or reassignment. |
+| Labels, exports, graphs, care sheets, sitter/exhibits | [Private reports](../visual-records.md), QR label PDFs, inventory CSV, three-level lineage, care guidance, seven-day sitter projections and manager-approved temporary exhibit links | No permanent export store, automatic delivery, private photo sharing or arbitrary templates. |
 | Notifications, reminders, following, workflows | Not exposed | User ownership, schedule semantics, bounded event contracts |
 | User/member management, site settings, backups, maintenance, permanent deletion | Excluded | Separate security-focused assignment |
 

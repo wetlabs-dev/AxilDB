@@ -414,6 +414,31 @@ async function main() {
       assert.equal((await download()).status, 404)
       await check('documents/share/commit', decision)
       assert.equal((await download()).status, 200)
+      if (process.env.MEDIA_BROWSER === '1') {
+        const { chromium } = await import('@playwright/test')
+        const recipient = await chromium.launch({ channel: 'chrome' })
+        try {
+          const page = await recipient.newPage()
+          page.setDefaultTimeout(10000)
+          await page.goto(
+            'http://127.0.0.1:3105/shared-exhibit#' + previewId + '.' + key
+          )
+          const download = page.waitForEvent('download')
+          await page.getByRole('button', { name: 'Download PDF' }).click()
+          assert.equal((await download).suggestedFilename(), 'exhibit.pdf')
+        } finally {
+          await recipient.close()
+        }
+      }
+      await prisma.integrationMutationPreview.update({
+        where: { id: previewId },
+        data: { expiresAt: new Date(0) },
+      })
+      assert.equal((await download()).status, 404)
+      await prisma.integrationMutationPreview.update({
+        where: { id: previewId },
+        data: { expiresAt: new Date(Date.now() + 60000) },
+      })
       await check('documents/share/revoke', {
         ...decision,
         idempotencyKey: randomUUID(),
