@@ -1,3 +1,4 @@
+import {media} from './media'
 import {configuration} from './configuration'
 import {intelligence} from '../collection-intelligence'
 import {botanical} from './botanical'
@@ -38,14 +39,14 @@ async function executeWithinTransaction(context: IntegrationContext, op: Operati
     try{return await configuration(db,await liveContext(db,context),op,parsed.data as Record<string,unknown>)}
     catch(error){if(error instanceof IntegrationError)throw error;return fail(409,'configuration_changed_or_unavailable')}
   }
-  if ((op.id.startsWith('botany.') || op.id.startsWith('intelligence.')) && op.introduced==='v2') {
+  if (op.handler==='visualRecords'||(op.id.startsWith('botany.') || op.id.startsWith('intelligence.')) && op.introduced==='v2') {
     context=await liveContext(db,context)
     const input=parsed.data as Record<string,unknown>
     const collectionId=String(input.collectionId)
     for(const required of [op,...(op.dependencies??[]).map(id=>operations.find(entry=>entry.id===id)!)])await requireCollectionScope(db,context,required,collectionId)
     await collectionContext(db,context,collectionId,'GARDENER')
     const run=async()=>{
-      try{if(op.id.startsWith("intelligence."))return await intelligence(db,context,op.handler,input);return await botanical(db,context,op.handler,input)}
+      try{if(op.handler==='visualRecords')return await media(db,context,op.id,input);if(op.id.startsWith("intelligence."))return await intelligence(db,context,op.handler,input);return await botanical(db,context,op.handler,input)}
       catch(error){if(error instanceof IntegrationError||op.accessType==='read')throw error;return fail(409,op.id.startsWith('intelligence.')?'intelligence_conflict':'botanical_conflict')}
     }
     return op.accessType==='write'?withReceipt(db,context,op,input,run):op.outputSchema.parse(await run())

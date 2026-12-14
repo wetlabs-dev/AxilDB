@@ -34,7 +34,7 @@ function links(collectionId: string) {
     children: { every: { childPlantInstance: { collectionId } } },
   }
 }
-async function graph(db: DB, input: ReturnType<typeof s.lineage.parse>) {
+export async function graph(db: DB, input: ReturnType<typeof s.lineage.parse>) {
   const { plantInstanceId: rootId, collectionId, direction, depth } = input
   const root = await db.plantInstance.findFirst({
     where: { id: rootId, collectionId },

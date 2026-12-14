@@ -1,0 +1,399 @@
+import { POST } from '../app/shared-exhibit/download/route'
+import { createHash, randomBytes } from 'node:crypto'
+import sharp from 'sharp'
+import { mkdir, unlink } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { prisma } from '../lib/prisma'
+import { hashToken } from '../lib/auth'
+import { operations } from '../lib/integrations/registry'
+import { restRequest } from '../lib/integrations/rest'
+import { mcpRequest } from '../lib/integrations/mcp'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+
+const url = new URL(process.env.DATABASE_URL || '')
+assert(
+  ['localhost', '127.0.0.1'].includes(url.hostname) &&
+    url.port === '55445' &&
+    url.pathname === '/axildb_integrations',
+  'Disposable test database required'
+)
+process.env.NEXT_PUBLIC_APP_URL = 'https://axildb.example.test'
+for (const key of [
+  'AXILDB_INTEGRATION_RATE_LIMIT',
+  'AXILDB_INTEGRATION_USER_RATE_LIMIT',
+  'AXILDB_INTEGRATION_CLIENT_RATE_LIMIT',
+  'AXILDB_INTEGRATION_INCOMING_RATE_LIMIT',
+])
+  process.env[key] = '100000'
+const base = process.env.NEXT_PUBLIC_APP_URL
+async function main() {
+  const suffix = randomUUID(),
+    token = `axil_${randomUUID()}`
+  const user = await prisma.user.create({
+    data: {
+      email: `workflow-${suffix}@example.test`,
+      passwordHash: 'not-a-password',
+      twoFactor: {
+        create: { secretCiphertext: 'test-only', enabledAt: new Date() },
+      },
+      emailPreference: { create: { timezone: 'America/New_York' } },
+    },
+  })
+  const collection = await prisma.collection.create({
+    data: {
+      name: 'Workflow test',
+      slug: `workflow-${suffix}`,
+      visibility: 'PRIVATE',
+      memberships: {
+        create: { userId: user.id, role: 'MANAGER', status: 'ACTIVE' },
+      },
+    },
+  })
+  const other = await prisma.collection.create({
+    data: { name: 'Denied', slug: `denied-${suffix}`, visibility: 'PRIVATE' },
+  })
+  const client = await prisma.integrationClient.create({
+    data: {
+      name: 'Workflow fixture',
+      type: 'PERSONAL',
+      maxPermissions: JSON.stringify(operations.map((o) => o.id)),
+    },
+  })
+  const grants = Object.fromEntries(
+    operations.map((o) => [
+      o.id,
+      [
+        o.supportedScopes.includes('collection')
+          ? { type: 'collection', ids: [collection.id] }
+          : { type: 'self' },
+      ],
+    ])
+  )
+  const auth = await prisma.integrationAuthorization.create({
+    data: {
+      userId: user.id,
+      clientId: client.id,
+      tokenHash: hashToken(token),
+      grantsJson: JSON.stringify(grants),
+      expiresAt: new Date(Date.now() + 86400000),
+    },
+  })
+  const call = async (
+    path: string,
+    body?: unknown,
+    bearer: string | null = token
+  ) => {
+    const res = await restRequest(
+      new Request(`${base}/api/v1/${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: {
+          ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
+          'Content-Type': 'application/json',
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      }),
+      path.split('?')[0].split('/')
+    )
+    return { status: res.status, data: await res.json() }
+  }
+  const check = async (path: string, body: unknown, status = 200) => {
+    const result = await call(path, body)
+    assert.equal(result.status, status, JSON.stringify(result))
+    return result.data
+  }
+  const setGrants = async (value: unknown) =>
+    prisma.integrationAuthorization.update({
+      where: { id: auth.id },
+      data: { grantsJson: JSON.stringify(value) },
+    })
+  try {
+    await prisma.integrationPolicy.upsert({
+      where: { id: 'default' },
+      create: { enabled: true },
+      update: { enabled: true, disabledOperations: '[]' },
+    })
+    const type = await prisma.locationType.create({
+      data: { collectionId: collection.id, name: 'Room', abbreviation: 'RM' },
+    })
+    const source = await prisma.location.create({
+      data: {
+        collectionId: collection.id,
+        locationTypeId: type.id,
+        name: 'Source',
+        code: 'SOURCE',
+      },
+    })
+    const definition = await prisma.plantDefinition.create({
+      data: { collectionId: collection.id, genus: 'Hoya', species: 'test' },
+    })
+    const plants = []
+    for (let i = 0; i < 3; i++)
+      plants.push(
+        await prisma.plantInstance.create({
+          data: {
+            collectionId: collection.id,
+            plantId: `REL-${i}`,
+            plantDefinitionId: definition.id,
+            currentLocationId: source.id,
+            instanceType: 'ACQUIRED',
+            status: 'ACTIVE',
+          },
+        })
+      )
+    const sdk = new Client({ name: 'relational-tests', version: '1' }),
+      transport = new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${token}` } },
+        fetch: async (input, init) => mcpRequest(new Request(input, init)),
+      })
+    await sdk.connect(transport)
+
+    const collectionId = collection.id
+
+    const target = { collectionId, plantInstanceId: plants[0].id }
+    const filename = randomUUID() + '.jpg'
+    await mkdir('public/uploads', { recursive: true })
+    await sharp({
+      create: { width: 310, height: 400, channels: 3, background: 'green' },
+    })
+      .jpeg()
+      .withMetadata()
+      .toFile('public/uploads/' + filename)
+    try {
+      const photo = await prisma.photo.create({
+        data: {
+          collectionId,
+          entityId: plants[0].id,
+          entityType: 'PLANT_INSTANCE',
+          uploadedByUserId: user.id,
+          filename,
+          path: '/uploads/' + filename,
+        },
+      })
+      const image = { ...target, photoId: photo.id }
+      await check('media/image/read', image, 404)
+      await prisma.photo.update({
+        where: { id: photo.id },
+        data: { moderationStatus: 'APPROVED' },
+      })
+      await check(
+        'media/timeline/read',
+        { ...target, collectionId: other.id },
+        404
+      )
+      const timeline = await check('media/timeline/read', target)
+      assert.equal(timeline.items[0].id, photo.id)
+      assert(!JSON.stringify(timeline).includes(filename))
+      const actual = await sdk.callTool({
+        name: 'media_image_read',
+        arguments: image,
+      })
+      assert.equal(
+        (actual.content as { type: string }[])[1]?.type,
+        'image',
+        JSON.stringify(actual).slice(0, 300)
+      )
+      const second = await prisma.photo.create({
+        data: {
+          collectionId,
+          entityType: 'PLANT_INSTANCE',
+          entityId: plants[0].id,
+          filename,
+          path: '/uploads/' + filename,
+          moderationStatus: 'APPROVED',
+        },
+      })
+      await check('media/compare/read', {
+        ...target,
+        photoIds: [second.id, photo.id],
+      })
+      await check(
+        'media/compare/read',
+        { ...target, photoIds: [photo.id, photo.id] },
+        404
+      )
+      const meta = await sharp(
+        Buffer.from(
+          (actual.structuredContent as { data: string }).data,
+          'base64'
+        )
+      ).metadata()
+      assert(!meta.exif)
+      const note = {
+        ...target,
+        idempotencyKey: randomUUID(),
+        finding: 'Pale edge',
+        recommendation: 'Check again',
+        uncertainty: 'Lighting unknown',
+        photoIds: [photo.id],
+      }
+      const saved = await check('media/suggestions/create', note)
+      assert.deepEqual(await check('media/suggestions/create', note), saved)
+      assert.equal(
+        (await check('media/suggestions/read', target)).items[0].id,
+        saved.id
+      )
+      assert.equal(
+        (await check('media/audit/read', { collectionId, missingOnly: true }))
+          .items.length,
+        2
+      )
+      for (const kind of [
+        'sitter',
+        'labels',
+        'inventory',
+        'exhibit',
+        'lineage',
+        'health',
+        'care',
+        'dossier',
+        'propagation',
+      ]) {
+        const args = {
+          collectionId,
+          plantInstanceIds: [plants[0].id],
+          kind,
+          includePhotos: kind === 'dossier',
+          ...(kind === 'sitter'
+            ? {
+                from: new Date(Date.now() + 86400000)
+                  .toISOString()
+                  .slice(0, 10),
+                through: new Date(Date.now() + 86400000)
+                  .toISOString()
+                  .slice(0, 10),
+                locationIds: [source.id],
+              }
+            : {}),
+        }
+        const { previewHash } = await check('documents/report/preview', args)
+        await check(
+          'documents/report/generate',
+          { ...args, previewHash: '0'.repeat(64) },
+          409
+        )
+        const file = await check('documents/report/generate', {
+          ...args,
+          previewHash,
+        })
+        assert(
+          Buffer.from(file.data, 'base64')
+            .toString()
+            .startsWith(kind === 'inventory' ? 'Accession' : '%PDF')
+        )
+      }
+      const { previewId } = await check('documents/share/preview', {
+        collectionId,
+        idempotencyKey: randomUUID(),
+        plantInstanceIds: [plants[0].id],
+        hours: 1,
+      })
+      const decision = { collectionId, previewId, idempotencyKey: randomUUID() }
+      await check('documents/share/commit', decision, 409)
+      let key = randomBytes(32).toString('hex')
+      const download = () =>
+        POST(
+          new Request(base + '/shared-exhibit/download', {
+            method: 'POST',
+            headers: { authorization: 'Bearer ' + previewId + '.' + key },
+          })
+        )
+      if (process.env.MEDIA_BROWSER === '1') {
+        const { chromium } = await import('@playwright/test')
+        const browser = await chromium.launch({ channel: 'chrome' })
+        try {
+          const origin = 'http://127.0.0.1:3105'
+          const page = await browser.newPage({
+            viewport: { width: 390, height: 844 },
+            colorScheme: 'dark',
+          })
+          page.setDefaultTimeout(12000)
+          const session = randomBytes(32).toString('hex')
+          await prisma.session.create({
+            data: {
+              userId: user.id,
+              tokenHash: hashToken(session),
+              expiresAt: new Date(Date.now() + 3600000),
+              twoFactorVerifiedAt: new Date(),
+            },
+          })
+          await page
+            .context()
+            .addCookies([
+              { name: 'axildb_session', value: session, url: origin },
+            ])
+          await page.goto(origin + '/account/integrations/review/' + previewId)
+          await page.getByText('Create private link for approval').click()
+          const link = await page.locator('textarea[readonly]').inputValue()
+          key = link.split('.').pop()!
+          assert.match(key, /^[a-f0-9]{64}$/)
+          for (const box of await page.getByRole('checkbox').all())
+            await box.check()
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth
+            )
+          )
+          await page.getByRole('button', { name: 'Approve changes' }).click()
+          await page
+            .getByText(
+              'Approved. Return to the integration to commit before expiry.'
+            )
+            .waitFor()
+        } finally {
+          await browser.close()
+        }
+      } else {
+        const row = await prisma.integrationMutationPreview.findUniqueOrThrow({
+          where: { id: previewId },
+        })
+        await prisma.integrationMutationPreview.update({
+          where: { id: previewId },
+          data: {
+            approvedAt: new Date(),
+            parameters: {
+              ...(row.parameters as object),
+              tokenHash: createHash('sha256').update(key).digest('hex'),
+            },
+          },
+        })
+      }
+      assert.equal((await download()).status, 404)
+      await check('documents/share/commit', decision)
+      assert.equal((await download()).status, 200)
+      await check('documents/share/revoke', {
+        ...decision,
+        idempotencyKey: randomUUID(),
+      })
+      assert.equal((await download()).status, 404)
+      await setGrants({
+        ...grants,
+        'media.timeline.read': [{ type: 'collection', ids: [other.id] }],
+      })
+      await check('media/image/read', image, 404)
+      await sdk.close()
+      console.log('Visual records passed')
+    } finally {
+      await unlink('public/uploads/' + filename)
+    }
+  } finally {
+    await prisma.integrationMutationReceipt.deleteMany({
+      where: { authorizationId: auth.id },
+    })
+    await prisma.integrationMutationPreview.deleteMany({
+      where: { authorizationId: auth.id },
+    })
+    await prisma.integrationClient.delete({ where: { id: client.id } })
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { disabledAt: new Date() },
+    })
+  }
+}
+main()
+  .catch((e) => {
+    console.error(e)
+    process.exitCode = 1
+  })
+  .finally(() => prisma.$disconnect())

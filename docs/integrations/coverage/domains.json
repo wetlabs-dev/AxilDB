@@ -1,4 +1,5 @@
 [
+  {"prefix":"shared-exhibit/","domain":"Temporary exhibit","status":"web-only-by-design","reason":"Recipient browser downloads a reviewed list with a separate expiring capability. Sharing operations are registered independently."},
   {"prefix":"care/intelligence/","domain":"Collection intelligence","status":"partial","reason":"Scoped findings, area observations, previewed profile, override, monitoring, location and guide changes. Timed watches are browser-owned. No automated treatment."},
   {"prefix":"account/integrations","domain":"Integration management and approval","status":"web-only-by-design","reason":"Human authorization, approval, revocation and client policy must not be callable by the integration itself."},
   {"prefix":"account/authorize","domain":"OAuth consent","status":"web-only-by-design","reason":"First-party authenticated human consent."},
@@ -16,7 +17,7 @@
   {"prefix":"propagations/","domain":"Propagation and lineage","status":"partial","reason":"Bounded lineage and role reads, approved propagation and single-parent replacement, pending outcomes. Unknown pollen is represented by absence of a pollen link. Link removals remain excluded."},
   {"prefix":"sports/","domain":"Sport and cultivar development","status":"partial","reason":"Read and append scoped observations. Browser-reviewed candidate promotion reassigns one accession. Registration submissions and independent registration verification are excluded."},
   {"prefix":"blooms/","domain":"Bloom lifecycle","status":"partial","reason":"Accession history and distinct open, peak and close commands. No external deletion or pollination records."},
-  {"prefix":"gallery/","domain":"Media","status":"deferred","reason":"Requires private media projection and authenticated delivery contracts; no filesystem paths exposed."},
+  {"prefix":"gallery/","domain":"Media","status":"partial","reason":"Approved specimen and bloom images, caption editing, visual suggestions and private reports. Upload uses the authenticated web application. Moderation and gallery administration remain browser-only."},
   {"prefix":"server/ai-curator/","domain":"AI Curator","status":"partial","reason":"Safe job diagnostics and cadence results. Manager-approved missing cadence research uses the existing worker. Provider settings stay internal."},
   {"prefix":"server/","domain":"Server administration","status":"excluded","reason":"Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."},
   {"prefix":"api/integrations/","domain":"Integration browser management","status":"web-only-by-design","reason":"Session-authenticated management endpoints cannot be used as external tools."},

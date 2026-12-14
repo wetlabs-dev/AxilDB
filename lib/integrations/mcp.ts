@@ -33,6 +33,11 @@ export async function mcpRequest(request: Request) {
           // Recheck live grants, membership and feature policy for every invocation.
           const current = await authenticate(request)
           const result = await executeOperation({...current,requestId}, op, input) as Record<string, unknown>
+          if(op.handler==='visualRecords'&&typeof result.data==='string'){
+            const {data,mimeType,sha256,...meta}=result
+            const payload=mimeType==='image/jpeg'?{type:'image' as const,mimeType,data}:{type:'resource' as const,resource:{uri:'urn:sha256:'+sha256,mimeType:String(mimeType),blob:data}}
+            return {content:[{type:'text' as const,text:JSON.stringify({...meta,mimeType,sha256})},payload],structuredContent:result}
+          }
           return { content: [{ type: 'text' as const, text: JSON.stringify(result) }], structuredContent: result }
         } catch (error) {
           status = error instanceof IntegrationError ? error.status : 500

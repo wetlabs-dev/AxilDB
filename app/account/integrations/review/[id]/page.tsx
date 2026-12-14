@@ -1,3 +1,5 @@
+import {ExhibitApproval} from '@/components/ExhibitApproval'
+import {checkExhibit} from '@/lib/integrations/exhibit'
 import {loadChange} from '@/lib/integrations/configuration'
 import { loadRelationalPreview, relationalState } from '@/lib/integrations/relational'
 import { notFound, redirect } from 'next/navigation'
@@ -26,7 +28,15 @@ async function approve(fd: FormData) {
     const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:row.authorizationId}})
     const context=await liveContext(db,{authorizationId:authorization.id,clientId:authorization.clientId,user,grants:{},maxPermissions:[],disabledOperations:[]})
     const op=operations.find(o=>o.id===row.operation)!
-    if(op.introduced==='v4'){
+    if(op.id==='documents.share.commit'){
+      const {row:current,q}=await checkExhibit(db,id,context)
+      if(current.consumedAt||current.approvedAt)throw Error('This review is closed.')
+      if(!denied){
+        const tokenHash=String(fd.get('digest')||'')
+        if(!/^[0-9a-f]{64}$/.test(tokenHash))throw Error('Create and save the link before approval.')
+        await db.integrationMutationPreview.update({where:{id},data:{parameters:{...q,tokenHash}}})
+      }
+    }else if(op.introduced==='v4'){
       const {row:current}=await loadChange(db,context,op,id,!denied)
       if(current.expiresAt<=new Date()||current.deniedAt||current.consumedAt)throw Error('This review is unavailable.')
     }else{
@@ -53,28 +63,30 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
     const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:preview.authorizationId}})
     const context=await liveContext(db,{authorizationId:authorization.id,clientId:authorization.clientId,user,grants:{},maxPermissions:[],disabledOperations:[]})
     const op=operations.find(o=>o.id===preview.operation)!
-    if(op.introduced==='v4')await loadChange(db,context,op,id,false)
+    if(op.id==='documents.share.commit')await checkExhibit(db,id,context)
+    else if(op.introduced==='v4')await loadChange(db,context,op,id,false)
     else if(op.introduced==='v3')await loadRelationalPreview(db,context,op,id)
     else await loadPreview(db,context,op,id)
   })
-  if(['v3','v4'].includes(operations.find(o=>o.id===preview.operation)?.introduced??'')) {
+  if(preview.operation==='documents.share.commit'||['v3','v4'].includes(operations.find(o=>o.id===preview.operation)?.introduced??'')) {
     const review=preview.review as {purpose:string;summary:string[];warnings:string[]}
     const timezone=timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:user.id}}))
     const authorization=await prisma.integrationAuthorization.findUnique({where:{id:preview.authorizationId},include:{client:{select:{name:true}}}})
     const available=!preview.consumedAt&&!preview.deniedAt&&preview.expiresAt>new Date()
     return <main className="mx-auto max-w-3xl space-y-5 break-words p-6">
-      <h1 className="text-2xl font-bold">{review.purpose==='CONFIGURATION'?'Review collection changes':review.purpose==='RETIREMENT'?'Review accession retirement':review.purpose==='CULTIVAR'?'Review cultivar promotion':review.purpose==='PARENTAGE'?'Review parentage correction':review.purpose==='PROPAGATION'?'Review propagation and new accessions':review.purpose==='INSPECTION'?'Review inspection assignments':review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
+      <h1 className="text-2xl font-bold">{review.purpose==='EXHIBIT'?'Review temporary exhibit':review.purpose==='CONFIGURATION'?'Review collection changes':review.purpose==='RETIREMENT'?'Review accession retirement':review.purpose==='CULTIVAR'?'Review cultivar promotion':review.purpose==='PARENTAGE'?'Review parentage correction':review.purpose==='PROPAGATION'?'Review propagation and new accessions':review.purpose==='INSPECTION'?'Review inspection assignments':review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
       <p>Requested by {formatTypography(authorization?.client.name||'External integration')}. Approval permits only the exact changes below.</p>
       <p>Expires {formatDateTime(preview.expiresAt,timezone)}.</p>
-      <h2 className="text-xl font-semibold">Proposed changes</h2><ul className="list-disc space-y-2 pl-5">{review.summary.map((line,i)=><li key={i}>{formatTypography(line)}</li>)}</ul>
-      <h2 className="text-xl font-semibold">Warnings and retained guidance</h2><ul className="list-disc space-y-2 pl-5">{review.warnings.map((line,i)=><li key={i}>{formatTypography(line)}</li>)}</ul>
+      <h2 className="text-xl font-semibold">Proposed changes</h2><ul className="list-disc space-y-2 pl-5">{review.summary.map((line,i)=><li key={i}>{review.purpose==='EXHIBIT'?line:formatTypography(line)}</li>)}</ul>
+      <h2 className="text-xl font-semibold">Warnings and retained guidance</h2><ul className="list-disc space-y-2 pl-5">{review.warnings.map((line,i)=><li key={i}>{review.purpose==='EXHIBIT'?line:formatTypography(line)}</li>)}</ul>
       {preview.consumedAt?<p>Committed.</p>:preview.deniedAt?<p>Denied. Request a new preview to propose different changes.</p>:!available?<p>Expired. Request a new preview.</p>:preview.approvedAt?<p>Approved. Return to the integration to commit before expiry.</p>:<form action={approve} className="space-y-4">
+        {review.purpose==='EXHIBIT'&&<ExhibitApproval id={id}/>}
         <input type="hidden" name="previewId" value={id}/>
         <label className="block"><input type="checkbox" name="completed" required/> {review.purpose==='CULTIVAR'?'I have assessed stability and approve this cultivar promotion.':'I approve these exact record changes.'}</label>
         <label className="block"><input type="checkbox" name="warnings" required/> I reviewed the warnings and guidance retention policy.</label>
         <button type="submit" className="rounded border px-4 py-2">Approve changes</button>
       </form>}
-      {available&&<form action={approve}><input type="hidden" name="previewId" value={id}/><button name="decision" value="deny" className="rounded border px-4 py-2">Deny changes</button></form>}
+      {available&&!(review.purpose==='EXHIBIT'&&preview.approvedAt)&&<form action={approve}><input type="hidden" name="previewId" value={id}/><button name="decision" value="deny" className="rounded border px-4 py-2">Deny changes</button></form>}
     </main>
   }
   const review=preview.review as {recipeName?:string|null;targets:{id:string;plantId:string}[];warnings:string[]}

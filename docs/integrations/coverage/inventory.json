@@ -670,8 +670,8 @@
       "path": "app/gallery/page.tsx",
       "prefix": "gallery/",
       "domain": "Media",
-      "status": "deferred",
-      "reason": "Requires private media projection and authenticated delivery contracts; no filesystem paths exposed."
+      "status": "partial",
+      "reason": "Approved specimen and bloom images, caption editing, visual suggestions and private reports. Upload uses the authenticated web application. Moderation and gallery administration remain browser-only."
     },
     {
       "path": "app/graphs/page.tsx",
@@ -1066,6 +1066,20 @@
       "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
     },
     {
+      "path": "app/shared-exhibit/download/route.ts",
+      "prefix": "shared-exhibit/",
+      "domain": "Temporary exhibit",
+      "status": "web-only-by-design",
+      "reason": "Recipient browser downloads a reviewed list with a separate expiring capability. Sharing operations are registered independently."
+    },
+    {
+      "path": "app/shared-exhibit/page.tsx",
+      "prefix": "shared-exhibit/",
+      "domain": "Temporary exhibit",
+      "status": "web-only-by-design",
+      "reason": "Recipient browser downloads a reviewed list with a separate expiring capability. Sharing operations are registered independently."
+    },
+    {
       "path": "app/sitter/[token]/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
@@ -1249,6 +1263,1532 @@
     }
   ],
   "operations": [
+    {
+      "id": "documents.share.preview",
+      "permission": "documents.share.preview",
+      "displayName": "Preview exhibit share",
+      "description": "Prepare a manager-reviewed botanical name list for 1–24 hours. The owner saves the temporary link in the browser.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/documents/share/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "documents_share_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "plantInstanceIds": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          "hours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "plantInstanceIds",
+          "hours"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "previewId",
+          "approvalUrl",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "documents.share.commit",
+      "permission": "documents.share.commit",
+      "displayName": "Commit exhibit share",
+      "description": "Activate only the exact browser-approved exhibit. No delivery or link disclosure.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/documents/share/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "documents_share_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "documents.share.preview"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "previewId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "documents.share.revoke",
+      "permission": "documents.share.revoke",
+      "displayName": "Revoke exhibit share",
+      "description": "Disable access to a shared exhibit. Downloaded copies cannot be recalled.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/documents/share/revoke",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "documents_share_revoke",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "previewId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "media.timeline.read",
+      "permission": "media.timeline.read",
+      "displayName": "Browse visual history",
+      "description": "Approved accession and bloom photos ordered by upload time. Open uploadPage to add a photo in AxilDB.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/media/timeline/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "media_timeline_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [
+        "plants.instances.read",
+        "botany.blooms.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
+          },
+          "captionContains": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "order": {
+            "default": "asc",
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-zA-Z0-9_-]+$"
+                },
+                "uploadedAt": {
+                  "type": "string"
+                },
+                "caption": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cover": {
+                  "type": "boolean"
+                },
+                "entityType": {
+                  "type": "string"
+                },
+                "entityId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-zA-Z0-9_-]+$"
+                }
+              },
+              "required": [
+                "id",
+                "uploadedAt",
+                "caption",
+                "cover",
+                "entityType",
+                "entityId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "uploadPage": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "more",
+          "uploadPage"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "media.compare.read",
+      "permission": "media.compare.read",
+      "displayName": "Compare approved photos",
+      "description": "Two to four images in supplied order from left to right. No diagnosis or event inference.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/media/compare/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "media_compare_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [
+        "plants.instances.read",
+        "botany.blooms.read",
+        "media.timeline.read",
+        "media.image.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "photoIds": {
+            "minItems": 2,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceId",
+          "photoIds"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "application/pdf",
+              "text/csv"
+            ]
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "data": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mimeType",
+          "sha256",
+          "bytes",
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "media.image.read",
+      "permission": "media.image.read",
+      "displayName": "Retrieve photo",
+      "description": "Return a bounded, metadata-free JPEG for a timeline entry.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/media/image/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "media_image_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [
+        "plants.instances.read",
+        "botany.blooms.read",
+        "media.timeline.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "photoId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "size": {
+            "default": "review",
+            "type": "string",
+            "enum": [
+              "thumbnail",
+              "review",
+              "detail"
+            ]
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceId",
+          "photoId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "application/pdf",
+              "text/csv"
+            ]
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "data": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mimeType",
+          "sha256",
+          "bytes",
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "media.audit.read",
+      "permission": "media.audit.read",
+      "displayName": "Audit documentation",
+      "description": "Find missing approved specimen photos and issues without approved observation evidence. Follow nextOffset even for empty pages.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/media/audit/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "media_audit_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [
+        "plants.instances.read",
+        "botany.blooms.read",
+        "care.issues.read",
+        "media.timeline.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
+          },
+          "missingOnly": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-zA-Z0-9_-]+$"
+                },
+                "plantId": {
+                  "type": "string"
+                },
+                "hasPhoto": {
+                  "type": "boolean"
+                },
+                "issuesWithoutEvidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[a-zA-Z0-9_-]+$"
+                  }
+                },
+                "issuesTruncated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "plantId",
+                "hasPhoto",
+                "issuesWithoutEvidence",
+                "issuesTruncated"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextOffset": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextOffset"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "media.caption.update",
+      "permission": "media.caption.update",
+      "displayName": "Edit own caption",
+      "description": "Update the exact current caption on your approved upload. Captions may be visible to others.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/media/caption/update",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "media_caption_update",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [
+        "plants.instances.read",
+        "botany.blooms.read",
+        "media.timeline.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "photoId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "expectedCaption": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceId",
+          "idempotencyKey",
+          "photoId",
+          "expectedCaption",
+          "caption"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "media.suggestions.create",
+      "permission": "media.suggestions.create",
+      "displayName": "Suggest visual follow-up",
+      "description": "Record an uncertain interpretation of exact approved images. Never confirms diagnosis or care.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/media/suggestions/create",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "media_suggestions_create",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [
+        "plants.instances.read",
+        "botany.blooms.read",
+        "media.timeline.read",
+        "media.image.read",
+        "care.issues.read",
+        "botany.propagations.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "photoIds": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          "issueId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "propagationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "finding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "uncertainty": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "recommendation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceId",
+          "idempotencyKey",
+          "photoIds",
+          "finding",
+          "uncertainty",
+          "recommendation"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "media.suggestions.read",
+      "permission": "media.suggestions.read",
+      "displayName": "Read visual suggestions",
+      "description": "Latest 20 unconfirmed suggestions with accessible evidence.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/media/suggestions/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "media_suggestions_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [
+        "plants.instances.read",
+        "botany.blooms.read",
+        "media.timeline.read",
+        "media.image.read",
+        "care.issues.read",
+        "botany.propagations.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-zA-Z0-9_-]+$"
+                },
+                "photoIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[a-zA-Z0-9_-]+$"
+                  }
+                },
+                "issueId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-zA-Z0-9_-]+$"
+                },
+                "propagationId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-zA-Z0-9_-]+$"
+                },
+                "finding": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 800
+                },
+                "uncertainty": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 800
+                },
+                "recommendation": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 800
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "photoIds",
+                "finding",
+                "uncertainty",
+                "recommendation",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "documents.templates.read",
+      "permission": "documents.templates.read",
+      "displayName": "List label templates",
+      "description": "Supported AxilDB label formats.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/documents/templates/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "documents_templates_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [
+        "plants.instances.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "format": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "format",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "documents.report.preview",
+      "permission": "documents.report.preview",
+      "displayName": "Preview private report",
+      "description": "Select up to 20 accessions. Sitter dates within seven days including today. Photos for up to four plants.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/documents/report/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "documents_report_preview",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [
+        "plants.instances.read",
+        "botany.blooms.read",
+        "plants.definitions.read",
+        "care.issues.read",
+        "care.history.read",
+        "care.profiles.read",
+        "treatments.history.read",
+        "care.queue.read",
+        "locations.read",
+        "botany.provenance.read",
+        "botany.lineage.read",
+        "botany.propagations.read",
+        "media.timeline.read",
+        "media.image.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "plantInstanceIds": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "labels",
+              "inventory",
+              "dossier",
+              "propagation",
+              "lineage",
+              "sitter",
+              "exhibit",
+              "health",
+              "care"
+            ]
+          },
+          "format": {
+            "default": "fixed",
+            "type": "string",
+            "enum": [
+              "fixed",
+              "sheet",
+              "brother-dk-2210"
+            ]
+          },
+          "orientation": {
+            "default": "landscape",
+            "type": "string",
+            "enum": [
+              "portrait",
+              "landscape"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "through": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "locationIds": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          "excludeTasks": {
+            "default": [],
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "includePhotos": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceIds",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewHash": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "photoIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          "mimeType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "previewHash",
+          "lines",
+          "photoIds",
+          "mimeType"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "documents.report.generate",
+      "permission": "documents.report.generate",
+      "displayName": "Generate private report",
+      "description": "Repeat exact selection with previewHash. Returns PDF or inventory CSV without printing or publication.",
+      "category": "Visual records",
+      "method": "POST",
+      "path": "/api/v1/documents/report/generate",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v5",
+      "mcp": {
+        "enabled": true,
+        "toolName": "documents_report_generate",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "visualRecords",
+      "dependencies": [
+        "plants.instances.read",
+        "botany.blooms.read",
+        "plants.definitions.read",
+        "care.issues.read",
+        "care.history.read",
+        "care.profiles.read",
+        "treatments.history.read",
+        "care.queue.read",
+        "locations.read",
+        "botany.provenance.read",
+        "botany.lineage.read",
+        "botany.propagations.read",
+        "media.timeline.read",
+        "media.image.read",
+        "documents.report.preview"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "plantInstanceIds": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "labels",
+              "inventory",
+              "dossier",
+              "propagation",
+              "lineage",
+              "sitter",
+              "exhibit",
+              "health",
+              "care"
+            ]
+          },
+          "format": {
+            "default": "fixed",
+            "type": "string",
+            "enum": [
+              "fixed",
+              "sheet",
+              "brother-dk-2210"
+            ]
+          },
+          "orientation": {
+            "default": "landscape",
+            "type": "string",
+            "enum": [
+              "portrait",
+              "landscape"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "through": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "locationIds": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          "excludeTasks": {
+            "default": [],
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "includePhotos": {
+            "default": false,
+            "type": "boolean"
+          },
+          "previewHash": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceIds",
+          "kind",
+          "previewHash"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "application/pdf",
+              "text/csv"
+            ]
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "data": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mimeType",
+          "sha256",
+          "bytes",
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
     {
       "id": "intelligence.sources.read",
       "permission": "intelligence.sources.read",

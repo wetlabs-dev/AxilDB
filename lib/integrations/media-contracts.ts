@@ -1,0 +1,136 @@
+import { z } from 'zod'
+import { writeIdentity } from './workflow-contracts'
+const id = z
+  .string()
+  .min(1)
+  .max(100)
+  .regex(/^[a-zA-Z0-9_-]+$/)
+export const scope = z.strictObject({ collectionId: id })
+export const target = scope.extend({ plantInstanceId: id })
+const paging = {
+  offset: z.number().int().min(0).max(10000).default(0),
+  limit: z.number().int().min(1).max(40).default(20),
+}
+export const timeline = target.extend({
+  ...paging,
+  captionContains: z.string().trim().min(1).max(100).optional(),
+  from: z.iso.datetime().optional(),
+  until: z.iso.datetime().optional(),
+  order: z.enum(['asc', 'desc']).default('asc'),
+})
+export const image = target.extend({
+  photoId: id,
+  size: z.enum(['thumbnail', 'review', 'detail']).default('review'),
+})
+export const binary = z.strictObject({
+  mimeType: z.enum(['image/jpeg', 'application/pdf', 'text/csv']),
+  sha256: z.string(),
+  bytes: z.number(),
+  data: z.string(),
+})
+export const photos = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id,
+      uploadedAt: z.string(),
+      caption: z.string().nullable(),
+      cover: z.boolean(),
+      entityType: z.string(),
+      entityId: id,
+    })
+  ),
+  more: z.boolean(),
+  uploadPage: z.string(),
+})
+export const audit = scope.extend({
+  ...paging,
+  missingOnly: z.boolean().default(false),
+})
+export const gaps = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id,
+      plantId: z.string(),
+      hasPhoto: z.boolean(),
+      issuesWithoutEvidence: z.array(id),
+      issuesTruncated: z.boolean(),
+    })
+  ),
+  nextOffset: z.number().nullable(),
+})
+const text = z.string().trim().min(1).max(800)
+export const observation = target.extend({
+  ...writeIdentity,
+  photoIds: z.array(id).min(1).max(4),
+  issueId: id.optional(),
+  propagationId: id.optional(),
+  finding: text,
+  uncertainty: text,
+  recommendation: text,
+})
+export const saved = z.strictObject({ id })
+export const observations = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id,
+      photoIds: z.array(id),
+      issueId: id.optional(),
+      propagationId: id.optional(),
+      finding: text,
+      uncertainty: text,
+      recommendation: text,
+      createdAt: z.string(),
+    })
+  ),
+})
+export const caption = target.extend({
+  ...writeIdentity,
+  photoId: id,
+  expectedCaption: z.string().nullable(),
+  caption: text.nullable(),
+})
+export const formats = ['fixed', 'sheet', 'brother-dk-2210'] as const
+export const templates = z.strictObject({
+  items: z.array(z.strictObject({ format: z.string(), label: z.string() })),
+})
+export const report = scope.extend({
+  plantInstanceIds: z.array(id).min(1).max(20),
+  kind: z.enum([
+    'labels',
+    'inventory',
+    'dossier',
+    'propagation',
+    'lineage',
+    'sitter',
+    'exhibit',
+    'health',
+    'care',
+  ]),
+  format: z.enum(formats).default('fixed'),
+  orientation: z.enum(['portrait', 'landscape']).default('landscape'),
+  from: z.iso.date().optional(),
+  through: z.iso.date().optional(),
+  locationIds: z.array(id).max(20).optional(),
+  excludeTasks: z.array(z.string().min(1).max(80)).max(30).default([]),
+  includePhotos: z.boolean().default(false),
+})
+export const generate = report.extend({ previewHash: z.string().length(64) })
+export const preview = z.strictObject({
+  previewHash: z.string(),
+  lines: z.array(z.string()),
+  photoIds: z.array(id),
+  mimeType: z.string(),
+})
+export const share = scope.extend({
+  ...writeIdentity,
+  plantInstanceIds: z.array(id).min(1).max(20),
+  hours: z.number().int().min(1).max(24),
+})
+export const decision = scope.extend({ ...writeIdentity, previewId: id })
+export const reviewed = z.strictObject({
+  previewId: id,
+  approvalUrl: z.string(),
+  expiresAt: z.string(),
+})
+
+export const compare = target.extend({ photoIds: z.array(id).min(2).max(4) })
