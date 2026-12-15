@@ -28,6 +28,6 @@ export default async function PublicExhibitPage({
   const { slug } = await params
   const query = await searchParams
   const data = await loadExhibitForDisplay(prisma, decodeURIComponent(slug))
-  if (!data || !isPublishedExhibitVisible(data.exhibit, query.token || null)) return <Unavailable />
+  if (!data || !await isPublishedExhibitVisible(data.exhibit, query.token || null)) return <Unavailable />
   return <CollectionExhibitView data={data} token={query.token || null} subscribeStatus={query.subscribe || null} />
 }

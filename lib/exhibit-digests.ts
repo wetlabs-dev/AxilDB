@@ -310,7 +310,7 @@ export async function sendScheduledCollectionExhibitDigests(prisma: PrismaClient
   let skipped = 0
 
   for (const exhibit of exhibits) {
-    if (!isPublishedExhibitVisible(exhibit, exhibit.accessMode === 'UNLISTED' ? exhibit.token || null : null)) continue
+    if (!await isPublishedExhibitVisible(exhibit, exhibit.accessMode === 'UNLISTED' ? exhibit.token || null : null)) continue
     const settings = normalizeExhibitUpdateSettings(exhibit.updateSettingsJson)
     if (settings.cadence !== 'daily' && settings.cadence !== 'weekly') continue
     const window = scheduledWindow(settings.cadence, now, timezone)

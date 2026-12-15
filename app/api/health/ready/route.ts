@@ -1,3 +1,4 @@
+import { seedExhibitRevocations } from '@/lib/exhibit-revocations'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { checkOAuthReadiness } from '@/lib/oauth/health'
@@ -6,6 +7,7 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   try {
     await prisma.$queryRaw`SELECT 1`
+    await seedExhibitRevocations(prisma)
     if (process.env.AXILDB_EXTERNAL_API_ENABLED !== 'false') {
       const policy = await prisma.integrationPolicy.findUnique({ where: { id: 'default' } })
       if (policy?.enabled) {

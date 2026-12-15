@@ -1,3 +1,4 @@
+import { exhibitKeyAllowed, publicationKey } from './exhibit-revocations'
 import { createHash, randomBytes } from 'crypto'
 import type { CollectionExhibit, PrismaClient } from '@prisma/client'
 import { CollectionExhibitAccessMode, CollectionExhibitStatus } from '@prisma/client'
@@ -149,12 +150,12 @@ export function publicExhibitUrl(exhibit: { slug: string; accessMode: Collection
   return appUrl(publicExhibitPath(exhibit))
 }
 
-export function isPublishedExhibitVisible(exhibit: Pick<CollectionExhibit, 'status' | 'accessMode' | 'token' | 'expiresAt' | 'revokedAt'>, token?: string | null) {
+export async function isPublishedExhibitVisible(exhibit: Pick<CollectionExhibit, 'id' | 'publishedAt' | 'status' | 'accessMode' | 'token' | 'expiresAt' | 'revokedAt'>, token?: string | null) {
   if (exhibit.revokedAt) return false
   if (exhibit.status !== CollectionExhibitStatus.PUBLISHED) return false
   if (exhibit.expiresAt && exhibit.expiresAt < new Date()) return false
-  if (exhibit.accessMode === CollectionExhibitAccessMode.UNLISTED && exhibit.token !== token) return false
-  return true
+  if (exhibit.accessMode === CollectionExhibitAccessMode.UNLISTED && (!exhibit.token || exhibit.token !== token)) return false
+  return exhibitKeyAllowed(publicationKey(exhibit))
 }
 
 function publicSafePhotoWhere(collectionId: string, entityType: string, entityId: string) {

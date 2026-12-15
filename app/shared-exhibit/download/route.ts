@@ -1,3 +1,4 @@
+import { reportPdf } from '@/lib/integrations/reports'
 import { prisma } from '@/lib/prisma'
 import { enforceRate, privateHeaders } from '@/lib/integrations/security'
 import { checkExhibit } from '@/lib/integrations/exhibit'
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
         },
       })
       if (!record) return null
-      const { q } = await checkExhibit(db, record.id)
+      const { q, lines: approvedLines } = await checkExhibit(db, record.id)
       await db.auditLog.create({
         data: {
           userId: record.userId,
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
           summary: 'Temporary exhibit requested by a link holder',
         },
       })
-      return Buffer.from(q.file,'base64')
+      return q.file ? Buffer.from(q.file, 'base64') : reportPdf(approvedLines, new Map())
     })
     if (!lines) return unavailable()
     return new Response(new Uint8Array(lines), {

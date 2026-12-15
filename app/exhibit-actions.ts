@@ -1,5 +1,7 @@
 'use server'
 
+import { publicationKey, revokeExhibitKey } from '@/lib/exhibit-revocations'
+
 import { CollectionExhibitAccessMode, CollectionExhibitStatus, CollectionExhibitSubscriberStatus } from '@prisma/client'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -156,15 +158,19 @@ export async function updateCollectionExhibit(fd: FormData) {
         select: { id: true },
       })
     : null
+  const modeChanged = existing.accessMode !== accessMode
+  if (modeChanged && existing.status === CollectionExhibitStatus.PUBLISHED)
+    await revokeExhibitKey(publicationKey(existing))
   const updates = [
     prisma.collectionExhibit.update({
-      where: { id },
+      where: { id, updatedAt: existing.updatedAt },
       data: {
         title: value(fd, 'title') || existing.title,
         description: value(fd, 'description') || null,
         introMarkdown: value(fd, 'introMarkdown') || null,
         accessMode,
-        token: existing.token || secureToken(),
+        token: modeChanged ? secureToken() : existing.token || secureToken(),
+        ...(modeChanged && existing.status === CollectionExhibitStatus.PUBLISHED ? { publishedAt: new Date() } : {}),
         expiresAt: nullableDate(value(fd, 'expiresAt')),
         coverPhotoId: coverPhoto?.id || null,
         settingsJson: settingsFromForm(fd),
@@ -311,12 +317,12 @@ export async function publishCollectionExhibit(fd: FormData) {
   const exhibit = await assertExhibitInCollection(id, context.collection.id)
   const publishedAt = new Date()
   await prisma.$transaction(async (tx) => {
-    await tx.collectionExhibit.update({ where: { id }, data: {
+    await tx.collectionExhibit.update({ where: { id, updatedAt: exhibit.updatedAt }, data: {
       status: CollectionExhibitStatus.PUBLISHED,
       publishedAt,
       publishedByUserId: context.user.id,
       revokedAt: null,
-      token: exhibit.token || secureToken(),
+      token: exhibit.revokedAt ? secureToken() : exhibit.token || secureToken(),
     } })
     await emitDomainEvent(tx, {
       eventType: 'exhibit.published', collectionId: context.collection.id, aggregateId: id, occurredAt: publishedAt,
@@ -333,8 +339,9 @@ export async function unpublishCollectionExhibit(fd: FormData) {
   const id = value(fd, 'id')
   const exhibit = await assertExhibitInCollection(id, context.collection.id)
   const unpublishedAt = new Date()
+  await revokeExhibitKey(publicationKey(exhibit))
   await prisma.$transaction(async (tx) => {
-    await tx.collectionExhibit.update({ where: { id }, data: {
+    await tx.collectionExhibit.update({ where: { id, updatedAt: exhibit.updatedAt }, data: {
       status: CollectionExhibitStatus.UNPUBLISHED,
       revokedAt: unpublishedAt,
     } })
@@ -357,7 +364,7 @@ export async function subscribeToCollectionExhibit(fd: FormData) {
     where: { slug },
     include: { collection: true },
   })
-  if (!exhibit || !isPublishedExhibitVisible(exhibit, token || null)) {
+  if (!exhibit || !await isPublishedExhibitVisible(exhibit, token || null)) {
     redirect('/collections')
   }
   const confirmToken = secureToken()

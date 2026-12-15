@@ -1,3 +1,6 @@
+import { requestHash } from '../lib/integrations/mutations'
+import { publicationKey, revokeExhibitKey } from '../lib/exhibit-revocations'
+import { isPublishedExhibitVisible, publicExhibitPath } from '../lib/exhibits'
 import { drainDocument } from '../lib/integrations/artifacts'
 import { POST } from '../app/shared-exhibit/download/route'
 import { createHash, randomBytes } from 'node:crypto'
@@ -387,6 +390,16 @@ async function main() {
             .startsWith(kind === 'inventory' ? 'Accession' : '%PDF')
         )
       }
+      const published = { id: randomUUID(), publishedAt: new Date(), expiresAt: null,
+        revokedAt: null, status: 'PUBLISHED' as const, accessMode: 'UNLISTED' as const,
+        slug: 'historic', token: randomUUID() }
+      const qr = publicExhibitPath(published)
+      assert.equal(await isPublishedExhibitVisible(published, published.token), true)
+      assert.equal(await isPublishedExhibitVisible(published, 'wrong'), false)
+      await revokeExhibitKey(publicationKey(published))
+      assert.equal(publicExhibitPath(published), qr)
+      assert.equal(await isPublishedExhibitVisible(published, published.token), false)
+      assert.equal(await isPublishedExhibitVisible({ ...published, accessMode: 'PUBLIC' }), false)
       const { previewId } = await check('documents/share/preview', {
         collectionId,
         idempotencyKey: randomUUID(),
@@ -491,10 +504,30 @@ async function main() {
         where: { id: previewId },
         data: { expiresAt: new Date(Date.now() + 60000) },
       })
+      const where = { id: previewId }
+      const shareSnapshot = await prisma.integrationMutationPreview.findUniqueOrThrow({ where })
+      const { epoch, file, digest, ...legacy } = shareSnapshot.parameters as {epoch:string,file:string,digest:string,plantInstanceIds:string[],hours:number,collectionId:string,tokenHash:string}
+      const lines = (shareSnapshot.review as {summary: string[]}).summary
+      const hash = requestHash([collectionId, legacy.plantInstanceIds, legacy.hours, lines])
+      assert.equal(shareSnapshot.stateHash, requestHash([hash, digest, epoch]))
+      await prisma.integrationMutationPreview.update({ where, data: {
+        parameters: { ...legacy, file, digest, epoch: 'previous-start/123' },
+        stateHash: requestHash([hash, digest, 'previous-start/123'])
+      } })
+      assert.equal((await download()).status, 200)
+      await prisma.integrationMutationPreview.update({ where, data: {
+        parameters: legacy, stateHash: hash
+      } })
+      assert.equal((await download()).status, 200)
       await check('documents/share/revoke', {
         ...decision,
         idempotencyKey: randomUUID(),
       })
+      assert.equal((await download()).status, 404)
+      // Restore the active pre-revocation database values. The URL must stay dead.
+      await prisma.integrationMutationPreview.update({ where, data: {
+        deniedAt: null, approvedAt: shareSnapshot.approvedAt
+      } })
       assert.equal((await download()).status, 404)
       await setGrants({
         ...grants,

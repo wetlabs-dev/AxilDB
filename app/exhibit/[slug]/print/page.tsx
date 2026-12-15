@@ -12,7 +12,7 @@ export default async function PrintableExhibitPage({
   const { slug } = await params
   const query = await searchParams
   const data = await loadExhibitForDisplay(prisma, decodeURIComponent(slug))
-  if (!data || !isPublishedExhibitVisible(data.exhibit, query.token || null)) {
+  if (!data || !await isPublishedExhibitVisible(data.exhibit, query.token || null)) {
     return <main className="p-8">This exhibit is not available.</main>
   }
   return <CollectionExhibitView data={data} token={query.token || null} print />

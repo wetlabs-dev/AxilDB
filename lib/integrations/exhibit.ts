@@ -1,3 +1,4 @@
+import { exhibitKeyAllowed, revokeExhibitKey } from '../exhibit-revocations'
 import { reportPdf } from './reports'
 import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
@@ -17,20 +18,14 @@ import { share } from './media-contracts'
 type DB = Prisma.TransactionClient
 const operation = 'documents.share.commit'
 const parameters = share.omit({ idempotencyKey: true }).extend({
-  epoch: z.string(),
-  file: z.string(),
-  digest: z.string(),
+  epoch: z.string().optional(),
+  file: z.string().optional(),
+  digest: z.string().optional(),
   tokenHash: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
 })
-async function epoch(db: DB) {
-  const [row] = await db.$queryRaw<
-    { epoch: string }[]
-  >`SELECT extract(epoch from pg_postmaster_start_time())::text || '/' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) AS epoch`
-  return row.epoch
-}
 async function snapshot(
   db: DB,
   q: Pick<
@@ -105,12 +100,18 @@ export async function checkExhibit(
     return fail(403, 'manager_required')
   const q = parameters.parse(row.parameters)
   const data = await snapshot(db, q)
+  // Legacy shares signed the redacted lines before PDFs were persisted.
+  // Keep the historical epoch as a hash input only for already sealed files.
+  const legacy = q.epoch === undefined && q.file === undefined && q.digest === undefined
+  const valid = legacy
+    ? row.stateHash === data.hash
+    : q.file && q.digest &&
+      createHash('sha256').update(Buffer.from(q.file, 'base64')).digest('hex') === q.digest &&
+      row.stateHash === requestHash([data.hash, q.digest, q.epoch])
   if (
     row.collectionId !== q.collectionId ||
-    q.epoch !== (await epoch(db)) ||
-    createHash('sha256').update(Buffer.from(q.file, 'base64')).digest('hex') !==
-      q.digest ||
-    row.stateHash !== requestHash([data.hash, q.digest, q.epoch]) ||
+    !valid ||
+    !(await exhibitKeyAllowed('share:' + id)) ||
     row.deniedAt ||
     row.expiresAt <= new Date()
   )
@@ -136,7 +137,7 @@ export async function exhibit(
     const { lines, hash } = await snapshot(db, q)
     const bytes = await reportPdf(lines, new Map())
     const digest = createHash('sha256').update(bytes).digest('hex')
-    const generation = await epoch(db)
+    const generation = 'sealed-v2'
     const expiresAt = new Date(Date.now() + 600000)
     const row = await db.integrationMutationPreview.create({
       data: {
@@ -173,6 +174,7 @@ export async function exhibit(
   )
     return fail(404, 'unavailable')
   if (op === 'documents.share.revoke') {
+    await revokeExhibitKey('share:' + id)
     await db.integrationMutationPreview.update({
       where: { id },
       data: { deniedAt: new Date(), approvedAt: null },

@@ -415,7 +415,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const url = new URL(req.url)
   const token = url.searchParams.get('token')
   const data = await loadExhibitForDisplay(prisma, decodeURIComponent(slug))
-  if (!data || !isPublishedExhibitVisible(data.exhibit, token)) {
+  if (!data || !await isPublishedExhibitVisible(data.exhibit, token)) {
     return NextResponse.json({ error: 'Exhibit not found' }, { status: 404 })
   }
 

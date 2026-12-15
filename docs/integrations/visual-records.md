@@ -51,7 +51,11 @@ The web process claims a queued item after an artifact operation. Interrupted wo
 
 ## Recovery and limitations
 
-Browser-approved exhibit shares bind to a specific checksummed PDF, database identity and PostgreSQL startup time. A database restart invalidates links. Pre-upgrade links lack this binding and must be issued again. A full machine memory snapshot or an in-place logical restore to the same running database may preserve the epoch. Restart PostgreSQL before reopening restored traffic. This protection does not replace independent revocation storage.
+Exhibit URLs and QR codes stay valid across upgrades and restarts while published and authorized. Older names-only shares are regenerated only after checking their original snapshot hash. Sealed shares retain the approved PDF and checksum. The old startup identifier is used only to verify historical hashes. Expiration, source changes, live permissions and revocation still apply. Republishing after withdrawal rotates an unlisted token.
+
+Explicit withdrawal writes a durable, opaque deny marker under `public/uploads/.exhibit-revocations` before the database change. An interrupted write can leave access blocked even if the database change fails. Retry the withdrawal. Readiness imports retained withdrawals from earlier versions. Already purged records cannot be reconstructed.
+
+A database restore must retain the current uploads volume. If replacing media, preserve the latest journal and merge its markers with restored markers before opening traffic. Keep the app and workers stopped during recovery. Never prune these markers or run older application code against restored records. If the latest journal is unavailable, keep public routes closed until the owner reconciles revocations. A complete VM rollback intentionally restores sharing to the captured state, including the journal. Review changes since the checkpoint before reopening public access.
 
 No schema or host installer change is required. Existing database and upload backups remain essential. The native browser is still required for ingestion and moderation. There is no direct ChatGPT file import, general-purpose public file host, original deletion, full-resolution export, provider credential management or arbitrary media sharing.
 
