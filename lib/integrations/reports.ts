@@ -1,3 +1,5 @@
+import { photoDetails } from './photo-details'
+import { projectCareOccurrences } from '../care-calendar'
 import {
   careSheetSectionOptions,
   sectionValuesForInstance,
@@ -147,9 +149,28 @@ export async function documentReport(
     if (plants.length !== ids.length) return fail(404, 'selection_unavailable')
     const lines = ['AxilDB · ' + kind]
     const edges = new Map<number, string[]>()
+    const archived = q.includePhotos
+      ? [...(await photoDetails(db, collectionId))]
+          .filter(([, d]) => d.archived)
+          .map(([id]) => id)
+      : []
     const photos = new Map<string, Buffer>()
     const photoIds: string[] = []
-    const csv = ['Accession,Botanical name,Status']
+    const columns = {
+      accession: 'Accession',
+      name: 'Botanical name',
+      status: 'Status',
+      type: 'Instance type',
+    }
+    const csv = [q.fields.map((f) => columns[f]).join(',')]
+    if ((q.since || q.until) && !['dossier', 'health', 'care'].includes(kind))
+      return fail(400, 'history_range_unsupported')
+    const range = {
+      gte: q.since ? new Date(q.since) : undefined,
+      lt: q.until ? new Date(q.until) : undefined,
+    }
+    if (range.gte && range.lt && range.gte >= range.lt)
+      return fail(400, 'invalid_history_range')
     if (kind === 'labels')
       lines.push(collection.name, q.format + ' · ' + q.orientation)
     if (kind === 'sitter') {
@@ -163,9 +184,9 @@ export async function documentReport(
         !q.through ||
         q.from > q.through ||
         q.from < dateInputValue(now, timezone) ||
-        q.through > dateInputValue(addCalendarDays(now, 6, timezone), timezone)
+        q.through > dateInputValue(addCalendarDays(now, 20, timezone), timezone)
       )
-        return fail(400, 'select_dates_within_next_seven_days')
+        return fail(400, 'select_dates_within_next_21_days')
       if (
         q.locationIds &&
         plants.some(
@@ -188,7 +209,12 @@ export async function documentReport(
       )
       if (q.excludeTasks.length)
         lines.push('Excluded tasks · ' + q.excludeTasks.join(', '))
-      for (const item of state.occurrences) {
+      for (const item of projectCareOccurrences(
+        state.items,
+        state.config,
+        now,
+        21
+      )) {
         const day = dateInputValue(item.dueAt, timezone)
         if (
           item.plantInstanceId &&
@@ -212,11 +238,19 @@ export async function documentReport(
     for (const p of plants) {
       const plantInstanceId = p.id
       const name = plantLabelNameLines(p.plantDefinition).join(' ')
-      csv.push([p.plantId, name, p.status].map(csvCell).join(','))
+      if (kind === 'inventory') {
+        const fields = {
+          accession: p.plantId,
+          name,
+          status: p.status,
+          type: p.instanceType,
+        }
+        csv.push(q.fields.map((f) => csvCell(fields[f])).join(','))
+        lines.push(csv[csv.length - 1])
+        continue
+      }
       lines.push(
-        ...(kind === 'exhibit'
-          ? []
-          : [kind === 'inventory' ? p.plantId + ' · ' + p.status : p.plantId]),
+        ...(kind === 'exhibit' ? [] : [p.plantId]),
         'Botanical name · ' + name
       )
       if (kind === 'care') {
@@ -246,32 +280,45 @@ export async function documentReport(
         )
       if (['dossier', 'health', 'care'].includes(kind)) {
         const filter = { collectionId, plantInstanceId }
-        lines.push('Recent history · up to 20 entries per category · UTC')
+        lines.push(
+          'History · up to ' +
+            q.historyLimit +
+            ' per category · UTC · ' +
+            (q.since || 'earliest') +
+            ' to ' +
+            (q.until || 'present')
+        )
         for (const e of await db.plantCareEvent.findMany({
-          where: filter,
+          where: { ...filter, performedAt: range },
           orderBy: [{ performedAt: 'desc' }, { id: 'desc' }],
-          take: 20,
+          take: q.historyLimit,
         }))
           lines.push(e.performedAt.toISOString() + ' · ' + e.eventType)
         for (const e of await db.plantIssue.findMany({
-          where: { plantInstanceId },
-          orderBy: { id: 'desc' },
-          take: 20,
+          where: { plantInstanceId, createdAt: range },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: q.historyLimit,
         }))
-          lines.push('Issue · ' + e.category + ' · ' + e.status)
+          lines.push(
+            e.createdAt.toISOString() +
+              ' · issue · ' +
+              e.category +
+              ' · ' +
+              e.status
+          )
         for (const e of await db.treatmentApplication.findMany({
-          where: filter,
+          where: { ...filter, appliedAt: range },
           orderBy: [{ appliedAt: 'desc' }, { id: 'desc' }],
-          take: 20,
+          take: q.historyLimit,
         }))
           lines.push(
             e.appliedAt.toISOString() + ' · ' + e.treatmentNameSnapshot
           )
         if (kind === 'dossier')
           for (const e of await db.bloomEvent.findMany({
-            where: filter,
+            where: { ...filter, bloomStartDate: range },
             orderBy: { bloomStartDate: 'desc' },
-            take: 20,
+            take: q.historyLimit,
           }))
             lines.push('Bloom · ' + e.bloomStartDate.toISOString())
       }
@@ -281,7 +328,7 @@ export async function documentReport(
             collectionId,
             plantInstanceId,
             direction: 'both',
-            depth: kind === 'lineage' ? 3 : 1,
+            depth: kind === 'lineage' ? q.depth : 1,
           })
         )
         const label = (id: string) => g.nodes.find((n) => n.id === id)?.plantId
@@ -298,6 +345,7 @@ export async function documentReport(
           for (const e of await db.propagationEvent.findMany({
             where: {
               collectionId,
+              date: range,
               OR: [
                 {
                   parents: { some: { parentPlantInstanceId: plantInstanceId } },
@@ -308,7 +356,7 @@ export async function documentReport(
               ],
             },
             orderBy: [{ date: 'desc' }, { id: 'desc' }],
-            take: 20,
+            take: q.historyLimit,
           }))
             lines.push(
               e.date.toISOString() + ' · ' + e.method + ' · ' + e.successStatus
@@ -319,6 +367,7 @@ export async function documentReport(
           where: {
             collectionId,
             ...safePhoto,
+            id: { notIn: archived },
             entityType: 'PLANT_INSTANCE',
             entityId: p.id,
           },

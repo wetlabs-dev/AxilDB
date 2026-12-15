@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import {PermissionEditor} from './PermissionEditor'
 import Link from 'next/link'
 import { Button, Card, Field } from '@/components/ui'
 import { formatTypography } from '@/lib/typography'
@@ -54,7 +55,7 @@ export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
   const [editing, setEditing] = useState<Authorization>()
   const [grants, setGrants] = useState<Grants>({})
   const [days, setDays] = useState(30)
-  const [search, setSearch] = useState('')
+
   const [review, setReview] = useState(false)
   const [token, setToken] = useState('')
   const [activityFilter, setActivityFilter] = useState({ operation: '', interface: '', outcome: '', authorizationId: '', actorId: '', dateFrom: '', dateTo: '', offset: '0' })
@@ -80,17 +81,15 @@ export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
   function start(client: Client, authorization?: Authorization) {
     setSelected(client); setEditing(authorization); setGrants(authorization ? JSON.parse(authorization.grantsJson) : {}); setReview(false); setDays(authorization && client.type === 'OAUTH' ? Math.max(1, Math.min(30, Math.ceil((new Date(authorization.expiresAt).getTime() - Date.now()) / 86400000))) : 30)
   }
-  function setPermission(permission: string, scopes?: ResourceScope[]) {
-    setGrants(previous => { const next = { ...previous }; if (scopes) next[permission] = scopes; else delete next[permission]; return next }); setReview(false)
-  }
   if (!data) return <p role="status">{message || 'Loading integrations…'}</p>
   const maximum: string[] = selected ? JSON.parse(selected.maxPermissions) : []
   const available = data.operations.filter(op => maximum.includes(op.permission))
-  const categories = [...new Set(available.map(op => op.category))]
+  const disabled:string[]=JSON.parse(data.policy?.disabledOperations||'[]')
   return <div className="space-y-6">
     <Link href="/account" className="underline">Back to account</Link>
     <h2 className="text-3xl font-bold">Integrations</h2>
-    <p>Authorize read access as {accountEmail}. Each permission has its own resource scope. Your current collection access always limits what a client can read.</p>
+    <Link href="/account/integrations/documents" className="underline">Saved documents</Link>
+    <p>Manage integration access as {accountEmail}. Each permission has its own resource scope. Your current collection access always limits what a client can read.</p>
     <p role="status" aria-live="polite">{message}</p>
     {token && <Card><h3 className="font-bold">Copy your personal access token</h3><p>This token is shown once. Store it securely and send it only in the Authorization header.</p><code className="block break-all py-3">{token}</code><Button onClick={() => setToken('')}>I have saved the token</Button></Card>}
     <Card><h3 className="font-bold">Connection details</h3><p>REST: <code>/api/v1/</code> · MCP: <code>/mcp</code> · <a className="underline" href="/api/v1/openapi.json">OpenAPI (bearer authentication required)</a></p><p>Connect your client to the MCP endpoint, sign in with your existing AxilDB account, and review the requested access.</p>
@@ -111,24 +110,8 @@ export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
     <Card><h3 className="mb-3 font-bold">Authorize a client</h3><div className="flex flex-wrap gap-2">{data.clients.filter(client => client.enabled && client.type === 'PERSONAL').map(client => <Button key={client.id} onClick={() => start(client)}>{formatTypography(client.name)}</Button>)}</div></Card>
     {selected && <Card><h3 className="text-xl font-bold">{editing ? 'Review access for' : 'Authorize'} {formatTypography(selected.name)}</h3><p>{formatTypography(selected.description || '')}</p><p>Account: {accountEmail} · Only explicitly selected operations and resources</p>
       <Field label="Authorization duration in days" type="number" min={1} max={selected.type === 'OAUTH' ? 30 : 365} value={days} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setDays(Number(e.target.value)); setReview(false) }} />
-      <Field label="Search permissions" value={search} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)} />
       <div className="my-3 flex flex-wrap gap-2"><Button onClick={() => { setGrants(Object.fromEntries(available.filter(op => ['site.info.read', 'account.profile.read'].includes(op.id)).map(op => [op.permission, [{ type: 'self' }]]))); setReview(false) }}>Minimal connection preset</Button><Button onClick={() => { setGrants({}); setReview(false) }}>Disable all permissions</Button></div>
-      {categories.map(category => <fieldset key={category} className="my-4 space-y-3 rounded border p-3"><legend className="px-2 font-semibold">{category}</legend>
-        <Button onClick={() => { available.filter(op => op.category === category).forEach(op => setPermission(op.permission)) }}>Disable category</Button>
-        {available.filter(op => op.category === category && `${op.displayName} ${op.description}`.toLowerCase().includes(search.toLowerCase())).map(op => <div key={op.id} className="space-y-2 border-t pt-3">
-          <label className="flex items-start gap-2 font-semibold"><input type="checkbox" checked={Boolean(grants[op.permission])} onChange={e => setPermission(op.permission, e.target.checked ? [newScope(op.supportedScopes.includes('collection') ? 'collection' : op.supportedScopes[0])] : undefined)} />{op.displayName}</label>
-          <p className="text-sm">{op.description} · {op.accessType} · {op.riskLevel} risk{!grants[op.permission] ? ' · Not granted' : ''}</p>
-          {Boolean(op.dependencies?.length) && <p className="text-sm">Also requires: {op.dependencies!.join(', ')}.</p>}
-          {op.confirmation === 'axildb' && <p className="text-sm">Recording requires approval in your signed-in AxilDB account.</p>}
-          <details><summary className="cursor-pointer text-sm">Permission identifier</summary><code>{op.permission}</code></details>
-          {grants[op.permission]?.map((scope, index) => <div key={index} className="space-y-2 rounded border p-3">
-            <Field label="Resource scope"><select className={control} value={scope.type} onChange={e => setPermission(op.permission, grants[op.permission].map((value, i) => i === index ? newScope(e.target.value as ResourceScope['type']) : value))}>{op.supportedScopes.map(type => <option key={type} value={type}>{scopeLabels[type]}</option>)}</select></Field>
-            <ScopePicker scope={scope} onChange={value => setPermission(op.permission, grants[op.permission].map((old, i) => i === index ? value : old))} />
-            {grants[op.permission].length > 1 && <Button onClick={() => setPermission(op.permission, grants[op.permission].filter((_, i) => i !== index))}>Remove scope</Button>}
-          </div>)}
-          {grants[op.permission] && <Button onClick={() => setPermission(op.permission, [...grants[op.permission], newScope(op.supportedScopes[0])])}>Add resource scope</Button>}
-        </div>)}
-      </fieldset>)}
+      <PermissionEditor key={editing?.id||selected.id} operations={data.operations.filter(o=>maximum.includes(o.id)||grants[o.id])} initial={JSON.parse(editing?.grantsJson||'{}')} value={grants} change={next=>{setGrants(next);setReview(false)}} blocked={data.operations.filter(o=>!data.policy?.enabled||!selected.enabled||disabled.includes(o.id)||!maximum.includes(o.id)).map(o=>o.id)}/>
       <p className="my-3 text-sm">Broad scopes include future resources that you can view. New operation permissions remain denied until you explicitly grant them. Location descendants are included only when selected.</p>
       {review ? <div className="space-y-3 rounded border p-3"><h4 className="font-bold">Confirm access for {formatTypography(selected.name)}</h4><p>{Object.keys(grants).length} explicit permissions for {days} days. Saving replaces this authorization’s current grants.</p>
         <ul className="list-disc pl-5">{Object.entries(grants).map(([key, scopes]) => <li key={key}>{available.find(op => op.permission === key)?.displayName || key}: {scopes.map(scope => `${scopeLabels[scope.type]}${'ids' in scope ? ` (${scope.ids.length})` : ''}${scope.type === 'location' && scope.includeDescendants ? ', including descendants' : ''}`).join('; ')}</li>)}</ul>
@@ -138,10 +121,7 @@ export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
     </Card>}
     {data.admin && <>
       <Card><h3 className="font-bold">Site integration policy</h3><p>This control applies to every client. The deployment must also enable the external API.</p>
-        <form onSubmit={e => { e.preventDefault(); const form = new FormData(e.currentTarget); void save({ action: 'policy', enabled: form.has('enabled'), disabledOperations: form.getAll('disabled') }) }}>
-          <label className="my-3 flex gap-2"><input name="enabled" type="checkbox" defaultChecked={data.policy?.enabled} />Enable external integrations</label>
-          <fieldset><legend>Globally disabled operations</legend>{data.operations.map(op => <label key={op.id} className="flex gap-2 py-1 text-sm"><input name="disabled" type="checkbox" value={op.id} defaultChecked={JSON.parse(data.policy?.disabledOperations || '[]').includes(op.id)} />{op.displayName}</label>)}</fieldset><Button disabled={busy}>Save site policy</Button>
-        </form>
+        <PolicyForm key={JSON.stringify(data.policy)} data={data} busy={busy} save={save}/>
       </Card>
       <Card><h3 className="font-bold">Registered clients</h3><p>OAuth clients register through the connection flow and are unverified until you review them. Disable a client here to block all its authorizations.</p>
         {[...data.clients, undefined].map(client => <details key={client?.id || 'new'} className="my-3 rounded border p-3"><summary className="cursor-pointer font-semibold">{client ? formatTypography(client.name) : 'Register a client'}</summary><ClientForm key={`${client?.id}-${client?.maxPermissions}-${client?.enabled}`} client={client} operations={data.operations} busy={busy} save={save} /></details>)}
@@ -161,13 +141,31 @@ export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
   </div>
 }
 function ClientForm({ client, operations, busy, save }: { client?: Client; operations: Overview['operations']; busy: boolean; save: (body: unknown) => Promise<void> }) {
-  return <form className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); const form = new FormData(e.currentTarget); void save({ action: 'client', ...(client ? { id: client.id } : {}), name: form.get('name'), description: form.get('description'), type: form.get('type'), oauthClientId: form.get('oauthClientId') || null, enabled: form.has('enabled'), maxPermissions: form.getAll('permissions') }) }}>
+  const initial=flags(JSON.parse(client?.maxPermissions||'[]'))
+  const [value,change]=useState(initial)
+  const [open,setOpen]=useState(false)
+  if(!open)return <button type="button" className="my-3 rounded border p-2" onClick={()=>setOpen(true)}>Edit client policy</button>
+  return <form className="mt-3 space-y-3"  onSubmit={e => { e.preventDefault(); const form = new FormData(e.currentTarget); if(!confirm("Save this client ceiling? Existing grants may become effective or blocked."))return; void save({ action: 'client',expected:client?.revision, ...(client ? { id: client.id } : {}), name: form.get('name'), description: form.get('description'), type: form.get('type'), oauthClientId: form.get('oauthClientId') || null, enabled: form.has('enabled'), maxPermissions: Object.keys(value) }) }}>
     <Field label="Client name" name="name" required maxLength={100} defaultValue={client?.name} />
     <Field label="Description" name="description" maxLength={500} defaultValue={client?.description} />
     <input type="hidden" name="type" value={client?.type || 'PERSONAL'} /><p>Client type: {client?.type || 'PERSONAL'}</p>
     <Field label="OAuth client identifier (empty for personal tokens)" name="oauthClientId" maxLength={500} defaultValue={client?.oauthClientId} readOnly={Boolean(client)} />
     <label className="flex gap-2"><input type="checkbox" name="enabled" defaultChecked={client?.enabled ?? true} />Client enabled</label>
-    <fieldset><legend>Maximum permitted operations</legend>{operations.map(op => <label key={op.id} className="flex gap-2 py-1 text-sm"><input type="checkbox" name="permissions" value={op.permission} defaultChecked={JSON.parse(client?.maxPermissions || '[]').includes(op.permission)} />{op.displayName}</label>)}</fieldset>
+    <h4>Maximum permitted operations</h4><PermissionEditor operations={operations} binary initial={initial} value={value} change={change}/>
     <Button disabled={busy}>Save client</Button>
   </form>
+}
+
+function flags(ids:string[]):Grants{return Object.fromEntries(ids.map(id=>[id,[{type:'self'}]]))}
+function PolicyForm({data,busy,save}:{data:Overview;busy:boolean;save:(body:unknown)=>Promise<void>}){
+ const initial=flags(data.operations.map(o=>o.id).filter(id=>!JSON.parse(data.policy?.disabledOperations||'[]').includes(id)))
+ const [value,change]=useState(initial)
+ const [enabled,toggle]=useState(data.policy?.enabled??false)
+ const [open,setOpen]=useState(false)
+ if(!open)return <button type="button" className="my-3 rounded border p-2" onClick={()=>setOpen(true)}>Edit site policy</button>
+ return <form onSubmit={e=>{e.preventDefault();if(confirm('Save changes for all clients? Existing grants may become effective or blocked.'))void save({action:'policy',expected:data.policyRevision,enabled,disabledOperations:data.operations.filter(o=>!value[o.id]).map(o=>o.id)})}}>
+ <label><input type="checkbox" checked={enabled} onChange={e=>toggle(e.target.checked)}/> Enable external integrations</label>
+ <p>Checked operations are allowed by site policy. Clients and users still need their own permissions.</p>
+ <PermissionEditor operations={data.operations} binary initial={initial} value={value} change={change}/>
+ <Button disabled={busy}>Save site policy</Button></form>
 }

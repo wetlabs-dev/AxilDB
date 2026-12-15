@@ -94,6 +94,15 @@ export const templates = z.strictObject({
   items: z.array(z.strictObject({ format: z.string(), label: z.string() })),
 })
 export const report = scope.extend({
+  historyLimit: z.number().int().min(1).max(100).default(20),
+  since: z.iso.datetime().optional(),
+  until: z.iso.datetime().optional(),
+  depth: z.number().int().min(1).max(6).default(3),
+  fields: z
+    .array(z.enum(['accession', 'name', 'status', 'type']))
+    .min(1)
+    .max(4)
+    .default(['accession', 'name', 'status']),
   plantInstanceIds: z.array(id).min(1).max(20),
   kind: z.enum([
     'labels',
@@ -134,6 +143,19 @@ export const reviewed = z.strictObject({
 })
 
 export const compare = target.extend({ photoIds: z.array(id).min(2).max(4) })
+export const eventRef = z.strictObject({
+  kind: z.enum(['issue', 'care', 'treatment', 'bloom', 'propagation']),
+  id,
+})
+export const details = z.strictObject({
+  capturedAt: z.iso.datetime().nullable().optional(),
+  category: text.nullable().optional(),
+  alt: text.nullable().optional(),
+  attribution: text.nullable().optional(),
+  description: text.nullable().optional(),
+  archived: z.boolean().optional(),
+  event: eventRef.nullable().optional(),
+})
 export const metadata = target.extend({
   ...writeIdentity,
   edits: z
@@ -143,8 +165,62 @@ export const metadata = target.extend({
         caption: text.nullable().optional(),
         source: z.string().trim().min(1).max(500).nullable().optional(),
         cover: z.literal(true).optional(),
+        plantInstanceId: id.optional(),
+        details: details.optional(),
       })
     )
     .min(1)
     .max(12),
+})
+
+export const queue = generate.extend({ ...writeIdentity })
+export const job = scope.extend({ artifactId: id })
+export const cancel = job.extend({ ...writeIdentity })
+export const jobStatus = z.strictObject({
+  id,
+  kind: z.string(),
+  status: z.string(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  sha256: z.string().nullable(),
+  bytes: z.number().nullable(),
+  previewHash: z.string(),
+  plantInstanceIds: z.array(id),
+})
+export const library = z.strictObject({ items: z.array(jobStatus) })
+export const discovery = scope.extend({
+  ...paging,
+  captionContains: z.string().max(100).optional(),
+  plantInstanceId: id.optional(),
+  from: z.iso.datetime().optional(),
+  until: z.iso.datetime().optional(),
+})
+export const catalog = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id,
+      plantInstanceId: id,
+      caption: z.string().nullable(),
+      uploadedAt: z.string(),
+      captureSource: z.string(),
+      capturedAt: z.string().nullable(),
+    })
+  ),
+  more: z.boolean(),
+})
+
+export const eventQuery = target.extend({ event: eventRef, ...paging })
+export const info = target.extend({ photoId: id })
+export const detailOutput = z.strictObject({
+  details,
+  captureSource: z.string(),
+  uploadedAt: z.string(),
+  analysis: z
+    .strictObject({
+      model: z.string(),
+      confidence: z.number(),
+      primarySubject: z.string().nullable(),
+      usableForIdentification: z.boolean(),
+    })
+    .nullable(),
 })

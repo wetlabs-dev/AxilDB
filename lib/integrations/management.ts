@@ -1,3 +1,4 @@
+import {requestHash} from './mutations'
 import { pruneMutationRecords } from './retention'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -10,24 +11,34 @@ import { fail } from './contracts'
 import { operationMetadata, operations } from './registry'
 import { boundedSetting } from './config'
 
-const permissionList = z.array(z.enum(operations.map(op => op.permission) as [string, ...string[]])).max(100)
+const permissionList = z.array(z.enum(operations.map(op => op.permission) as [string, ...string[]])).max(operations.length).refine(ids=>new Set(ids).size===ids.length)
 export const managementInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('authorize'), id: z.string().max(100).optional(), version: z.number().int().optional(), clientId: z.string().min(1).max(100), grants: z.unknown(), days: z.number().int().min(1).max(365) }).strict(),
   z.object({ action: z.literal('revoke'), id: z.string().min(1).max(100) }).strict(),
   z.object({ action: z.literal('deny'), clientId: z.string().min(1).max(100) }).strict(),
-  z.object({ action: z.literal('client'), id: z.string().max(100).optional(), name: z.string().trim().min(1).max(100), description: z.string().max(500), type: z.enum(['OAUTH', 'PERSONAL']), oauthClientId: z.string().max(500).nullable(), maxPermissions: permissionList, enabled: z.boolean() }).strict(),
-  z.object({ action: z.literal('policy'), enabled: z.boolean(), disabledOperations: permissionList }).strict(),
+  z.object({ action: z.literal('client'), expected:z.string().optional(), id: z.string().max(100).optional(), name: z.string().trim().min(1).max(100), description: z.string().max(500), type: z.enum(['OAUTH', 'PERSONAL']), oauthClientId: z.string().max(500).nullable(), maxPermissions: permissionList, enabled: z.boolean() }).strict(),
+  z.object({ action: z.literal('policy'), expected:z.string().optional(), enabled: z.boolean(), disabledOperations: permissionList }).strict(),
 ])
 export type ManagementInput = z.infer<typeof managementInput>
 function event(user: AuthUser, operation: string, authorizationId?: string, clientId?: string) {
   return { actorId: user.id, operation, authorizationId, clientId, requestId: randomUUID(), interface: 'MANAGEMENT', status: 200, durationMs: 0 }
+}
+function clientRevision(c:{name:string;description:string|null;maxPermissions:string;enabled:boolean}){
+ return requestHash([c.name,c.description,c.enabled,c.maxPermissions])
+}
+async function auditPermissions(tx:Prisma.TransactionClient,user:AuthUser,type:string,id:string,before:unknown,after:unknown){
+ await tx.auditLog.create({data:{userId:user.id,userRole:user.role,entityType:type,entityId:id,action:'PERMISSIONS',summary:'Integration permissions updated',metadata:JSON.stringify({before,after})}})
 }
 export async function manage(user: AuthUser, input: ManagementInput) {
   if (input.action === 'policy' || input.action === 'client') {
     if (!isServerAdminRole(user.role)) return fail(403, 'admin_required')
     // The route additionally enforces the existing administrator two-factor gate.
     return prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('integration-policy',0))`
       if (input.action === 'policy') {
+        const previous=await tx.integrationPolicy.findUnique({where:{id:'default'}})
+        if(input.expected!==requestHash(previous))return fail(409,'policy_changed_reload')
+        await auditPermissions(tx,user,'INTEGRATION_POLICY','default',previous,{enabled:input.enabled,disabledOperations:input.disabledOperations})
         await tx.integrationPolicy.upsert({ where: { id: 'default' }, create: { enabled: input.enabled, disabledOperations: JSON.stringify(input.disabledOperations) }, update: { enabled: input.enabled, disabledOperations: JSON.stringify(input.disabledOperations) } })
         await tx.integrationActivity.create({ data: event(user, 'policy.update') })
       } else {
@@ -37,8 +48,13 @@ export async function manage(user: AuthUser, input: ManagementInput) {
         if (input.id) {
           const old = await tx.integrationClient.findUnique({ where: { id: input.id } })
           if (!old || old.type !== input.type || old.oauthClientId !== input.oauthClientId) return fail(400, 'client_identity_immutable')
+          if(input.expected!==clientRevision(old))return fail(409,'client_changed_reload')
+          await auditPermissions(tx,user,'INTEGRATION_CLIENT',old.id,{enabled:old.enabled,permissions:JSON.parse(old.maxPermissions)},{enabled:input.enabled,permissions:input.maxPermissions})
           await tx.integrationClient.update({ where: { id: input.id }, data })
-        } else await tx.integrationClient.create({ data: { ...data, type: input.type, oauthClientId: input.oauthClientId } })
+         } else {
+          const created=await tx.integrationClient.create({ data: { ...data, type: input.type, oauthClientId: input.oauthClientId } })
+          await auditPermissions(tx,user,'INTEGRATION_CLIENT',created.id,null,{enabled:input.enabled,permissions:input.maxPermissions})
+        }
         await tx.integrationActivity.create({ data: event(user, input.id ? 'client.update' : 'client.create', undefined, input.id) })
       }
       return { saved: true }
@@ -66,10 +82,15 @@ export async function manage(user: AuthUser, input: ManagementInput) {
   await validateScopeTargets(user, grants)
   const token = client.type === 'PERSONAL' && !input.id ? `axil_${randomBytes(32).toString('base64url')}` : undefined
   return prisma.$transaction(async tx => {
+    const live=await tx.integrationClient.findUnique({where:{id:client.id}})
+    const current=await tx.integrationPolicy.findUnique({where:{id:'default'}})
+    if(!live||!current||clientRevision(live)!==clientRevision(client)||requestHash(current)!==requestHash(policy))return fail(409,'policy_changed_reload')
+    let before:unknown=null
     let id: string
     if (input.id) {
       const old = await tx.integrationAuthorization.findFirst({ where: { id: input.id, userId: user.id, clientId: client.id } })
       if (!old) return fail(404, 'authorization_not_found')
+      before=JSON.parse(old.grantsJson)
       // Reauthorization is explicit; personal tokens must be newly created after revocation.
       if (client.type === 'OAUTH' && (old.revokedAt || old.needsReauthorization || old.expiresAt <= new Date())) return fail(409, 'connect_through_oauth')
       if (client.type === 'PERSONAL' && old.revokedAt) return fail(409, 'create_new_token')
@@ -83,6 +104,9 @@ export async function manage(user: AuthUser, input: ManagementInput) {
       const row = await tx.integrationAuthorization.create({ data: { userId: user.id, clientId: client.id, grantsJson: JSON.stringify(grants), expiresAt: new Date(Date.now() + input.days * 86400000), tokenHash: token ? hashToken(token) : null } })
       id = row.id
     }
+    const blocked:string[]=JSON.parse(current.disabledOperations)
+    if(Object.entries(grants).some(([id,rules])=>blocked.includes(id)&&requestHash(rules)!==requestHash((before as Record<string,unknown>|null)?.[id]??null)))return fail(409,'operation_disabled')
+    await auditPermissions(tx,user,'INTEGRATION_AUTHORIZATION',id,before,grants)
     await tx.integrationActivity.create({ data: event(user, input.id ? 'authorization.update' : 'authorization.create', id, client.id) })
     return { saved: true, id, ...(token ? { token } : {}) }
   }, { isolationLevel: 'Serializable' })
@@ -124,7 +148,7 @@ export async function managementData(user: AuthUser, params: URLSearchParams) {
     prisma.integrationPolicy.findUnique({ where: { id: 'default' } }),
     prisma.integrationActivity.findMany({ where: activityWhere, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: Math.floor(offset), take: 51 }),
   ])
-  return { userId: user.id, admin, operations: operations.map(operationMetadata), clients, authorizations, policy, activity: activity.slice(0, 50), hasMore: activity.length > 50, offset }
+  return { userId: user.id, admin, operations: operations.map(operationMetadata), clients:clients.map(c=>({...c,revision:clientRevision(c)})), authorizations, policy, policyRevision:requestHash(policy), activity: activity.slice(0, 50), hasMore: activity.length > 50, offset }
 }
 
 export async function pruneIntegrationRecords() {

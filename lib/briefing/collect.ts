@@ -83,7 +83,7 @@ export async function collectBriefingSource(prisma: PrismaClient, options: {
       take: 12,
     }),
     prisma.note.findMany({
-      where: { collectionId: options.collectionId, createdAt: { gte: addCalendarDays(now, -30, options.timezone) } },
+      where: { entityType:{notIn:['PHOTO_DOCUMENTATION','VISUAL_SUGGESTION']}, collectionId: options.collectionId, createdAt: { gte: addCalendarDays(now, -30, options.timezone) } },
       orderBy: { createdAt: 'desc' },
       take: 12,
     }),

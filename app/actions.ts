@@ -2398,6 +2398,7 @@ export async function restorePlantInstance(fd: FormData) {
 }
 
 export async function addNote(fd: FormData) {
+  if(['PHOTO_DOCUMENTATION','VISUAL_SUGGESTION'].includes(val(fd,'entityType')||''))throw Error('Use the reviewed documentation workflow.')
   const { user, collection } = await requireCollectionLogger(await collectionSlug(fd))
   if (val(fd, 'entityType') === 'PLANT_INSTANCE') await assertPlantInstanceAcceptsChanges(collection.id, val(fd, 'entityId')!)
   const note = await prisma.note.create({
@@ -2930,7 +2931,7 @@ export async function deleteNote(fd: FormData) {
   const { user, collection } = await requireCollectionAdmin(await collectionSlug(fd))
   const id = val(fd, 'id')!
   const note = await prisma.note.findFirst({ where: { id, collectionId: collection.id } })
-  if (!note) throw new Error('Note not found in this collection.')
+  if (!note||['PHOTO_DOCUMENTATION','VISUAL_SUGGESTION'].includes(note.entityType)) throw new Error('Note not found in this collection.')
   await prisma.note.delete({ where: { id } })
   await audit(user, 'DELETE', 'NOTE', id, `Deleted note ${id}`, note, collection.id)
   redirect(back(fd))

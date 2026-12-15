@@ -1,3 +1,6 @@
+import {after} from 'next/server'
+import {drainDocument} from './artifacts'
+import {reportAccess} from './report-access'
 import {media} from './media'
 import {configuration} from './configuration'
 import {intelligence} from '../collection-intelligence'
@@ -27,10 +30,14 @@ function paging(query: Query) { return { skip: query.offset, take: query.limit +
 
 /** A single handler service is used by both adapters, with intentional projections. */
 export async function executeOperation(context: IntegrationContext, op: Operation, rawInput: unknown) {
-  return prisma.$transaction(async db => {
+  const output=await prisma.$transaction(async db => {
     await db.$executeRaw`SET LOCAL statement_timeout = '10s'`
     return executeWithinTransaction(context, op, rawInput, db)
   }, { maxWait: 3000, timeout: 15000,...(op.introduced==='v4'||op.id==='media.metadata.commit'?{isolationLevel:'Serializable' as const}:op.id.startsWith('intelligence.')&&op.accessType==='read'?{isolationLevel:'RepeatableRead' as const}:{}) })
+  if(op.id.startsWith('documents.artifacts.')){
+    try{after(()=>drainDocument().catch(()=>console.error('Document dispatch interrupted')))}catch{/* Fixture callers drain explicitly. */}
+  }
+  return output
 }
 async function executeWithinTransaction(context: IntegrationContext, op: Operation, rawInput: unknown, db: Prisma.TransactionClient) {
   const parsed = op.inputSchema.safeParse(rawInput)
@@ -43,7 +50,8 @@ async function executeWithinTransaction(context: IntegrationContext, op: Operati
     context=await liveContext(db,context)
     const input=parsed.data as Record<string,unknown>
     const collectionId=String(input.collectionId)
-    for(const required of [op,...(op.dependencies??[]).map(id=>operations.find(entry=>entry.id===id)!)])await requireCollectionScope(db,context,required,collectionId)
+    if(op.id.startsWith('documents.report.'))await reportAccess(db,context,op.id,input)
+    else for(const required of [op,...(op.dependencies??[]).map(id=>operations.find(entry=>entry.id===id)!)])await requireCollectionScope(db,context,required,collectionId)
     await collectionContext(db,context,collectionId,'GARDENER')
     const run=async()=>{
       try{if(op.handler==='visualRecords')return await media(db,context,op.id,input);if(op.id.startsWith("intelligence."))return await intelligence(db,context,op.handler,input);return await botanical(db,context,op.handler,input)}

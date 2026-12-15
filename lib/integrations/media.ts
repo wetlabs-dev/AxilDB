@@ -1,3 +1,5 @@
+import { photoDetails, eventTarget } from './photo-details'
+import { artifacts } from './artifacts'
 import { photoChange } from './photo-review'
 import { exhibit } from './exhibit'
 import type { Prisma } from '@prisma/client'
@@ -74,10 +76,110 @@ export async function media(
     select: { name: true, slug: true },
   })
   if (op.startsWith('media.metadata.')) return photoChange(db, ctx, op, input)
+  if (op.startsWith('documents.artifacts.'))
+    return artifacts(db, ctx, op, input)
   if (op.startsWith('documents.share.')) return exhibit(db, ctx, op, input)
   if (op === 'documents.templates.read') return { items: labelFormatOptions }
   if (op.startsWith('documents.'))
     return documentReport(db, ctx, collection, op, input)
+  const records = await photoDetails(db, collectionId)
+  const archived = [...records].filter(([, q]) => q.archived).map(([id]) => id)
+  const active = { ...safePhoto, NOT: { id: { in: archived } } }
+  if (op === 'media.details.read') {
+    const q = s.info.parse(input)
+    const photo = await db.photo.findFirst({
+      where: {
+        collectionId,
+        ...safePhoto,
+        entityType: 'PLANT_INSTANCE',
+        entityId: q.plantInstanceId,
+        id: q.photoId,
+      },
+    })
+    if (
+      !photo ||
+      !(await db.plantInstance.count({
+        where: { collectionId, id: q.plantInstanceId },
+      }))
+    )
+      return fail(404, 'photo_unavailable')
+    const details = records.get(q.photoId) ?? {}
+    if (details.event)
+      await eventTarget(db, collectionId, q.plantInstanceId, details.event)
+    const result = s.detailOutput.shape.analysis
+      .unwrap()
+      .strip()
+      .safeParse(photo.plantAnalysisJson)
+    return {
+      details,
+      uploadedAt: photo.createdAt.toISOString(),
+      captureSource: details.capturedAt ? 'reviewed' : 'unknown',
+      analysis: result.success ? result.data : null,
+    }
+  }
+  if (op === 'media.search' || op === 'media.events.read') {
+    const gallery =
+      op === 'media.events.read' ? s.eventQuery.parse(input) : null
+    if (gallery)
+      await eventTarget(
+        db,
+        collectionId,
+        gallery.plantInstanceId,
+        gallery.event
+      )
+    const q = gallery
+      ? s.discovery.parse({
+          collectionId,
+          plantInstanceId: gallery.plantInstanceId,
+          limit: gallery.limit,
+          offset: gallery.offset,
+        })
+      : s.discovery.parse(input)
+    const links = gallery
+      ? [...records]
+          .filter(
+            ([, v]) =>
+              v.event?.kind === gallery.event.kind &&
+              v.event.id === gallery.event.id
+          )
+          .map(([id]) => id)
+      : undefined
+    const rows = await db.photo.findMany({
+      where: {
+        collectionId,
+        ...active,
+        entityType: 'PLANT_INSTANCE',
+        entityId: q.plantInstanceId,
+        ...(links ? { id: { in: links } } : {}),
+        createdAt: { gte: q.from, lt: q.until },
+        ...(q.captionContains
+          ? { caption: { contains: q.captionContains, mode: 'insensitive' } }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: q.offset,
+      take: q.limit + 1,
+      select: { id: true, entityId: true, caption: true, createdAt: true },
+    })
+    const ids = await db.plantInstance.findMany({
+      where: { collectionId, id: { in: rows.map((x) => x.entityId) } },
+      select: { id: true },
+    })
+    return {
+      items: rows
+        .slice(0, q.limit)
+        .filter((x) => ids.some((p) => p.id === x.entityId))
+        .map((x) => ({
+          id: x.id,
+          plantInstanceId: x.entityId,
+          uploadedAt: x.createdAt.toISOString(),
+          caption: x.caption,
+          captureSource: records.get(x.id)?.capturedAt ? 'reviewed' : 'unknown',
+          capturedAt: records.get(x.id)?.capturedAt ?? null,
+        })),
+      more: rows.length > q.limit,
+    }
+  }
   if (op === 'media.audit.read') {
     const q = s.audit.parse(input)
     const plants = await db.plantInstance.findMany({
@@ -107,7 +209,7 @@ export async function media(
     const photos = await db.photo.findMany({
       where: {
         collectionId,
-        ...safePhoto,
+        ...active,
         entityType: 'PLANT_INSTANCE',
         entityId: { in: ids },
       },
@@ -126,6 +228,7 @@ export async function media(
         .slice(0, 20)
         .filter(
           (i) =>
+            !photos.some(x=>x.entityId===p.id&&records.get(x.id)?.event?.kind==='issue'&&records.get(x.id)?.event?.id===i.id)&&
             !i.observations.some((o) =>
               photos.some((x) => x.entityId === p.id && x.id === o.photoId)
             )
@@ -148,13 +251,13 @@ export async function media(
     return fail(404, 'resource_not_found')
   const specimen = {
     collectionId,
-    ...safePhoto,
+    ...active,
     entityType: 'PLANT_INSTANCE',
     entityId: plantInstanceId,
   }
   const where = {
     collectionId,
-    ...safePhoto,
+    ...active,
     OR: [
       specimen,
       {

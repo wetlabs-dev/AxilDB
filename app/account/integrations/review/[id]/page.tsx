@@ -21,7 +21,7 @@ async function approve(fd: FormData) {
   const denied=fd.get('decision')==='deny'
   if(!denied&&(fd.get('completed')!=='on'||fd.get('warnings')!=='on'))throw new Error('Confirm the requested changes and review the warnings.')
   const row=await prisma.integrationMutationPreview.findFirst({where:{id,userId:user.id}})
-  if(!row)notFound()
+  if(!row||row.operation==='documents.artifacts.queue')notFound()
   const collection=await prisma.collection.findUniqueOrThrow({where:{id:row.collectionId}})
   await requireCollectionLogger(collection.slug)
   await prisma.$transaction(async db=>{
@@ -57,7 +57,7 @@ async function approve(fd: FormData) {
 export default async function ReviewPage({params}:{params:Promise<{id:string}>}) {
   const user=await requireUser(),{id}=await params
   const preview=await prisma.integrationMutationPreview.findFirst({where:{id,userId:user.id}})
-  if(!preview)notFound()
+  if(!preview||preview.operation==='documents.artifacts.queue')notFound()
   const collection=await prisma.collection.findUniqueOrThrow({where:{id:preview.collectionId}})
   await requireCollectionLogger(collection.slug)
   // Stored previews do not remain a read channel after access or membership is revoked.

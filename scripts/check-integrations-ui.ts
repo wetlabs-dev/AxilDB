@@ -27,7 +27,21 @@ async function main() {
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(`${base}/account/integrations`)
     await expect(page.getByRole('heading', { name: 'Integrations', exact: true })).toBeVisible()
+    const overview=await (await context.request.get(base+'/api/integrations/manage')).json()
+    const site={action:'policy',enabled:true,disabledOperations:operations.map(o=>o.id),expected:overview.policyRevision}
+    async function policy(data:unknown){return context.request.post(base+'/api/integrations/manage',{data,headers:{Origin:base}})}
+    assert.equal((await policy(site)).status(),200)
+    assert.equal((await policy(site)).status(),409)
+    const changed=await (await context.request.get(base+'/api/integrations/manage')).json()
+    assert.equal((await policy({...site,expected:changed.policyRevision,disabledOperations:[]})).status(),200)
+    const max={action:'client',id:client.id,type:'PERSONAL',oauthClientId:null,name:client.name,description:'',enabled:true,maxPermissions:operations.map(o=>o.id),expected:overview.clients.find((c:{id:string})=>c.id===client.id).revision}
+    assert.equal((await policy(max)).status(),200)
+    assert.equal((await policy(max)).status(),409)
     await page.getByRole('button', { name: 'UI reader', exact: true }).click()
+    await page.getByRole('button',{name:/Select all \(/}).click()
+    await page.getByRole('button',{name:'Grant widest available scope'}).click()
+    await expect(page.getByText(/Review pending changes/)).toBeVisible()
+    await page.getByRole('button',{name:'Revoke selected'}).click()
     await page.getByRole('button', { name: 'Minimal connection preset' }).click()
     await page.getByRole('button', { name: 'Review final authorization' }).click()
     await expect(page.getByText('2 explicit permissions for 30 days.')).toBeVisible()

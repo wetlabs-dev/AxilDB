@@ -1,3 +1,4 @@
+import { drainDocument } from '../lib/integrations/artifacts'
 import { POST } from '../app/shared-exhibit/download/route'
 import { createHash, randomBytes } from 'node:crypto'
 import sharp from 'sharp'
@@ -185,6 +186,14 @@ async function main() {
       const timeline = await check('media/timeline/read', target)
       assert.equal(timeline.items[0].id, photo.id)
       assert(!JSON.stringify(timeline).includes(filename))
+      const issue = await prisma.plantIssue.create({
+        data: {
+          plantInstanceId: target.plantInstanceId,
+          title: 'Photo fixture',
+          category: 'Other',
+        },
+      })
+      const event = { kind: 'issue', id: issue.id }
       const edits = {
         ...target,
         idempotencyKey: randomUUID(),
@@ -193,6 +202,7 @@ async function main() {
             photoId: photo.id,
             cover: true,
             source: 'Owner',
+            details: { capturedAt: '2025-01-01T12:00:00.000Z', event },
             caption: 'First bloom',
           },
         ],
@@ -213,6 +223,18 @@ async function main() {
         (await prisma.photo.findUniqueOrThrow({ where: { id: photo.id } }))
           .isCover,
         true
+      )
+      assert.equal(
+        (await check('media/events/read', { ...target, event })).items[0].id,
+        photo.id
+      )
+      assert.equal(
+        (await check('media/details/read', image)).captureSource,
+        'reviewed'
+      )
+      assert.equal(
+        (await check('media/search', { collectionId })).items.length,
+        1
       )
       const stale = await check('media/metadata/preview', {
         ...edits,
@@ -302,7 +324,7 @@ async function main() {
         'dossier',
         'propagation',
       ]) {
-        const args = {
+        const args:Record<string,unknown> = {
           collectionId,
           plantInstanceIds: [plants[0].id],
           kind,
@@ -325,6 +347,36 @@ async function main() {
           { ...args, previewHash: '0'.repeat(64) },
           409
         )
+        if (kind === 'labels') {
+          const queue:Record<string,unknown> = { ...args, previewHash, idempotencyKey: randomUUID() }
+          const { id } = await check('documents/artifacts/queue', queue)
+          assert.equal((await check('documents/artifacts/queue', queue)).id, id)
+          const item = { collectionId, artifactId: id }
+          await check('documents/artifacts/download', item, 409)
+          await drainDocument()
+          const status = await check('documents/artifacts/read', item)
+          assert.equal(status.status, 'completed')
+          assert.equal(
+            (await check('documents/artifacts/download', item)).sha256,
+            status.sha256
+          )
+          await setGrants({
+            'documents.report.preview': [
+              { type: 'resource', ids: [plants[0].id] },
+            ],
+            'plants.instances.read': [
+              { type: 'resource', ids: [plants[0].id] },
+            ],
+          })
+          await check('documents/artifacts/download', item,403)
+          await check('documents/report/preview', args)
+          await check(
+            'documents/report/preview',
+            { ...args, plantInstanceIds: [plants[1].id] },
+            404
+          )
+          await setGrants(grants)
+        }
         const file = await check('documents/report/generate', {
           ...args,
           previewHash,

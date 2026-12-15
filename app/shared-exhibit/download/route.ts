@@ -1,7 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { enforceRate, privateHeaders } from '@/lib/integrations/security'
 import { checkExhibit } from '@/lib/integrations/exhibit'
-import { reportPdf } from '@/lib/integrations/reports'
 import { createHash } from 'node:crypto'
 import { ResourceSlots } from '@/lib/image-processing'
 const downloads = new ResourceSlots(2)
@@ -31,7 +30,7 @@ export async function POST(req: Request) {
         },
       })
       if (!record) return null
-      const { lines } = await checkExhibit(db, record.id)
+      const { q } = await checkExhibit(db, record.id)
       await db.auditLog.create({
         data: {
           userId: record.userId,
@@ -42,10 +41,10 @@ export async function POST(req: Request) {
           summary: 'Temporary exhibit requested by a link holder',
         },
       })
-      return lines
+      return Buffer.from(q.file,'base64')
     })
     if (!lines) return unavailable()
-    return new Response(new Uint8Array(await reportPdf(lines, new Map())), {
+    return new Response(new Uint8Array(lines), {
       headers: {
         ...privateHeaders,
         'Content-Type': 'application/pdf',

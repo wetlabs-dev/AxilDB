@@ -1,3 +1,5 @@
+import { reportPdf } from './reports'
+import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { plantLabelNameLines } from '../plant-labels'
@@ -15,12 +17,27 @@ import { share } from './media-contracts'
 type DB = Prisma.TransactionClient
 const operation = 'documents.share.commit'
 const parameters = share.omit({ idempotencyKey: true }).extend({
+  epoch: z.string(),
+  file: z.string(),
+  digest: z.string(),
   tokenHash: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
 })
-async function snapshot(db: DB, q: ReturnType<typeof parameters.parse>) {
+async function epoch(db: DB) {
+  const [row] = await db.$queryRaw<
+    { epoch: string }[]
+  >`SELECT extract(epoch from pg_postmaster_start_time())::text || '/' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) AS epoch`
+  return row.epoch
+}
+async function snapshot(
+  db: DB,
+  q: Pick<
+    ReturnType<typeof parameters.parse>,
+    'collectionId' | 'plantInstanceIds' | 'hours'
+  >
+) {
   const plants = await db.plantInstance.findMany({
     where: {
       id: { in: q.plantInstanceIds },
@@ -90,7 +107,10 @@ export async function checkExhibit(
   const data = await snapshot(db, q)
   if (
     row.collectionId !== q.collectionId ||
-    row.stateHash !== data.hash ||
+    q.epoch !== (await epoch(db)) ||
+    createHash('sha256').update(Buffer.from(q.file, 'base64')).digest('hex') !==
+      q.digest ||
+    row.stateHash !== requestHash([data.hash, q.digest, q.epoch]) ||
     row.deniedAt ||
     row.expiresAt <= new Date()
   )
@@ -114,12 +134,20 @@ export async function exhibit(
     const { hours, plantInstanceIds } = share.parse(input)
     const q = { collectionId, hours, plantInstanceIds }
     const { lines, hash } = await snapshot(db, q)
+    const bytes = await reportPdf(lines, new Map())
+    const digest = createHash('sha256').update(bytes).digest('hex')
+    const generation = await epoch(db)
     const expiresAt = new Date(Date.now() + 600000)
     const row = await db.integrationMutationPreview.create({
       data: {
         ...identity,
-        parameters: q,
-        stateHash: hash,
+        parameters: {
+          ...q,
+          epoch: generation,
+          digest,
+          file: bytes.toString('base64'),
+        },
+        stateHash: requestHash([hash, digest, generation]),
         expiresAt,
         review: {
           purpose: 'EXHIBIT',

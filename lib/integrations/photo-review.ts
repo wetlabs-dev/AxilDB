@@ -1,3 +1,4 @@
+import { namespace, photoDetails, eventTarget } from './photo-details'
 import type { Prisma } from '@prisma/client'
 import {
   lockPhotoTarget,
@@ -30,12 +31,43 @@ async function plan(
       operations.find((o) => o.id === key)!,
       collectionId
     )
+  if (edits.some((e) => e.details || e.plantInstanceId)) {
+    for (const id of [
+      'media.details.read',
+      ...operations.find((o) => o.id === 'media.details.read')!.dependencies!,
+    ])
+      await requireCollectionScope(
+        db,
+        ctx,
+        operations.find((o) => o.id === id)!,
+        collectionId
+      )
+  }
   const { collection } = await collectionContext(
     db,
     ctx,
     collectionId,
     'GARDENER'
   )
+  const groups = [
+    ...new Set(edits.map((e) => e.plantInstanceId ?? entityId)),
+  ].sort()
+  if (new Set(edits.map((e) => e.photoId)).size !== edits.length)
+    return fail(400, 'duplicate_photo')
+  if (groups.length > 1 || groups[0] !== entityId) {
+    const summary: string[] = []
+    for (const plantInstanceId of groups) {
+      const group = await plan(db, ctx, {
+        collectionId,
+        plantInstanceId,
+        edits: edits.filter(
+          (e) => (e.plantInstanceId ?? entityId) === plantInstanceId
+        ),
+      })
+      summary.push(...group.summary)
+    }
+    return { summary, stateHash: requestHash([summary, q]) }
+  }
   const entityType = 'PLANT_INSTANCE'
   if (
     edits.filter((e) => e.cover).length > 1 ||
@@ -76,8 +108,32 @@ async function plan(
     if (current.some((p) => !ids.includes(p.id)))
       return fail(409, 'include_existing_cover')
   }
+  const records = await photoDetails(db, collectionId)
   for (const photo of photos) {
     const next = edits.find((e) => e.photoId === photo.id)!
+    const current = records.get(photo.id) ?? {}
+    if (records.has(photo.id))
+      await requireCollectionScope(
+        db,
+        ctx,
+        operations.find((o) => o.id === 'media.details.read')!,
+        collectionId
+      )
+    const revised = { ...current, ...next.details }
+    if (revised.event)
+      await eventTarget(db, collectionId, entityId, revised.event)
+    if (
+      revised.archived &&
+      (next.cover || (photo.isCover && !edits.some((e) => e.cover)))
+    )
+      return fail(409, 'choose_new_cover')
+    summary.push(
+      photo.id +
+        ' · documentation ' +
+        JSON.stringify(current) +
+        ' → ' +
+        JSON.stringify(revised)
+    )
     summary.push(
       photo.id +
         ' · ' +
@@ -160,7 +216,25 @@ export async function photoChange(
   const { row, q } = await reviewPhotos(db, ctx, id)
   if (!row.approvedAt || row.collectionId !== input.collectionId)
     return fail(409, 'approval_required')
+  const records = await photoDetails(db, q.collectionId)
+  if (
+    records.size +
+      q.edits.filter((e) => e.details && !records.has(e.photoId)).length >
+    5000
+  )
+    return fail(409, 'documentation_capacity')
   for (const e of q.edits) {
+    if (e.details) {
+      const key = {
+        collectionId: q.collectionId,
+        entityType: namespace,
+        entityId: e.photoId,
+      }
+      const note = JSON.stringify({ ...records.get(e.photoId), ...e.details })
+      if (records.has(e.photoId))
+        await db.note.updateMany({ where: key, data: { note } })
+      else await db.note.create({ data: { ...key, note } })
+    }
     if (e.caption !== undefined || e.source !== undefined)
       await db.photo.update({
         where: { id: e.photoId },

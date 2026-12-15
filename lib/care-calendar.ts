@@ -111,10 +111,10 @@ export function calendarSchedule(items: CareQueueItem[], config: CalendarConfig,
   return [...result.values()].map(item => ({ ...item, quietDayReason: item.taskType === 'WATER' && item.originalDueAt && item.dueAt < item.originalDueAt && !item.quietDayReason?.startsWith('Early watering') ? `Early watering: ${item.quietDayReason || 'check moisture before watering.'}` : item.quietDayReason, overdueDays: Math.max(0, calendarDayIndexInTimeZone(now, timezone) - calendarDayIndexInTimeZone(item.dueAt, timezone)) }))
 }
 
-export function projectCareOccurrences(items: CareQueueItem[], config: CalendarConfig, now = new Date()) {
+export function projectCareOccurrences(items: CareQueueItem[], config: CalendarConfig, now = new Date(), horizon: 7 | 21 = 7) {
   const today = startOfDayInTimeZone(now, config.timezone)
   // Include the full configured shift halo, including day-eight work advanced into day seven.
-  const end = addCalendarDays(today, 7 + calendarPolicy.maximumShiftDays, config.timezone)
+  const end = addCalendarDays(today, horizon + calendarPolicy.maximumShiftDays, config.timezone)
   let projected: CareQueueItem[] = items.filter(item => !item.completedAt)
   let frontier = projected.filter(item => item.recurrenceRule || item.recurrenceCadence && !item.manualSchedule)
   for (let iteration = 0; iteration < 32 && frontier.length; iteration++) {
