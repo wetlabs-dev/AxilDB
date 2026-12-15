@@ -122,7 +122,7 @@ export function PermissionEditor({
           .join(' / ')
   return (
     <div className="my-4 min-w-0 space-y-3 break-words">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded border bg-[Canvas] p-2 text-[CanvasText]">
+      <div className="sticky top-[4.25rem] md:top-0 z-10 flex flex-wrap items-center gap-2 rounded border bg-[Canvas] p-2 text-[CanvasText]">
         <input
           aria-label="Search permissions"
           placeholder="Search permissions"
