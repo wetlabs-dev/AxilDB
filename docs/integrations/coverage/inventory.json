@@ -1278,6 +1278,3565 @@
   ],
   "operations": [
     {
+      "id": "care.group.commit",
+      "permission": "care.group.commit",
+      "displayName": "Commit completed care together",
+      "description": "Two to four distinct reported care activities, at most 50 records. Requires separate physical attestation.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/group/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_group_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "careGroup",
+      "dependencies": [
+        "care.record.preview",
+        "care.record.commit",
+        "plants.instances.read",
+        "care.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "taskType": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "recordIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              },
+              "required": [
+                "taskType",
+                "recordIds"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status",
+          "children"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.group.preview",
+      "permission": "care.group.preview",
+      "displayName": "Preview completed care together",
+      "description": "Two to four distinct reported care activities, at most 50 records. Requires separate physical attestation.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/group/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_group_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "careGroup",
+      "dependencies": [
+        "care.record.preview",
+        "care.record.commit",
+        "plants.instances.read",
+        "care.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "physicallyCompleted": {
+            "type": "boolean",
+            "const": true
+          },
+          "children": {
+            "minItems": 2,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "taskType": {
+                  "type": "string",
+                  "enum": [
+                    "WATER",
+                    "PRUNE",
+                    "PEST_CHECK",
+                    "HEALTH_CHECK"
+                  ]
+                },
+                "plantInstanceIds": {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "performedDate": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "notes": {
+                  "default": "",
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "taskType",
+                "plantInstanceIds",
+                "performedDate"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "physicallyCompleted",
+          "children"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "locations.types.list",
+      "permission": "locations.types.list",
+      "displayName": "List active location types",
+      "description": "Collection manager access required. Changes require separate browser approval.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/locations/types/list",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "locations_types_list",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "locationTypes",
+      "dependencies": [
+        "locations.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "hasMore",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.wishlist.list",
+      "permission": "botany.wishlist.list",
+      "displayName": "List acquisition intentions",
+      "description": "Collection manager access required. Changes require separate browser approval.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/wishlist/list",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_wishlist_list",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "wishlistList",
+      "dependencies": [
+        "plants.definitions.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "hasMore",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "locations.create.commit",
+      "permission": "locations.create.commit",
+      "displayName": "Commit a new location",
+      "description": "Collection manager access required. Changes require separate browser approval.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/locations/create/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "locations_create_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "adminChange",
+      "dependencies": [
+        "locations.read",
+        "locations.types.list"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "locations.create.preview",
+      "permission": "locations.create.preview",
+      "displayName": "Preview a new location",
+      "description": "Collection manager access required. Changes require separate browser approval.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/locations/create/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "locations_create_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "adminChange",
+      "dependencies": [
+        "locations.read",
+        "locations.types.list"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "locationTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "parentLocationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\u0000-\\u001f\\u202a-\\u202e\\u2066-\\u2069]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "locationTypeId",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.acquisition.commit",
+      "permission": "botany.acquisition.commit",
+      "displayName": "Commit an acquisition",
+      "description": "Collection manager access required. Changes require separate browser approval.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/acquisition/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_acquisition_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "adminChange",
+      "dependencies": [
+        "plants.definitions.read",
+        "plants.instances.read",
+        "botany.provenance.read",
+        "locations.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          },
+          "accessions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "plantId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "required": [
+                "id",
+                "plantId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status",
+          "accessions"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.acquisition.preview",
+      "permission": "botany.acquisition.preview",
+      "displayName": "Preview an acquisition",
+      "description": "Collection manager access required. Changes require separate browser approval.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/acquisition/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_acquisition_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "adminChange",
+      "dependencies": [
+        "plants.definitions.read",
+        "plants.instances.read",
+        "botany.provenance.read",
+        "locations.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "definitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "acquiredDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "instanceType": {
+            "type": "string",
+            "enum": [
+              "MOTHER",
+              "ACQUIRED_PROPAGATION"
+            ]
+          },
+          "vendor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\u0000-\\u001f\\u202a-\\u202e\\u2066-\\u2069]+$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\u0000-\\u001f\\u202a-\\u202e\\u2066-\\u2069]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "definitionId",
+          "locationId",
+          "acquiredDate",
+          "quantity",
+          "instanceType"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.wishlist.commit",
+      "permission": "botany.wishlist.commit",
+      "displayName": "Commit wishlist status",
+      "description": "Collection manager access required. Changes require separate browser approval.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/wishlist/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_wishlist_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "adminChange",
+      "dependencies": [
+        "plants.definitions.read",
+        "botany.wishlist.list"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.wishlist.preview",
+      "permission": "botany.wishlist.preview",
+      "displayName": "Preview wishlist status",
+      "description": "Collection manager access required. Changes require separate browser approval.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/wishlist/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_wishlist_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "adminChange",
+      "dependencies": [
+        "plants.definitions.read",
+        "botany.wishlist.list"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "definitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "wishlistStatus": {
+            "type": "string",
+            "enum": [
+              "RESEARCHING",
+              "WISHLIST",
+              "ACTIVELY_SEEKING",
+              "ON_HOLD",
+              "NO_LONGER_INTERESTED"
+            ]
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "definitionId",
+          "wishlistStatus"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.provisional.commit",
+      "permission": "botany.provisional.commit",
+      "displayName": "Commit a provisional definition",
+      "description": "Collection manager access required. Changes require separate browser approval.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/provisional/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_provisional_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "adminChange",
+      "dependencies": [
+        "plants.definitions.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.provisional.preview",
+      "permission": "botany.provisional.preview",
+      "displayName": "Preview a provisional definition",
+      "description": "Collection manager access required. Changes require separate browser approval.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/provisional/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_provisional_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "adminChange",
+      "dependencies": [
+        "plants.definitions.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "provisionalTaxon": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\u0000-\\u001f\\u202a-\\u202e\\u2066-\\u2069]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "provisionalTaxon"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.plans.commit",
+      "permission": "care.plans.commit",
+      "displayName": "Start an approved treatment plan without recording applications",
+      "description": "Collection-wide access required. Review physical outcomes separately.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/plans/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_plans_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "planDraft",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "treatments.history.read",
+        "recipes.read",
+        "products.read",
+        "care.plans.read",
+        "botany.blooms.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.plans.preview",
+      "permission": "care.plans.preview",
+      "displayName": "Preview planned treatment steps without recording applications",
+      "description": "Collection-wide access required. Review physical outcomes separately.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/plans/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_plans_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "planDraft",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "treatments.history.read",
+        "recipes.read",
+        "products.read",
+        "care.plans.read",
+        "botany.blooms.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "treatmentDefinitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "startDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "repeatCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 24
+          },
+          "repeatIntervalDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "followUpDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "plantInstanceId",
+          "treatmentDefinitionId",
+          "startDate",
+          "repeatCount",
+          "repeatIntervalDays",
+          "followUpDays"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.plans.read",
+      "permission": "care.plans.read",
+      "displayName": "Read treatment plan steps and application references",
+      "description": "Collection-wide access required. Review physical outcomes separately.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/plans/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_plans_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "planQuery",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "treatments.history.read",
+        "recipes.read",
+        "products.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "planId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "type": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "scheduledAt": {
+                  "type": "string"
+                },
+                "completedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "applicationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "title",
+                "status",
+                "scheduledAt",
+                "completedAt",
+                "applicationId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "plantInstanceId",
+          "title",
+          "status",
+          "steps"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.tasks.read",
+      "permission": "care.tasks.read",
+      "displayName": "Read the combined care queue with personal reminders and pending treatment steps",
+      "description": "Collection-wide access required. Review physical outcomes separately.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/tasks/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_tasks_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "tasks",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "treatments.history.read",
+        "recipes.read",
+        "products.read",
+        "care.queue.read",
+        "care.reminders.list",
+        "care.issues.read",
+        "care.inspections.read",
+        "care.history.read",
+        "care.plans.read",
+        "botany.blooms.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "overdue": {
+                  "type": "boolean"
+                },
+                "plantInstanceId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "planId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "stepId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reminderId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "type",
+                "source",
+                "dueAt",
+                "overdue",
+                "plantInstanceId",
+                "planId",
+                "stepId",
+                "reminderId",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "total",
+          "hasMore",
+          "timezone",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.repot.commit",
+      "permission": "care.repot.commit",
+      "displayName": "Commit a reported repotting",
+      "description": "One explicitly completed repotting using an active substrate recipe. Requires browser attestation.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/repot/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_repot_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "repotChange",
+      "dependencies": [
+        "care.record.preview",
+        "care.record.commit",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "care.history.read",
+        "substrates.list",
+        "substrates.scale",
+        "substrates.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.repot.preview",
+      "permission": "care.repot.preview",
+      "displayName": "Preview a reported repotting",
+      "description": "One explicitly completed repotting using an active substrate recipe. Requires browser attestation.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/repot/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_repot_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "repotChange",
+      "dependencies": [
+        "care.record.preview",
+        "care.record.commit",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "care.history.read",
+        "substrates.list",
+        "substrates.scale",
+        "substrates.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "performedDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "physicallyCompleted": {
+            "type": "boolean",
+            "const": true
+          },
+          "substrateRecipeVersionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "plantInstanceId",
+          "performedDate",
+          "physicallyCompleted",
+          "substrateRecipeVersionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "substrates.history.read",
+      "permission": "substrates.history.read",
+      "displayName": "Read substrate history",
+      "description": "Distinguish recommendations, current substrate and repotting events.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/substrates/history/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "substrates_history_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "substrateHistory",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "care.history.read",
+        "substrates.list"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "versionId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "since": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "versionId",
+                  "since"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "versionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "rank": {
+                  "type": "number"
+                },
+                "suitability": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "required": [
+                "versionId",
+                "rank",
+                "suitability"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "changedAt": {
+                  "type": "string"
+                },
+                "previousVersionId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "newVersionId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "eventId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "changedAt",
+                "previousVersionId",
+                "newVersionId",
+                "eventId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current",
+          "recommendations",
+          "history",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.accessions.query",
+      "permission": "care.accessions.query",
+      "displayName": "Query active accessions",
+      "description": "Filter by genus and location with watering dates and open issues.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/accessions/query",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_accessions_query",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "plantQuery",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "care.issues.read",
+        "care.schedule.read",
+        "care.history.read",
+        "care.inspections.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "genus": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[\\p{L} -]+$"
+          },
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "limit": {
+            "default": 10,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        },
+        "required": [
+          "collectionId",
+          "genus",
+          "locationId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "plantId": {
+                  "type": "string"
+                },
+                "definitionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "lastWatered": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "watering": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "interval": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "unit": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "dueDate": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "basis": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "interval",
+                    "unit",
+                    "source",
+                    "dueDate",
+                    "basis"
+                  ],
+                  "additionalProperties": false
+                },
+                "openIssues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "moreIssues": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "plantId",
+                "definitionId",
+                "lastWatered",
+                "watering",
+                "openIssues",
+                "moreIssues"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "total",
+          "hasMore",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "substrates.list",
+      "permission": "substrates.list",
+      "displayName": "Browse substrate recipes",
+      "description": "List current active substrate versions.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/substrates/list",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "substrates_list",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "substrateList",
+      "dependencies": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "name": {
+                  "type": "string"
+                },
+                "versionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "version": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "versionId",
+                "version"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "hasMore",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "substrates.scale",
+      "permission": "substrates.scale",
+      "displayName": "Scale a substrate recipe",
+      "description": "Calculate nominal component volumes for a current recipe.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/substrates/scale",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "substrates_scale",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "scaleMix",
+      "dependencies": [
+        "substrates.list"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "versionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "volume": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10000
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "L",
+              "mL"
+            ]
+          }
+        },
+        "required": [
+          "collectionId",
+          "versionId",
+          "volume",
+          "unit"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "volume": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "assumption": {
+            "type": "string"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "percent": {
+                  "type": "number"
+                },
+                "milliliters": {
+                  "type": "number"
+                },
+                "instructions": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "percent",
+                "milliliters",
+                "instructions"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "versionId",
+          "volume",
+          "unit",
+          "assumption",
+          "components"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.reminders.list",
+      "permission": "care.reminders.list",
+      "displayName": "List personal reminders",
+      "description": "Outstanding one-time general reminders in this collection.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/reminders/list",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_reminders_list",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "reminderList",
+      "dependencies": [],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "title": {
+                  "type": "string"
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "overdue": {
+                  "type": "boolean"
+                },
+                "paused": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "dueAt",
+                "overdue",
+                "paused"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "hasMore",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.reminders.preview",
+      "permission": "care.reminders.preview",
+      "displayName": "Preview a personal reminder",
+      "description": "Create or reschedule one personal reminder after review.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/reminders/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_reminders_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "reminderChange",
+      "dependencies": [
+        "care.reminders.list"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reminderAction": {
+            "type": "string",
+            "enum": [
+              "CREATE",
+              "RESCHEDULE"
+            ]
+          },
+          "reminderId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reminderAction",
+          "dueAt"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.reminders.commit",
+      "permission": "care.reminders.commit",
+      "displayName": "Commit a personal reminder",
+      "description": "Apply an approved one-time reminder change.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/reminders/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_reminders_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "reminderChange",
+      "dependencies": [
+        "care.reminders.list"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.schedule.read",
+      "permission": "care.schedule.read",
+      "displayName": "Read care schedule",
+      "description": "One active accession or one definition with up to 50 active accessions. Base dates precede calendar adjustments. No physical care is recorded.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/schedule/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_schedule_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "scheduleRead",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "care.history.read",
+        "care.inspections.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "DEFINITION",
+              "ACCESSION"
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "activity": {
+            "type": "string",
+            "enum": [
+              "WATERING",
+              "FERTILIZING",
+              "REPOTTING",
+              "GENERAL_INSPECTION",
+              "PEST_INSPECTION",
+              "PRUNING"
+            ]
+          }
+        },
+        "required": [
+          "collectionId",
+          "target",
+          "targetId",
+          "activity"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "definitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "activity": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "defaults": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "interval": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "unit": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "status",
+                  "interval",
+                  "unit"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "plantId": {
+                  "type": "string"
+                },
+                "override": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "interval": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "unit": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "interval",
+                        "unit"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "effective": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "interval": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "unit": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "dueDate": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "basis": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "interval",
+                    "unit",
+                    "source",
+                    "dueDate",
+                    "basis"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "plantId",
+                "override",
+                "effective"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "definitionId",
+          "activity",
+          "timezone",
+          "defaults",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.schedule.preview",
+      "permission": "care.schedule.preview",
+      "displayName": "Preview care schedule",
+      "description": "One active accession or one definition with up to 50 active accessions. Base dates precede calendar adjustments. No physical care is recorded.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/schedule/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_schedule_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "scheduleEdit",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "care.history.read",
+        "care.inspections.read",
+        "care.schedule.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "DEFINITION",
+              "ACCESSION"
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "activity": {
+            "type": "string",
+            "enum": [
+              "WATERING",
+              "FERTILIZING",
+              "REPOTTING",
+              "GENERAL_INSPECTION",
+              "PEST_INSPECTION",
+              "PRUNING"
+            ]
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "SET",
+              "CLEAR",
+              "DISABLE",
+              "NOT_APPLICABLE"
+            ]
+          },
+          "interval": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "DAY",
+              "WEEK",
+              "MONTH",
+              "YEAR"
+            ]
+          }
+        },
+        "required": [
+          "collectionId",
+          "target",
+          "targetId",
+          "activity",
+          "idempotencyKey",
+          "change"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "care.schedule.commit",
+      "permission": "care.schedule.commit",
+      "displayName": "Commit care schedule",
+      "description": "One active accession or one definition with up to 50 active accessions. Base dates precede calendar adjustments. No physical care is recorded.",
+      "category": "Care",
+      "method": "POST",
+      "path": "/api/v1/care/schedule/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "care_schedule_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "scheduleEdit",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "care.history.read",
+        "care.inspections.read",
+        "care.schedule.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "media.metadata.preview",
       "permission": "media.metadata.preview",
       "displayName": "Review photo edits",

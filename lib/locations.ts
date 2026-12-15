@@ -24,7 +24,7 @@ function normalizeAbbreviation(value?: string | null) {
   return text.slice(0, 8) || 'LOC'
 }
 
-export async function nextLocationCode(prisma: PrismaClient, collectionId: string, abbreviation: string) {
+export async function nextLocationCode(prisma: Pick<PrismaClient, 'location'>, collectionId: string, abbreviation: string) {
   const normalized = normalizeAbbreviation(abbreviation)
   const prefix = `LOC-${normalized}-`
   const existing = await prisma.location.findMany({

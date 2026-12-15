@@ -1,3 +1,9 @@
+import { inspectGroup, recordGroup } from './composite'
+import { inspectAdmin, applyAdmin, directory } from './administration'
+import { tasks, preparePlan, startPlan, readPlan } from './planning'
+import { reviewRepot, recordRepot, substrateState } from './repot'
+import { operationalRead } from './operations-care'
+import { inspectSchedule, applySchedule } from './schedules'
 import type { Prisma } from '@prisma/client'
 import { profileImpact } from '../inspection-impact'
 import { fail } from './contracts'
@@ -13,6 +19,15 @@ import { operations, type Operation } from './registry'
 import * as s from './audit-contracts'
 type DB = Prisma.TransactionClient
 const _contracts = [
+  s.scheduleChange,
+  s.reminderChange,
+  s.planDraft,
+  s.provisional,
+  s.wishlist,
+  s.newLocation,
+  s.acquisition,
+  s.composite,
+  s.repot,
   s.profile,
   s.override,
   s.stop,
@@ -30,7 +45,14 @@ async function permission(
 ) {
   const actor = await collectionContext(db, ctx, c, 'GARDENER')
   if (
-    ['intelLocation', 'intelGuide', 'intelExecute'].includes(op.handler) &&
+    [
+      'adminChange',
+      'locationTypes',
+      'wishlistList',
+      'intelLocation',
+      'intelGuide',
+      'intelExecute',
+    ].includes(op.handler) &&
     actor.role !== 'MANAGER'
   )
     return fail(403, 'manager_required')
@@ -52,14 +74,21 @@ async function inspect(
   const p = opFor(op.id.replace(/commit$/, 'preview')).inputSchema.parse(
     params
   ) as Change
-  const { collectionId: c, recommendationId } = p
+  const { collectionId: c } = p
+  const recommendationId =
+    'recommendationId' in p ? p.recommendationId : undefined
   await permission(db, ctx, op, c)
   const { idempotencyKey: _key, ...fields } = p
   const summary = Object.entries(fields).map(([k, v]) => k + ' · ' + String(v))
   const warnings = [
     'Only the reviewed records may change. No physical care will be recorded.',
   ]
-  const state: unknown[] = [fields]
+  const state: unknown[] = [
+    fields,
+    ctx.grants,
+    ctx.maxPermissions,
+    ctx.disabledOperations,
+  ]
   if (recommendationId) {
     await requireCollectionScope(
       db,
@@ -96,7 +125,69 @@ async function inspect(
     state.push(r.updatedAt)
     summary.push('Linked advice · ' + r.title)
   }
-  if ('health' in p) {
+  if (
+    'provisionalTaxon' in p ||
+    'wishlistStatus' in p ||
+    'locationTypeId' in p ||
+    'acquiredDate' in p
+  ) {
+    const info = await inspectAdmin(db, ctx.user.id, p)
+    state.push(info.state)
+    summary.push(...info.summary)
+  } else if ('startDate' in p) {
+    const plan = await preparePlan(db, ctx, p)
+    state.push(plan.state)
+    summary.push(...plan.summary)
+    warnings.push(...plan.warnings)
+  } else if ('children' in p) {
+    const group = await inspectGroup(db, ctx, p)
+    summary.splice(0, summary.length, ...group.summary)
+    state.push(group.state)
+    warnings[0] =
+      'All reported care is recorded together. If any activity was already recorded, the entire change is rejected.'
+  } else if ('physicallyCompleted' in p) {
+    const review = await reviewRepot(db, ctx.user.id, p)
+    state.push(review.state)
+    summary.push(...review.summary)
+    warnings[0] =
+      'Records completed physical repotting and replaces the current substrate. Only approve work that actually happened.'
+  } else if ('reminderAction' in p) {
+    if (new Date(p.dueAt) <= new Date())
+      return fail(400, 'future_date_required')
+    if (p.reminderAction === 'CREATE') {
+      if (!p.title || p.reminderId) return fail(400, 'invalid_reminder')
+    } else {
+      if (!p.reminderId || p.title) return fail(400, 'invalid_reminder')
+      const old = await db.reminder.findFirst({
+        where: {
+          id: p.reminderId,
+          collectionId: c,
+          userId: ctx.user.id,
+          category: 'GENERAL',
+          entityId: null,
+          entityType: null,
+          rrule: null,
+          completedAt: null,
+          pausedAt: null,
+        },
+      })
+      if (!old) return fail(404, 'reminder_unavailable')
+      state.push(old)
+      summary.push(old.title + ' · previously due ' + old.dueAt.toISOString())
+    }
+  } else if ('target' in p) {
+    if (
+      p.target === 'DEFINITION' &&
+      (await collectionContext(db, ctx, c, 'GARDENER')).role !== 'MANAGER'
+    )
+      return fail(403, 'manager_required')
+    const impact = await inspectSchedule(db, ctx.user.id, p)
+    summary.push(...impact.summary)
+    state.push(impact.state)
+    warnings.push(
+      'Base due dates use the collection records before calendar adjustments. Active monitoring and independent overrides can take precedence.'
+    )
+  } else if ('health' in p) {
     const old = p.profileId
       ? await db.inspectionProfile.findFirst({
           where: { id: p.profileId, collectionId: c },
@@ -254,7 +345,7 @@ export async function loadChange(
   const p = opFor(op.id.replace(/commit$/, 'preview')).inputSchema.parse(
     row.parameters
   ) as Change
-  if (p.recommendationId)
+  if ('recommendationId' in p && p.recommendationId)
     await requireCollectionScope(
       db,
       ctx,
@@ -265,10 +356,49 @@ export async function loadChange(
     return fail(409, 'preview_stale')
   return { row, p }
 }
-async function apply(db: DB, p: Change) {
+async function apply(
+  db: DB,
+  p: Change,
+  ctx: IntegrationContext,
+  previewId: string
+) {
+  if ('children' in p) return recordGroup(db, ctx, p, previewId)
+  const userId = ctx.user.id
+  if (
+    'provisionalTaxon' in p ||
+    'wishlistStatus' in p ||
+    'locationTypeId' in p ||
+    'acquiredDate' in p
+  )
+    return applyAdmin(db, ctx, p)
+  if ('startDate' in p) return startPlan(db, ctx, p)
+  if ('physicallyCompleted' in p) return recordRepot(db, ctx, p)
+  if ('reminderAction' in p) {
+    const dueAt = new Date(p.dueAt)
+    const data = { dueAt, nextSendAt: dueAt }
+    return p.reminderAction === 'CREATE'
+      ? db.reminder.create({
+          data: {
+            ...data,
+            collectionId: p.collectionId,
+            userId,
+            title: p.title!,
+          },
+        })
+      : db.reminder.update({
+          where: { id: p.reminderId!, collectionId: p.collectionId, userId },
+          data,
+        })
+  }
+  if ('target' in p) return applySchedule(db, p)
   const collectionId = p.collectionId
   if ('health' in p) {
-    const { profileId, recommendationId: _link, idempotencyKey: _key, ...data } = p
+    const {
+      profileId,
+      recommendationId: _link,
+      idempotencyKey: _key,
+      ...data
+    } = p
     return profileId
       ? db.inspectionProfile.update({
           where: { id: profileId, collectionId },
@@ -341,6 +471,30 @@ export async function configuration(
 ) {
   const c = String(input.collectionId)
   await permission(db, ctx, op, c)
+  if (['locationTypes', 'wishlistList'].includes(op.handler))
+    return op.outputSchema.parse(
+      await directory(
+        db,
+        op.handler === 'locationTypes',
+        s.directoryQuery.parse(input)
+      )
+    )
+  if (op.handler === 'tasks')
+    return op.outputSchema.parse(await tasks(db, ctx, s.taskPage.parse(input)))
+  if (op.handler === 'planQuery')
+    return op.outputSchema.parse(await readPlan(db, c, String(input.planId)))
+  if (op.handler === 'substrateHistory')
+    return op.outputSchema.parse(
+      await substrateState(db, s.substrateHistory.parse(input))
+    )
+  if (op.handler === 'scheduleRead')
+    return (
+      await inspectSchedule(db, ctx.user.id, s.scheduleQuery.parse(input))
+    ).result
+  if (op.accessType === 'read')
+    return op.outputSchema.parse(
+      await operationalRead(db, ctx.user.id, op.handler, input)
+    )
   if (input.recommendationId)
     await requireCollectionScope(
       db,
@@ -378,6 +532,14 @@ export async function configuration(
     }
     const previewId = String(input.previewId)
     await db.$queryRaw`SELECT id FROM "IntegrationMutationPreview" WHERE id=${previewId} FOR UPDATE`
+    if (op.handler === 'careGroup' || op.handler === 'repotChange') {
+      await db.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${
+        c + ':catalog'
+      },0))`
+      await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${
+        'care-calendar:' + c
+      },0))`
+    }
     const { row, p } = await loadChange(db, ctx, op, previewId, true)
     if (
       row.consumedAt ||
@@ -386,12 +548,12 @@ export async function configuration(
       row.expiresAt <= new Date()
     )
       return fail(409, 'approval_required')
-    const { id } = await apply(db, p)
+    const applied = await apply(db, p, ctx, previewId)
     await db.integrationMutationPreview.update({
       where: { id: previewId },
       data: { consumedAt: new Date() },
     })
-    if (p.recommendationId)
+    if ('recommendationId' in p && p.recommendationId)
       await db.aiCuratorSuggestion.update({
         where: {
           id: p.recommendationId,
@@ -401,6 +563,12 @@ export async function configuration(
         },
         data: { targetEntityId: previewId, targetEntityType: 'IMPLEMENTATION' },
       })
-    return { previewId, id, status: 'committed' }
+    return {
+      previewId,
+      id: applied.id,
+      ...('children' in applied ? { children: applied.children } : {}),
+      ...('accessions' in applied ? { accessions: applied.accessions } : {}),
+      status: 'committed',
+    }
   })
 }

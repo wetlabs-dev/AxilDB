@@ -29,6 +29,10 @@ def main(root, current=False):
         current=True
         revision='0873c23cbf395df655da7beefc7c617344c0044c'
         prefix='axil-ivb-old:'
+    if sys.argv[1:]==['--operations']:
+        current=True
+        revision='c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7'
+        prefix='axil-operations-old:'
     old=dict(revision=revision,tags={k:prefix+k for k in ('runner','worker','backup')})
     new=dict(revision='unknown',tags={k:'axil-phase2:'+k for k in old['tags']})
     folder=root/('axilp2'+secrets.token_hex(8))

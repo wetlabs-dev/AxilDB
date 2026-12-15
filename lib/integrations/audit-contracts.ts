@@ -153,3 +153,276 @@ export const missing = z
     ),
   })
   .strict()
+
+const scheduleTarget = {
+  target: z.enum(['DEFINITION', 'ACCESSION']),
+  targetId: id,
+  activity: z.enum([
+    'WATERING',
+    'FERTILIZING',
+    'REPOTTING',
+    'GENERAL_INSPECTION',
+    'PEST_INSPECTION',
+    'PRUNING',
+  ]),
+}
+export const scheduleQuery = scope.extend(scheduleTarget)
+export const scheduleChange = scheduleQuery.extend({
+  ...writeIdentity,
+  change: z.enum(['SET', 'CLEAR', 'DISABLE', 'NOT_APPLICABLE']),
+  interval: interval.optional(),
+  unit: unit.optional(),
+})
+const decision = z
+  .object({ status: id, interval: z.number().nullable(), unit: id.nullable() })
+  .strict()
+const effective = decision.extend({
+  source: z.string(),
+  dueDate: z.string().nullable(),
+  basis: z.string(),
+})
+export const scheduleResult = z
+  .object({
+    definitionId: id,
+    activity: id,
+    timezone: id,
+    defaults: decision.nullable(),
+    items: z.array(
+      z
+        .object({
+          id,
+          plantId: z.string(),
+          override: decision.nullable(),
+          effective,
+        })
+        .strict()
+    ),
+  })
+  .strict()
+
+export const plantQuery = scope
+  .extend({
+    genus: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .regex(/^[\p{L} -]+$/u),
+    locationId: id,
+    ...page,
+    limit: z.number().int().min(1).max(10).default(10),
+  })
+  .omit({ fingerprint: true })
+export const plantResults = z.object({
+  total: z.number(),
+  hasMore: z.boolean(),
+  items: z.array(
+    z.object({
+      id,
+      plantId: z.string(),
+      definitionId: id,
+      lastWatered: z.string().nullable(),
+      watering: effective,
+      openIssues: z.array(
+        z.object({ id, title: z.string(), status: z.string() })
+      ),
+      moreIssues: z.boolean(),
+    })
+  ),
+})
+export const substrateList = scope.extend({
+  offset: page.offset,
+  limit: page.limit,
+})
+export const substrateResults = z.object({
+  hasMore: z.boolean(),
+  items: z.array(
+    z.object({ id, name: z.string(), versionId: id, version: z.number() })
+  ),
+})
+export const scaleMix = scope.extend({
+  versionId: id,
+  volume: z.number().positive().max(10000),
+  unit: z.enum(['L', 'mL']),
+})
+export const scaledMix = z.object({
+  versionId: id,
+  volume: z.number(),
+  unit: id,
+  assumption: z.string(),
+  components: z.array(
+    z.object({
+      name: z.string(),
+      percent: z.number(),
+      milliliters: z.number(),
+      instructions: z.string().nullable(),
+    })
+  ),
+})
+export const reminderList = scope.extend({
+  offset: page.offset,
+  limit: page.limit,
+})
+export const reminderResults = z.object({
+  hasMore: z.boolean(),
+  items: z.array(
+    z.object({
+      id,
+      title: z.string(),
+      dueAt: z.string(),
+      overdue: z.boolean(),
+      paused: z.boolean(),
+    })
+  ),
+})
+export const reminderChange = scope.extend({
+  ...writeIdentity,
+  reminderAction: z.enum(['CREATE', 'RESCHEDULE']),
+  reminderId: id.optional(),
+  title: z.string().trim().min(1).max(160).optional(),
+  dueAt: z.string().datetime({ offset: true }),
+})
+export const repot = scope.extend({
+  ...writeIdentity,
+  plantInstanceId: id,
+  performedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  physicallyCompleted: z.literal(true),
+  substrateRecipeVersionId: id,
+  notes: z.string().trim().max(500).optional(),
+})
+export const substrateHistory = scope
+  .extend({ plantInstanceId: id, ...page })
+  .omit({ fingerprint: true })
+export const substrateRecord = z.object({
+  current: z
+    .object({ mode: id, versionId: id.nullable(), since: z.string() })
+    .nullable(),
+  recommendations: z.array(
+    z.object({ versionId: id, rank: z.number(), suitability: id })
+  ),
+  history: z.array(
+    z.object({
+      changedAt: z.string(),
+      previousVersionId: id.nullable(),
+      newVersionId: id.nullable(),
+      eventId: id.nullable(),
+    })
+  ),
+  hasMore: z.boolean(),
+})
+
+export const taskPage = scope.extend({ offset: page.offset, limit: page.limit })
+export const taskResults = z.object({
+  total: z.number(),
+  hasMore: z.boolean(),
+  timezone: id,
+  items: z.array(
+    z.object({
+      key: z.string(),
+      type: id,
+      source: id,
+      dueAt: z.string(),
+      overdue: z.boolean(),
+      plantInstanceId: id.nullable(),
+      planId: id.nullable(),
+      stepId: id.nullable(),
+      reminderId: id.nullable(),
+      title: z.string(),
+    })
+  ),
+})
+export const planDraft = scope.extend({
+  ...writeIdentity,
+  plantInstanceId: id,
+  treatmentDefinitionId: id,
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  repeatCount: z.number().int().min(0).max(24),
+  repeatIntervalDays: z.number().int().min(1).max(365),
+  followUpDays: z.number().int().min(1).max(365),
+})
+export const planQuery = scope.extend({ planId: id })
+export const planResult = z.object({
+  id,
+  plantInstanceId: id,
+  title: z.string(),
+  status: id,
+  steps: z.array(
+    z.object({
+      id,
+      type: id,
+      title: z.string(),
+      status: id,
+      scheduledAt: z.string(),
+      completedAt: z.string().nullable(),
+      applicationId: id.nullable(),
+    })
+  ),
+})
+const textField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[^\u0000-\u001f\u202a-\u202e\u2066-\u2069]+$/u)
+export const provisional = scope.extend({
+  ...writeIdentity,
+  provisionalTaxon: textField,
+})
+export const wishlist = scope.extend({
+  ...writeIdentity,
+  definitionId: id,
+  wishlistStatus: z.enum([
+    'RESEARCHING',
+    'WISHLIST',
+    'ACTIVELY_SEEKING',
+    'ON_HOLD',
+    'NO_LONGER_INTERESTED',
+  ]),
+})
+export const newLocation = scope.extend({
+  ...writeIdentity,
+  locationTypeId: id,
+  parentLocationId: id.optional(),
+  name: textField,
+})
+export const acquisition = scope.extend({
+  ...writeIdentity,
+  definitionId: id,
+  locationId: id,
+  acquiredDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  quantity: z.number().int().min(1).max(12),
+  instanceType: z.enum(['MOTHER', 'ACQUIRED_PROPAGATION']),
+  vendor: textField.optional(),
+  label: textField.optional(),
+})
+export const acquisitionResult = committed.extend({
+  accessions: z.array(z.object({ id, plantId: id })),
+})
+export const directoryQuery = scope.extend({
+  offset: page.offset,
+  limit: page.limit,
+})
+export const directory = z.object({
+  hasMore: z.boolean(),
+  items: z.array(z.object({ id, name: z.string(), status: z.string() })),
+})
+export const composite = scope.extend({
+  ...writeIdentity,
+  physicallyCompleted: z.literal(true),
+  children: z
+    .array(
+      z
+        .object({
+          taskType: z.enum(['WATER', 'PRUNE', 'PEST_CHECK', 'HEALTH_CHECK']),
+          plantInstanceIds: z.array(id).min(1).max(50),
+          performedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          notes: z.string().trim().max(300).default(''),
+        })
+        .strict()
+    )
+    .min(2)
+    .max(4),
+})
+export const compositeResult = committed.extend({
+  children: z.array(z.object({ taskType: id, recordIds: z.array(id) })),
+})

@@ -1,3 +1,4 @@
+import { ensureStarterSubstrates } from '../lib/substrates'
 import { PrismaClient } from '@prisma/client'
 import {
   ensureAiCuratorSettings,
@@ -30,7 +31,7 @@ for (const key of [
   'AXILDB_INTEGRATION_CLIENT_RATE_LIMIT',
   'AXILDB_INTEGRATION_INCOMING_RATE_LIMIT',
 ])
-  process.env[key] = '100000'
+  process.env[key] = '1000'
 const base = process.env.NEXT_PUBLIC_APP_URL
 async function main() {
   const suffix = randomUUID(),
@@ -132,7 +133,7 @@ async function main() {
     const definition = await prisma.plantDefinition.create({
       data: { collectionId: collection.id, genus: 'Hoya', species: 'test' },
     })
-    const plants = []
+    const plants: import('@prisma/client').PlantInstance[] = []
     for (let i = 0; i < 3; i++)
       plants.push(
         await prisma.plantInstance.create({
@@ -184,7 +185,11 @@ async function main() {
     })
     assert(!result.isError, JSON.stringify(result))
     const change = async (kind: string, params: Record<string, unknown>) => {
-      const base = 'intelligence/' + kind
+      const base = kind.includes('/')
+        ? kind
+        : ['schedule', 'reminders', 'repot', 'plans'].includes(kind)
+        ? 'care/' + kind
+        : 'intelligence/' + kind
       const preview = await check(base + '/preview', {
         collectionId,
         ...params,
@@ -196,7 +201,10 @@ async function main() {
         idempotencyKey: randomUUID(),
       }
       await check(base + '/commit', payload, 409)
-      if (process.env.TEST_APPROVAL_BROWSER === '1' && kind === 'cadences') {
+      if (
+        process.env.TEST_APPROVAL_BROWSER === '1' &&
+        ['repot', 'cadences', 'schedule', 'care/group'].includes(kind)
+      ) {
         const { chromium } = await import('@playwright/test')
         const browser = await chromium.launch({ channel: 'chrome' })
         const session = randomUUID()
@@ -217,6 +225,8 @@ async function main() {
           await page.goto(
             url + '/account/integrations/review/' + preview.previewId
           )
+          if (kind === 'repot' || kind === 'care/group')
+            await page.locator('[name=attested]').check({ timeout: 8000 })
           await page.locator('[name=completed]').check({ timeout: 8000 })
           await page.locator('[name=warnings]').check()
           await page.getByRole('button', { name: 'Approve changes' }).click()
@@ -225,7 +235,7 @@ async function main() {
               'Approved. Return to the integration to commit before expiry.'
             )
             .waitFor({ timeout: 8000 })
-          console.log('Browser approval of exact research preview passed')
+          console.log('Browser approval passed', kind)
         } finally {
           await browser.close()
         }
@@ -238,6 +248,173 @@ async function main() {
       assert.deepEqual(receipt, await check(base + '/commit', payload))
       return receipt.id as string
     }
+    const watering = {
+      target: 'ACCESSION',
+      targetId: plants[0].id,
+      activity: 'WATERING',
+    }
+    const family = {
+      ...watering,
+      target: 'DEFINITION',
+      targetId: definition.id,
+    }
+    const events = await prisma.plantCareEvent.count({
+      where: { collectionId },
+    })
+    await change('schedule', {
+      ...watering,
+      change: 'SET',
+      interval: 4,
+      unit: 'DAY',
+    })
+    const read = () => check('care/schedule/read', { collectionId, ...family })
+    const first = (await read()).items.find(
+      (r: { id: string }) => r.id === watering.targetId
+    )
+    assert.equal(first.effective.interval, 4)
+    assert.ok(first.effective.dueDate)
+    await change('schedule', {
+      ...family,
+      change: 'SET',
+      interval: 7,
+      unit: 'DAY',
+    })
+    assert.deepEqual(
+      (await read()).items
+        .map((r: { effective: { interval: number } }) => r.effective.interval)
+        .sort(),
+      [4, 7, 7]
+    )
+    await change('schedule', { ...watering, change: 'CLEAR' })
+    assert.ok(
+      (await read()).items.every(
+        (r: { effective: { interval: number } }) => r.effective.interval === 7
+      )
+    )
+    const q = { collectionId, locationId: source.id, genus: 'Hoya' }
+    const list = await check('care/accessions/query', q)
+    assert.equal(list.total, 3)
+    assert.equal(list.items[0].watering.interval, 7)
+    assert(
+      !(await sdk.callTool({ name: 'care_accessions_query', arguments: q }))
+        .isError
+    )
+    await setGrants({ ...grants, 'care.issues.read': [] })
+    await check('care/accessions/query', q, 403)
+    await setGrants(grants)
+    await change('schedule', { ...family, change: 'CLEAR' })
+    const dueAt = new Date(Date.now() + 86400000).toISOString()
+    const reminderId = await change('reminders', {
+      reminderAction: 'CREATE',
+      title: 'Review the greenhouse',
+      dueAt,
+    })
+    const later = new Date(Date.now() + 172800000).toISOString()
+    await change('reminders', {
+      reminderAction: 'RESCHEDULE',
+      reminderId,
+      dueAt: later,
+    })
+    assert.equal(
+      (await check('care/reminders/list', { collectionId })).items[0].dueAt,
+      later
+    )
+    const treatment = await prisma.treatmentDefinition.create({
+      data: {
+        collectionId,
+        name: 'Fixture',
+        slug: 'fixture',
+        category: 'OTHER',
+        minimumIntervalDays: 5,
+        maximumApplications: 3,
+      },
+    })
+    const draft = {
+      plantInstanceId: plants[1].id,
+      treatmentDefinitionId: treatment.id,
+      startDate: dueAt.slice(0, 10),
+      repeatCount: 2,
+      repeatIntervalDays: 7,
+      followUpDays: 3,
+    }
+    await check(
+      'care/plans/preview',
+      {
+        ...draft,
+        collectionId,
+        repeatIntervalDays: 2,
+        idempotencyKey: randomUUID(),
+      },
+      400
+    )
+    const planId = await change('plans', draft)
+    const plan = await check('care/plans/read', { collectionId, planId })
+    assert.equal(plan.steps.length, 4)
+    assert.equal(
+      await prisma.treatmentApplication.count({ where: { collectionId } }),
+      0
+    )
+    const tasks = await check('care/tasks/read', { collectionId })
+    assert.ok(tasks.items.some((t: { planId: string }) => t.planId === planId))
+    assert.ok(
+      tasks.items.some(
+        (t: { reminderId: string }) => t.reminderId === reminderId
+      )
+    )
+    await ensureStarterSubstrates(prisma, collectionId, user.id)
+    const mixes = await check('substrates/list', { collectionId })
+    const mix = await check('substrates/scale', {
+      collectionId,
+      versionId: mixes.items[0].versionId,
+      volume: 4,
+      unit: 'L',
+    })
+    assert.equal(
+      mix.components.reduce(
+        (n: number, r: { milliliters: number }) => n + r.milliliters,
+        0
+      ),
+      4000
+    )
+    console.log('Scoped query, reminders and substrate scaling passed')
+    assert.equal(
+      await prisma.plantCareEvent.count({ where: { collectionId } }),
+      events
+    )
+    console.log(
+      'Cadence approval, inheritance, dates and no physical events passed'
+    )
+    const repot = {
+      plantInstanceId: plants[1].id,
+      substrateRecipeVersionId: mixes.items[0].versionId,
+      physicallyCompleted: true,
+      performedDate: new Date(Date.now() - 86400000).toISOString().slice(0, 10),
+    }
+    await check(
+      'care/repot/preview',
+      {
+        ...repot,
+        collectionId,
+        physicallyCompleted: false,
+        idempotencyKey: randomUUID(),
+      },
+      400
+    )
+    const eventId = await change('repot', repot)
+    const record = await check('substrates/history/read', {
+      collectionId,
+      plantInstanceId: plants[1].id,
+    })
+    assert.equal(record.current.versionId, repot.substrateRecipeVersionId)
+    assert.equal(record.history[0].eventId, eventId)
+    await check(
+      'care/repot/preview',
+      { ...repot, collectionId, idempotencyKey: randomUUID() },
+      409
+    )
+    console.log(
+      'Reported repotting, exact substrate history and duplicate prevention passed'
+    )
     const profileId = await change('profiles', {
       name: 'Weekly review',
       health: 7,
@@ -568,6 +745,83 @@ async function main() {
         await worker.$disconnect()
       }
     }
+    const provisionalId = await change('botany/provisional', {
+      provisionalTaxon: 'Begonia sp. greenhouse',
+    })
+    await change('botany/wishlist', {
+      definitionId: provisionalId,
+      wishlistStatus: 'WISHLIST',
+    })
+    assert.ok(
+      (await check('botany/wishlist/list', { collectionId })).items.some(
+        (r: { id: string }) => r.id === provisionalId
+      )
+    )
+    const locationId = await change('locations/create', {
+      locationTypeId: type.id,
+      name: 'Greenhouse',
+      parentLocationId: source.id,
+    })
+    const acquisitionId = await change('botany/acquisition', {
+      definitionId: provisionalId,
+      locationId,
+      quantity: 2,
+      instanceType: 'MOTHER',
+      acquiredDate: new Date(Date.now() - 86400000).toISOString().slice(0, 10),
+    })
+    assert.equal(
+      await prisma.plantAcquisitionRecordInstance.count({
+        where: { acquisitionRecordId: acquisitionId },
+      }),
+      2
+    )
+    console.log(
+      'Provisional definition, wishlist, location and acquisition retries passed'
+    )
+    const children = ['WATER', 'PRUNE'].map((taskType) => ({
+      taskType,
+      performedDate: repot.performedDate,
+      plantInstanceIds: [plants[0].id],
+    }))
+    const groupInput = {
+      collectionId,
+      physicallyCompleted: true,
+      children,
+      idempotencyKey: randomUUID(),
+    }
+    const pending = await check('care/group/preview', groupInput)
+    await prisma.integrationMutationPreview.update({
+      where: { id: pending.previewId },
+      data: { approvedAt: new Date() },
+    })
+    await setGrants({ ...grants, 'care.record.commit': [] })
+    await check(
+      'care/group/commit',
+      {
+        collectionId,
+        previewId: pending.previewId,
+        idempotencyKey: randomUUID(),
+      },
+      403
+    )
+    await setGrants(grants)
+    await change('care/group', { physicallyCompleted: true, children })
+    assert.equal(
+      await prisma.plantCareEvent.count({
+        where: { plantInstanceId: plants[0].id },
+      }),
+      2
+    )
+    await check(
+      'care/group/commit',
+      {
+        collectionId,
+        previewId: pending.previewId,
+        idempotencyKey: randomUUID(),
+      },
+      409
+    )
+    console.log('Consolidated approval, receipt replay and event count passed')
     await setGrants({ ...grants, 'care.issues.read': [] })
     await check('intelligence/attention/read' + query, undefined, 403)
     await sdk.close()

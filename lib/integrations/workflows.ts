@@ -31,7 +31,7 @@ export async function workflowTargets(db: Prisma.TransactionClient, context: Int
   }
   return {actor,plants,ids}
 }
-async function queue(db: Prisma.TransactionClient, context: IntegrationContext, collectionId:string) {
+export async function queue(db: Prisma.TransactionClient, context: IntegrationContext, collectionId:string) {
   if (await db.plantInstance.count({where:{collectionId,status:'ACTIVE'}})>5000) return fail(422,'collection_too_large_for_queue')
   const collection=await db.collection.findUniqueOrThrow({where:{id:collectionId}})
   const timezone=timeZoneForPreference(await db.emailPreference.findUnique({where:{userId:context.user.id}}))
@@ -135,19 +135,10 @@ export async function executeWorkflow(db: Prisma.TransactionClient, context: Int
   let completed=0,alreadyCompleted=0
   const recordIds:string[]=[]
   if('taskType' in data) {
-    for(const id of ids) {
-      const fd=new FormData();fd.set('plantInstanceId',id);fd.set('taskType',data.taskType);fd.set('performedAt',data.performedDate);fd.set('notes',data.notes);fd.set('queueCompletion','on')
-      if(data.fertilizerRecipeId)fd.set('fertilizerRecipeId',data.fertilizerRecipeId)
-      const result=await applyCareQueueMutation(db,state.actor,'complete',fd)
-      if(result.skipped)alreadyCompleted++;else completed++
-      if(result.eventId) {
-        recordIds.push(result.eventId)
-        if(!result.skipped) {
-          const event=await db.plantCareEvent.findUniqueOrThrow({where:{id:result.eventId}})
-          await db.plantCareEvent.update({where:{id:event.id},data:{metadata:{...event.metadata as Prisma.JsonObject,integration:{authorizationId:context.authorizationId,clientId:context.clientId,previewId,requestId:context.requestId??null}}}})
-        }
-      }
-    }
+    const result=await applyCareRecords(db,context,data,state.actor,previewId)
+    recordIds.push(...result.recordIds)
+    completed=result.completed
+    alreadyCompleted=result.alreadyCompleted
   } else {
     const fd=new FormData();for(const id of ids)fd.append('plantInstanceId',id)
     for(const [key,value] of Object.entries(data))if(!['plantInstanceIds','idempotencyKey'].includes(key))fd.set(key,String(value))
@@ -173,4 +164,24 @@ export async function executeHistory(db: Prisma.TransactionClient, context: Inte
   const page={skip:data.offset,take:data.limit+1},relation={collectionId:data.collectionId,plantInstance:where}
   const items=op.handler==='careHistory'?(await db.plantCareEvent.findMany({where:relation,orderBy:[{performedAt:'desc'},{id:'asc'}],...page,select:{id:true,plantInstanceId:true,eventType:true,performedAt:true,notes:true}})).map(r=>({...r,performedAt:r.performedAt.toISOString()})):(await db.treatmentApplication.findMany({where:relation,orderBy:[{appliedAt:'desc'},{id:'asc'}],...page,select:{id:true,plantInstanceId:true,appliedAt:true,treatmentNameSnapshot:true,productNameSnapshot:true,doseAmount:true,doseUnit:true,waterVolumeMl:true,notes:true}})).map(r=>({id:r.id,plantInstanceId:r.plantInstanceId,appliedAt:r.appliedAt.toISOString(),treatmentName:r.treatmentNameSnapshot,productName:r.productNameSnapshot,doseAmount:r.doseAmount,doseUnit:r.doseUnit,waterVolumeMl:r.waterVolumeMl,notes:r.notes}))
   return {items:items.slice(0,data.limit),offset:data.offset,limit:data.limit,hasMore:items.length>data.limit}
+}
+
+export async function applyCareRecords(db:Prisma.TransactionClient,context:IntegrationContext,data:Care,actor:Awaited<ReturnType<typeof collectionContext>>,previewId:string){
+  const ids=[...data.plantInstanceIds].sort()
+  let completed=0,alreadyCompleted=0
+  const recordIds:string[]=[]
+    for(const id of ids) {
+      const fd=new FormData();fd.set('plantInstanceId',id);fd.set('taskType',data.taskType);fd.set('performedAt',data.performedDate);fd.set('notes',data.notes);fd.set('queueCompletion','on')
+      if(data.fertilizerRecipeId)fd.set('fertilizerRecipeId',data.fertilizerRecipeId)
+      const result=await applyCareQueueMutation(db,actor,'complete',fd)
+      if(result.skipped)alreadyCompleted++;else completed++
+      if(result.eventId) {
+        recordIds.push(result.eventId)
+        if(!result.skipped) {
+          const event=await db.plantCareEvent.findUniqueOrThrow({where:{id:result.eventId}})
+          await db.plantCareEvent.update({where:{id:event.id},data:{metadata:{...event.metadata as Prisma.JsonObject,integration:{authorizationId:context.authorizationId,clientId:context.clientId,previewId,requestId:context.requestId??null}}}})
+        }
+      }
+    }
+  return {recordIds,completed,alreadyCompleted}
 }
