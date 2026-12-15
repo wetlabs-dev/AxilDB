@@ -15,7 +15,7 @@ import * as schemas from './workflow-contracts'
 
 const findOp=(id:string)=>operations.find(op=>op.id===id)!
 type Care = ReturnType<typeof schemas.carePreview.parse>
-type Treatment = ReturnType<typeof schemas.treatmentPreview.parse>
+type Treatment = Omit<ReturnType<typeof schemas.treatmentPreview.parse>, "doseAmount"|"doseUnit"|"waterVolumeMl">
 export async function workflowTargets(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, data: Care|Treatment) {
   const actor=await collectionContext(db,context,data.collectionId,'LOGGER')
   const scope=await resourceWhere(context,op,db)

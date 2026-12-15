@@ -426,3 +426,42 @@ export const composite = scope.extend({
 export const compositeResult = committed.extend({
   children: z.array(z.object({ taskType: id, recordIds: z.array(id) })),
 })
+
+import { treatmentApplicationMethods } from '../treatments'
+import { ingredientUnits, waterUnits } from '../recipe-scaling'
+const positive = z.number().positive().max(1000000)
+export const preparationValues = z
+  .object({
+    preparedAt: z.iso.datetime(),
+    productId: id,
+    productAmount: positive,
+    productUnit: z.enum(ingredientUnits),
+    preparedVolume: positive,
+    volumeUnit: z.enum(waterUnits),
+    applicationMethod: z.enum(treatmentApplicationMethods),
+  })
+  .strict()
+export const preparation = scope.extend({
+  ...writeIdentity,
+  preparedAndApplied: z.literal(true),
+  treatmentDefinitionId: id,
+  appliedAt: z.iso.datetime(),
+  mix: preparationValues,
+  plantInstanceIds: z.array(id).min(1).max(100),
+})
+export const preparationQuery = scope.extend({ preparationId: id })
+export const preparationResult = z.object({
+  preparationId: id,
+  treatmentDefinitionId: id,
+  mix: preparationValues,
+  appliedAt: z.string(),
+  applications: z.array(
+    z.object({
+      plantInstanceId: id,
+      applicationId: id,
+      individualVolumeMl: z.null(),
+    })
+  ),
+  remainingVolume: z.null(),
+  discardedVolume: z.null(),
+})

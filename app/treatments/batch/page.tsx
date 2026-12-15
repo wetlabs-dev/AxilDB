@@ -1,3 +1,5 @@
+import { preparationValues } from '@/lib/integrations/audit-contracts'
+import { formatDateTime, timeZoneForPreference } from '@/lib/time'
 import { BotanicalName } from '@/components/BotanicalName'
 import { normalizeTypographySearch } from '@/lib/typography'
 import { plantDisplayName } from '@/lib/utils'
@@ -10,7 +12,14 @@ import { labelizeTreatment, treatmentApplicationMethods, treatmentDoseUnits, tre
 import { plantName } from '@/lib/utils'
 
 export default async function BatchTreatmentPage({ searchParams }: { searchParams: Promise<{ location?: string; nested?: string; condition?: string; severity?: string; quarantine?: string; q?: string }> }) {
-  const { collection } = await requireCollectionLogger()
+  const { collection, user } = await requireCollectionLogger()
+  const timezone = timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:user.id}}))
+  const preparations = await prisma.treatmentApplicationBatch.findMany({
+    where:{collectionId:collection.id,createdByUserId:user.id,idempotencyKey:{startsWith:'shared-preparation:'}},
+    orderBy:[{appliedAt:'desc'},{id:'desc'}],take:10,
+    select:{id:true,sharedValuesJson:true,appliedAt:true,_count:{select:{items:true}},
+      items:{take:1,where:{collectionId:collection.id,application:{collectionId:collection.id}},select:{application:{select:{productNameSnapshot:true}}}}}
+  })
   const sp = await searchParams
   const [locations, allPlants, treatments] = await Promise.all([
     prisma.location.findMany({ where: { collectionId: collection.id, status: 'ACTIVE' }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
@@ -26,6 +35,18 @@ export default async function BatchTreatmentPage({ searchParams }: { searchParam
     && (!q || normalizeTypographySearch(`${plant.plantId} ${plantName(plant.plantDefinition)}`).toLowerCase().includes(normalizeTypographySearch(q))))
   return <div className="mx-auto max-w-6xl space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-3xl font-bold">Batch treatment application</h2><p className="mt-1 text-sm text-stone-600">Filter and select plants, then create a distinct historical application for each specimen.</p></div><LinkButton href={collectionPath(collection.slug, '/treatments')}>Treatment Management</LinkButton></header>
+    {preparations.length>0&&<Card><h3 className="font-serif text-xl font-semibold">Your recent shared preparations</h3>
+      <p>Each amount covers the entire preparation. Individual application volumes and leftovers are unknown.</p>
+      <ul className="mt-3 space-y-3">{preparations.map(batch=>{
+        const result=preparationValues.safeParse((batch.sharedValuesJson as {sharedPreparationV1?:unknown}|null)?.sharedPreparationV1)
+        if(!result.success)return null
+        const mix=result.data
+        return <li key={batch.id} className="break-words">
+          <strong>{batch.items[0]?.application?.productNameSnapshot || 'Treatment product'}</strong>
+          <p>{mix.productAmount} {mix.productUnit} · {mix.preparedVolume} {mix.volumeUnit.replaceAll('_',' ')} · {batch._count.items} {batch._count.items===1?'plant':'plants'}</p>
+          <p>Applied {formatDateTime(batch.appliedAt,timezone)}</p>
+        </li>
+      })}</ul></Card>}
     <Card><form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6"><Field label="Search" name="q" defaultValue={sp.q} /><Select label="Location" name="location" defaultValue={sp.location || ''}><option value="">All locations</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.code} · {location.name}</option>)}</Select><Select label="Condition" name="condition" defaultValue={sp.condition || ''}><option value="">Any condition</option>{['PESTS', 'DISEASE', 'FUNGAL', 'ROOT_ISSUE', 'NUTRIENT_ISSUE', 'WILTING', 'YELLOWING_LEAVES', 'CRISPY_LEAVES', 'SUNBURN', 'MECHANICAL_DAMAGE', 'OTHER'].map((item) => <option key={item}>{item}</option>)}</Select><Select label="Severity" name="severity" defaultValue={sp.severity || ''}><option value="">Any severity</option>{['LOW', 'MODERATE', 'HIGH', 'CRITICAL'].map((item) => <option key={item}>{item}</option>)}</Select><label className="inline-flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="nested" value="1" defaultChecked={sp.nested === '1'} />Include nested locations</label><label className="inline-flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="quarantine" value="1" defaultChecked={sp.quarantine === '1'} />Quarantine only</label><Button className="w-fit lg:col-span-6">Filter plants</Button></form></Card>
     <form action={recordBatchTreatmentApplications} className="space-y-4"><input type="hidden" name="collectionSlug" value={collection.slug} /><input type="hidden" name="idempotencyKey" value={crypto.randomUUID()} />
       <Card><h3 className="font-serif text-xl font-semibold">Shared application values</h3><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Select label="Treatment" name="treatmentDefinitionId" required><option value="">Select treatment</option>{treatments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select><Field label="Applied at" name="appliedAt" type="datetime-local" /><Field label="Dose" name="doseAmount" type="number" min="0" step="any" /><Select label="Dose unit" name="doseUnit"><option value="">Not recorded</option>{treatmentDoseUnits.map((item) => <option key={item}>{labelizeTreatment(item)}</option>)}</Select><Field label="Water (mL)" name="waterVolumeMl" type="number" min="0" step="any" /><Field label="Strength" name="strength" /><Select label="Method" name="applicationMethod"><option value="">Not recorded</option>{treatmentApplicationMethods.map((item) => <option key={item}>{labelizeTreatment(item)}</option>)}</Select><Select label="Target area" name="targetArea"><option value="">Not recorded</option>{treatmentTargetAreas.map((item) => <option key={item}>{labelizeTreatment(item)}</option>)}</Select><TextArea label="Shared notes" name="notes" wrapperClassName="sm:col-span-2 lg:col-span-4" /><TextArea label="Required reason when overriding a blocking interval warning" name="intervalOverrideNote" wrapperClassName="sm:col-span-2 lg:col-span-4" /></div></Card>

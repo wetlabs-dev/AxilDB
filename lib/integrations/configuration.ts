@@ -1,3 +1,8 @@
+import {
+  reviewPreparation,
+  commitPreparation,
+  readPreparation,
+} from './preparation'
 import { inspectGroup, recordGroup } from './composite'
 import { inspectAdmin, applyAdmin, directory } from './administration'
 import { tasks, preparePlan, startPlan, readPlan } from './planning'
@@ -26,6 +31,7 @@ const _contracts = [
   s.wishlist,
   s.newLocation,
   s.acquisition,
+  s.preparation,
   s.composite,
   s.repot,
   s.profile,
@@ -139,6 +145,11 @@ async function inspect(
     state.push(plan.state)
     summary.push(...plan.summary)
     warnings.push(...plan.warnings)
+  } else if ('preparedAndApplied' in p) {
+    const review = await reviewPreparation(db, ctx, p)
+    state.push(review.state)
+    summary.splice(0, summary.length, ...review.summary)
+    warnings.splice(0, warnings.length, ...review.warnings)
   } else if ('children' in p) {
     const group = await inspectGroup(db, ctx, p)
     summary.splice(0, summary.length, ...group.summary)
@@ -362,6 +373,7 @@ async function apply(
   ctx: IntegrationContext,
   previewId: string
 ) {
+  if ('preparedAndApplied' in p) return commitPreparation(db, ctx, p, previewId)
   if ('children' in p) return recordGroup(db, ctx, p, previewId)
   const userId = ctx.user.id
   if (
@@ -479,6 +491,10 @@ export async function configuration(
         s.directoryQuery.parse(input)
       )
     )
+  if (op.handler === 'preparationRead')
+    return op.outputSchema.parse(
+      await readPreparation(db, c, String(input.preparationId))
+    )
   if (op.handler === 'tasks')
     return op.outputSchema.parse(await tasks(db, ctx, s.taskPage.parse(input)))
   if (op.handler === 'planQuery')
@@ -532,6 +548,10 @@ export async function configuration(
     }
     const previewId = String(input.previewId)
     await db.$queryRaw`SELECT id FROM "IntegrationMutationPreview" WHERE id=${previewId} FOR UPDATE`
+    if (op.handler === 'preparationWrite')
+      await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${
+        c + ':catalog'
+      },0))`
     if (op.handler === 'careGroup' || op.handler === 'repotChange') {
       await db.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${
         c + ':catalog'
