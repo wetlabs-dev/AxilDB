@@ -1,4 +1,5 @@
 'use server'
+import { reminderDeliveryState } from '../lib/reminder-state'
 import {promoteCultivar} from '@/lib/cultivar-service'
 import {suspectSport,archiveAccession,createPropagation,startBloom,establishPlant,recordStability} from '@/lib/botanical-lifecycle'
 
@@ -2829,7 +2830,7 @@ export async function pauseReminder(fd: FormData) {
 
   await prisma.reminder.update({
     where: { id },
-    data: { pausedAt: new Date(), nextSendAt: null },
+    data: reminderDeliveryState('PAUSE', reminder),
   })
 
   await audit(user, 'PAUSE', 'REMINDER', id, `Paused reminder ${reminder.title}`, undefined, reminder.collectionId)
@@ -2845,7 +2846,7 @@ export async function resumeReminder(fd: FormData) {
 
   await prisma.reminder.update({
     where: { id },
-    data: { pausedAt: null, nextSendAt: reminder.nextSendAt || reminder.dueAt },
+    data: reminderDeliveryState('RESUME', reminder),
   })
 
   await audit(user, 'RESUME', 'REMINDER', id, `Resumed reminder ${reminder.title}`, undefined, reminder.collectionId)

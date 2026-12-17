@@ -203,7 +203,7 @@ async function main() {
       await check(base + '/commit', payload, 409)
       if (
         process.env.TEST_APPROVAL_BROWSER === '1' &&
-        ['repot', 'cadences', 'schedule', 'care/group'].includes(kind)
+        ['repot', 'cadences', 'schedule', 'care/group', 'care/plans/control', 'care/reminders/control', 'care/watering/correction'].includes(kind)
       ) {
         const { chromium } = await import('@playwright/test')
         const browser = await chromium.launch({ channel: 'chrome' })
@@ -294,6 +294,13 @@ async function main() {
     const q = { collectionId, locationId: source.id, genus: 'Hoya' }
     const list = await check('care/accessions/query', q)
     assert.equal(list.total, 3)
+    const history = { from: '2000-01-01T00:00:00Z', until: '2000-01-02T00:00:00Z', event: 'WATERED', match: 'ANY' }
+    assert.equal((await check('care/accessions/query', { ...q, history })).total, 0)
+    assert.equal((await check('care/accessions/query', { ...q, history: { ...history, match: 'NONE' } })).total, 3)
+    await check('care/accessions/query', { ...q, history: { ...history, until: history.from } }, 400)
+    const withIssues = await check('care/accessions/query', { ...q, openIssues: true })
+    const withoutIssues = await check('care/accessions/query', { ...q, openIssues: false })
+    assert.equal(withIssues.total + withoutIssues.total, 3)
     assert.equal(list.items[0].watering.interval, 7)
     assert(
       !(await sdk.callTool({ name: 'care_accessions_query', arguments: q }))
@@ -361,6 +368,26 @@ async function main() {
         (t: { reminderId: string }) => t.reminderId === reminderId
       )
     )
+    const controls = 'care/reminders/control'
+    await change(controls, { control: 'PAUSE', reminderId })
+    const reminder = () => prisma.reminder.findUniqueOrThrow({ where: { id: reminderId } })
+    assert.equal((await reminder()).nextSendAt, null)
+    await check(controls + '/preview', { collectionId, control: 'PAUSE', reminderId, idempotencyKey: randomUUID() }, 409)
+    await change(controls, { control: 'RESUME', reminderId })
+    assert.equal((await reminder()).nextSendAt?.toISOString(), later)
+    await change(controls, { control: 'COMPLETE', reminderId })
+    assert.ok((await reminder()).completedAt)
+    assert.equal((await reminder()).nextSendAt, null)
+    const required = { planId, reason: 'Revised treatment schedule' }
+    const controlPlan = 'care/plans/control'
+    await check(controlPlan + '/preview', { ...required, collectionId, planAction: 'FINISH',
+      outcome: 'IMPROVED', effectiveness: 'HIGH', idempotencyKey: randomUUID() }, 409)
+    await change(controlPlan, { ...required, planAction: 'SKIP', stepId: plan.steps[0].id })
+    assert.equal((await check('care/plans/read', { collectionId, planId })).steps[0].status, 'SKIPPED')
+    await change(controlPlan, { ...required, planAction: 'CANCEL' })
+    assert.equal((await check('care/plans/read', { collectionId, planId })).status, 'CANCELLED')
+    assert.equal(await prisma.treatmentApplication.count({ where: { collectionId } }), 0)
+    console.log('History filters, reminder delivery controls, plan safeguards and cancellation passed')
     await ensureStarterSubstrates(prisma, collectionId, user.id)
     const mixes = await check('substrates/list', { collectionId })
     const mix = await check('substrates/scale', {
@@ -822,6 +849,23 @@ async function main() {
       409
     )
     console.log('Consolidated approval, receipt replay and event count passed')
+    const original = await prisma.plantCareEvent.findFirstOrThrow({
+      where: { collectionId, plantInstanceId: plants[0].id, eventType: 'WATERED' },
+    })
+    const correctedDate = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10)
+    const correction = { wateringEventId: original.id, plantInstanceId: original.plantInstanceId,
+      correctedDate, reason: 'Correct the recorded day' }
+    await change('schedule', { ...watering, targetId: original.plantInstanceId, change: 'SET', interval: 4, unit: 'DAY' })
+    const correctionPath = 'care/watering/correction'
+    await check(correctionPath + '/preview', { ...correction, correctedDate: '2099-12-01', collectionId, idempotencyKey: randomUUID() }, 400)
+    assert.equal(await change(correctionPath, correction), original.id)
+    const log = await prisma.auditLog.findFirstOrThrow({
+      where: { collectionId, entityId: original.id, action: 'CORRECT_WATERING_DATE' },
+    })
+    assert.equal(JSON.parse(log.metadata!).original, original.performedAt.toISOString())
+    const updatedSchedule = await check('care/schedule/read', { collectionId, ...watering, targetId: original.plantInstanceId })
+    assert.equal(updatedSchedule.items[0].effective.dueDate, new Date(Date.parse(correctedDate) + 4 * 86400000).toISOString().slice(0, 10))
+    console.log('Watering correction retained the original date and recalculated the due date')
     await setGrants({ ...grants, 'care.issues.read': [] })
     await check('intelligence/attention/read' + query, undefined, 403)
     await sdk.close()

@@ -4,7 +4,8 @@ import { dateInputValue, parseDateLocal, timeZoneForPreference } from '../time'
 import { emitDomainEvent } from '../events/emit'
 import { queue } from './workflows'
 import type { IntegrationContext } from './authorization'
-import type { planDraft, taskPage } from './audit-contracts'
+import { skippedStep } from "../treatment-step"
+import type { planControl, planDraft, taskPage } from './audit-contracts'
 import { fail } from './contracts'
 
 type DB = Prisma.TransactionClient
@@ -235,4 +236,67 @@ export async function startPlan(db: DB, ctx: IntegrationContext, p: Plan) {
     },
   })
   return created
+}
+
+type PlanControl = ReturnType<typeof planControl.parse>
+
+export async function reviewPlanControl(db: DB, p: PlanControl) {
+  const { collectionId, planId, planAction, stepId, outcome, effectiveness } = p
+  if ((planAction === 'SKIP') !== !!stepId ||
+      (planAction === 'FINISH') !== !!outcome ||
+      (planAction === 'FINISH') !== !!effectiveness)
+    return fail(400, 'invalid_plan_change')
+  const plan = await db.treatmentPlan.findFirst({
+    where: {
+      id: planId, collectionId, status: 'ACTIVE', plantConditionId: null,
+      plantInstance: { collectionId, status: 'ACTIVE' },
+    },
+    include: {
+      plantInstance: { select: { plantId: true } },
+      steps: {
+        take: 61, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        include: { application: { select: { id: true } } },
+      },
+    },
+  })
+  if (!plan || plan.steps.some(step => step.collectionId !== collectionId))
+    return fail(404, 'plan_unavailable')
+  if (plan.steps.length > 60) return fail(422, 'plan_too_large')
+  if (stepId && !plan.steps.some(step => step.id === stepId &&
+      step.status === 'PENDING' && !step.application && !step.completedAt))
+    return fail(409, 'step_unavailable')
+  if (planAction === 'FINISH' && plan.steps.some(step => step.required && step.status !== 'COMPLETED'))
+    return fail(409, 'required_steps_pending')
+  return plan
+}
+
+export async function applyPlanControl(db: DB, ctx: IntegrationContext, p: PlanControl) {
+  const plan = await reviewPlanControl(db, p)
+  const { collectionId, planId, stepId, reason } = p
+  if (stepId) {
+    return db.treatmentPlanStep.update({
+      where: { id: stepId, collectionId, treatmentPlanId: planId, status: 'PENDING' },
+      data: skippedStep(reason),
+    })
+  }
+  const cancel = p.planAction === 'CANCEL'
+  const finalOutcome = p.outcome ?? null
+  const finalEffectiveness = p.effectiveness ?? null
+  const updated = await db.treatmentPlan.update({
+    where: { id: planId, collectionId, status: 'ACTIVE', updatedAt: plan.updatedAt },
+    data: {
+      status: cancel ? 'CANCELLED' : 'COMPLETED',
+      cancelledAt: cancel ? new Date() : null, completedAt: cancel ? null : new Date(),
+      finalOutcome, finalEffectiveness, finalNotes: reason, updatedByUserId: ctx.user.id,
+    },
+  })
+  await emitDomainEvent(db, {
+    eventType: cancel ? 'treatment.plan_cancelled' : 'treatment.plan_completed',
+    collectionId, aggregateId: planId,
+    actor: { id: ctx.user.id, role: ctx.user.role },
+    idempotencyKey: 'treatment-plan-' + (cancel ? 'cancelled' : 'completed') + ':' + planId + ':' + updated.updatedAt.toISOString(),
+    payload: { subjectId: planId, plantInstanceId: plan.plantInstanceId,
+      plantId: plan.plantInstance.plantId, displayName: plan.title, finalOutcome, finalEffectiveness },
+  })
+  return updated
 }

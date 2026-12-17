@@ -41,11 +41,24 @@ export async function operationalRead(
     }
   }
   if (handler === 'plantQuery') {
-    const { collectionId, locationId, genus, offset, limit } =
+    const { collectionId, locationId, genus, history, openIssues, offset, limit } =
       s.plantQuery.parse(input)
     if (!(await db.location.count({ where: { id: locationId, collectionId } })))
       return fail(404, 'location_unavailable')
-    const where = {
+    if (history) {
+      const duration = Date.parse(history.until) - Date.parse(history.from)
+      if (!(duration > 0 && duration <= 366 * 86400000))
+        return fail(400, 'invalid_history_window')
+    }
+    const activeIssue = { status: { in: ['Open', 'Recurring'] } }
+    const event = history && {
+      collectionId,
+      eventType: history.event,
+      performedAt: { gte: new Date(history.from), lt: new Date(history.until) },
+    }
+    const where: Prisma.PlantInstanceWhereInput = {
+      issues: openIssues === undefined ? undefined : openIssues ? { some: activeIssue } : { none: activeIssue },
+      careEvents: !history ? undefined : history.match === 'ANY' ? { some: event } : { none: event },
       collectionId,
       status: 'ACTIVE',
       currentLocationId: locationId,
@@ -65,7 +78,7 @@ export async function operationalRead(
         plantId: true,
         plantDefinitionId: true,
         issues: {
-          where: { status: { in: ['Open', 'Recurring'] } },
+          where: activeIssue,
           select: { id: true, title: true, status: true },
           orderBy: { id: 'asc' },
           take: 6,

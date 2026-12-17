@@ -1,3 +1,4 @@
+import { treatmentEffectiveness, treatmentFinalOutcomes } from '../treatments'
 import { z } from 'zod'
 import { scope } from './intelligence-contracts'
 import { writeIdentity } from './workflow-contracts'
@@ -209,6 +210,13 @@ export const plantQuery = scope
       .max(80)
       .regex(/^[\p{L} -]+$/u),
     locationId: id,
+    openIssues: z.boolean().optional(),
+    history: z.object({
+      event: z.enum(['WATERED', 'FERTILIZED', 'REPOTTED', 'PEST_CHECK', 'HEALTH_CHECK']),
+      from: z.string().datetime({ offset: true }),
+      until: z.string().datetime({ offset: true }),
+      match: z.enum(['ANY', 'NONE']),
+    }).strict().optional(),
     ...page,
     limit: z.number().int().min(1).max(10).default(10),
   })
@@ -275,6 +283,18 @@ export const reminderResults = z.object({
     })
   ),
 })
+export const wateringCorrection = scope.extend({
+  ...writeIdentity,
+  wateringEventId: id,
+  plantInstanceId: id,
+  correctedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  reason: z.string().trim().min(1).max(500),
+})
+export const reminderControl = scope.extend({
+  ...writeIdentity,
+  reminderId: id,
+  control: z.enum(['PAUSE', 'RESUME', 'COMPLETE']),
+})
 export const reminderChange = scope.extend({
   ...writeIdentity,
   reminderAction: z.enum(['CREATE', 'RESCHEDULE']),
@@ -330,6 +350,15 @@ export const taskResults = z.object({
       title: z.string(),
     })
   ),
+})
+export const planControl = scope.extend({
+  ...writeIdentity,
+  planId: id,
+  planAction: z.enum(['SKIP', 'CANCEL', 'FINISH']),
+  reason: z.string().trim().min(1).max(500),
+  stepId: id.optional(),
+  outcome: z.enum(treatmentFinalOutcomes).optional(),
+  effectiveness: z.enum(treatmentEffectiveness).optional(),
 })
 export const planDraft = scope.extend({
   ...writeIdentity,

@@ -51,7 +51,8 @@ function override(p: Input) {
 export async function inspectSchedule(
   db: DB,
   userId: string,
-  p: Input | ReturnType<typeof scheduleQuery.parse>
+  p: Input | ReturnType<typeof scheduleQuery.parse>,
+  proposedLastCompletion?: Date
 ) {
   const { collectionId, activity, targetId } = p
   const change = 'change' in p ? p : null
@@ -143,7 +144,7 @@ export async function inspectSchedule(
   ]
   const items = plants.map((plant) => {
     const adjustment = plant.careAdjustments[0]
-    const lastCompleted = history.find((h) => h.plantInstanceId === plant.id)
+    const lastCompleted = proposedLastCompletion ?? history.find((h) => h.plantInstanceId === plant.id)
       ?._max.performedAt
     const hasRecipe = Boolean(
       effectiveFertilizerAssignment(

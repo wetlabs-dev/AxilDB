@@ -49,3 +49,5 @@ Review the pending changes before confirming. Saved grants are still constrained
 ## Operational workflows
 
 See [Phase V capability review](../operations.md) for the initial operational release, including concrete scope limits, acceptance scenarios and unresolved work. The inventory grows from 121 operations at c4159b1 to 152. The 31 new operations are default-denied. Review the individual permissions and their dependencies before enabling them.
+
+Phase V adds six approval operations for personal reminder state, treatment plan decisions and watering date corrections. The accession query includes issue and historical care filters. See [operation limits](../operations.md) for excluded records and remaining gaps.

@@ -1,3 +1,5 @@
+import { reviewWatering, correctWatering } from './watering-correction'
+import { reminderDeliveryState } from "../reminder-state"
 import {
   reviewPreparation,
   commitPreparation,
@@ -5,6 +7,7 @@ import {
 } from './preparation'
 import { inspectGroup, recordGroup } from './composite'
 import { inspectAdmin, applyAdmin, directory } from './administration'
+import { reviewPlanControl, applyPlanControl } from "./planning"
 import { tasks, preparePlan, startPlan, readPlan } from './planning'
 import { reviewRepot, recordRepot, substrateState } from './repot'
 import { operationalRead } from './operations-care'
@@ -24,8 +27,11 @@ import { operations, type Operation } from './registry'
 import * as s from './audit-contracts'
 type DB = Prisma.TransactionClient
 const _contracts = [
+  s.wateringCorrection,
   s.scheduleChange,
+  s.reminderControl,
   s.reminderChange,
+  s.planControl,
   s.planDraft,
   s.provisional,
   s.wishlist,
@@ -162,6 +168,38 @@ async function inspect(
     summary.push(...review.summary)
     warnings[0] =
       'Records completed physical repotting and replaces the current substrate. Only approve work that actually happened.'
+  } else if ('wateringEventId' in p) {
+    if ((await collectionContext(db, ctx, c, 'GARDENER')).role !== 'MANAGER')
+      return fail(403, 'manager_required')
+    const review = await reviewWatering(db, ctx, p)
+    state.push(review.state)
+    summary.push(...review.summary)
+    warnings.push('Changes the existing event date. Calendar adjustments may alter the displayed due date. The audit log retains the previous date.')
+  } else if ('planAction' in p) {
+    const plan = await reviewPlanControl(db, p)
+    state.push(plan)
+    summary.push(plan.plantInstance.plantId + ' · ' + plan.title)
+    for (const step of plan.steps.filter(item => !p.stepId || item.id === p.stepId))
+      summary.push(step.title + ' · ' + step.status + ' · ' + step.scheduledAt.toISOString())
+    warnings.push(p.planAction === 'SKIP'
+      ? 'This step will no longer be required.'
+      : 'Closing this plan removes pending steps from the active queue.')
+  } else if ('control' in p) {
+    const old = await db.reminder.findFirst({
+      where: {
+        id: p.reminderId, collectionId: c, userId: ctx.user.id, category: 'GENERAL',
+        entityId: null, entityType: null, rrule: null, completedAt: null,
+      },
+    })
+    if (!old) return fail(404, 'reminder_unavailable')
+    if ((p.control === 'PAUSE' && old.pausedAt) || (p.control === 'RESUME' && !old.pausedAt))
+      return fail(409, 'invalid_reminder_transition')
+    state.push(old)
+    summary.push(old.title + ' · due ' + old.dueAt.toISOString())
+    if (p.control === 'RESUME' && old.dueAt <= new Date())
+      warnings.push('This overdue reminder may be sent immediately.')
+    if (p.control === 'COMPLETE')
+      warnings.push('Completion removes this reminder from outstanding tasks and stops future delivery.')
   } else if ('reminderAction' in p) {
     if (new Date(p.dueAt) <= new Date())
       return fail(400, 'future_date_required')
@@ -383,8 +421,20 @@ async function apply(
     'acquiredDate' in p
   )
     return applyAdmin(db, ctx, p)
+  if ('wateringEventId' in p) return correctWatering(db, ctx, p, previewId)
+  if ('planAction' in p) return applyPlanControl(db, ctx, p)
   if ('startDate' in p) return startPlan(db, ctx, p)
   if ('physicallyCompleted' in p) return recordRepot(db, ctx, p)
+  if ('control' in p) {
+    const where = { id: p.reminderId, collectionId: p.collectionId, userId, completedAt: null }
+    const old = await db.reminder.findFirstOrThrow({ where })
+    return db.reminder.update({
+      where: { ...where, updatedAt: old.updatedAt },
+      data: p.control === 'COMPLETE'
+        ? { completedAt: new Date(), pausedAt: null, nextSendAt: null }
+        : reminderDeliveryState(p.control, old),
+    })
+  }
   if ('reminderAction' in p) {
     const dueAt = new Date(p.dueAt)
     const data = { dueAt, nextSendAt: dueAt }

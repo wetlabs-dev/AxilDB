@@ -1,5 +1,6 @@
 'use server'
 
+import { skippedStep } from '../lib/treatment-step'
 import { saveTreatmentDefinitionService, saveTreatmentProductService, recordBatchTreatmentApplicationsService } from '@/lib/catalog-service'
 
 import { Prisma } from '@prisma/client'
@@ -326,7 +327,7 @@ export async function skipTreatmentPlanStep(fd: FormData) {
   const id = value(fd, 'treatmentPlanStepId'); const skipReason = optional(fd, 'skipReason', 1000)
   if (!skipReason) throw new Error('Explain why this treatment step is being skipped.')
   const step = await prisma.treatmentPlanStep.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'PENDING', plan: { status: 'ACTIVE' } } })
-  await prisma.treatmentPlanStep.update({ where: { id }, data: { status: 'SKIPPED', skippedAt: new Date(), skipReason, required: false } })
+  await prisma.treatmentPlanStep.update({ where: { id }, data: skippedStep(skipReason) })
   await audit(user, 'SKIP', 'TREATMENT_PLAN_STEP', id, `Skipped ${step.title}`, { skipReason }, collection.id)
   redirect(collectionPath(collection.slug, `/treatments/plans/${step.treatmentPlanId}`))
 }
