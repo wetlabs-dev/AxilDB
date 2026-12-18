@@ -44,6 +44,7 @@ function protocolOps():Operation[]{
   function add(key:string,label:string,input:z.ZodType,output:z.ZodType,write=false){
     const handler=!write?'protocolRead':key.startsWith('report.')?'protocolReport':'protocolChange'
     const dependencies=[...protocolReads]
+    if(key.startsWith('evidence.')) dependencies.push('media.timeline.read','botany.blooms.read')
     if(!key.startsWith('templates.')) dependencies.push('protocols.templates.read')
     if(key.startsWith('history.')||key.startsWith('progress.')) dependencies.push('treatments.history.read')
     if(write||key.startsWith('history.')) dependencies.push('protocols.progress.read','treatments.history.read')
@@ -62,6 +63,7 @@ function protocolOps():Operation[]{
     ['publish','protocol publication',protocols.publish],
     ['control','administrative enrollment decision',protocols.control],
     ['evaluate','reported botanical evaluation',protocols.evaluate],
+    ['evidence','botanical evaluation with an approved accession photo',protocols.evidence],
     ['report','explicitly reported physical milestone',protocols.report],
   ] as const){
     add(key+'.preview','Preview '+label,input,audit.preview,true)

@@ -51,3 +51,26 @@ Review the pending changes before confirming. Saved grants are still constrained
 See [Phase V capability review](../operations.md) for the initial operational release, including concrete scope limits, acceptance scenarios and unresolved work. The inventory grows from 121 operations at c4159b1 to 152. The 31 new operations are default-denied. Review the individual permissions and their dependencies before enabling them.
 
 Phase V adds six approval operations for personal reminder state, treatment plan decisions and watering date corrections. The accession query includes issue and historical care filters. See [operation limits](../operations.md) for excluded records and remaining gaps.
+
+## Longitudinal workflows
+
+The workflow branch registers 19 default-denied protocol operations across REST and MCP. Published revisions expose the permitted evaluation answers and photo requirement. For an observation without a photo, use `protocols.evaluate.preview` and `protocols.evaluate.commit`. These reject photo IDs.
+
+For an observation with a photo, grant both `protocols.evidence.preview` and `protocols.evidence.commit` in the same collection. The pair also requires visual timeline, bloom and accession read access alongside the protocol dependencies. Use the approved accession photo ID from visual history. A matching image must belong to this accession, have been uploaded during the current stage by the observation time and still be approved and unflagged at commit. Upload time alone does not prove when a photo was taken.
+
+Send a POST to `/api/v1/protocols/evidence/preview` or use `protocols_evidence_preview`. Supply the collection ID, a fresh idempotency key and the following nested object.
+
+```json
+{
+  "protocolEvidence": {
+    "enrollmentId": "enrollment-id",
+    "version": 3,
+    "taskId": "evaluation-obligation-id",
+    "photoId": "approved-accession-photo-id",
+    "answer": "Uncertain",
+    "observedAt": "2026-12-17T15:24:00Z"
+  }
+}
+```
+
+Use only the observed answer and time reported by the user. After browser approval, submit the collection ID, preview ID and a separate idempotency key to `/api/v1/protocols/evidence/commit` or `protocols_evidence_commit`. A retry uses the same commit key. Neither operation uploads photos, changes moderation, diagnoses a plant or records a treatment. Treatment-linked evaluations still require native review. The archive and correction adjudication remain restricted to the web application.

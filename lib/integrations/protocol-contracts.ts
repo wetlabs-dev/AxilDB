@@ -9,7 +9,7 @@ export const library=z.strictObject({more:z.boolean(),items:z.array(z.strictObje
   protocolId:id,revisionId:id,number:z.number(),current:z.boolean(),name:z.string(),kind:z.string(),category:z.string(),
   parameters:z.array(z.strictObject({key:id,label:z.string(),type:z.string(),required:z.boolean(),unit:z.string().optional(),
     min:z.number().optional(),max:z.number().optional(),default:z.union([z.string(),z.number(),z.boolean()]).optional(),choices:z.array(z.string()).optional()})),
-  stages:z.array(z.strictObject({key:id,title:z.string(),actions:z.array(z.string()),question:z.string().optional()}))
+  stages:z.array(z.strictObject({key:id,title:z.string(),actions:z.array(z.string()),question:z.string().optional(),photo:z.enum(['NONE','OPTIONAL','REQUIRED']).optional(),answers:z.array(z.string()).optional()}))
 }))})
 export const progress=scope.extend({...page,enrollmentId:id.optional(),plantInstanceId:id.optional(),campaignId:id.optional(),
   status:z.enum(['ACTIVE','COMPLETED','PAUSED','CANCELLED','BLOCKED']).optional()})
@@ -35,6 +35,7 @@ export const control=base.extend({protocolControl:z.discriminatedUnion('command'
 ])})
 export const evaluate=base.extend({protocolEvaluation:z.strictObject({...target,taskId:id,answer:z.string().min(1).max(160),
   observedAt:z.iso.datetime(),notes:reason.optional()})})
+export const evidence=base.extend({protocolEvidence:evaluate.shape.protocolEvaluation.extend({photoId:id})})
 export const report=base.extend({protocolReport:z.strictObject({...target,taskId:id,performedAt:z.iso.datetime(),
   action:z.enum(['DEFLASK','RINSE','PLANT','VENT','UNCOVER','OBSERVE']),physicallyCompleted:z.literal(true),notes:reason.optional()})})
 export const edit=base.extend({protocolEdit:z.discriminatedUnion('operation',[

@@ -50,6 +50,19 @@ try {
   await expect(page.getByRole('link',{name:/Interrupted private checklist/})).toBeVisible()
   assert.deepEqual(await db.workflowRun.findUnique({where:{id:archived.id},include:{steps:true}}),archived)
   console.log('Public archive privacy, manager review and historical record preservation passed')
+  const imageLink=await db.protocolEvidence.findFirstOrThrow({where:{collectionId:collection.id,sourceType:'Photo'},
+    include:{obligation:{include:{visit:{include:{enrollment:true}}}}}})
+  const photographed=imageLink.obligation.visit.enrollment
+  await page.goto(base+'/c/protocol-fixture/instances/'+photographed.plantInstanceId+'#photos')
+  const figure=page.locator('#photo-'+imageLink.sourceId)
+  await figure.getByRole('button',{name:'Delete',exact:true}).click()
+  await figure.getByRole('button',{name:'Delete photo',exact:true}).click()
+  await expect(figure).toHaveCount(0)
+  await page.goto(path+'/accessions/'+photographed.id)
+  await expect(page.getByRole('heading',{name:'Review corrected evidence'})).toBeVisible()
+  assert.equal(await db.protocolObligation.count({where:{visit:{enrollmentId:photographed.id},status:'REVIEW'}}),2)
+  assert.equal(await db.protocolEvidence.count({where:{obligation:{visit:{enrollmentId:photographed.id}}}}),2)
+  console.log('Photo removal retained both evidence links and opened correction review')
   for(const width of [390,1440]){
     await page.setViewportSize({width,height:950})
     await page.goto(path+'?tab=library')

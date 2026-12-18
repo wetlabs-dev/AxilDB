@@ -1,3 +1,4 @@
+import { editProtocol,transaction } from '../lib/protocols/store'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { prisma } from '../lib/prisma'
@@ -178,6 +179,47 @@ async function main() {
     await check('protocols/control/commit',{collectionId,idempotencyKey:randomUUID(),previewId:stale.previewId},409)
     const history=await check('protocols/history/read',{collectionId,enrollmentId})
     assert(history.items.some((r:{kind:string})=>r.kind==='REPORT'))
+    const actor={collectionId,userId:user.id}
+    const photoTemplate=await transaction(prisma,db=>editProtocol(db,actor,'photo-api-create',{operation:'CREATE',
+      kind:'BOTANICAL',name:'Photo evaluation',draft:{category:'Fixture',description:'Photo test',outcome:'Review',
+        stages:[{key:'inspect',title:'Inspect',evaluation:{question:'Roots?',photo:'REQUIRED',
+          answers:[{label:'Yes',to:'complete'},{label:'Uncertain',to:'complete'}]}}]}}))
+    await run('publish',{protocolPublish:{id:photoTemplate.id,version:1}})
+    const published=(await check('protocols/templates/read',{collectionId,protocolId:photoTemplate.id})).items[0]
+    assert.equal(published.stages[0].photo,'REQUIRED')
+    assert.deepEqual(published.stages[0].answers,['Yes','Uncertain'])
+    const campaignId=await run('enroll',{enrollProtocol:{revisionId:published.revisionId,title:'Photo evaluation',
+      values:[],plantInstanceIds:[plants[0].id]}})
+    const photoTarget=(await check('protocols/progress/read',{collectionId,campaignId})).items[0]
+    const createPhoto=(entityId:string)=>prisma.photo.create({data:{collectionId,entityId,entityType:'PLANT_INSTANCE',
+      uploadedByUserId:user.id,path:'/uploads/fixture.jpg',filename:'fixture.jpg',moderationStatus:'APPROVED'}})
+    const photo=await createPhoto(plants[0].id)
+    const otherPhoto=await createPhoto(plants[1].id)
+    const evidence={enrollmentId:photoTarget.enrollmentId,version:photoTarget.version,taskId:photoTarget.pending[0].id,
+      answer:'Uncertain',observedAt:photo.createdAt.toISOString(),photoId:photo.id}
+    const request=(photoId:string)=>({idempotencyKey:randomUUID(),collectionId,protocolEvidence:{...evidence,photoId}})
+    const previewRoute='protocols/evidence/preview'
+    assert((await call(previewRoute,request(otherPhoto.id))).status>=400)
+    await check('protocols/evaluate/preview',{idempotencyKey:randomUUID(),collectionId,protocolEvaluation:evidence},400)
+    await setGrants({...grants,'protocols.evidence.commit':[]})
+    assert((await call(previewRoute,request(photo.id))).status>=400)
+    await setGrants(grants)
+    const response=await sdk.callTool({name:'protocols_evidence_preview',arguments:request(photo.id)})
+    assert(!response.isError,JSON.stringify(response))
+    const previewId=(response.structuredContent as {previewId:string}).previewId
+    assert(previewId)
+    await prisma.integrationMutationPreview.update({where:{id:previewId},data:{approvedAt:new Date()}})
+    const commit=()=>({collectionId,previewId,idempotencyKey:randomUUID()})
+    await setGrants({...grants,'media.timeline.read':[]})
+    assert((await call('protocols/evidence/commit',commit())).status>=400)
+    await setGrants(grants)
+    await prisma.photo.update({where:{id:photo.id},data:{moderationStatus:'REMOVED'}})
+    assert((await call('protocols/evidence/commit',commit())).status>=400)
+    assert.equal(await prisma.protocolEvidence.count({where:{obligationId:evidence.taskId}}),0)
+    await prisma.photo.update({where:{id:photo.id},data:{moderationStatus:'APPROVED'}})
+    await run('evidence',{protocolEvidence:evidence})
+    assert.equal(await prisma.protocolEvidence.count({where:{obligationId:evidence.taskId}}),1)
+    console.log('Scoped MCP photo preview, media revocation, removal and reviewed REST commit passed')
     await setGrants({...grants,'protocols.progress.read':[]})
     assert((await call('protocols/progress/read',{collectionId})).status>=400)
     await sdk.close()

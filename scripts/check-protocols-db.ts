@@ -286,6 +286,21 @@ async function main(){
     await assert.rejects(evaluateImage(wrong.id))
     await assert.rejects(evaluateImage(stale.id))
     await evaluateImage(image.id)
+    const beforeRemoval=await client.protocolEnrollment.findUniqueOrThrow({where:{id:picture.id}})
+    const photoTasks={collectionId,visit:{enrollmentId:picture.id}}
+    await assert.rejects(transaction(client,async db=>{
+      await db.photo.delete({where:{collectionId,id:image.id}})
+      await reviewCorrection(db,collectionId,userId,'Photo',image.id,'Removed image',now)
+      await reviewCorrection(db,collectionId,userId,'Photo',image.id,'Repeated removal',now)
+      const after=await db.protocolEnrollment.findUniqueOrThrow({where:{id:picture.id}})
+      assert.equal(after.version,beforeRemoval.version+1)
+      assert.equal(after.endedAt?.toISOString(),beforeRemoval.endedAt?.toISOString())
+      assert.equal(await db.protocolObligation.count({where:{...photoTasks,status:'REVIEW'}}),2)
+      assert.equal(await db.protocolEvidence.count({where:{obligation:photoTasks}}),2)
+      throw Error('Injected rollback after photo review')
+    }),/Injected rollback after photo review/)
+    assert.equal(await client.photo.count({where:{id:image.id}}),1)
+    assert.equal(await client.protocolObligation.count({where:{...photoTasks,status:'DONE'}}),2)
     console.log('Delayed photo approval, replay, required evidence, accession and stage boundaries passed')
     const ambiguous=await plant('AMBIGUOUS')
     const pair=await transaction(client,db=>editProtocol(db,actor,'pair-draft',{operation:'CREATE',kind:'BOTANICAL',

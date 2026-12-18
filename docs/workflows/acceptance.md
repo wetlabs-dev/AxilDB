@@ -160,3 +160,10 @@ The restricted PostgreSQL event worker received a second watering after the camp
 The event worker now rechecks up to 25 approved accession uploads per cycle when the original event finished before moderation. It uses the original upload identity, collection, accession, actor and timestamp. The restricted PostgreSQL fixture left pending and flagged uploads unmatched, processed the approved image once, then found no candidates on replay. A required evaluation rejected missing evidence, a different accession and an earlier stage timestamp. The accepted photo ID is retained in the evaluation snapshot. The database upgrade and restoration harness and production build passed.
 
 The web editor exposes photo requirements and the accession page offers upload and selection of the latest 24 eligible photos. Browser upload and moderation-provider validation, external photo permissions, removal after use and scale testing of the reconciliation query remain open.
+
+## Photo removal and scoped external evaluation
+
+- In the disposable database, one photo supported two obligations on one accession. A simulated removal marked both for review, changed the enrollment version once and preserved the end date. Repeating the correction had no additional effect. An injected rollback preserved the photo and both original obligation states.
+- Chrome deleted the fixture photo through the manager’s confirmation dialog. The enrollment displayed correction review and retained both evidence records. The test used synthetic photo metadata. It did not run a live moderation provider.
+- The MCP SDK previewed a photo-backed botanical evaluation. The REST fixture rejected the wrong accession, use through the ordinary evaluation endpoint, a missing commit grant, media grant revocation and removal after approval. The valid approved commit and retry produced one evidence record. The new pair is default-denied. The inventory now contains 177 operations.
+- Final browser approval interaction for this pair, treatment-linked external evaluations, provider-level moderation and the full authorization matrix remain open.

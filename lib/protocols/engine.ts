@@ -193,6 +193,19 @@ export async function resumePreview(db:DB,collectionId:string,id:string,now:Date
   return {...preview,digest:digest(preview)}
 }
 
+export async function evaluationEvidence(db:DB,collectionId:string,plantInstanceId:string,enteredAt:Date,
+  stage:Stage,input:{answer:string;photoId?:string;observedAt:string},eligibleAt:Date,now:Date){
+  const q=stage.evaluation
+  const observedAt=new Date(input.observedAt)
+  if(!q?.answers.some(a=>a.label===input.answer)||!Number.isFinite(+observedAt)||observedAt<eligibleAt||observedAt>now)
+    throw Error('Invalid evaluation or observation time')
+  if((q.photo==='REQUIRED'&&!input.photoId)||(q.photo==='NONE'&&input.photoId)) throw Error('Check photo requirements')
+  if(!input.photoId) return null
+  return db.photo.findFirstOrThrow({where:{collectionId,id:input.photoId,entityType:'PLANT_INSTANCE',entityId:plantInstanceId,
+    moderationStatus:'APPROVED',nsfwFlagged:false,createdAt:{gte:enteredAt,lte:observedAt}},
+    select:{id:true,createdAt:true,entityId:true}})
+}
+
 export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now:Date) {
   const p=decisionSchema.parse(raw)
   const {collectionId,userId}=actor
@@ -212,10 +225,8 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
         if(!['DEFLASK','RINSE','PLANT','VENT','UNCOVER','OBSERVE'].includes(t.kind)) throw Error('Use the corresponding domain record.')
         occurredAt=new Date(p.performedAt)
       } else if(p.command==='EVALUATE') {
-        const q=stage.evaluation
-        if(t.kind!=='EVALUATE'|| !q?.answers.some(a=>a.label===p.answer)) throw Error('Invalid evaluation')
-        if((q.photo==='REQUIRED'&&!p.photoId)||(q.photo==='NONE'&&p.photoId)) throw Error('Check photo requirements')
-        if(p.photoId) await db.photo.findFirstOrThrow({where:{collectionId,id:p.photoId,entityType:'PLANT_INSTANCE',entityId:e.plantInstanceId,moderationStatus:'APPROVED',nsfwFlagged:false,createdAt:{gte:visit.enteredAt,lte:new Date(p.observedAt)}}})
+        if(t.kind!=='EVALUATE') throw Error('Invalid evaluation')
+        await evaluationEvidence(db,collectionId,e.plantInstanceId,visit.enteredAt,stage,p,t.eligibleAt,now)
         occurredAt=new Date(p.observedAt)
       } else if(p.command==='WAIVE') {
         if(!stage.actions.some(a=>a.key===t.actionKey&&a.waivable)) throw Error('This milestone cannot be waived.')

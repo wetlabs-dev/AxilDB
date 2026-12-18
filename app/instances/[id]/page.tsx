@@ -526,7 +526,7 @@ export default async function InstanceDetail({
                       <ConfirmDeleteButton
                         className="bg-[#9a3f35] px-3 py-1.5 text-xs hover:bg-[#7d3028]"
                         title="Delete specimen photo?"
-                        message="This will permanently delete this specimen photo and any related sunshine or moderation review records."
+                        message="This will permanently delete this specimen photo and related sunshine or moderation records. Workflows that used it as evidence will need review."
                         confirmLabel="Delete photo"
                       >
                         Delete

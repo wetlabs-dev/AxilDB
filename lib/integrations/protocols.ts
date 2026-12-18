@@ -2,7 +2,7 @@ import { reviewMigration,migrate } from '../protocols/migrate'
 import { authorize,editProtocol,type DB,type Actor } from '../protocols/store'
 import { validateDefinition } from '../protocols/definition'
 import { resolve,selectionSchema,previewEnrollment,activate } from '../protocols/enrollment'
-import { decide,resumePreview } from '../protocols/engine'
+import { decide,evaluationEvidence,resumePreview } from '../protocols/engine'
 import { starters } from '../protocols/starters'
 import * as contracts from './protocol-contracts'
 
@@ -17,7 +17,7 @@ export async function protocolRead(db:DB,actor:Actor,id:string,raw:unknown){
       const {name,kind,category,parameters,stages}=validateDefinition(r.definition)
       return {name,kind,category,parameters,protocolId:r.protocolId,revisionId:r.id,number:r.number,
         current:r.number===r.protocol.published,stages:stages.map(s=>({key:s.key,title:s.title,
-          actions:s.actions.map(a=>a.kind),question:s.evaluation?.question}))}
+          actions:s.actions.map(a=>a.kind),question:s.evaluation?.question,photo:s.evaluation?.photo,answers:s.evaluation?.answers.map(a=>a.label)}))}
     })}
   }
   if(id==='protocols.history.read'){
@@ -45,10 +45,10 @@ export async function protocolRead(db:DB,actor:Actor,id:string,raw:unknown){
   }))}
 }
 
-export const changes=[contracts.migration,contracts.enroll,contracts.edit,contracts.publish,contracts.control,contracts.evaluate,contracts.report] as const
+export const changes=[contracts.migration,contracts.enroll,contracts.edit,contracts.publish,contracts.control,contracts.evaluate,contracts.evidence,contracts.report] as const
 type Change=ReturnType<(typeof changes)[number]['parse']>
 export function isProtocol(p:object):p is Change {
-  return ['protocolMigration','enrollProtocol','protocolEdit','protocolPublish','protocolControl','protocolEvaluation','protocolReport'].some(k=>Object.hasOwn(p,k))
+  return ['protocolMigration','enrollProtocol','protocolEdit','protocolPublish','protocolControl','protocolEvaluation','protocolEvidence','protocolReport'].some(k=>Object.hasOwn(p,k))
 }
 
 export async function inspectProtocol(db:DB,actor:Actor,p:Change){
@@ -80,16 +80,26 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
       edit:edit.operation==='RENAME'?{...edit,operation:'SAVE',draft:row.draft}:edit}
   }
   const input='protocolReport' in p?{...p.protocolReport,command:'REPORT' as const}:
+    'protocolEvidence' in p?{...p.protocolEvidence,command:'EVALUATE' as const}:
     'protocolEvaluation' in p?{...p.protocolEvaluation,command:'EVALUATE' as const}:p.protocolControl
   const e=await db.protocolEnrollment.findFirstOrThrow({where:{id:input.enrollmentId,version:input.version,collectionId,endedAt:null},
     include:{plant:{select:{plantId:true,status:true}},visits:{where:{exitedAt:null},include:{obligations:{where:{status:'PENDING'},orderBy:{id:'asc'}}}}}})
   if(e.treatmentPlanId) throw Error('Use native treatment review')
   if('taskId' in input&&!e.visits[0]?.obligations.some(t=>t.id===input.taskId&&t.kind===('action' in input?input.action:'EVALUATE')))
     throw Error('No matching obligation')
+  let photo=null
+  if(input.command==='EVALUATE'){
+    const visit=e.visits[0]
+    const task=visit?.obligations.find(t=>t.id===input.taskId)
+    const revision=await db.protocolRevision.findFirstOrThrow({where:{id:e.revisionId,collectionId}})
+    const stage=validateDefinition(revision.definition).stages.find(s=>s.key===visit?.stageKey)
+    if(!stage||!task||e.status!=='ACTIVE'||e.plant.status!=='ACTIVE') throw Error('Evaluation unavailable')
+    photo=await evaluationEvidence(db,collectionId,e.plantInstanceId,visit.enteredAt,stage,input,task.eligibleAt,now)
+  }
   const resume=input.command==='RESUME'?await resumePreview(db,collectionId,e.id,now):null
   const decision=input.command==='REPORT'?{...input,action:undefined}:input
   if('action' in decision) delete decision.action
-  return {state:[e,resume],summary:[e.plant.plantId+' · '+e.revisionId,JSON.stringify(input),...(resume?[resume.policy]:[])],
+  return {state:photo?[e,resume,photo]:[e,resume],summary:[e.plant.plantId+' · '+e.revisionId,JSON.stringify(input),...(resume?[resume.policy]:[])],
     decision:resume?{...decision,preview:resume.digest}:decision}
 }
 

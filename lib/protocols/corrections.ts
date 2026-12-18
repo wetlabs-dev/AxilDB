@@ -3,11 +3,26 @@ import type { DB } from './store'
 
 export async function reviewCorrection(db:DB,collectionId:string,actorId:string,sourceType:string,sourceId:string,
   reason:string,now:Date){
-  const links=await db.protocolEvidence.findMany({where:{collectionId,sourceType,sourceId},
+  const match=sourceType==='Photo'?{OR:[
+    {sourceType,sourceId},
+    {sourceType:'EVALUATE',snapshot:{path:['photoId'],equals:sourceId}},
+  ]}:{sourceType,sourceId}
+  const links=await db.protocolEvidence.findMany({where:{collectionId,...match,
+    ...(sourceType==='Photo'?{obligation:{status:'DONE'}}:{})},
+    orderBy:[{obligation:{visit:{ordinal:'asc'}}},{id:'asc'}],
     include:{obligation:{include:{visit:{include:{enrollment:true}}}}}})
+  const reviewed=new Set<string>()
   for(const link of links){
     const task=link.obligation
     const e=task.visit.enrollment
+    // A single photo may satisfy an upload and support a subsequent evaluation.
+    // Retain both links, but transition each enrollment only once.
+    if(reviewed.has(e.id)){
+      await db.protocolObligation.update({where:{id:task.id},data:{status:'REVIEW'}})
+      await history(db,e,actorId,'RELATED_EVIDENCE_REVIEW',{evidenceId:link.id,sourceType,sourceId,reason,at:now})
+      continue
+    }
+    reviewed.add(e.id)
     const attention='Historical evidence corrected · review dependent work'
     const dependencies=await db.protocolVisit.findMany({where:{collectionId,enrollmentId:e.id,ordinal:{gte:task.visit.ordinal}},
       orderBy:{ordinal:'asc'},select:{id:true,ordinal:true,stageKey:true,exitedAt:true}})

@@ -1,4 +1,6 @@
 'use server'
+import { reviewCorrection } from '@/lib/protocols/corrections'
+import { transaction as protocolTransaction } from '@/lib/protocols/store'
 import { guardAccessions } from '@/lib/protocols/retention'
 import { reminderDeliveryState } from '../lib/reminder-state'
 import {promoteCultivar} from '@/lib/cultivar-service'
@@ -3064,13 +3066,14 @@ export async function deletePhoto(fd: FormData) {
   const { user, collection } = await requireCollectionManager(await collectionSlug(fd))
   const id = val(fd, 'id')!
   const destination = back(fd)
-  const photo = await prisma.photo.findFirstOrThrow({ where: { id, collectionId: collection.id } })
-  const samePathCount = await prisma.photo.count({ where: { path: photo.path } })
+  const {photo, samePathCount} = await protocolTransaction(prisma, async tx => {
+    const photo = await tx.photo.delete({ where: { id, collectionId: collection.id } })
+    await tx.sunshine.deleteMany({ where: { collectionId: collection.id, targetType: 'PHOTO', targetId: id } })
+    await reviewCorrection(tx,collection.id,user.id,'Photo',id,'Photo deleted',new Date())
+    return {photo, samePathCount: await tx.photo.count({ where: { path: photo.path } })}
+  })
 
-  await prisma.sunshine.deleteMany({ where: { collectionId: collection.id, targetType: 'PHOTO', targetId: id } })
-  await prisma.photo.delete({ where: { id } })
-
-  if (samePathCount <= 1 && photo.path.startsWith('/uploads/')) {
+  if (samePathCount === 0 && photo.path.startsWith('/uploads/')) {
     const filename = path.basename(photo.path)
     try {
       await unlink(path.join(process.cwd(), 'public', 'uploads', filename))
@@ -3090,7 +3093,7 @@ export async function resolveImageModerationReview(fd: FormData) {
   const action = val(fd, 'action')!
   const destination = back(fd)
   const review = await prisma.imageModerationReview.findUniqueOrThrow({
-    where: { id: reviewId },
+    where: { id: reviewId, status: 'PENDING' },
     include: { photo: true },
   })
 
@@ -3100,7 +3103,7 @@ export async function resolveImageModerationReview(fd: FormData) {
     if (action === 'OVERRIDE_FALSE_ALARM') {
       await prisma.$transaction([
         prisma.photo.update({
-          where: { id: review.photoId },
+          where: { id: review.photoId, collectionId: review.collectionId, uploadedByUserId: review.uploaderUserId },
           data: {
             moderationStatus: 'APPROVED',
             nsfwFlagged: false,
@@ -3108,32 +3111,33 @@ export async function resolveImageModerationReview(fd: FormData) {
           },
         }),
         prisma.imageModerationReview.update({
-          where: { id: review.id },
+          where: { id: review.id, status: 'PENDING', photoId: review.photoId, uploaderUserId: review.uploaderUserId },
           data: { status: 'OVERRIDDEN_FALSE_ALARM', resolvedAt: new Date(), resolvedByUserId: admin.id },
         }),
       ])
       await audit(admin, 'OVERRIDE_FALSE_ALARM', 'IMAGE_MODERATION_REVIEW', review.id, `Marked photo ${review.photoId} moderation as a false alarm`, undefined, review.collectionId)
     } else if (action === 'REMOVE' || action === 'REMOVE_AND_BLOCK_USER') {
-      await prisma.$transaction([
-        prisma.photo.update({
-          where: { id: review.photoId },
+      await protocolTransaction(prisma, async tx => {
+        const removed = await tx.photo.update({
+          where: { id: review.photoId, collectionId: review.collectionId, uploadedByUserId: review.uploaderUserId },
           data: {
             moderationStatus: 'REMOVED',
             nsfwFlagged: true,
             moderationReason: action === 'REMOVE_AND_BLOCK_USER' ? 'Removed by server admin and uploader disabled.' : 'Removed by server admin.',
           },
-        }),
-        prisma.imageModerationReview.update({
-          where: { id: review.id },
+        })
+        await tx.imageModerationReview.update({
+          where: { id: review.id, status: 'PENDING', photoId: review.photoId, uploaderUserId: review.uploaderUserId },
           data: { status: 'REMOVED', resolvedAt: new Date(), resolvedByUserId: admin.id },
-        }),
-        ...(action === 'REMOVE_AND_BLOCK_USER' && review.uploaderUserId
-          ? [prisma.user.update({
-              where: { id: review.uploaderUserId },
-              data: { disabledAt: new Date(), disabledReason: `Blocked after image moderation review ${review.id}` },
-            })]
-          : []),
-      ])
+        })
+        if (action === 'REMOVE_AND_BLOCK_USER' && review.uploaderUserId) {
+          await tx.user.update({
+            where: { id: review.uploaderUserId },
+            data: { disabledAt: new Date(), disabledReason: `Blocked after image moderation review ${review.id}` },
+          })
+        }
+        if (removed.collectionId) await reviewCorrection(tx,removed.collectionId,admin.id,'Photo',removed.id,'Photo removed during moderation',new Date())
+      })
       await audit(
         admin,
         action,
@@ -3158,26 +3162,27 @@ export async function resolveImageModerationReview(fd: FormData) {
   if (action === 'USER_CONFIRMED') {
     await prisma.$transaction([
       prisma.photo.update({
-        where: { id: review.photoId },
+        where: { id: review.photoId, collectionId: review.collectionId, uploadedByUserId: review.uploaderUserId },
         data: { moderationStatus: 'APPROVED', moderationReason: uncertainPlantContent ? 'Uploader confirmed uncertain plant-content image is correct.' : 'Uploader confirmed image is correct.' },
       }),
       prisma.imageModerationReview.update({
-        where: { id: review.id },
+        where: { id: review.id, status: 'PENDING', photoId: review.photoId, uploaderUserId: review.uploaderUserId },
         data: { status: 'USER_CONFIRMED', resolvedAt: new Date(), resolvedByUserId: user.id },
       }),
     ])
     await audit(user, 'USER_CONFIRMED', 'IMAGE_MODERATION_REVIEW', review.id, `Confirmed ${uncertainPlantContent ? 'uncertain plant-content' : 'no-plant'} image review for photo ${review.photoId}`, undefined, review.collectionId)
   } else if (action === 'REMOVE') {
-    await prisma.$transaction([
-      prisma.photo.update({
-        where: { id: review.photoId },
+    await protocolTransaction(prisma, async tx => {
+      const removed = await tx.photo.update({
+        where: { id: review.photoId, collectionId: review.collectionId, uploadedByUserId: review.uploaderUserId },
         data: { moderationStatus: 'REMOVED', moderationReason: uncertainPlantContent ? 'Removed by uploader after uncertain plant-content review.' : 'Removed by uploader after no-plant review.' },
-      }),
-      prisma.imageModerationReview.update({
-        where: { id: review.id },
+      })
+      await tx.imageModerationReview.update({
+        where: { id: review.id, status: 'PENDING', photoId: review.photoId, uploaderUserId: review.uploaderUserId },
         data: { status: 'REMOVED', resolvedAt: new Date(), resolvedByUserId: user.id },
-      }),
-    ])
+      })
+      if (removed.collectionId) await reviewCorrection(tx,removed.collectionId,user.id,'Photo',removed.id,'Photo removed during moderation',new Date())
+    })
     await audit(user, 'REMOVE', 'IMAGE_MODERATION_REVIEW', review.id, `Removed photo ${review.photoId} after ${uncertainPlantContent ? 'uncertain plant-content' : 'no-plant'} review`, undefined, review.collectionId)
   } else {
     throw new Error('Unsupported moderation action.')
