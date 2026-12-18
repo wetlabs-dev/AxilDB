@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { workflowMember } from '@/lib/protocols/access'
-import { retireLegacyRun } from '@/lib/protocols/legacy'
+import { acknowledgeInterruption, retireLegacyRun } from '@/lib/protocols/legacy'
 import { prisma } from '@/lib/prisma'
 import { collectionPath } from '@/lib/collections'
 
@@ -10,7 +10,8 @@ export async function reviewLegacyRun(form: FormData) {
   const { collection, user } = await workflowMember('MANAGER', String(form.get('collectionSlug')))
   const runId = String(form.get('runId'))
   if (form.get('reviewed') !== 'on') throw Error('Review the original evidence first.')
-  await prisma.$transaction(tx => retireLegacyRun(tx, {
+  const review = form.get('disposition') === 'acknowledge' ? acknowledgeInterruption : retireLegacyRun
+  await prisma.$transaction(tx => review(tx, {
     collectionId: collection.id, userId: user.id, runId, reason: String(form.get('reason') ?? ''),
     updatedAt: new Date(String(form.get('updatedAt'))),
   }), { isolationLevel: 'Serializable' })

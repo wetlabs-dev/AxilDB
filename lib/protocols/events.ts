@@ -1,7 +1,7 @@
 import type { DomainEvent, PrismaClient } from '@prisma/client'
 import { validateDefinition, type Values } from './definition'
-import { history, lockEnrollment, satisfy } from './engine'
-import { once, transaction, type Actor, type DB } from './store'
+import { history, lockEnrollment, removeCare, satisfy } from './engine'
+import { enrollmentAuthorized, once, transaction, type Actor, type DB } from './store'
 
 const care=new Map([
   ['care.watered',['WATERED','WATER']],['care.fertilized',['FERTILIZED','FERTILIZE']],
@@ -57,7 +57,7 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
     if(await db.protocolEvidence.findFirst({where:{collectionId,sourceType,sourceId}})) return
     const candidates=await db.protocolObligation.findMany({where:{collectionId,status:'PENDING',kind,eligibleAt:{lte:occurredAt},
       visit:{enteredAt:{lte:fact.createdAt},exitedAt:null,enrollment:{plantInstanceId,status:'ACTIVE'}}},
-      orderBy:{id:'asc'},take:101,include:{visit:{include:{enrollment:{include:{revision:true}}}}}})
+      orderBy:{id:'asc'},take:101,include:{visit:{include:{enrollment:{include:{revision:true,campaign:{select:{initiatedBy:true}}}}}}}})
     if(candidates.length>100) throw Error('Too many workflow candidates')
     const matches=candidates.flatMap(task=>{
       const e=task.visit.enrollment
@@ -69,13 +69,30 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
       return [{task,e,stage}]
     })
     if(!matches.length) return
+    // An incoming event can arrive before the next clock tick. Recheck the
+    // original authority before it can open a stage or install temporary care.
+    const checked=new Set<string>()
+    const blocked=new Set<string>()
+    for(const {e,task} of matches){
+      if(checked.has(e.id)) continue
+      checked.add(e.id)
+      if(await enrollmentAuthorized(db,e)) continue
+      if(choice) throw Error('Enrollment authority requires review')
+      blocked.add(e.id)
+      const attention='Enrollment authority requires review'
+      await db.protocolEnrollment.update({where:{id:e.id,collectionId,version:e.version,status:'ACTIVE'},
+        data:{status:'BLOCKED',attention,nextWakeAt:null,version:{increment:1}}})
+      await removeCare(db,task.visitId,now)
+      await history(db,e,'system:protocol-events','BLOCKED',{attention,eventId:event.id})
+    }
+    if(blocked.size===checked.size) return
     const prior=await db.protocolHistory.findMany({where:{collectionId,kind:'AMBIGUOUS',
       details:{path:['eventId'],equals:event.id}},select:{enrollmentId:true,details:true}})
     const recorded=(id:string,taskId:string)=>prior.some(row=>row.enrollmentId===id&&
       (row.details as {taskId:string}).taskId===taskId)
     if(!choice&&(matches.length>1||prior.length)){
       for(const {e,task} of matches){
-        if(recorded(e.id,task.id)) continue
+        if(blocked.has(e.id)||recorded(e.id,task.id)) continue
         await history(db,e,'system:protocol-events','AMBIGUOUS',{eventId:event.id,taskId:task.id,
           sourceType,sourceId,occurredAt:occurredAt.toISOString(),reference:fact.reference})
         if(e.attention) continue

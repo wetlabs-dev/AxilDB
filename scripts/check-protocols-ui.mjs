@@ -25,7 +25,31 @@ try {
   page.on('pageerror',e=>errors.push(new URL(page.url()).pathname+' '+e.message))
   await page.goto(path+'?tab=library')
   assert(!await page.getByText('Editable examples').count())
+  const archived=await db.workflowRun.create({data:{collectionId:collection.id,title:'Interrupted private checklist',
+    status:'COMPLETED',completedAt:new Date(),startedByUserId:user.id,steps:{create:{collectionId:collection.id,
+      title:'Review original work',stepType:'WATER',status:'COMPLETING',notes:'Private historical care notes'}}},
+    include:{steps:true}})
+  for(const route of ['/archive','/runs/'+archived.id]){
+    const response=await page.goto(path+route)
+    const body=await response.text()
+    assert(!body.includes(archived.title)&&!body.includes(archived.steps[0].notes))
+  }
   await ctx.addCookies([{name:'axildb_session',value:token,url:base}])
+  await page.setViewportSize({width:390,height:950})
+  await page.goto(path+'/archive')
+  await page.getByRole('link',{name:/Interrupted private checklist/}).click()
+  await expect(page.getByText(archived.steps[0].notes)).toBeVisible()
+  await page.getByLabel('Review notes').fill('Verified the original record. No care inferred.')
+  await page.getByRole('checkbox',{name:/I reviewed the original/}).check()
+  await page.getByRole('button',{name:'Acknowledge interruption'}).click()
+  await expect(page.getByText(/Interrupted steps reviewed on/)).toBeVisible()
+  await page.goto(path+'/archive')
+  await expect(page.getByRole('heading',{name:'Historical checklists'})).toBeVisible()
+  await expect(page.getByRole('link',{name:/Interrupted private checklist/})).toHaveCount(0)
+  await page.getByRole('link',{name:'All runs'}).click()
+  await expect(page.getByRole('link',{name:/Interrupted private checklist/})).toBeVisible()
+  assert.deepEqual(await db.workflowRun.findUnique({where:{id:archived.id},include:{steps:true}}),archived)
+  console.log('Public archive privacy, manager review and historical record preservation passed')
   for(const width of [390,1440]){
     await page.setViewportSize({width,height:950})
     await page.goto(path+'?tab=library')

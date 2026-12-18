@@ -1,3 +1,4 @@
+import { pendingLegacyReviews } from '@/lib/protocols/legacy'
 import Link from 'next/link'
 import { workflowMember } from '@/lib/protocols/access'
 import { collectionPath } from '@/lib/collections'
@@ -16,8 +17,9 @@ export default async function Archive({ searchParams }: { searchParams: Promise<
   const rows = view === 'templates'
     ? (await prisma.workflowTemplate.findMany({ where, ...pagination, orderBy: { id: 'asc' }, select: { id: true, name: true } }))
       .map(row => ({ id: row.id, title: row.name, status: 'Template' }))
+    : view === 'review' ? await pendingLegacyReviews(prisma, collection.id, pagination.skip)
     : await prisma.workflowRun.findMany({
-      where: { ...where, ...(view === 'review' ? { OR: [{ status: 'ACTIVE' }, { status: { not: 'RETIRED' }, steps: { some: { ...where, status: 'COMPLETING' } } }] } : {}) },
+      where,
       ...pagination, orderBy: [{ startedAt: 'desc' }, { id: 'asc' }], select: { id: true, title: true, status: true },
     })
   return <main className="space-y-4">

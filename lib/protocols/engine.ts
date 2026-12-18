@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { ProtocolEnrollment, ProtocolObligation, ProtocolVisit } from '@prisma/client'
 import { after, anchorDate, quantityOf, validateDefinition, type Stage, type Values } from './definition'
-import { digest, json, once, type Actor, type DB } from './store'
+import { digest, enrollmentAuthorized, json, once, type Actor, type DB } from './store'
 
 export async function history(db: DB, e: ProtocolEnrollment, actorId: string, kind: string, details: unknown) {
   await db.protocolHistory.create({ data: { collectionId: e.collectionId, enrollmentId:e.id, actorId,kind,details:json(details) } })
@@ -12,7 +12,7 @@ export async function lockEnrollment(db: DB, collectionId: string, id: string) {
     WHERE id=${id} AND "collectionId"=${collectionId} FOR UPDATE`
   if (rows.length !== 1) throw Error('Enrollment unavailable')
   const e = await db.protocolEnrollment.findFirstOrThrow({ where: { id,collectionId },
-    include: { revision:true, plant: { select: { status:true, plantDefinitionId:true } }, visits:{ where:{exitedAt:null}, take:1 } } })
+    include: { revision:true, campaign:{select:{initiatedBy:true}}, plant: { select: { status:true, plantDefinitionId:true } }, visits:{ where:{exitedAt:null}, take:1 } } })
   if (e.endedAt || e.plant.status !== 'ACTIVE') throw Error('This enrollment is no longer active.')
   return e
 }
@@ -246,6 +246,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
       if(p.command==='RESUME') {
         if((await resumePreview(db,collectionId,e.id,now)).digest!==p.preview) throw Error('Review the resume preview again.')
       } else if(e.status!=='BLOCKED') throw Error('Only blocked enrollments can retry.')
+      if(!await enrollmentAuthorized(db,e)) throw Error('Enrollment authority requires review')
       await db.protocolEnrollment.update({where,data:{status:'ACTIVE',pausedAt:null,attention:null}})
       await advance(db,collectionId,e.id,userId,now)
     }

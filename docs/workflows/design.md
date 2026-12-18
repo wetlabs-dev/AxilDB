@@ -40,3 +40,11 @@ PROTOCOL_UI_BUILD="$PWD" bash scripts/check-protocol-upgrade.sh
 ```
 
 The fixture creates an isolated loopback database, migrates through inspections, seeds legacy records and compares the restored baseline. It runs the protocol migration with the migration identity, exercises restricted app and worker paths, then compares a second restored database. The optional browser pass requires Chrome. It uses a synthetic session. These checks do not exercise the deployed web updater.
+
+### Reviewing interrupted checklists
+
+Open Workflows → Historical checklists → Needs review. Inspect the original accession records before repeating any work. A manager can retire an active run or acknowledge an interrupted step on a closed run. Both actions require a review note and confirmation. Acknowledgment retains the original run status, timestamps, step details and linked records. It removes the run from Needs review while preserving the link in All runs. Neither action confirms an uncertain physical event. Enter any missing facts separately through the applicable care, movement or treatment record.
+
+### Enrollment authority
+
+Both scheduled and event-driven progression check the initiator’s current collection membership, role, account state and MFA. If authority has lapsed, the worker blocks progression and ends temporary configuration. The underlying botanical event remains intact. Restore legitimate authority before retrying. A manager may cancel the enrollment instead. Reviewing a block cannot confer the initiator’s former permissions on another user.

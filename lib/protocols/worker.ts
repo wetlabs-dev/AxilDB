@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client'
 import { advance, history, removeCare } from './engine'
-import { authorize, transaction } from './store'
+import { enrollmentAuthorized, transaction } from './store'
 
 const system='system:protocol-clock'
 export async function tickProtocols(client:PrismaClient, now=new Date()) {
@@ -20,12 +20,7 @@ export async function tickProtocols(client:PrismaClient, now=new Date()) {
           visits:{where:{exitedAt:null},select:{id:true}}}})
         if(!e) return false
         let attention=e.plant.status==='ACTIVE'?null:'Accession inactive'
-        try {
-          await authorize(db,{collectionId,userId:(e.context as {initiatedBy?:string}).initiatedBy??e.campaign.initiatedBy},'GARDENER')
-        } catch(err) {
-          if(!(err instanceof Error && err.message==='Active membership and two-factor authentication required.')) throw err
-          attention='Enrollment authority requires review'
-        }
+        if(!await enrollmentAuthorized(db,e)) attention='Enrollment authority requires review'
         if(attention){
           for(const v of e.visits) await removeCare(db,v.id,now)
           await db.protocolEnrollment.update({where,data:{status:'BLOCKED',attention,nextWakeAt:null,version:{increment:1}}})

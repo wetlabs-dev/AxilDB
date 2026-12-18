@@ -25,6 +25,14 @@ export default async function ArchivedRun({ params, searchParams }: {
     },
   })
   if (!run) notFound()
+  const active = run.status === 'ACTIVE'
+  const interrupted = !active && run.status !== 'RETIRED' && await prisma.workflowRunStep.count({
+    where: { collectionId, runId: id, status: 'COMPLETING' },
+  })
+  const reviewed = interrupted ? await prisma.auditLog.findFirst({
+    where: { collectionId, entityType: 'WorkflowRun', entityId: id, action: 'REVIEW_LEGACY_INTERRUPTION' },
+    select: { createdAt: true },
+  }) : null
   return <main className="space-y-4 break-words">
     <Link className="underline" href={collectionPath(collection.slug, '/workflows/archive')}>Historical checklists</Link>
     <h1 className="font-serif text-3xl font-semibold">{formatTypography(run.title)}</h1>
@@ -41,15 +49,18 @@ export default async function ArchivedRun({ params, searchParams }: {
     </Card>)}
     {offset > 0 && <Link className="mr-6 underline" href={`?page=${offset-1}`}>Previous</Link>}
     {Math.max(run.steps.length, run.plants.length) > 50 && <Link className="underline" href={`?page=${offset+1}`}>Next</Link>}
-    {role === 'MANAGER' && run.status === 'ACTIVE' && collection.status === 'ACTIVE' &&
+    {reviewed && <p>Interrupted steps reviewed on {reviewed.createdAt.toISOString()}. Original results preserved.</p>}
+    {role === 'MANAGER' && (active || Boolean(interrupted)) && !reviewed && collection.status === 'ACTIVE' &&
       <form action={reviewLegacyRun} className="grid gap-3">
         <input type="hidden" name="collectionSlug" value={collection.slug} />
         <input type="hidden" name="runId" value={run.id} />
         <input type="hidden" name="updatedAt" value={run.updatedAt.toISOString()} />
-        <p>Retiring a run closes the checklist. It preserves all step results and does not record care.</p>
+        <input type="hidden" name="disposition" value={active ? 'retire' : 'acknowledge'} />
+        <p>{active ? 'Retiring a run closes the checklist. It preserves all step results and does not record care.' :
+          'This checklist is closed. Acknowledging the interruption removes it from review and leaves all original results unchanged.'}</p>
         <label>Review notes<textarea className="block w-full rounded border p-2" required maxLength={1000} name="reason" /></label>
         <label><input type="checkbox" name="reviewed" required /> I reviewed the original records and any uncertain steps.</label>
-        <Button>Retire checklist</Button>
+        <Button>{active ? 'Retire checklist' : 'Acknowledge interruption'}</Button>
       </form>}
   </main>
 }

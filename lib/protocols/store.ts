@@ -14,15 +14,23 @@ export function digest(input: unknown) {
   return createHash('sha256').update(canonical).digest('hex')
 }
 
-export async function authorize(db: DB, actor: Actor, role: 'GARDENER' | 'MANAGER') {
+async function hasAuthority(db: DB, actor: Actor, role: 'GARDENER' | 'MANAGER') {
   const { collectionId, userId } = actor
   const membership = await db.collectionMembership.findFirst({
     where: { collectionId, userId, status: 'ACTIVE', user: { disabledAt: null }, collection: { status: 'ACTIVE' } },
     select: { role: true },
   })
-  if (!collectionRoleAtLeast(membership?.role,role) ||
-      !(await db.userTwoFactor.findUnique({ where: { userId }, select: { enabledAt: true } }))?.enabledAt)
-    throw Error('Active membership and two-factor authentication required.')
+  return collectionRoleAtLeast(membership?.role,role) &&
+    Boolean((await db.userTwoFactor.findUnique({ where: { userId }, select: { enabledAt: true } }))?.enabledAt)
+}
+
+export async function authorize(db: DB, actor: Actor, role: 'GARDENER' | 'MANAGER') {
+  if (!await hasAuthority(db,actor,role)) throw Error('Active membership and two-factor authentication required.')
+}
+
+export async function enrollmentAuthorized(db:DB,e:{collectionId:string;context:Prisma.JsonValue;campaign:{initiatedBy:string}}) {
+  const userId=(e.context as {initiatedBy?:string}|null)?.initiatedBy??e.campaign.initiatedBy
+  return hasAuthority(db,{collectionId:e.collectionId,userId},'GARDENER')
 }
 
 export async function transaction<T>(client: PrismaClient, execute: (db: DB) => Promise<T>) {

@@ -58,9 +58,9 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 50. Starter protocol library | PARTIAL | starters.ts, simulate.ts | Structure and projected timing passed, full execution pending |
 | ☐ | 51. Mandatory tissue culture reference protocol | PARTIAL | starters.ts, engine.ts, events.ts | Day 133 fixture passed, including missing substrate and delayed ventilation |
 | ☐ | 52. Mandatory treatment reference protocol | PARTIAL | regimen.ts, applications.ts, catalog-service.ts | 68 accessions and concentration rejection tested, UI parity outstanding |
-| ☐ | 53. Legacy migration and retirement | PARTIAL | legacy.ts, archive routes, retirement.ts | Review and migration fixtures pending |
-| ☐ | 54. Legacy authorization remediation | PARTIAL | legacy.ts, archive routes, retirement.ts | Review and migration fixtures pending |
-| ☐ | 55. Accession retirement and deletion integration | PARTIAL | legacy.ts, archive routes, retirement.ts | Review and migration fixtures pending |
+| ☐ | 53. Legacy migration and retirement | PARTIAL | legacy.ts, archive routes, retirement.ts | Restricted migration, manager disposition and Chrome archive privacy fixtures passed. Broader role matrix pending |
+| ☐ | 54. Legacy authorization remediation | PARTIAL | legacy.ts, archive routes, retirement.ts | Restricted migration, manager disposition and Chrome archive privacy fixtures passed. Broader role matrix pending |
+| ☐ | 55. Accession retirement and deletion integration | PARTIAL | legacy.ts, archive routes, retirement.ts | Active membership guard and historical delete restriction tested. Full retirement matrix pending |
 | ☐ | 56. Authorization model | PARTIAL | store.ts, engine.ts | Concurrent replay and downgraded membership tested |
 | ☐ | 57. External REST and MCP coverage | PARTIAL | lib/integrations/protocols.ts, protocol-contracts.ts | REST and MCP service fixture passed, full transport review pending |
 | ☐ | 58. MCP physical event integration | PARTIAL | protocols.ts, integration approval page | Attestation and stale decision tested, browser approval outstanding |
@@ -86,7 +86,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | G. Recovery and concurrency | PARTIAL | worker.ts, enrollment.ts | Parallel ticks and duplicate activation tested, recovery rehearsal pending |
 | ☐ | H. Historical correction | PARTIAL | corrections.ts | Correction blocked one enrollment and retained evidence, resolution pending |
 | ☐ | I. Authorization and privacy | PARTIAL | scripts/check-protocols-api.ts | Membership downgrade and revoked grant tested, full privacy matrix pending |
-| ☐ | J. Legacy migration | PARTIAL | check-protocol-upgrade.sh | Archive equality passed. Interrupted run review pending |
+| ☐ | J. Legacy migration | PARTIAL | check-protocol-upgrade.sh | Archive equality and concurrent interruption review passed. Broader provenance review pending |
 | ☐ | K. UI and application-wide decluttering | PARTIAL | scripts/check-protocols-ui.mjs | Chrome editor, publication, preview and activation passed before singular label adjustment |
 | ☐ | L. Lifecycle and retirement | PARTIAL | — | — |
 | ☐ | M. Simulation and safety | PARTIAL | — | — |
@@ -144,3 +144,13 @@ Security build blocked. The ARM64 Alpine 3.24 package indexes offered BusyBox 1.
 ## Scenario E · ambiguous evidence
 
 After the image rehearsal, added explicit manager selection on the accession page. The PostgreSQL fixture matched one watering against two obligations. Duplicate delivery recorded only two candidate links. A stale choice failed, a repeated authorized choice returned its receipt and only the chosen occurrence acquired evidence. The adjacent obligation remained pending. Browser verification and the remaining transport matrix are outstanding.
+
+## Scenarios I and J · historical review
+
+The restricted PostgreSQL fixture submitted two concurrent acknowledgments for a cancelled run with an interrupted step. Only one audit entry committed. Stale review and an attempt to acknowledge an active run failed. The run, step, note, linked record identifier and cancellation timestamp matched the pre-review snapshot. The archive still blocks deletion of a linked accession after active-run retirement.
+
+Chrome on the standalone production build checked a public collection. Anonymous requests to the archive and direct run URL returned neither the private title nor the note. A manager acknowledged a completed run at 390 px. It disappeared from Needs review, remained in All runs and retained its exact original rows. The editor, activation and manager void checks also passed. The browser fixture used a synthetic session and a local database.
+
+## Scenario I · authority during asynchronous progression
+
+The restricted PostgreSQL event worker received a second watering after the campaign initiator became a viewer. The enrollment blocked with its remaining obligation pending and no evidence attached to that watering. A separate MFA-enabled manager could not retry a blocked treatment while the initiator was demoted. After restoration of authority the retry created the expected pending step. The database upgrade harness also passed its REST, MCP, controller and restored-copy checks.

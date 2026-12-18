@@ -1,6 +1,6 @@
 import { voidRegimenApplication } from '../lib/protocols/void-application'
 import { treatmentExample } from '../lib/protocols/starters'
-import { retireLegacyRun } from '../lib/protocols/legacy'
+import { acknowledgeInterruption, pendingLegacyReviews, retireLegacyRun } from '../lib/protocols/legacy'
 import { lifecycle } from "./check-protocol-lifecycle"
 import { reviewMigration, migrate } from '../lib/protocols/migrate'
 import { getCareQueue } from '../lib/care-queue'
@@ -234,6 +234,13 @@ async function main(){
     const stopped=await readDelayed()
     assert.equal(stopped.treatmentPlan?.status,'BLOCKED')
     assert.equal(stopped.treatmentPlan?.steps.length,0)
+    const second=await client.user.create({data:{email:'protocol-reviewer@example.invalid',passwordHash:'disabled'}})
+    await client.userTwoFactor.create({data:{userId:second.id,enabledAt:now,secretCiphertext:'fixture'}})
+    const reviewer={collectionId,userId:second.id}
+    await client.collectionMembership.create({data:{...reviewer,status:'ACTIVE',role:'MANAGER'}})
+    await assert.rejects(transaction(client,db=>decide(db,reviewer,'retry-revoked',{command:'RETRY',version:stopped.version,
+      enrollmentId:stopped.id,reason:'Attempt while original authority remains revoked'},at)),/authority/)
+    assert.equal((await readDelayed()).treatmentPlan?.steps.length,0)
     await assert.rejects(clockClient.treatmentPlan.update({where:{id:stopped.treatmentPlanId!},data:{status:'ACTIVE'}}))
     await client.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
     await transaction(client,db=>decide(db,actor,'retry-delayed',{command:'RETRY',version:stopped.version,
@@ -267,6 +274,16 @@ async function main(){
     await reconcileProtocolEvent(clockClient,ambiguousEvent,now)
     assert.equal(await client.protocolObligation.count({where:{...matching,status:'PENDING',id:tasks[0].id}}),1)
     assert.equal(await client.protocolEvidence.count({where:{sourceId:fact.id,obligationId:tasks[1].id}}),1)
+    const afterRevocation=await client.plantCareEvent.create({data:{collectionId,plantInstanceId:ambiguous.id,userId,
+      eventType:'WATERED',performedAt:now}})
+    const delayedEvent=await client.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',
+      aggregateId:afterRevocation.id,actorUserId:userId,occurredAt:now,visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'pair-delayed'}})
+    await client.collectionMembership.updateMany({where:actor,data:{role:'VIEWER'}})
+    await reconcileProtocolEvent(clockClient,delayedEvent,now)
+    await client.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
+    assert.equal(await client.protocolEvidence.count({where:{sourceId:afterRevocation.id}}),0)
+    assert.equal((await client.protocolEnrollment.findUniqueOrThrow({where:{id:paired.id}})).status,'BLOCKED')
+    assert.equal(await client.protocolObligation.count({where:{...matching,status:'PENDING'}}),1)
     const watered=await plant('RETIME')
     const routine=await transaction(client,db=>editProtocol(db,actor,'water-draft',{operation:'CREATE',kind:'BOTANICAL',
       name:'Watering dates',draft:{category:'Test',description:'Test',outcome:'Review',stages:[{key:'water',title:'Water',
@@ -309,6 +326,21 @@ async function main(){
   const completed=await client.workflowRun.create({data:{collectionId,title:'Finished',startedByUserId:userId,status:'COMPLETED'}})
   const retire=(r=run)=>transaction(client,tx=>retireLegacyRun(tx,{...actor,runId:r.id,updatedAt:r.updatedAt,reason:'Reviewed original work'}))
   await assert.rejects(retire(completed),/changed/)
+  const interrupted=await client.workflowRun.create({data:{collectionId,title:'Closed with interrupted evidence',
+    startedByUserId:userId,status:'CANCELLED',cancelledAt:now,steps:{create:{collectionId,stepType:'WATER',
+      title:'Interrupted',status:'COMPLETING',notes:'Confirm factual state',createdRecordId:'historical-reference'}}},
+    include:{steps:true}})
+  const acknowledge=(r=interrupted)=>transaction(client,tx=>acknowledgeInterruption(tx,{...actor,runId:r.id,
+    updatedAt:r.updatedAt,reason:'Checked the linked record'}))
+  const pendingIds=async()=> (await pendingLegacyReviews(client,collectionId,0)).map(row=>row.id)
+  assert.ok((await pendingIds()).includes(interrupted.id))
+  await assert.rejects(acknowledge({...interrupted,updatedAt:new Date(0)}),/changed/)
+  await assert.rejects(acknowledge({...interrupted,id:run.id,updatedAt:run.updatedAt}),/changed/)
+  const reviews=await Promise.allSettled([acknowledge(),acknowledge()])
+  assert.equal(reviews.filter(r=>r.status==='fulfilled').length,1)
+  assert.ok(!(await pendingIds()).includes(interrupted.id))
+  assert.deepEqual(await client.workflowRun.findUnique({where:{id:interrupted.id},include:{steps:true}}),interrupted)
+  assert.equal(await client.auditLog.count({where:{entityId:interrupted.id,action:'REVIEW_LEGACY_INTERRUPTION'}}),1)
   await assert.rejects(guardAccessions(client,collectionId,[legacyPlant.id]),/active/)
   await retire()
   await assert.rejects(retire(),/changed/)
