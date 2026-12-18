@@ -95,5 +95,13 @@ export async function sharedInspectionFixture(db:PrismaClient,worker:PrismaClien
   assert.equal(await db.protocolEnrollment.count({where:{id:{in:ids},status:'COMPLETED'}}),2)
   assert.equal(await read('GENERAL_INSPECTION'),12)
   assert.equal(await read('WATERING'),8)
+  const deferredPlant=await db.plantInstance.create({data:{collectionId,plantId:'DEFER',instanceType:'PLANT',
+    plantDefinitionId:(await db.plantInstance.findUniqueOrThrow({where:{id:plantInstanceId}})).plantDefinitionId,
+    inspectionProfileId:profile.id,inspectionAssignedAt:now}})
+  const alpha=await db.protocolEnrollment.findUniqueOrThrow({where:{id:ids[0]}})
+  await transaction(db,tx=>previewEnrollment(tx,actor,'defer-preview',{revisionId:alpha.revisionId,title:'Manual deferral',
+    targets:{by:'ACCESSION',ids:[deferredPlant.id]},values:{}},now))
+  await transaction(db,tx=>activate(tx,actor,'defer-enroll','defer-preview',now))
+  await db.plantCareAdjustment.create({data:{collectionId,plantInstanceId:deferredPlant.id,taskType:'HEALTH_CHECK',nextDueAt:now}})
   console.log('Quick Care recorded one health and one pest event, satisfied four obligations and restored current defaults')
 }

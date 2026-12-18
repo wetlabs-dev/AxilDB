@@ -80,7 +80,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | A. Complete tissue culture lifecycle | PARTIAL | scripts/check-protocol-lifecycle.ts | Delayed vent, No, Uncertain, Yes, blocked recommendation, retry and canonical repot passed |
 | ☐ | B. Individual progression within a campaign | PARTIAL | scripts/check-protocols-db.ts | Independent progress and cancellation tested, movement and pause pending |
 | ☐ | C. Treatment campaign and shared preparation | PARTIAL | scripts/check-protocols-db.ts | 68 + 67 + 68 exact members, 203 records, shared volume and no invented allocations. Uncertain follow-up matched in both views. Omitted plant showed two of three applications. Full independent review pending |
-| ☐ | D. Routine care and overlapping obligations | PARTIAL | check-shared-inspections.ts, check-protocols-ui.mjs | Shared checks, snooze, cancellation, configuration restoration and Chrome passed. Separate manual deferral review pending. |
+| ☐ | D. Routine care and overlapping obligations | PARTIAL | check-shared-inspections.ts, check-protocols-ui.mjs | Shared checks, snooze, cancellation, configuration restoration and Chrome passed. Manual deferral and stale review rejection passed in Chrome. |
 | ☐ | E. Canonical event interoperability | PARTIAL | events.ts | Explicit ambiguous match, stale choice and replay passed. Transport matrix pending |
 | ☐ | F. Versioning and migration | PARTIAL | migrate.ts | Prior visit pinned after compatible migration, more negative cases needed |
 | ☐ | G. Recovery and concurrency | PARTIAL | worker.ts, enrollment.ts | Parallel ticks and duplicate activation tested, recovery rehearsal pending |
@@ -204,4 +204,8 @@ The disposable upgrade suite (`PROTOCOL_UI_BUILD=/tmp/ax-protocol-build.0qzkmLnv
 
 Two concurrent submissions with the same receipt and a fresh same-day repeat produced exactly one health record and one pest record at a common timestamp. Replaying each event concurrently through the restricted worker produced two links per record. Both enrollments completed. The underlying eight-day watering override and the updated twelve-day health interval became effective. The browser fixture separately exercised empty selection, both checks together and a single repeat at 390 pixels. No physical care was recorded outside the fixture.
 
-`npm run check:quick-care` passed the separate 25-plant fixture. Care cadence, scheduling, workflow, typography, integration coverage, TypeScript and production build checks passed. A dedicated test for a manual calendar deferral remains open.
+`npm run check:quick-care` passed the separate 25-plant fixture. Care cadence, scheduling, workflow, typography, integration coverage, TypeScript and production build checks passed. The manual calendar test rejected a stale review, deferred only the saved health schedule and preserved both protocol deadlines without recording care.
+
+### Linux release checks at 56ad049
+
+[Native validation](https://github.com/wetlabs-dev/AxilDB/actions/runs/50410341218) passed the runtime and disposable database checks. Security assessment blocked release with 1,072 candidates and zero execution failures. Advisory identifiers, components, versions, severities and per-report counts matched run 50407161903. No waiver was applied.

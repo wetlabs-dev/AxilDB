@@ -88,3 +88,5 @@ The protocol progress response includes `applications` for treatment enrollments
 A combined Quick Care submission records health and pests separately. The external care operations retain separate canonical dimensions and their existing approval rules. No integration acquires the native browser’s permissions. To inspect progression, use the separately authorized protocol progress and history operations after event processing.
 
 One eligible inspection can satisfy matching obligations in distinct enrollments for the same accession and collection. The dimension, local due day, time zone, action title, action instructions and stage instructions must agree. Repeated obligations within one enrollment, differing requirements and previously ambiguous matches require review. An inspection never counts as the other dimension. Snoozing routine care does not defer a protocol deadline or create evidence.
+
+Manual schedule synchronization remains a browser-only review. It changes routine scheduling, preserves workflow deadlines and provides no evidence of physical care. No REST or MCP write is enabled for this review.

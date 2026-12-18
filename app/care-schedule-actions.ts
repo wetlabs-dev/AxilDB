@@ -1,4 +1,5 @@
 'use server'
+import { scheduleReview } from '@/lib/care-sync-review'
 import { careViewContinuation } from '@/lib/care-view'
 
 import { redirect } from 'next/navigation'
@@ -47,7 +48,7 @@ export async function updateQuietDayShiftRule(fd: FormData) {
 export async function applyCareScheduleSync(fd: FormData) {
   const context = await requireCollectionLogger(val(fd, 'collectionSlug'))
   const preferences = await prisma.emailPreference.findUnique({ where: { userId: context.user.id } })
-  const timezone = val(fd, 'timezone') || timeZoneForPreference(preferences)
+  const timezone = timeZoneForPreference(preferences)
   const targetDueAt = parseTargetDueAt(val(fd, 'targetDate'), optional(fd, 'targetTime'), timezone)
   const careTypes = normalizeCareTypes(fd.getAll('careType')).filter((type) => ['WATER', 'FERTILIZE', 'PEST_CHECK', 'HEALTH_CHECK', 'PROPAGATION_CHECK', 'BLOOM_CHECK', 'REMINDER'].includes(type))
   const plantIds = Array.from(new Set(fd.getAll('plantInstanceId').map((value) => String(value || '')).filter(Boolean)))
@@ -60,29 +61,32 @@ export async function applyCareScheduleSync(fd: FormData) {
   const cadenceDays = Number.isFinite(rawCadenceDays) ? Math.max(1, Math.min(365, Math.floor(rawCadenceDays))) : 7
   if (!plantIds.length || !careTypes.length) redirect(collectionPath(context.collection.slug, '/care/sync?error=missing-selection'))
 
-  const locations = locationId
-    ? await prisma.location.findMany({ where: { collectionId: context.collection.id }, select: { id: true, parentLocationId: true } })
-    : []
-  const allowedLocationIds = locationId
-    ? [locationId, ...(includeNested ? Array.from(descendantLocationIds(locationId, locations)) : [])]
-    : []
-  const plants = await prisma.plantInstance.findMany({
-    where: {
-      id: { in: plantIds },
-      collectionId: context.collection.id,
-      status: 'ACTIVE',
-      ...(definitionId ? { plantDefinitionId: definitionId } : {}),
-      ...(allowedLocationIds.length ? { currentLocationId: { in: allowedLocationIds } } : {}),
-    },
-    select: { id: true, plantId: true },
-  })
-  if (!plants.length) redirect(collectionPath(context.collection.slug, '/care/sync?error=no-eligible-plants'))
-
-  const existingAdjustments = await prisma.plantCareAdjustment.findMany({
-    where: { collectionId: context.collection.id, plantInstanceId: { in: plants.map((plant) => plant.id) }, taskType: { in: careTypes } },
-  })
-  const adjustmentByKey = new Map(existingAdjustments.map((adjustment) => [`${adjustment.plantInstanceId}:${adjustment.taskType}`, adjustment]))
+  if (plantIds.length > 500) throw new Error('Select at most 500 plants.')
   const batch = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'care-calendar:'+context.collection.id}, 0))`
+    const locations = locationId
+      ? await tx.location.findMany({ where: { collectionId: context.collection.id }, select: { id: true, parentLocationId: true } })
+      : []
+    const allowedLocationIds = locationId
+      ? [locationId, ...(includeNested ? Array.from(descendantLocationIds(locationId, locations)) : [])]
+      : []
+    const plants = await tx.plantInstance.findMany({
+      where: {
+        id: { in: plantIds },
+        collectionId: context.collection.id,
+        status: 'ACTIVE',
+        ...(definitionId ? { plantDefinitionId: definitionId } : {}),
+        ...(allowedLocationIds.length ? { currentLocationId: { in: allowedLocationIds } } : {}),
+      },
+      select: { id: true, plantId: true },
+    })
+    if (plants.length !== plantIds.length) return null
+    const existingAdjustments = await tx.plantCareAdjustment.findMany({
+      where: { collectionId: context.collection.id, plantInstanceId: { in: plants.map((plant) => plant.id) }, taskType: { in: careTypes } },
+    })
+    const adjustmentByKey = new Map(existingAdjustments.map((adjustment) => [`${adjustment.plantInstanceId}:${adjustment.taskType}`, adjustment]))
+    if (scheduleReview({collectionId:context.collection.id,plantIds,careTypes,targetDueAt,timezone,
+      createMissing,syncCadence,cadenceDays},existingAdjustments) !== val(fd,'reviewKey')) return null
     const createdBatch = await tx.careScheduleSyncBatch.create({
       data: {
         collectionId: context.collection.id,
@@ -152,11 +156,12 @@ export async function applyCareScheduleSync(fd: FormData) {
 
       }
     }
-    return createdBatch
-  })
+    return {id:createdBatch.id,plantCount:plants.length}
+  }, {isolationLevel:'Serializable',timeout:30000})
+  if (!batch) redirect(collectionPath(context.collection.slug, '/care/sync?error=stale'))
 
-  await audit(context.user, 'CREATE', 'CARE_SCHEDULE_SYNC_BATCH', batch.id, `Synced care schedules for ${plants.length} plant(s)`, {
-    plantCount: plants.length,
+  await audit(context.user, 'CREATE', 'CARE_SCHEDULE_SYNC_BATCH', batch.id, `Synced care schedules for ${batch.plantCount} plant(s)`, {
+    plantCount: batch.plantCount,
     careTypes,
     targetDueAt,
     mode: syncCadence ? 'ALIGN_NEXT_DUE_AND_CADENCE' : 'ALIGN_NEXT_DUE',

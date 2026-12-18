@@ -1,3 +1,4 @@
+import { scheduleReview } from '@/lib/care-sync-review'
 import { careViewContinuation, careViewReturnQuery } from '@/lib/care-view'
 import { BotanicalName } from '@/components/BotanicalName'
 import { plantDisplayName } from '@/lib/utils'
@@ -5,12 +6,12 @@ import { quietDateReasons } from '@/lib/care-calendar'
 import Link from 'next/link'
 import { applyCareScheduleSync } from '@/app/care-schedule-actions'
 import { Button, Card, Field, Select, TextArea } from '@/components/ui'
-import { canCreateInCollection, collectionPath, requireCollectionViewer } from '@/lib/collections'
+import { canCreateInCollection, collectionPath, membershipRole, requireCollectionViewer } from '@/lib/collections'
 import { careScheduleLabel, normalizeCareTypes, parseTargetDueAt } from '@/lib/care-scheduling'
 import { getCareQueue } from '@/lib/care-queue'
 import { descendantLocationIds, locationPathWithCodes } from '@/lib/locations'
 import { prisma } from '@/lib/prisma'
-import { formatDateTime, timeZoneForPreference } from '@/lib/time'
+import { dateInputValue, formatDateTime, timeZoneForPreference } from '@/lib/time'
 
 
 const syncCareTypes = ['WATER', 'FERTILIZE', 'PEST_CHECK', 'HEALTH_CHECK', 'PROPAGATION_CHECK', 'BLOOM_CHECK', 'REMINDER'] as const
@@ -43,7 +44,7 @@ export default async function CareScheduleSyncPage({
   const definitionId = firstParam(params.definitionId)
   const locationId = firstParam(params.locationId)
   const includeNested = checkedParam(params.includeNested, true)
-  const targetDate = firstParam(params.targetDate) || new Date().toISOString().slice(0, 10)
+  const targetDate = firstParam(params.targetDate) || dateInputValue(new Date(), timezone)
   const targetTime = firstParam(params.targetTime) || '09:00'
   const review = firstParam(params.review) === '1'
   const createMissing = checkedParam(params.createMissing, true)
@@ -61,7 +62,7 @@ export default async function CareScheduleSyncPage({
     prisma.location.findMany({ where: { collectionId: context.collection.id, status: 'ACTIVE' }, include: { locationType: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
     prisma.collectionQuietDay.findMany({ where: { collectionId: context.collection.id, active: true } }),
     prisma.collectionQuietDayShiftRule.findMany({ where: { collectionId: context.collection.id, active: true } }),
-    getCareQueue(prisma, { collectionId: context.collection.id, collectionSlug: context.collection.slug, userId: context.user?.id, timezone }),
+    getCareQueue(prisma, { collectionId: context.collection.id, collectionSlug: context.collection.slug, userId: context.user?.id, timezone, internalWorkflows:true, persistQuietPlan:false }),
   ])
   const locationNodes = locations.map((location) => ({
     id: location.id,
@@ -97,7 +98,7 @@ export default async function CareScheduleSyncPage({
   const adjustmentByPlantType = new Map(existingAdjustments.map((adjustment) => [`${adjustment.plantInstanceId}:${adjustment.taskType}`, adjustment]))
   const dueByPlantType = new Map<string, (typeof allItems)[number]>()
   for (const item of allItems) {
-    if (!item.plantInstanceId) continue
+    if (!item.plantInstanceId || item.source==='protocol' || item.completedAt) continue
     const key = `${item.plantInstanceId}:${item.taskType}`
     const existing = dueByPlantType.get(key)
     if (!existing || item.dueAt < existing.dueAt) dueByPlantType.set(key, item)
@@ -106,6 +107,20 @@ export default async function CareScheduleSyncPage({
 
   const selectedPlants = plants.filter((plant) => selectedPlantIds.has(plant.id))
   const defaultSelectFilteredPlants = selectedPlantIds.size === 0 && !review && Boolean(selectedDefinition || selectedLocation)
+  const deadlines = canSync && membershipRole(context) && review && selectedPlants.length
+    ? await prisma.protocolObligation.findMany({
+        where: { collectionId: context.collection.id, status: 'PENDING', kind: { in: selectedCareTypes },
+          visit: { exitedAt: null, enrollment: { status: 'ACTIVE', plantInstanceId: { in: selectedPlants.map(p=>p.id) } } } },
+        select: {kind:true, dueAt:true, visit:{select:{enrollmentId:true,enrollment:{select:{plantInstanceId:true}}}}},
+        orderBy:[{dueAt:'asc'},{id:'asc'}],
+      }) : []
+  const deadlinesByPlant = new Map<string,typeof deadlines>()
+  for (const deadline of deadlines) {
+    const key = deadline.visit.enrollment.plantInstanceId + ':' + deadline.kind
+    const matches = deadlinesByPlant.get(key) ?? []
+    matches.push(deadline)
+    deadlinesByPlant.set(key,matches)
+  }
   const proposedRows = review
       ? selectedPlants.flatMap((plant) => selectedCareTypes.map((careType) => {
         const current = dueByPlantType.get(`${plant.id}:${careType}`)
@@ -119,10 +134,12 @@ export default async function CareScheduleSyncPage({
           currentCadence: adjustment?.cadenceOverrideDays || null,
           proposedCadence: syncCadence ? cadenceDays : null,
           quietReason: conflicts.length ? `Explicit date preserved on Quiet Day: ${conflicts.map(rule => rule.name).join(', ')}. Choose another date if care is unavailable.` : null,
-          action: current ? 'UPDATED' : 'CREATED',
+          deadlines: deadlinesByPlant.get(plant.id + ':' + careType) ?? [],
+          action: adjustment ? 'UPDATED' : createMissing ? 'CREATED' : 'SKIPPED',
         }
       }))
     : []
+  const skippedCount = proposedRows.filter(row=>row.action==='SKIPPED').length
   const updatedCount = proposedRows.filter((row) => row.action === 'UPDATED').length
   const createdCount = proposedRows.filter((row) => row.action === 'CREATED').length
 
@@ -137,7 +154,7 @@ export default async function CareScheduleSyncPage({
       </div>
 
       {params.synced && <Card className="border-green-200 bg-green-50 text-sm text-green-900">Care schedule sync applied. Updated care queue dates should now reflect the new schedule.</Card>}
-      {params.error && <Card className="border-amber-200 bg-amber-50 text-sm text-amber-900">Choose at least one eligible plant and care type before reviewing.</Card>}
+      {params.error === 'stale' ? <Card role="alert">The care schedule changed. Review the selection and dates again.</Card> : params.error && <Card className="border-amber-200 bg-amber-50 text-sm text-amber-900">Choose at least one eligible plant and care type before reviewing.</Card>}
 
       {!canSync ? (
         <Card className="text-sm text-stone-600">Viewer access can inspect care, but cannot sync care schedules.</Card>
@@ -230,7 +247,7 @@ export default async function CareScheduleSyncPage({
         <Card>
           <h3 className="font-serif text-2xl font-semibold">Review changes</h3>
           <p className="mt-1 text-sm text-stone-600">
-            {selectedPlants.length} selected plant{selectedPlants.length === 1 ? '' : 's'} · {selectedCareTypes.length} care type{selectedCareTypes.length === 1 ? '' : 's'} · {updatedCount} update{updatedCount === 1 ? '' : 's'} · {createdCount} create{createdCount === 1 ? '' : 's'}
+            {selectedPlants.length} selected plant{selectedPlants.length === 1 ? '' : 's'} · {selectedCareTypes.length} care type{selectedCareTypes.length === 1 ? '' : 's'} · {updatedCount} update{updatedCount === 1 ? '' : 's'} · {createdCount} create{createdCount === 1 ? '' : 's'} · {skippedCount} skipped
           </p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[52rem] border-collapse text-sm">
@@ -251,8 +268,13 @@ export default async function CareScheduleSyncPage({
                     <td className="border-b border-stone-200 px-3 py-2">{careScheduleLabel(row.careType)}</td>
                     <td className="border-b border-stone-200 px-3 py-2">{row.current ? formatDateTime(row.current.dueAt, timezone) : 'No current schedule/queue item'}</td>
                     <td className="border-b border-stone-200 px-3 py-2">
-                      {formatDateTime(row.proposed, timezone)}
-                      {row.quietReason && <span className="mt-1 block rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900">{row.quietReason}</span>}
+                      {row.action==='SKIPPED' ? 'No saved schedule adjustment. Creation is off.' : formatDateTime(row.proposed, timezone)}
+                      {row.deadlines.map((deadline,index)=><Link key={deadline.visit.enrollmentId+':'+index}
+                        href={collectionPath(context.collection.slug,'/workflows/accessions/'+deadline.visit.enrollmentId)}
+                        className="mt-1 block text-xs underline">
+                        Workflow deadline unchanged · {formatDateTime(deadline.dueAt,timezone)}
+                      </Link>)}
+                      {row.action!=='SKIPPED' && row.quietReason && <span className="mt-1 block rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900">{row.quietReason}</span>}
                     </td>
                     {syncCadence && (
                       <td className="border-b border-stone-200 px-3 py-2">
@@ -267,6 +289,9 @@ export default async function CareScheduleSyncPage({
             </table>
           </div>
           <form action={applyCareScheduleSync} className="mt-4 grid gap-3">
+            <input type="hidden" name="reviewKey" value={scheduleReview({collectionId:context.collection.id,
+              plantIds:selectedPlants.map(p=>p.id),careTypes:selectedCareTypes,targetDueAt,timezone,
+              createMissing,syncCadence,cadenceDays},existingAdjustments)} />
           <input type="hidden" name="queueView" value={queueView} />
             <input type="hidden" name="collectionSlug" value={context.collection.slug} />
             <input type="hidden" name="definitionId" value={selectedDefinition?.id || ''} />
@@ -281,7 +306,7 @@ export default async function CareScheduleSyncPage({
             {selectedPlants.map((plant) => <input key={plant.id} type="hidden" name="plantInstanceId" value={plant.id} />)}
             <input type="hidden" name="createMissing" value={createMissing ? 'on' : 'off'} />
             <TextArea label="Optional sync note" name="notes" />
-            <Button className="w-fit">Confirm schedule sync</Button>
+            <Button disabled={!updatedCount && !createdCount} className="w-fit">Confirm schedule sync</Button>
           </form>
         </Card>
       )}
