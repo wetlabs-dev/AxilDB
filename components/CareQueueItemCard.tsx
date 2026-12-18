@@ -202,6 +202,7 @@ function NormalCareDetails({
   back: string
   substrateVersions: Array<{ id: string; label: string }>
 }) {
+  if (item.source === 'protocol') return <Link prefetch={false} href={item.href} className="underline">Review workflow</Link>
   if (item.source === 'treatment-plan') return (
     <div className="grid gap-2 rounded-md border border-amber-200 ax-status-warning p-3 text-sm text-stone-700">
       <p className="font-semibold text-stone-900">{item.treatmentPlanTitle || 'Treatment plan'}</p>
@@ -336,6 +337,7 @@ function DesktopPrimaryAction({
 }) {
   if (canAct && !item.completedAt && item.taskType === 'REPOT' && item.repottingPlanAvailable) return <CareActionForm actionName="planRepotting" action={planRepottingTask} item={item}><CompleteCareHiddenFields item={item} collectionSlug={collectionSlug} back={back}/><Button>Add to Next Repotting Window</Button></CareActionForm>
   if (!canAct || item.completedAt || item.condition || item.taskType === 'REPOT') return null
+  if (item.source === 'protocol') return <Link prefetch={false} href={item.href} className="underline">Review workflow</Link>
   if (item.source === 'treatment-plan') return <Link prefetch={false} href={item.href} className="rounded-md bg-[#2f6b45] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#28593b]">Continue plan</Link>
   return (
     <CareActionForm actionName="complete" item={item} action={completeCareTask}>

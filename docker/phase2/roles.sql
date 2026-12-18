@@ -68,11 +68,12 @@ $inspection$;
 DO $protocol$
 BEGIN
   IF to_regclass('public."ProtocolEnrollment"') IS NOT NULL AND EXISTS (SELECT FROM pg_roles WHERE rolname='axil_worker') THEN
+    GRANT SELECT ("activeVersionId") ON "SubstrateRecipe" TO axil_worker;
     GRANT SELECT (id,"userId","enabledAt") ON "UserTwoFactor" TO axil_worker;
     GRANT SELECT ON "ProtocolRevision","ProtocolCampaign","ProtocolEnrollment","ProtocolVisit","ProtocolObligation","ProtocolContribution","ProtocolEvidence","ProtocolHistory" TO axil_worker;
     GRANT INSERT ON "ProtocolEvidence","ProtocolHistory","ProtocolObligation","ProtocolVisit","ProtocolContribution" TO axil_worker;
     GRANT UPDATE (status,attention,"nextWakeAt",attempts,version,"endedAt","updatedAt") ON "ProtocolEnrollment" TO axil_worker;
-    GRANT UPDATE ("anchorAt","eligibleAt","exitedAt","exitReason") ON "ProtocolVisit" TO axil_worker;
+    GRANT UPDATE (context,"anchorAt","eligibleAt","exitedAt","exitReason") ON "ProtocolVisit" TO axil_worker;
     GRANT UPDATE ("endsAt") ON "ProtocolContribution" TO axil_worker;
     GRANT UPDATE (status,"resolvedAt") ON "ProtocolObligation" TO axil_worker;
   END IF;

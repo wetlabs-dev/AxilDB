@@ -1,0 +1,107 @@
+import { reviewMigration,migrate } from '../protocols/migrate'
+import { authorize,editProtocol,type DB,type Actor } from '../protocols/store'
+import { validateDefinition } from '../protocols/definition'
+import { resolve,selectionSchema,previewEnrollment,activate } from '../protocols/enrollment'
+import { decide,resumePreview } from '../protocols/engine'
+import { starters } from '../protocols/starters'
+import * as contracts from './protocol-contracts'
+
+export async function protocolRead(db:DB,actor:Actor,id:string,raw:unknown){
+  const {collectionId}=actor
+  await authorize(db,actor,'GARDENER')
+  if(id==='protocols.templates.read'){
+    const {protocolId,revisionId,limit,offset}=contracts.templates.parse(raw)
+    const rows=await db.protocolRevision.findMany({where:{id:revisionId,protocolId,collectionId,protocol:{archivedAt:null}},
+      include:{protocol:{select:{published:true}}},orderBy:[{publishedAt:'desc'},{id:'asc'}],skip:offset,take:limit+1})
+    return {more:rows.length>limit,items:rows.slice(0,limit).map(r=>{
+      const {name,kind,category,parameters,stages}=validateDefinition(r.definition)
+      return {name,kind,category,parameters,protocolId:r.protocolId,revisionId:r.id,number:r.number,
+        current:r.number===r.protocol.published,stages:stages.map(s=>({key:s.key,title:s.title,
+          actions:s.actions.map(a=>a.kind),question:s.evaluation?.question}))}
+    })}
+  }
+  if(id==='protocols.history.read'){
+    const {enrollmentId,limit,offset}=contracts.history.parse(raw)
+    const rows=await db.protocolHistory.findMany({where:{collectionId,enrollmentId},
+      orderBy:[{createdAt:'desc'},{id:'desc'}],take:limit+1,skip:offset})
+    const links=await db.protocolEvidence.findMany({where:{collectionId,obligation:{visit:{enrollmentId}},
+      obligationId:{in:rows.map(r=>(r.details as {taskId?:string}).taskId??'')}},take:limit})
+    return {more:rows.length>limit,items:rows.slice(0,limit).map(r=>{
+      const {taskId,sourceId}=r.details as {taskId?:string;sourceId?:string}
+      const link=links.find(l=>l.obligationId===taskId)
+      return {id:r.id,at:r.createdAt.toISOString(),kind:r.kind,taskId,sourceId:link?.sourceType==='TreatmentApplication'?sourceId:undefined,
+        answer:link?.sourceType==='EVALUATE'?(link.snapshot as {answer:string}).answer:undefined}
+    })}
+  }
+  const {limit,offset,enrollmentId,plantInstanceId,campaignId,status}=contracts.progress.parse(raw)
+  const rows=await db.protocolEnrollment.findMany({where:{collectionId,id:enrollmentId,plantInstanceId,campaignId,status},
+    include:{campaign:{select:{title:true}},plant:{select:{plantId:true}},visits:{where:{exitedAt:null},
+      include:{obligations:{where:{status:'PENDING'},orderBy:{id:'asc'},take:21}}}},orderBy:{id:'asc'},skip:offset,take:limit+1})
+  return {more:rows.length>limit,items:rows.slice(0,limit).map(e=>({
+    enrollmentId:e.id,revisionId:e.revisionId,version:e.version,plantInstanceId:e.plantInstanceId,plantId:e.plant.plantId,
+    campaignId:e.campaignId,campaign:e.campaign.title,status:e.status,stage:e.visits[0]?.stageKey??null,assigneeId:e.assigneeId,
+    nextWakeAt:e.nextWakeAt?.toISOString()??null,attention:e.attention,
+    pending:e.visits[0]?.obligations.map(t=>({id:t.id,kind:t.kind,required:t.required,dueAt:t.dueAt.toISOString(),occurrence:t.occurrence}))??[]
+  }))}
+}
+
+export const changes=[contracts.migration,contracts.enroll,contracts.edit,contracts.publish,contracts.control,contracts.evaluate,contracts.report] as const
+type Change=ReturnType<(typeof changes)[number]['parse']>
+export function isProtocol(p:object):p is Change {
+  return ['protocolMigration','enrollProtocol','protocolEdit','protocolPublish','protocolControl','protocolEvaluation','protocolReport'].some(k=>Object.hasOwn(p,k))
+}
+
+export async function inspectProtocol(db:DB,actor:Actor,p:Change){
+  const {collectionId}=actor
+  const now=new Date()
+  const manager='protocolEdit' in p||'protocolPublish' in p||'protocolControl' in p
+  await authorize(db,actor,manager?'MANAGER':'GARDENER')
+  if('protocolMigration' in p){
+    const review=await reviewMigration(db,actor,p.protocolMigration)
+    if(!review.compatible) throw Error('Incompatible revision')
+    return {state:review,summary:['Revision '+review.from+' → '+review.to,JSON.stringify(review)],migration:review}
+  }
+  if('enrollProtocol' in p){
+    const {plantInstanceIds,values,...fields}=p.enrollProtocol
+    if(new Set(values.map(v=>v.key)).size!==values.length) throw Error('Duplicate parameter')
+    const input=selectionSchema.parse({...fields,targets:{by:'ACCESSION',ids:plantInstanceIds},
+      values:Object.fromEntries(values.map(v=>[v.key,v.value]))})
+    const plan=await resolve(db,actor,input,now)
+    if(plan.regimen||plan.count!==plantInstanceIds.length) throw Error('Use native safety review or select eligible accessions.')
+    return {state:plan,summary:[plan.def.name+' · revision '+plan.revision,plan.input.title,plan.timezone,
+      ...plan.members.map(m=>m.plantId+' · '+m.id+' · '+m.overlaps.length+' overlapping settings'),
+      JSON.stringify(plan.values),...plan.def.stages.map(s=>s.title+' · '+JSON.stringify(s.care))],input}
+  }
+  if('protocolEdit' in p||'protocolPublish' in p){
+    const edit='protocolEdit' in p?p.protocolEdit:{operation:'PUBLISH' as const,...p.protocolPublish}
+    if(edit.operation==='STARTER') return {state:starters[edit.index],summary:['Add draft · '+starters[edit.index].name],edit}
+    const row=await db.protocol.findFirstOrThrow({where:{collectionId,id:edit.id,version:edit.version}})
+    return {state:row,summary:[edit.operation+' · '+row.name,JSON.stringify(edit),JSON.stringify(row.draft)],
+      edit:edit.operation==='RENAME'?{...edit,operation:'SAVE',draft:row.draft}:edit}
+  }
+  const input='protocolReport' in p?{...p.protocolReport,command:'REPORT' as const}:
+    'protocolEvaluation' in p?{...p.protocolEvaluation,command:'EVALUATE' as const}:p.protocolControl
+  const e=await db.protocolEnrollment.findFirstOrThrow({where:{id:input.enrollmentId,version:input.version,collectionId,endedAt:null},
+    include:{plant:{select:{plantId:true,status:true}},visits:{where:{exitedAt:null},include:{obligations:{where:{status:'PENDING'},orderBy:{id:'asc'}}}}}})
+  if(e.treatmentPlanId) throw Error('Use native treatment review')
+  if('taskId' in input&&!e.visits[0]?.obligations.some(t=>t.id===input.taskId&&t.kind===('action' in input?input.action:'EVALUATE')))
+    throw Error('No matching obligation')
+  const resume=input.command==='RESUME'?await resumePreview(db,collectionId,e.id,now):null
+  const decision=input.command==='REPORT'?{...input,action:undefined}:input
+  if('action' in decision) delete decision.action
+  return {state:[e,resume],summary:[e.plant.plantId+' · '+e.revisionId,JSON.stringify(input),...(resume?[resume.policy]:[])],
+    decision:resume?{...decision,preview:resume.digest}:decision}
+}
+
+export async function applyProtocol(db:DB,actor:Actor,p:Change,previewId:string){
+  const review=await inspectProtocol(db,actor,p)
+  const key='integration.'+previewId
+  if('protocolMigration' in p && review.migration) return migrate(db,actor,key,p.protocolMigration,review.migration.hash)
+  if(review.input){
+    await previewEnrollment(db,actor,key+'.preview',review.input,new Date())
+    const result=await activate(db,actor,key,key+'.preview',new Date())
+    return {id:result.campaignId}
+  }
+  if(review.edit) return editProtocol(db,actor,key,review.edit)
+  return decide(db,actor,key,review.decision,new Date())
+}

@@ -78,8 +78,8 @@ export function treatmentExample(followUp = true) {
       { key: 'applications', title: 'Record applications', actions: [{
         key: 'apply', kind: 'TREAT', title: 'Apply the selected treatment', reference: 'recipe',
         repeat: { count: { parameter: 'count' }, interval: days('interval'), anchor: 'COMPLETION', missed: 'OUTSTANDING' },
-      }], next: followUp ? 'observe' : 'complete' },
-      ...(followUp ? [{ key: 'observe', title: 'Assess response', wait: days('follow_up'),
+      }], ...(followUp ? {anchor:'ACTIONS',wait:days('follow_up')} : {}), next: followUp ? 'observe' : 'complete' },
+      ...(followUp ? [{ key: 'observe', title: 'Assess response',
         evaluation: { question: 'What response did you observe?', answers: ['Improved','Unchanged','Worse','Uncertain'].map(label => ({ label, to: 'complete' })) } }] : []),
     ],
   })

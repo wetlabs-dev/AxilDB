@@ -22,7 +22,7 @@ AXILDB_DOCS_BASE_URL=https://app.axildb.com AXILDB_DOCS_COLLECTION_SLUG=axildb n
 - [Substrates and Potting History](#substrates)
 - [Care Queue and Green Thumb](#care-queue)
 - [Treatment Management](#treatment-management)
-- [Greenhouse Workflows](#greenhouse-workflows)
+- [Workflows](#greenhouse-workflows)
 - [Weekly Greenhouse Checklist](#weekly-checklist)
 - [Care Sheets and Plant Sitter Mode](#care-sheets)
 - [Collection Exhibits](#collection-exhibits)
@@ -415,7 +415,7 @@ App route: `/care`
 
 - Open Care Queue from the sidebar to review today’s tasks, overdue work, watering, fertilizing, repotting, treatment plan steps, propagation checks, health issues, pest checks, bloom follow-ups, custom reminders, and completed care.
 - Care due on a local calendar day is available from midnight in the configured timezone. Overdue work remains visible; explicit dates and snoozes are respected. Exact care-history timestamps are unchanged.
-- The Care Queue puts actionable tasks before planning. Use the compact Start workflow control for the collection or the workflow control in a location header for that location. The complete Care forecast follows the queue; the Forecast link near the top shows any scheduling conflict count.
+- The Care Queue puts actionable tasks before planning. Open Review workflow to inspect a stage or answer an evaluation. The Care forecast follows the queue.
 - Open View next to Search to change grouping and location order immediately. Signed-in users can remember the last-used view or save a fixed default for each collection. Save current view as default enables that startup mode; Restore applies it now; Reset clears only this personal view. Search, category and location filters are temporary.
 - Attention counts outstanding health checks and quarantine reviews, including future routine inspections and condition follow-ups. It counts tasks, not unhealthy plants, and ignores current filters. Tap the information icon for details.
 - Search and View share a compact toolbar. Submit with the search icon or keyboard. View closes on an outside tap, Escape, Close or successful explicit save; success feedback disappears automatically and failed saves retain your choices.
@@ -423,7 +423,7 @@ App route: `/care`
 - The Care forecast on the dashboard and Care Queue shows today plus six days, care-type counts, overdue carryover and Quiet Days. Select a date to inspect projected work. Counts assume care is completed on time and update when actual care changes.
 - Collection managers can set, remove or move Quiet Days from the forecast. Review the earlier/later workload and required exceptions before confirming. A Quiet Day tomorrow warns when watering assessments need attention today. Incomplete advanced care remains outstanding; check substrate moisture before watering.
 - Use the dynamic Location chips to focus on one physical area. In All locations, work is grouped into collapsible Location sections with due, overdue, and care-type counts.
-- Choose Parent grouped for room-by-room rounds, Flat paths for one section per exact Location, or Full hierarchy for an indented tree view. Location sections can review Complete visible care or start a workflow already scoped to that Location and its children.
+- Choose Parent grouped for room-by-room rounds, Flat paths for one section per exact Location, or Full hierarchy for an indented tree view. Use Complete visible care for a location. Start new protocols from Workflows.
 - Expand a repot task to compare the current substrate with the top-ranked recommendation, then record the new recipe or explicit non-recipe substrate state when completing it.
 - Complete or snooze generated care tasks from the queue. Confirmed actions respond immediately while saving in the background, so you can continue with other plants.
 - If saving fails, the affected item and its form details return with a Retry message. If the result cannot be confirmed, use Check again to safely retry the same request without creating duplicate care records.
@@ -486,35 +486,31 @@ App route: `/treatments`
 - Minimum-interval, quarantine, bloom, indoor-use, ventilation, and plant-tag cautions are deterministic prompts. They do not guarantee safety or suitability.
 - Application and outcome records are historical. Correct mistakes with an explicit correction note rather than silently treating old records as current instructions.
 
-## Greenhouse Workflows
+## Workflows
 
-Greenhouse Workflows let collections define repeatable operating procedures such as new-arrival quarantine, weekly greenhouse rounds, pest response, seasonal moves, bloom reviews, and propagation checks.
+A protocol follows each accession through its own stages. Plants in one campaign may reach the same milestone on different dates.
 
 App route: `/workflows`
 
 ### How It Is Used
 
-- Open Workflows from the sidebar.
-- Use starter templates as-is, copy them into editable collection-local templates, or create a custom template. Starter templates stay read-only so they remain stable.
-- Managers can drag steps into order, use keyboard move controls, choose typed step functions, mark steps required or optional, and store future trigger notes while triggers remain disabled.
-- Start a manual workflow run from Workflows, the Dashboard launchpad, Care Queue, the plant list selection bar, a location detail page, quarantine context, or a specimen detail page.
-- Scope a run to the whole collection, one location with child locations included by default, or selected plants, and optionally assign the whole run to a user.
-- Complete steps from the run page. Typed steps can create care events, notes, reminders, photo records, location moves, quarantine records, quarantine releases, and condition records.
-- Complete or cancel the run once the required steps are handled.
+- Open Workflows and select Protocol library. A collection manager can add an example, duplicate a draft, or edit its stages.
+- Review the timing anchor, actions, temporary settings and transition for every stage. Use the projected dates to check your assumptions, then save the draft. Publish creates a new revision.
+- Choose Enroll accessions. Select individual plants, a location, a tag or a plant definition. Review the exact list and exclusions before activation. Later moves leave membership unchanged.
+- Use the Care Queue for daily work. Record watering, inspections, movements and actual treatment applications in their normal forms. Check progress after event processing. Never repeat physical work to clear a pending task.
+- Answer evaluations from the accession’s workflow. Choose Uncertain when the observation is inconclusive. Review the configured branch before submitting.
+- Pause removes temporary settings. Review overdue tasks before resuming. Original dates remain fixed. Cancellation ends the enrollment and retains its evidence.
 
 ### Notes
 
-- Workflow runs snapshot their template steps when started, so later template edits do not rewrite run history.
-- Workflow-created records appear in normal AxilDB history, including Plant Health Timeline where relevant.
-- Photo steps upload through the existing photo pipeline and complete the step after linking the photo to the selected plant, location, or collection.
-- Workflow-created care events clear matching due care queue items and reminders where appropriate.
-- Unused custom templates can be deleted. Templates with run history are archived instead so history remains intact.
-- Trigger fields are stored for future automation, but v1 does not run workflows automatically.
+- Temporary care applies only during the owning stage. When it ends, current underlying settings take effect. Moisture guidance is qualitative.
+- Published revisions stay fixed for existing enrollments. Review any proposed migration individually. Incompatible changes require continuing the original or explicitly starting over.
+- Managers can review old checklists under Historical checklists. Retiring a checklist preserves the original evidence.
 
 ### Warnings
 
-- Workflows are collection-internal. Viewers and public visitors cannot start or complete workflow runs.
-- Moving plants or starting quarantine from a workflow still requires explicit step completion and selected targets.
+- An approval or projected date cannot establish that physical work occurred. Confirm only work actually performed.
+- Check the label, recipe, interval, product and warnings before treatment. Completing a regimen does not establish recovery. Review any corrected evidence before continuing.
 
 ## Weekly Greenhouse Checklist
 

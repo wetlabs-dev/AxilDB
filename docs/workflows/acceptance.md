@@ -56,38 +56,38 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 48. Navigation and terminology | PARTIAL | — | — |
 | ☐ | 49. Notifications and attention management | PARTIAL | — | — |
 | ☐ | 50. Starter protocol library | PARTIAL | starters.ts, simulate.ts | Structure and projected timing passed, full execution pending |
-| ☐ | 51. Mandatory tissue culture reference protocol | PARTIAL | starters.ts, simulate.ts | Structure and projected timing passed, full execution pending |
-| ☐ | 52. Mandatory treatment reference protocol | PARTIAL | starters.ts, simulate.ts | Structure and projected timing passed, full execution pending |
+| ☐ | 51. Mandatory tissue culture reference protocol | PARTIAL | starters.ts, engine.ts, events.ts | Day 133 fixture passed, including missing substrate and delayed ventilation |
+| ☐ | 52. Mandatory treatment reference protocol | PARTIAL | regimen.ts, applications.ts, catalog-service.ts | 68 accessions and concentration rejection tested, UI parity outstanding |
 | ☐ | 53. Legacy migration and retirement | PARTIAL | legacy.ts, archive routes, retirement.ts | Review and migration fixtures pending |
 | ☐ | 54. Legacy authorization remediation | PARTIAL | legacy.ts, archive routes, retirement.ts | Review and migration fixtures pending |
 | ☐ | 55. Accession retirement and deletion integration | PARTIAL | legacy.ts, archive routes, retirement.ts | Review and migration fixtures pending |
 | ☐ | 56. Authorization model | PARTIAL | store.ts, engine.ts | Concurrent replay and downgraded membership tested |
-| ☐ | 57. External REST and MCP coverage | PARTIAL | — | — |
-| ☐ | 58. MCP physical event integration | PARTIAL | — | — |
-| ☐ | 59. Integration authorization and approvals | PARTIAL | — | — |
+| ☐ | 57. External REST and MCP coverage | PARTIAL | lib/integrations/protocols.ts, protocol-contracts.ts | REST and MCP service fixture passed, full transport review pending |
+| ☐ | 58. MCP physical event integration | PARTIAL | protocols.ts, integration approval page | Attestation and stale decision tested, browser approval outstanding |
+| ☐ | 59. Integration authorization and approvals | PARTIAL | registry.ts, configuration.ts | Revoked grant tested, expanded permission matrix pending |
 | ☐ | 60. Composite operation interoperability | PARTIAL | — | — |
 | ☐ | 61. AI Curator and collection intelligence | PARTIAL | — | — |
 | ☐ | 62. Security threat model | PARTIAL | — | — |
 | ☐ | 63. Performance and scalability | PARTIAL | — | — |
-| ☐ | 64. Accessibility and responsive design | PARTIAL | — | — |
+| ☐ | 64. Accessibility and responsive design | PARTIAL | ProtocolEditor.tsx, workflows/enroll | Chrome viewport checks, keyboard and theme review incomplete |
 | ☐ | 65. Operational diagnostics | PARTIAL | — | — |
 | ☐ | 66. Audit and provenance | PARTIAL | — | — |
-| ☐ | 67. Documentation | PARTIAL | — | — |
-| ☐ | 68. Database migration and deployment | PARTIAL | — | — |
+| ☐ | 67. Documentation | PARTIAL | lib/user-manual.ts, design.md | Manual updated, full operational guide outstanding |
+| ☐ | 68. Database migration and deployment | PARTIAL | 20261217200000_longitudinal_protocols | Disposable migrations only, updater compatibility and rollback pending |
 | ☐ | 69. Backup, restore, and recovery | PARTIAL | — | — |
 | ☐ | 70. Implementation milestones and coordination | PARTIAL | — | — |
 | ☐ | 71. Mandatory end-to-end acceptance scenarios | PARTIAL | — | — |
-| ☐ | A. Complete tissue culture lifecycle | PARTIAL | — | — |
-| ☐ | B. Individual progression within a campaign | PARTIAL | — | — |
-| ☐ | C. Treatment campaign and shared preparation | PARTIAL | — | — |
+| ☐ | A. Complete tissue culture lifecycle | PARTIAL | scripts/check-protocol-lifecycle.ts | Delayed vent, No, Uncertain, Yes, blocked recommendation, retry and canonical repot passed |
+| ☐ | B. Individual progression within a campaign | PARTIAL | scripts/check-protocols-db.ts | Independent progress and cancellation tested, movement and pause pending |
+| ☐ | C. Treatment campaign and shared preparation | PARTIAL | scripts/check-protocols-db.ts | 68 + 67 + 68 exact members, 203 records, shared volume and no invented allocations. Follow-up evaluation and UI comparison pending |
 | ☐ | D. Routine care and overlapping obligations | PARTIAL | — | — |
 | ☐ | E. Canonical event interoperability | PARTIAL | — | — |
-| ☐ | F. Versioning and migration | PARTIAL | — | — |
-| ☐ | G. Recovery and concurrency | PARTIAL | — | — |
-| ☐ | H. Historical correction | PARTIAL | — | — |
-| ☐ | I. Authorization and privacy | PARTIAL | — | — |
+| ☐ | F. Versioning and migration | PARTIAL | migrate.ts | Prior visit pinned after compatible migration, more negative cases needed |
+| ☐ | G. Recovery and concurrency | PARTIAL | worker.ts, enrollment.ts | Parallel ticks and duplicate activation tested, recovery rehearsal pending |
+| ☐ | H. Historical correction | PARTIAL | corrections.ts | Correction blocked one enrollment and retained evidence, resolution pending |
+| ☐ | I. Authorization and privacy | PARTIAL | scripts/check-protocols-api.ts | Membership downgrade and revoked grant tested, full privacy matrix pending |
 | ☐ | J. Legacy migration | PARTIAL | — | — |
-| ☐ | K. UI and application-wide decluttering | PARTIAL | — | — |
+| ☐ | K. UI and application-wide decluttering | PARTIAL | scripts/check-protocols-ui.mjs | Chrome editor, publication, preview and activation passed before singular label adjustment |
 | ☐ | L. Lifecycle and retirement | PARTIAL | — | — |
 | ☐ | M. Simulation and safety | PARTIAL | — | — |
 | ☐ | N. Operational readiness | PARTIAL | — | — |
@@ -102,3 +102,9 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 - Disposable PostgreSQL 16 with restricted application and worker identities. Ran migrations, role provisioning, `node --import tsx scripts/check-protocols-db.ts` and a separate relational regression. Corrected Prisma nested create, raw query serialization retries and the missing worker read on the MFA row identifier. Worker secret read rejected. Two concurrent ticks produced one review gate per accession and closed the temporary contributions. Replayed inspection evidence remained unique.
 - TypeScript passed with incremental compilation disabled. No production deployment, upgrade rehearsal, release approval or complete acceptance claimed.
 - Care cadence and typography checks passed. Replacing underlying watering with eleven days while a two-day contribution was active correctly revealed eleven days on exit.
+- Tested the real enrollment form in Chrome. The submit button value was absent from the server action. Moved command selection to dedicated hidden fields and confirmed starter creation, publication and activation.
+- Validated an Eastern time zone tissue culture lifecycle using a simulated clock, canonical care writes and restricted worker credentials. Tested day 61 ventilation, day 89 uncovering, day 117 negative review, day 124 uncertainty, day 131 readiness, day 132 substrate retry and day 133 repot.
+- Verified that a second activation key cannot reuse an approved preview. Verified that a double-strength preparation was rejected without creating a batch. The 68-accession fixture includes one omitted second application and one historical correction. These are synthetic records.
+- The isolated Node 22 production build passed before the legacy foreign key changes. This does not validate the Phase II release controller, scanner, backup, upgrade or rollback.
+- `bash scripts/check-protocol-upgrade.sh` passed on Node 22.24.0 against disposable PostgreSQL 16.16. Applied baseline migrations through inspections, seeded active and completed legacy runs with an interrupted step, restored a restricted backup and compared template, run and step rows. The migration under axil_migrate produced identical archive rows and zero inferred enrollments. After the database and integration fixtures, another restricted dump restored identical enrollments, visits, obligations, evidence and history. This verifies database recovery only. Phase II image rehearsal, filesystem and OAuth recovery, production baseline compatibility and rollback through Updates are outstanding.
+- The independent reviewer could not start due to a usage limit. No independent sign-off yet.

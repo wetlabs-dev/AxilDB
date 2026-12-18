@@ -1255,28 +1255,2460 @@
       "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
     },
     {
+      "path": "app/workflows/accessions/[id]/page.tsx",
+      "prefix": "workflows/",
+      "domain": "Accession protocols",
+      "status": "partial",
+      "reason": "Scoped definitions, enrollment, decisions and evidence. Historical checklist retirement and treatment safety review remain native."
+    },
+    {
+      "path": "app/workflows/archive/page.tsx",
+      "prefix": "workflows/",
+      "domain": "Accession protocols",
+      "status": "partial",
+      "reason": "Scoped definitions, enrollment, decisions and evidence. Historical checklist retirement and treatment safety review remain native."
+    },
+    {
+      "path": "app/workflows/editor/[id]/page.tsx",
+      "prefix": "workflows/",
+      "domain": "Accession protocols",
+      "status": "partial",
+      "reason": "Scoped definitions, enrollment, decisions and evidence. Historical checklist retirement and treatment safety review remain native."
+    },
+    {
+      "path": "app/workflows/enroll/page.tsx",
+      "prefix": "workflows/",
+      "domain": "Accession protocols",
+      "status": "partial",
+      "reason": "Scoped definitions, enrollment, decisions and evidence. Historical checklist retirement and treatment safety review remain native."
+    },
+    {
       "path": "app/workflows/page.tsx",
-      "prefix": "",
-      "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "prefix": "workflows/",
+      "domain": "Accession protocols",
+      "status": "partial",
+      "reason": "Scoped definitions, enrollment, decisions and evidence. Historical checklist retirement and treatment safety review remain native."
     },
     {
       "path": "app/workflows/runs/[id]/page.tsx",
-      "prefix": "",
-      "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "prefix": "workflows/",
+      "domain": "Accession protocols",
+      "status": "partial",
+      "reason": "Scoped definitions, enrollment, decisions and evidence. Historical checklist retirement and treatment safety review remain native."
     },
     {
       "path": "app/workflows/templates/[id]/page.tsx",
-      "prefix": "",
-      "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "prefix": "workflows/",
+      "domain": "Accession protocols",
+      "status": "partial",
+      "reason": "Scoped definitions, enrollment, decisions and evidence. Historical checklist retirement and treatment safety review remain native."
     }
   ],
   "operations": [
+    {
+      "id": "protocols.templates.read",
+      "permission": "protocols.templates.read",
+      "displayName": "Read published protocol revisions and parameters",
+      "description": "Read published protocol revisions and parameters. Requires active collection membership and collection scope.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/templates/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_templates_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolRead",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "limit": {
+            "default": 10,
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 25
+          },
+          "protocolId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "revisionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "more": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "protocolId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "revisionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "number": {
+                  "type": "number"
+                },
+                "current": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "parameters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string"
+                      },
+                      "required": {
+                        "type": "boolean"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      },
+                      "default": {
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean"
+                        ]
+                      },
+                      "choices": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "label",
+                      "type",
+                      "required"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "stages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "actions": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "question": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "title",
+                      "actions"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "protocolId",
+                "revisionId",
+                "number",
+                "current",
+                "name",
+                "kind",
+                "category",
+                "parameters",
+                "stages"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "more",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.progress.read",
+      "permission": "protocols.progress.read",
+      "displayName": "Read accession stages, campaign membership and obligations",
+      "description": "Read accession stages, campaign membership and obligations. Requires active collection membership and collection scope.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/progress/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_progress_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolRead",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "treatments.history.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "limit": {
+            "default": 10,
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 25
+          },
+          "enrollmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "campaignId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "COMPLETED",
+              "PAUSED",
+              "CANCELLED",
+              "BLOCKED"
+            ]
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "more": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "enrollmentId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "version": {
+                  "type": "number"
+                },
+                "revisionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "plantInstanceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "plantId": {
+                  "type": "string"
+                },
+                "campaignId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "campaign": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "stage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "assigneeId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "nextWakeAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "attention": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pending": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "required": {
+                        "type": "boolean"
+                      },
+                      "dueAt": {
+                        "type": "string"
+                      },
+                      "occurrence": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "required",
+                      "dueAt",
+                      "occurrence"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "enrollmentId",
+                "version",
+                "revisionId",
+                "plantInstanceId",
+                "plantId",
+                "campaignId",
+                "campaign",
+                "status",
+                "stage",
+                "assigneeId",
+                "nextWakeAt",
+                "attention",
+                "pending"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "more",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.history.read",
+      "permission": "protocols.history.read",
+      "displayName": "Read workflow history and evaluation answers",
+      "description": "Read workflow history and evaluation answers. Requires active collection membership and collection scope.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/history/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_history_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolRead",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "treatments.history.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "limit": {
+            "default": 10,
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 25
+          },
+          "enrollmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "enrollmentId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "more": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "at": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "answer": {
+                  "type": "string"
+                },
+                "taskId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "sourceId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "at",
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "more",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.migrate.preview",
+      "permission": "protocols.migrate.preview",
+      "displayName": "Preview compatible protocol revision migration",
+      "description": "Preview compatible protocol revision migration. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/migrate/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_migrate_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "protocolMigration": {
+            "type": "object",
+            "properties": {
+              "enrollmentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "version": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "revisionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "enrollmentId",
+              "version",
+              "revisionId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "protocolMigration"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.migrate.commit",
+      "permission": "protocols.migrate.commit",
+      "displayName": "Commit reviewed compatible protocol revision migration",
+      "description": "Commit reviewed compatible protocol revision migration. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/migrate/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_migrate_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.enroll.preview",
+      "permission": "protocols.enroll.preview",
+      "displayName": "Preview botanical enrollment",
+      "description": "Preview botanical enrollment. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/enroll/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_enroll_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "enrollProtocol": {
+            "type": "object",
+            "properties": {
+              "revisionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "plantInstanceIds": {
+                "minItems": 1,
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "values": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "value": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "revisionId",
+              "title",
+              "plantInstanceIds",
+              "values"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "enrollProtocol"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.enroll.commit",
+      "permission": "protocols.enroll.commit",
+      "displayName": "Commit reviewed botanical enrollment",
+      "description": "Commit reviewed botanical enrollment. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/enroll/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_enroll_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.edit.preview",
+      "permission": "protocols.edit.preview",
+      "displayName": "Preview protocol draft or archive change",
+      "description": "Preview protocol draft or archive change. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/edit/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_edit_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "protocolEdit": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "type": "string",
+                    "const": "STARTER"
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4
+                  }
+                },
+                "required": [
+                  "operation",
+                  "index"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "type": "string",
+                    "const": "RENAME"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "required": [
+                  "operation",
+                  "id",
+                  "version",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "type": "string",
+                    "enum": [
+                      "DUPLICATE",
+                      "ARCHIVE",
+                      "RESTORE"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "operation",
+                  "id",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "protocolEdit"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.edit.commit",
+      "permission": "protocols.edit.commit",
+      "displayName": "Commit reviewed protocol draft or archive change",
+      "description": "Commit reviewed protocol draft or archive change. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/edit/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_edit_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.publish.preview",
+      "permission": "protocols.publish.preview",
+      "displayName": "Preview protocol publication",
+      "description": "Preview protocol publication. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/publish/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_publish_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "protocolPublish": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "version": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "version"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "protocolPublish"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.publish.commit",
+      "permission": "protocols.publish.commit",
+      "displayName": "Commit reviewed protocol publication",
+      "description": "Commit reviewed protocol publication. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/publish/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_publish_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.control.preview",
+      "permission": "protocols.control.preview",
+      "displayName": "Preview administrative enrollment decision",
+      "description": "Preview administrative enrollment decision. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/control/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_control_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "protocolControl": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "enrollmentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "command": {
+                    "type": "string",
+                    "const": "PAUSE"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "enrollmentId",
+                  "version",
+                  "command",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "enrollmentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "command": {
+                    "type": "string",
+                    "const": "RESUME"
+                  }
+                },
+                "required": [
+                  "enrollmentId",
+                  "version",
+                  "command"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "enrollmentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "command": {
+                    "type": "string",
+                    "const": "CANCEL"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "enrollmentId",
+                  "version",
+                  "command",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "enrollmentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "command": {
+                    "type": "string",
+                    "const": "ASSIGN"
+                  },
+                  "assigneeId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "enrollmentId",
+                  "version",
+                  "command",
+                  "assigneeId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "enrollmentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "command": {
+                    "type": "string",
+                    "const": "RETRY"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "enrollmentId",
+                  "version",
+                  "command",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "protocolControl"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.control.commit",
+      "permission": "protocols.control.commit",
+      "displayName": "Commit reviewed administrative enrollment decision",
+      "description": "Commit reviewed administrative enrollment decision. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/control/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_control_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.evaluate.preview",
+      "permission": "protocols.evaluate.preview",
+      "displayName": "Preview reported botanical evaluation",
+      "description": "Preview reported botanical evaluation. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/evaluate/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_evaluate_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "protocolEvaluation": {
+            "type": "object",
+            "properties": {
+              "enrollmentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "version": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "taskId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "answer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "observedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "notes": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "enrollmentId",
+              "version",
+              "taskId",
+              "answer",
+              "observedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "protocolEvaluation"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.evaluate.commit",
+      "permission": "protocols.evaluate.commit",
+      "displayName": "Commit reviewed reported botanical evaluation",
+      "description": "Commit reviewed reported botanical evaluation. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/evaluate/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_evaluate_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.report.preview",
+      "permission": "protocols.report.preview",
+      "displayName": "Preview explicitly reported physical milestone",
+      "description": "Preview explicitly reported physical milestone. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/report/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_report_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolReport",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "protocolReport": {
+            "type": "object",
+            "properties": {
+              "enrollmentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "version": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "taskId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "performedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "DEFLASK",
+                  "RINSE",
+                  "PLANT",
+                  "VENT",
+                  "UNCOVER",
+                  "OBSERVE"
+                ]
+              },
+              "physicallyCompleted": {
+                "type": "boolean",
+                "const": true
+              },
+              "notes": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "enrollmentId",
+              "version",
+              "taskId",
+              "performedAt",
+              "action",
+              "physicallyCompleted"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "protocolReport"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "protocols.report.commit",
+      "permission": "protocols.report.commit",
+      "displayName": "Commit reviewed explicitly reported physical milestone",
+      "description": "Commit reviewed explicitly reported physical milestone. Requires active collection membership and collection scope. Browser approval required. Physical reports require separate explicit attestation.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/report/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_report_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolReport",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
     {
       "id": "treatments.preparation.commit",
       "permission": "treatments.preparation.commit",

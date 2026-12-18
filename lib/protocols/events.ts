@@ -52,7 +52,7 @@ export async function reconcileProtocolEvent(client:PrismaClient,event:DomainEve
       const action=stage.actions.find(a=>a.key===task.actionKey)
       if(!action||action.kind!==kind) return []
       if(action.reference && (e.parameters as Values)[action.reference]!==fact.reference) return []
-      if(action.recommendedSubstrate) return []
+      if(action.recommendedSubstrate&&(!fact.reference||(task.visit.context as {substrate?:string}).substrate!==fact.reference)) return []
       return [{task,e,stage}]
     })
     if(!matches.length) return

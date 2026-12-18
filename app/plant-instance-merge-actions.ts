@@ -1,5 +1,6 @@
 'use server'
 
+import { guardAccessions } from '@/lib/protocols/retention'
 import { Prisma } from '@prisma/client'
 import { redirect } from 'next/navigation'
 import { audit } from '@/lib/auth'
@@ -159,8 +160,7 @@ export async function mergePlantInstances(formData: FormData) {
         if (entries.length > 1) await tx.collectionExhibitPlant.deleteMany({ where: { id: { in: entries.slice(1).map((entry) => entry.id) } } })
       }
     }
-    const activeWorkflowEntries = await tx.workflowRunPlant.findMany({ where: { plantInstanceId: { in: constituentIds }, run: { status: 'ACTIVE' } } })
-    if (activeWorkflowEntries.length) throw new Error('Review and retire unresolved legacy runs before combining these plants.')
+    await guardAccessions(tx,collection.id,constituentIds)
     for (const constituent of constituentPlants) {
       const origin = `Originally recorded on ${constituent.plantId}.`
       const [conditions, treatmentPlans, quarantines] = await Promise.all([

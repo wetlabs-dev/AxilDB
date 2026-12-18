@@ -1,3 +1,4 @@
+import * as protocols from './protocol-contracts'
 import * as media from './media-contracts'
 import * as audit from './audit-contracts'
 import * as intel from './intelligence-contracts'
@@ -8,7 +9,7 @@ import * as workflow from './workflow-contracts'
 import { z } from 'zod'
 import { collectionOutput, definitionOutput, emptySchema, idSchema, instanceOutput, locationOutput, paged, querySchema, type ResourceScope } from './contracts'
 
-export const handlerNames = ['preparationRead','preparationWrite','careGroup','adminChange','wishlistList','locationTypes','tasks','planDraft','planQuery','repotChange','substrateHistory','plantQuery','reminderChange','reminderList','scaleMix','substrateList','scheduleRead','scheduleEdit','visualRecords','intelMissing','intelExecute','intelGuide','intelLocation','intelStop','intelOverride','intelProfile','intelDrill','intelPests','intelObserve','intelSimulation','intelPatterns','intelSummary', 'intelAttention', 'intelHistory', 'intelEnvironment', 'intelAcquisitions', 'intelWorkload', 'intelCurator', 'intelInbox', 'intelSuggest', 'intelResearch', 'intelConfigure', 'intelRun','suspectSport','provenanceRead','retirePreview','retireCommit','promotionPreview','promotionCommit','registrationRead','stabilityRecord','milestone','repairPreview','repairCommit','accessionLife','lineageGraph','propagationHistory','bloomHistory','sportHistory','startBloom','changeBloom','propagationOutcome','propagationPreview','propagationCommit','profiles','profilePreview','profileCommit','inspection','monitor','issues', 'observeIssue', 'info', 'me', 'collections', 'collection', 'locations', 'location', 'instances', 'instance', 'definitions', 'definition', 'products', 'product', 'productCreate', 'productUpdate', 'recipes', 'recipe', 'recipeCreate', 'recipeUpdate', 'recipeValidate', 'recipeScale', 'careHistory', 'treatmentHistory', 'careQueue', 'carePreview', 'treatmentPreview', 'careCommit', 'treatmentCommit', 'moveSingle', 'movePreview', 'moveCommit', 'recipeUsage', 'recipeCompare', 'assignmentRead', 'assignmentWrite', 'recipeArchive', 'recipeRestore', 'recipeActivate', 'mergePreview', 'mergeCommit', 'previewStatus'] as const
+export const handlerNames = ['protocolRead','protocolChange','protocolReport','preparationRead','preparationWrite','careGroup','adminChange','wishlistList','locationTypes','tasks','planDraft','planQuery','repotChange','substrateHistory','plantQuery','reminderChange','reminderList','scaleMix','substrateList','scheduleRead','scheduleEdit','visualRecords','intelMissing','intelExecute','intelGuide','intelLocation','intelStop','intelOverride','intelProfile','intelDrill','intelPests','intelObserve','intelSimulation','intelPatterns','intelSummary', 'intelAttention', 'intelHistory', 'intelEnvironment', 'intelAcquisitions', 'intelWorkload', 'intelCurator', 'intelInbox', 'intelSuggest', 'intelResearch', 'intelConfigure', 'intelRun','suspectSport','provenanceRead','retirePreview','retireCommit','promotionPreview','promotionCommit','registrationRead','stabilityRecord','milestone','repairPreview','repairCommit','accessionLife','lineageGraph','propagationHistory','bloomHistory','sportHistory','startBloom','changeBloom','propagationOutcome','propagationPreview','propagationCommit','profiles','profilePreview','profileCommit','inspection','monitor','issues', 'observeIssue', 'info', 'me', 'collections', 'collection', 'locations', 'location', 'instances', 'instance', 'definitions', 'definition', 'products', 'product', 'productCreate', 'productUpdate', 'recipes', 'recipe', 'recipeCreate', 'recipeUpdate', 'recipeValidate', 'recipeScale', 'careHistory', 'treatmentHistory', 'careQueue', 'carePreview', 'treatmentPreview', 'careCommit', 'treatmentCommit', 'moveSingle', 'movePreview', 'moveCommit', 'recipeUsage', 'recipeCompare', 'assignmentRead', 'assignmentWrite', 'recipeArchive', 'recipeRestore', 'recipeActivate', 'mergePreview', 'mergeCommit', 'previewStatus'] as const
 export type Operation = {
   id: string; permission: string; displayName: string; description: string; category: string
   method: 'GET' | 'POST'; path: string; inputSchema: z.ZodType; outputSchema: z.ZodType
@@ -37,7 +38,39 @@ const propagationDependencies=['plants.instances.read','plants.definitions.read'
 const repairDependencies=['plants.instances.read','botany.propagations.read','botany.lineage.read']
 const promotionDependencies=['plants.instances.read','plants.definitions.read','botany.sports.read','botany.propagations.read']
 const retirementDependencies=['plants.instances.read','plants.definitions.read','botany.accessions.read','botany.propagations.read','botany.blooms.read','botany.sports.read','care.issues.read','care.inspections.read']
+const protocolReads=['plants.instances.read','plants.definitions.read','locations.read','recipes.read','products.read']
+function protocolOps():Operation[]{
+  const list:Operation[]=[]
+  function add(key:string,label:string,input:z.ZodType,output:z.ZodType,write=false){
+    const handler=!write?'protocolRead':key.startsWith('report.')?'protocolReport':'protocolChange'
+    const dependencies=[...protocolReads]
+    if(!key.startsWith('templates.')) dependencies.push('protocols.templates.read')
+    if(key.startsWith('history.')||key.startsWith('progress.')) dependencies.push('treatments.history.read')
+    if(write||key.startsWith('history.')) dependencies.push('protocols.progress.read','treatments.history.read')
+    const op=workflowOperation('protocols.'+key,label,label+'. Requires active collection membership and collection scope.'+
+      (write?' Browser approval required. Physical reports require separate explicit attestation.':''),
+      'protocols/'+key.replaceAll('.','/'),handler,input,output,{post:true,write,bulk:write,dependencies})
+    list.push({...op,introduced:'v4',category:'Workflows'})
+  }
+  add('templates.read','Read published protocol revisions and parameters',protocols.templates,protocols.library)
+  add('progress.read','Read accession stages, campaign membership and obligations',protocols.progress,protocols.enrollments)
+  add('history.read','Read workflow history and evaluation answers',protocols.history,protocols.timeline)
+  for(const [key,label,input] of [
+    ['migrate','compatible protocol revision migration',protocols.migration],
+    ['enroll','botanical enrollment',protocols.enroll],
+    ['edit','protocol draft or archive change',protocols.edit],
+    ['publish','protocol publication',protocols.publish],
+    ['control','administrative enrollment decision',protocols.control],
+    ['evaluate','reported botanical evaluation',protocols.evaluate],
+    ['report','explicitly reported physical milestone',protocols.report],
+  ] as const){
+    add(key+'.preview','Preview '+label,input,audit.preview,true)
+    add(key+'.commit','Commit reviewed '+label,audit.commit,audit.committed,true)
+  }
+  return list
+}
 export const operations: readonly Operation[] = [
+  ...protocolOps(),
   {...workflowOperation('treatments.preparation.commit','Commit shared treatment preparation','One reported single-product preparation and up to 100 explicitly treated plants. No inferred application quantities.','treatments/preparation/commit','preparationWrite',audit.commit,audit.committed,{post:true,write:true,bulk:true,dependencies:['products.read', 'recipes.read', 'treatments.history.read', 'plants.instances.read', 'treatments.record.preview', 'treatments.record.commit', 'treatments.preparation.read']}),introduced:'v4'},
   {...workflowOperation('treatments.preparation.preview','Preview shared treatment preparation','One reported single-product preparation and up to 100 explicitly treated plants. No inferred application quantities.','treatments/preparation/preview','preparationWrite',audit.preparation,audit.preview,{post:true,write:true,bulk:true,dependencies:['products.read', 'recipes.read', 'treatments.history.read', 'plants.instances.read', 'treatments.record.preview', 'treatments.record.commit', 'treatments.preparation.read']}),introduced:'v4'},
   {...workflowOperation('treatments.preparation.read','Read shared treatment preparation','One reported single-product preparation and up to 100 explicitly treated plants. No inferred application quantities.','treatments/preparation/read','preparationRead',audit.preparationQuery,audit.preparationResult,{post:true,dependencies:['products.read', 'recipes.read', 'treatments.history.read', 'plants.instances.read']}),introduced:'v4'},

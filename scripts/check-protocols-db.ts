@@ -1,3 +1,10 @@
+import { retireLegacyRun } from '../lib/protocols/legacy'
+import { lifecycle } from "./check-protocol-lifecycle"
+import { reviewMigration, migrate } from '../lib/protocols/migrate'
+import { getCareQueue } from '../lib/care-queue'
+import { reviewCorrection } from '../lib/protocols/corrections'
+import { guardAccessions } from '../lib/protocols/retention'
+import { recordBatchTreatmentApplicationsService } from '../lib/catalog-service'
 import { inspectionCadence, inspectionInclude } from '../lib/inspections'
 import { reconcileProtocolEvent } from '../lib/protocols/events'
 import { tickProtocols } from '../lib/protocols/worker'
@@ -35,6 +42,7 @@ async function main(){
   const enroll=()=>transaction(client,db=>activate(db,actor,'activate-2','preview-2',now))
   const enrolled=await enroll()
   assert.deepEqual(await enroll(),enrolled)
+  await assert.rejects(transaction(client,db=>activate(db,actor,'different-key','preview-2',now)),/already activated/)
   const [one,two]=enrolled.enrollments
   const task=await client.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId:one.id},kind:'DEFLASK'}})
   const report={command:'REPORT',performedAt:now.toISOString(),physicallyCompleted:true,taskId:task.id,enrollmentId:one.id,version:2}
@@ -81,7 +89,98 @@ async function main(){
     assert.equal((await readCare(next)).cadence?.interval,11)
     await assert.rejects(worker.userTwoFactor.findFirst({select:{secretCiphertext:true}}))
   } finally { await worker.$disconnect() }
+  const scope={collectionId,collectionSlug:'protocol-fixture',internalWorkflows:true,persistQuietPlan:false}
+  const queue=await getCareQueue(client,{...scope,userId})
+  assert(queue.some(i=>i.source==='protocol'))
+  assert(!(await getCareQueue(client,scope)).some(i=>i.source==='protocol'))
+  const current=await client.protocolEnrollment.findUniqueOrThrow({where:{id:two.id}})
+  await transaction(client,db=>editProtocol(db,actor,'republish-fixture',{operation:'PUBLISH',id:draft.id,version:2}))
+  const updated=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id,number:2}})
+  const req={enrollmentId:two.id,version:current.version,revisionId:updated.id}
+  const reviewed=await transaction(client,db=>reviewMigration(db,actor,req))
+  assert(reviewed.compatible)
+  await transaction(client,db=>migrate(db,actor,'move-revision',req,reviewed.hash))
+  assert.equal((await client.protocolVisit.findFirstOrThrow({where:{enrollmentId:two.id}})).revisionId,revision.id)
+  const recipe=await client.treatmentDefinition.create({data:{collectionId,name:'Fixture',slug:'fixture',category:'OTHER',
+    instructions:'Synthetic test only',applicationMethod:'OTHER',minimumIntervalDays:7,maximumApplications:3,defaultDoseAmount:1,defaultDoseUnit:'ML',defaultWaterVolumeMl:1000}})
+  const regimen=await transaction(client,db=>editProtocol(db,actor,'fixture-regimen',{operation:'STARTER',index:4}))
+  await transaction(client,db=>editProtocol(db,actor,'fixture-publish-regimen',{operation:'PUBLISH',...regimen}))
+  const rx=await client.protocolRevision.findFirstOrThrow({where:{protocolId:regimen.id}})
+  for(let i=0;i<66;i++) await plant('BATCH-'+i)
+  const selection={...input,revisionId:rx.id,values:{recipe:recipe.id}}
+  await assert.rejects(transaction(client,db=>previewEnrollment(db,actor,'unsafe-preview',{...selection,
+    values:{...selection.values,interval:5}},now)),/minimum/)
+  const start=new Date(+now-24*86400000)
+  const review=await transaction(client,db=>previewEnrollment(db,actor,'preview-regimen',selection,start))
+  await transaction(client,db=>activate(db,actor,'activate-regimen','preview-regimen',start))
+  const batch=async(day:number,dose=1)=>{
+    const fd=new FormData()
+    review.members.filter((_,i)=>day!==10||i!==67).forEach(m=>fd.append('plantInstanceId',m.id))
+    fd.set('treatmentDefinitionId',recipe.id)
+    fd.set('doseAmount',String(dose))
+    fd.set('doseUnit','ML')
+    fd.set('waterVolumeMl','1000')
+    fd.set('applicationMethod','OTHER')
+    fd.set('acknowledgeWarnings','on')
+    fd.set('idempotencyKey','fixture-'+day)
+    const date=new Date(+start+day*86400000)
+    fd.set('appliedAt',date.toISOString().slice(0,10)+'T12:00')
+    await transaction(client,db=>recordBatchTreatmentApplicationsService(db,{collection:{id:collectionId,slug:'protocol-fixture'},
+      user:{id:userId,email:'protocol@example.invalid',role:'USER'}},fd))
+  }
+  await assert.rejects(batch(1,2),/concentration/)
+  assert.equal(await client.treatmentApplicationBatch.count(),0)
+  await batch(1)
+  await batch(1)
+  assert.equal(await client.treatmentApplication.count(),68)
+  assert.equal(await client.treatmentApplication.count({where:{waterVolumeMl:{not:null}}}),0)
+  assert.equal(review.members.length,68)
+  await batch(10)
+  await batch(18)
+  const batches=await client.treatmentApplicationBatch.findMany({orderBy:{appliedAt:'asc'},include:{items:true}})
+  assert.deepEqual(batches.map(b=>b.items.length),[68,67,68])
+  for(const [index,b] of batches.entries()){
+    assert.deepEqual(b.items.map(i=>i.plantInstanceId).sort(),review.members.slice(0,index===1?67:68).map(m=>m.id).sort())
+    assert.equal((b.sharedValuesJson as {waterVolumeMl:number}).waterVolumeMl,1000)
+  }
+  assert.equal(await client.treatmentApplication.count({where:{plantInstanceId:review.members[67].id}}),2)
+  assert.equal(await client.protocolEvidence.count({where:{sourceType:'TreatmentApplication'}}),203)
+  assert.equal(await client.protocolEnrollment.count({where:{revisionId:rx.id,status:'ACTIVE'}}),68)
+  assert.equal(await client.treatmentPlanStep.count({where:{status:'PENDING'}}),1)
+  const second=await client.treatmentApplication.findFirstOrThrow({where:{plantInstanceId:review.members[0].id},orderBy:{appliedAt:'asc'},skip:1})
+  await transaction(client,db=>reviewCorrection(db,collectionId,userId,'TreatmentApplication',second.id,'Fixture correction',now))
+  assert.equal(await client.treatmentPlanStep.count({where:{status:'COMPLETED'}}),202)
+  assert.equal(await client.protocolEnrollment.count({where:{revisionId:rx.id,status:'BLOCKED'}}),1)
+  assert.equal(await client.protocolEvidence.count({where:{sourceType:'TreatmentApplication'}}),203)
+  await assert.rejects(guardAccessions(client,collectionId,[review.members[0].id],true),/retains/)
+  await assert.rejects(guardAccessions(client,collectionId,[review.members[1].id]),/active/)
+  const clockClient=new PrismaClient({datasourceUrl:workerUrl.href})
+  try {
+    await lifecycle(client,clockClient,actor,updated.id)
+    for(let i=0;i<2;i++) assert.equal((await tickProtocols(clockClient,new Date(+now+3*86400000))).failed,0)
+    const outcome=await tickProtocols(clockClient,new Date(+now+3*86400000))
+    assert.equal(outcome.failed,0)
+    assert.equal(await client.protocolObligation.count({where:{kind:'EVALUATE',status:'PENDING'}}),66)
+  } finally { await clockClient.$disconnect() }
+  const legacyPlant=await plant('ARCHIVE')
+  const template=await client.workflowTemplate.create({data:{collectionId,name:'Historical custom checklist'}})
+  await client.workflowTemplate.create({data:{collectionId,name:'Unused starter',isBuiltIn:true}})
+  const run=await client.workflowRun.create({data:{collectionId,templateId:template.id,title:'Unfinished',startedByUserId:userId,
+    plants:{create:{collectionId,plantInstanceId:legacyPlant.id}},
+    steps:{create:{collectionId,stepType:'WATER',title:'Interrupted',status:'COMPLETING',notes:'Check prior work'}}}})
+  const completed=await client.workflowRun.create({data:{collectionId,title:'Finished',startedByUserId:userId,status:'COMPLETED'}})
+  const retire=(r=run)=>transaction(client,tx=>retireLegacyRun(tx,{...actor,runId:r.id,updatedAt:r.updatedAt,reason:'Reviewed original work'}))
+  await assert.rejects(retire(completed),/changed/)
+  await assert.rejects(guardAccessions(client,collectionId,[legacyPlant.id]),/active/)
+  await retire()
+  await assert.rejects(retire(),/changed/)
+  await guardAccessions(client,collectionId,[legacyPlant.id])
+  await assert.rejects(client.plantInstance.delete({where:{id:legacyPlant.id}}),{code:'P2003'})
+  assert.equal(await client.workflowRunStep.count({where:{runId:run.id,status:'COMPLETING',notes:'Check prior work'}}),1)
+  assert.equal(await client.plantCareEvent.count({where:{plantInstanceId:legacyPlant.id}}),0)
+  assert.equal(await client.auditLog.count({where:{entityId:run.id,action:'RETIRE_LEGACY_RUN'}}),1)
   await client.collectionMembership.updateMany({where:actor,data:{role:'VIEWER'}})
+  await assert.rejects(retire(),/membership/)
   await assert.rejects(record(),/membership/)
   console.log('Restricted publication, snapshot drift, independent progression, concurrent replay, cancellation and revocation passed')
 }

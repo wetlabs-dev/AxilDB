@@ -574,8 +574,17 @@ export default async function InstanceDetail({
     </Card>
   )
 
+  const enrollments=context.membership?.status==='ACTIVE'?await prisma.protocolEnrollment.findMany({
+    where:{collectionId:collection.id,plantInstanceId:id},orderBy:{createdAt:'desc'},take:6,
+    select:{id:true,status:true,campaign:{select:{title:true}},history:{orderBy:{createdAt:'desc'},take:1,select:{kind:true}}}
+  }):[]
   const careCard = (
     <Card id="care-history">
+      {context.membership?.status==='ACTIVE'&&<details className="mb-3"><summary>Workflow history</summary>
+        {enrollments.map(e=><Link className="block py-2 underline" href={collectionPath(collection.slug,'/workflows/accessions/'+e.id)} key={e.id}>
+          {e.campaign.title} · {e.status.toLowerCase()} · {e.history[0]?.kind.toLowerCase()}</Link>)}
+        {canEditRecords&&<Link className="underline" href={collectionPath(collection.slug,'/workflows?tab=library&plant='+id)}>Enroll in a protocol</Link>}
+      </details>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-bold">Care</h3>

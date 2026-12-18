@@ -1,5 +1,7 @@
 'use server'
 
+import { reviewCorrection } from '@/lib/protocols/corrections'
+import { recordRegimenApplication } from '@/lib/protocols/applications'
 import { skippedStep } from '../lib/treatment-step'
 import { saveTreatmentDefinitionService, saveTreatmentProductService, recordBatchTreatmentApplicationsService } from '@/lib/catalog-service'
 
@@ -167,7 +169,7 @@ export async function recordTreatmentApplication(fd: FormData) {
   const moveToQuarantine = startQuarantine && checked(fd, 'moveToQuarantine') && Boolean(quarantineLocation)
   const application = await prisma.$transaction(async (tx) => {
     if (treatmentPlanStepId) {
-      const claimed = await tx.treatmentPlanStep.updateMany({ where: { id: treatmentPlanStepId, collectionId: collection.id, status: 'PENDING' }, data: { status: 'IN_PROGRESS' } })
+      const claimed = await tx.treatmentPlanStep.updateMany({ where: { id: treatmentPlanStepId, collectionId: collection.id, status: 'PENDING', plan:{status:'ACTIVE'} }, data: { status: 'IN_PROGRESS' } })
       if (claimed.count !== 1) throw new Error('This treatment step is already being completed.')
     }
     const created = await tx.treatmentApplication.create({ data: {
@@ -182,6 +184,7 @@ export async function recordTreatmentApplication(fd: FormData) {
       followUpDueAt, intervalOverrideNote,
     } })
     if (treatmentPlanStepId) await tx.treatmentPlanStep.update({ where: { id: treatmentPlanStepId }, data: { status: 'COMPLETED', completedAt: appliedAt, completedByUserId: user.id, completionNotes: optional(fd, 'notes') } })
+    await recordRegimenApplication(tx,created,new Date())
     await emitDomainEvent(tx, { eventType: 'treatment.applied', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role }, occurredAt: appliedAt, idempotencyKey: `treatment-application:${created.id}`, payload: { subjectId: created.id, plantInstanceId, plantId: context.plant.plantId, displayName: context.treatment.name, treatmentPlanId: planId, adverseReaction: created.adverseReaction } })
     if (created.adverseReaction) await emitDomainEvent(tx, { eventType: 'treatment.adverse_reaction_recorded', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role }, occurredAt: appliedAt, idempotencyKey: `treatment-adverse:${created.id}`, payload: { subjectId: created.id, plantInstanceId, plantId: context.plant.plantId, displayName: context.treatment.name, summary: created.adverseReactionNotes || 'Adverse reaction recorded' } })
     if (startQuarantine) {
@@ -266,6 +269,7 @@ export async function correctTreatmentApplication(fd: FormData) {
       applicationMethod: allowed(value(fd, 'applicationMethod'), treatmentApplicationMethods), notes: optional(fd, 'notes'),
       adverseReaction: checked(fd, 'adverseReaction'), adverseReactionNotes: optional(fd, 'adverseReactionNotes'), correctedAt: new Date(), correctedByUserId: user.id, correctionReason,
     } })
+    await reviewCorrection(tx,collection.id,user.id,'TreatmentApplication',id,correctionReason,new Date())
     await emitDomainEvent(tx, { eventType: 'treatment.application_corrected', collectionId: collection.id, aggregateId: id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-application-corrected:${id}:${updated.updatedAt.toISOString()}`, payload: { subjectId: id, plantInstanceId: existing.plantInstanceId, plantId: existing.plantInstance.plantId, displayName: existing.treatmentNameSnapshot, correctionReason } })
     return updated
   })
@@ -276,7 +280,7 @@ export async function correctTreatmentApplication(fd: FormData) {
 export async function closeTreatmentPlan(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(value(fd, 'collectionSlug'))
   const id = value(fd, 'treatmentPlanId'); const cancel = value(fd, 'mode') === 'cancel'
-  const plan = await prisma.treatmentPlan.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'ACTIVE' }, include: { plantInstance: { select: { plantId: true } }, steps: true, condition: true } })
+  const plan = await prisma.treatmentPlan.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'ACTIVE', protocolEnrollment:null }, include: { plantInstance: { select: { plantId: true } }, steps: true, condition: true } })
   if (!cancel && plan.steps.some((step) => step.required && step.status !== 'COMPLETED')) throw new Error('Complete all required plan steps before closing the plan.')
   const finalOutcome = cancel ? null : allowed(value(fd, 'finalOutcome'), treatmentFinalOutcomes)
   const finalEffectiveness = cancel ? null : allowed(value(fd, 'finalEffectiveness'), treatmentEffectiveness)
@@ -301,7 +305,7 @@ export async function closeTreatmentPlan(fd: FormData) {
 export async function updateTreatmentPlanStep(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(value(fd, 'collectionSlug'))
   const id = value(fd, 'treatmentPlanStepId')
-  const step = await prisma.treatmentPlanStep.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'PENDING', plan: { status: 'ACTIVE' } } })
+  const step = await prisma.treatmentPlanStep.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'PENDING', plan: { status: 'ACTIVE', protocolEnrollment:null } } })
   const timezone = timeZoneForPreference(await prisma.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } }))
   const stepType = allowed(value(fd, 'stepType'), treatmentStepTypes) || step.stepType
   const saved = await prisma.treatmentPlanStep.update({ where: { id }, data: { title: optional(fd, 'title', 200) || step.title, instructions: optional(fd, 'instructions'), stepType, scheduledAt: parseDateLocal(value(fd, 'scheduledAt'), timezone) || step.scheduledAt, required: checked(fd, 'required') } })
@@ -312,7 +316,7 @@ export async function updateTreatmentPlanStep(fd: FormData) {
 export async function addTreatmentPlanStep(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(value(fd, 'collectionSlug'))
   const treatmentPlanId = value(fd, 'treatmentPlanId')
-  const plan = await prisma.treatmentPlan.findFirstOrThrow({ where: { id: treatmentPlanId, collectionId: collection.id, status: 'ACTIVE' }, include: { steps: { orderBy: { sortOrder: 'desc' }, take: 1 } } })
+  const plan = await prisma.treatmentPlan.findFirstOrThrow({ where: { id: treatmentPlanId, collectionId: collection.id, status: 'ACTIVE', protocolEnrollment:null }, include: { steps: { orderBy: { sortOrder: 'desc' }, take: 1 } } })
   const timezone = timeZoneForPreference(await prisma.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } }))
   const stepType = allowed(value(fd, 'stepType'), treatmentStepTypes) || 'MANUAL_TASK'
   const treatmentDefinitionId = stepType === 'APPLY_TREATMENT' ? value(fd, 'treatmentDefinitionId') || null : null
@@ -326,7 +330,7 @@ export async function skipTreatmentPlanStep(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(value(fd, 'collectionSlug'))
   const id = value(fd, 'treatmentPlanStepId'); const skipReason = optional(fd, 'skipReason', 1000)
   if (!skipReason) throw new Error('Explain why this treatment step is being skipped.')
-  const step = await prisma.treatmentPlanStep.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'PENDING', plan: { status: 'ACTIVE' } } })
+  const step = await prisma.treatmentPlanStep.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'PENDING', plan: { status: 'ACTIVE', protocolEnrollment:null } } })
   await prisma.treatmentPlanStep.update({ where: { id }, data: skippedStep(skipReason) })
   await audit(user, 'SKIP', 'TREATMENT_PLAN_STEP', id, `Skipped ${step.title}`, { skipReason }, collection.id)
   redirect(collectionPath(collection.slug, `/treatments/plans/${step.treatmentPlanId}`))

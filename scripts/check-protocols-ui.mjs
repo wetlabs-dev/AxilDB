@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import {randomBytes,createHash} from 'node:crypto'
+import {PrismaClient} from '@prisma/client'
+import {chromium,expect} from '@playwright/test'
+
+const url=new URL(process.env.DATABASE_URL||'')
+assert(url.hostname==='127.0.0.1'&&url.port==='55445'&&url.pathname==='/axildb_integrations')
+const db=new PrismaClient()
+const base='http://127.0.0.1:3105'
+const path=base+'/c/protocol-fixture/workflows'
+const browser=await chromium.launch({channel:'chrome',headless:true})
+try {
+  const user=await db.user.findUniqueOrThrow({where:{email:'protocol@example.invalid'}})
+  const collection=await db.collection.update({where:{slug:'protocol-fixture'},data:{visibility:'PUBLIC'}})
+  await db.user.update({where:{id:user.id},data:{emailVerifiedAt:new Date()}})
+  await db.collectionMembership.updateMany({where:{collectionId:collection.id,userId:user.id},data:{role:'MANAGER'}})
+  const token=randomBytes(32).toString('hex')
+  await db.session.create({data:{userId:user.id,tokenHash:createHash('sha256').update(token).digest('hex'),
+    expiresAt:new Date(Date.now()+3600000),twoFactorVerifiedAt:new Date()}})
+  const ctx=await browser.newContext()
+  await ctx.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort())
+  const page=await ctx.newPage()
+  page.setDefaultTimeout(9000)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.goto(path+'?tab=library')
+  assert(!await page.getByText('Editable examples').count())
+  await ctx.addCookies([{name:'axildb_session',value:token,url:base}])
+  for(const width of [390,1440]){
+    await page.setViewportSize({width,height:950})
+    await page.goto(path+'?tab=library')
+    await expect(page.getByText('Editable examples')).toBeVisible()
+    await page.getByText('Edit and simulate draft',{exact:true}).first().click()
+    await expect(page.getByRole('heading',{name:'Edit protocol'})).toBeVisible()
+    await expect(page.getByRole('button',{name:'Save draft'})).toBeEnabled()
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+  }
+  await page.goto(path+'?tab=library')
+  await page.getByRole('button',{name:'Add Bare-Root Establishment'}).click()
+  await expect(page.getByRole('heading',{name:'Bare-Root Establishment'})).toBeVisible()
+  await page.getByRole('heading',{name:'Bare-Root Establishment'}).locator('..').getByRole('button',{name:'Publish'}).click()
+  await page.getByRole('heading',{name:'Bare-Root Establishment'}).locator('..').getByText('Enroll accessions').click()
+  await page.locator('input[name="plant"]').first().check()
+  await page.getByRole('button',{name:'Preview enrollment'}).click()
+  await page.locator('input[name="confirm"]').check()
+  await page.getByRole('button',{name:'Activate 1 enrollment'}).click()
+  await expect(page.getByRole('heading',{name:'Bare-Root Establishment'})).toBeVisible()
+  assert.deepEqual(errors,[])
+  console.log('Anonymous exclusion, desktop and mobile editor, publication, preview and activation passed')
+} finally {await browser.close();await db.$disconnect()}

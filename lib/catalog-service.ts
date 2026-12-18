@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { recordRegimenApplication } from './protocols/applications'
 import { Prisma } from '@prisma/client'
 import type { AuthUser } from '@/lib/auth'
 import { emitDomainEvent } from '@/lib/events/emit'
@@ -294,9 +296,18 @@ export async function saveTreatmentProductService(db: Prisma.TransactionClient, 
 
 export async function recordBatchTreatmentApplicationsService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData, external = false) {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collection.id + ':catalog'}, 0))`
-  const plantIds = [...new Set(selected(fd, 'plantInstanceId'))].slice(0, 250)
+  const plantIds = [...new Set(selected(fd, 'plantInstanceId'))]
+  if(plantIds.length>250) throw Error('Select at most 250 plants.')
   if (!plantIds.length) throw new Error('Select at least one plant.')
   const treatmentDefinitionId = value(fd, 'treatmentDefinitionId')
+  const idempotencyKey = value(fd, 'idempotencyKey') || crypto.randomUUID()
+  const requestDigest=createHash('sha256').update(JSON.stringify([user.id,external,[...fd.entries()].filter(([k])=>!k.startsWith('$ACTION_')).sort(([a],[b])=>a.localeCompare(b))])).digest('hex')
+  const prior=await db.treatmentApplicationBatch.findUnique({where:{collectionId_idempotencyKey:{collectionId:collection.id,idempotencyKey}}})
+  if(prior){
+    if(prior.createdByUserId!==user.id||(prior.sharedValuesJson as {requestDigest?:string})?.requestDigest!==requestDigest)
+      throw Error('The batch request key is already in use.')
+    return prior
+  }
   const treatment = await db.treatmentDefinition.findFirstOrThrow({ where: { id: treatmentDefinitionId, collectionId: collection.id, active: true }, include: { products: { include: { product: true }, orderBy: { sortOrder: 'asc' } }, conditionTypes: true, cautionTags: true } })
   const plants = await db.plantInstance.findMany({
     where: { id: { in: plantIds }, collectionId: collection.id, status: 'ACTIVE' },
@@ -310,7 +321,6 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
     },
   })
   if (plants.length !== plantIds.length) throw new Error('One or more selected plants are unavailable in this collection.')
-  const idempotencyKey = value(fd, 'idempotencyKey') || crypto.randomUUID()
   const timezone = timeZoneForPreference(await db.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } }))
   const appliedAt = external ? new Date(value(fd, 'appliedAt')) : parseDateTimeLocal(value(fd, 'appliedAt'), timezone) || new Date()
   const product = treatment.products.find((item) => item.product.id === value(fd, 'treatmentProductId'))?.product || treatment.products[0]?.product || null
@@ -338,16 +348,19 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
   const intervalOverrideNote = optional(fd, 'intervalOverrideNote', 1000)
   if (hasBlockingWarnings && !intervalOverrideNote) throw new Error('Explain the early-interval override before recording this batch.')
   const batch = await withinTransaction(db, async (tx) => {
-    const existing = await tx.treatmentApplicationBatch.findUnique({ where: { collectionId_idempotencyKey: { collectionId: collection.id, idempotencyKey } } })
-    if (existing) return existing
-    const created = await tx.treatmentApplicationBatch.create({ data: { collectionId: collection.id, treatmentDefinitionId, createdByUserId: user.id, idempotencyKey, appliedAt, sharedValuesJson: json(shared) } })
+    const created = await tx.treatmentApplicationBatch.create({ data: { collectionId: collection.id, treatmentDefinitionId, createdByUserId: user.id, idempotencyKey, appliedAt, sharedValuesJson: json({...shared,requestDigest}) } })
     for (const { plant, condition, warnings } of plantContexts) {
-      const pendingStep = external ? null : await tx.treatmentPlanStep.findFirst({ where: { collectionId: collection.id, treatmentDefinitionId, stepType: 'APPLY_TREATMENT', status: 'PENDING', plan: { plantInstanceId: plant.id, status: 'ACTIVE' } }, orderBy: { scheduledAt: 'asc' }, include: { plan: { select: { id: true } } } })
+      const candidates=external?[]:await tx.treatmentPlanStep.findMany({where:{collectionId:collection.id,treatmentDefinitionId,
+        stepType:'APPLY_TREATMENT',status:'PENDING',scheduledAt:{lte:appliedAt},
+        plan:{plantInstanceId:plant.id,status:'ACTIVE'}},
+        orderBy:[{scheduledAt:'asc'},{id:'asc'}],take:2,include:{plan:{select:{id:true}}}})
+      const pendingStep=candidates.length===1?candidates[0]:null
       const item = await tx.treatmentApplicationBatchItem.create({ data: { collectionId: collection.id, batchId: created.id, plantInstanceId: plant.id, plantConditionId: condition?.id || null, treatmentPlanStepId: pendingStep?.id || null, status: 'COMPLETED', warningSnapshotJson: json(warnings) } })
       const perPlantDose = number(fd, `doseAmount:${plant.id}`)
       const perPlantNotes = optional(fd, `notes:${plant.id}`)
-      const application = await tx.treatmentApplication.create({ data: { collectionId: collection.id, plantInstanceId: plant.id, plantConditionId: condition?.id || null, treatmentPlanId: pendingStep?.plan.id || null, treatmentPlanStepId: pendingStep?.id || null, treatmentDefinitionId, treatmentProductId: product?.id || null, treatmentApplicationBatchItemId: item.id, appliedByUserId: user.id, appliedAt, treatmentNameSnapshot: treatment.name, productNameSnapshot: product?.name || null, ...shared, doseAmount: perPlantDose ?? shared.doseAmount, notes: perPlantNotes || shared.notes, intervalOverrideNote, instructionsSnapshot: treatment.instructions, safetySnapshotJson: json({ ...treatmentSnapshot(treatment).safety, warnings, formulation: { ...treatmentSnapshot(treatment), products: treatment.products } }) } })
-      if (pendingStep) await tx.treatmentPlanStep.update({ where: { id: pendingStep.id }, data: { status: 'COMPLETED', completedAt: appliedAt, completedByUserId: user.id, completionNotes: perPlantNotes || shared.notes } })
+      const application = await tx.treatmentApplication.create({ data: { collectionId: collection.id, plantInstanceId: plant.id, plantConditionId: condition?.id || null, treatmentPlanId: pendingStep?.plan.id || null, treatmentPlanStepId: pendingStep?.id || null, treatmentDefinitionId, treatmentProductId: product?.id || null, treatmentApplicationBatchItemId: item.id, appliedByUserId: user.id, appliedAt, treatmentNameSnapshot: treatment.name, productNameSnapshot: product?.name || null, ...shared, waterVolumeMl: null, doseAmount: perPlantDose ?? null, notes: perPlantNotes || shared.notes, intervalOverrideNote, instructionsSnapshot: treatment.instructions, safetySnapshotJson: json({ ...treatmentSnapshot(treatment).safety, warnings, formulation: { ...treatmentSnapshot(treatment), products: treatment.products } }) } })
+      if (pendingStep) await tx.treatmentPlanStep.update({ where: { id: pendingStep.id, status:'PENDING' }, data: { status: 'COMPLETED', completedAt: appliedAt, completedByUserId: user.id, completionNotes: perPlantNotes || shared.notes } })
+      await recordRegimenApplication(tx,application,new Date(),shared)
       await emitDomainEvent(tx, { eventType: 'treatment.applied', collectionId: collection.id, aggregateId: application.id, actor: { id: user.id, role: user.role }, correlationId: created.id, occurredAt: appliedAt, idempotencyKey: `treatment-application:${application.id}`, payload: { subjectId: application.id, plantInstanceId: plant.id, plantId: plant.plantId, displayName: treatment.name, treatmentPlanId: pendingStep?.plan.id || null, treatmentApplicationBatchId: created.id } })
     }
     await emitDomainEvent(tx, { eventType: 'treatment.batch_applied', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role }, correlationId: created.id, idempotencyKey: `treatment-batch:${created.id}`, payload: { subjectId: created.id, displayName: treatment.name, itemCount: plants.length } })

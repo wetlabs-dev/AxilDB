@@ -1,4 +1,5 @@
 'use server'
+import { guardAccessions } from '@/lib/protocols/retention'
 import { reminderDeliveryState } from '../lib/reminder-state'
 import {promoteCultivar} from '@/lib/cultivar-service'
 import {suspectSport,archiveAccession,createPropagation,startBloom,establishPlant,recordStability} from '@/lib/botanical-lifecycle'
@@ -1710,6 +1711,7 @@ export async function deletePlantDefinition(fd: FormData) {
     select: { id: true },
   })
 
+  await guardAccessions(prisma,collection.id,instances.map(p=>p.id),true)
   for (const instance of instances) {
     await cleanupPlantInstanceDependents(collection.id, instance.id)
   }
@@ -2347,6 +2349,7 @@ export async function deletePlantInstance(fd: FormData) {
   const mergeCount = await prisma.plantInstanceMerge.count({ where: { survivingPlantInstanceId: id } })
   if (mergeCount > 0) throw new Error('A surviving Pot Together specimen cannot be deleted because it anchors permanent constituent history. Archive it instead.')
 
+  await guardAccessions(prisma,collection.id,[id],true)
   await cleanupPlantInstanceDependents(collection.id, id)
   await prisma.plantInstance.delete({ where: { id } })
   await cleanupOrphanPropagationEvents(collection.id)

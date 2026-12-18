@@ -3869,7 +3869,7 @@ model WorkflowRun {
   template   WorkflowTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
   location   Location?          @relation(fields: [locationId], references: [id], onDelete: SetNull)
   assignedTo User?              @relation("WorkflowRunAssignedTo", fields: [assignedToUserId], references: [id], onDelete: SetNull)
-  startedBy  User               @relation("WorkflowRunStartedBy", fields: [startedByUserId], references: [id], onDelete: Cascade)
+  startedBy  User               @relation("WorkflowRunStartedBy", fields: [startedByUserId], references: [id], onDelete: NoAction)
   plants     WorkflowRunPlant[]
   steps      WorkflowRunStep[]
 
@@ -3893,7 +3893,7 @@ model WorkflowRunPlant {
 
   collection    Collection    @relation(fields: [collectionId], references: [id], onDelete: Cascade)
   run           WorkflowRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
-  plantInstance PlantInstance @relation(fields: [plantInstanceId], references: [id], onDelete: Cascade)
+  plantInstance PlantInstance @relation(fields: [plantInstanceId], references: [id], onDelete: NoAction)
 
   @@unique([runId, plantInstanceId])
   @@index([collectionId])

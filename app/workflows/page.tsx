@@ -36,17 +36,19 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
         <div className="mt-3 flex flex-wrap gap-2">{starters.map((s,index)=>
           <form action={protocolAction} key={s.name}><Scope slug={slug} mode="edit"/>
             <input type="hidden" name="index" value={index}/>
-            <Button name="operation" value="STARTER">Add {s.name}</Button></form>)}</div></Card>}
+            <input type="hidden" name="operation" value="STARTER"/><Button>Add {s.name}</Button></form>)}</div></Card>}
       {rows.slice(0,25).map(p=>{
         const latest=p.revisions[0]
         return <Card key={p.id} className="space-y-3"><h2 className="text-xl font-semibold">{prose(p.name)}</h2>
           <p>{p.archivedAt?'Archived':latest?'Published revision '+latest.number:'Draft'}</p>
           {latest&&<p>{prose(validateDefinition(latest.definition).description)}</p>}
-          {latest&&!p.archivedAt&&p.kind==='BOTANICAL'&&collectionRoleAtLeast(role,'GARDENER')&&
-            <Link className="underline" href={root+'/enroll?revision='+latest.id}>Enroll accessions</Link>}
-          {manager&&<form action={protocolAction} className="flex flex-wrap gap-2"><Scope slug={slug} mode="edit" {...p}/>
+          {latest&&!p.archivedAt&&collectionRoleAtLeast(role,'GARDENER')&&
+            <Link className="underline" href={root+'/enroll?revision='+latest.id+(q.plant?'&plant='+encodeURIComponent(q.plant):'')}>Enroll accessions</Link>}
+          {manager&&!p.archivedAt&&<Link className="block underline" href={root+'/editor/'+p.id}>Edit and simulate draft</Link>}
+          {manager&&<div className="flex flex-wrap gap-2">
             {(p.archivedAt?['RESTORE']:['PUBLISH','DUPLICATE','ARCHIVE']).map(op=>
-              <Button key={op} name="operation" value={op}>{op[0]+op.slice(1).toLowerCase()}</Button>)}</form>}
+              <form action={protocolAction} key={op}><Scope slug={slug} mode="edit" id={p.id} version={p.version}/>
+                <input type="hidden" name="operation" value={op}/><Button>{op[0]+op.slice(1).toLowerCase()}</Button></form>)}</div>}
         </Card>})}
       {pagination(rows.length)}</main>
   }

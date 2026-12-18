@@ -21,7 +21,7 @@ export async function tickProtocols(client:PrismaClient, now=new Date()) {
         if(!e) return false
         let attention=e.plant.status==='ACTIVE'?null:'Accession inactive'
         try {
-          await authorize(db,{collectionId,userId:e.campaign.initiatedBy},'GARDENER')
+          await authorize(db,{collectionId,userId:(e.context as {initiatedBy?:string}).initiatedBy??e.campaign.initiatedBy},'GARDENER')
         } catch(err) {
           if(!(err instanceof Error && err.message==='Active membership and two-factor authentication required.')) throw err
           attention='Enrollment authority requires review'

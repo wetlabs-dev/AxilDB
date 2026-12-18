@@ -1,3 +1,4 @@
+import { reviewMigration } from '@/lib/protocols/migrate'
 import Link from 'next/link'
 import { workflowMember } from '@/lib/protocols/access'
 import { collectionPath } from '@/lib/collections'
@@ -12,7 +13,7 @@ import { protocolAction } from '@/app/workflow-actions'
 import { Scope } from '../../fields'
 
 export default async function Enrollment({params}:{params:Promise<{id:string}>}){
-  const {collection:{id:collectionId,slug},role}=await workflowMember()
+  const {collection:{id:collectionId,slug},role,user:viewer}=await workflowMember()
   const {id}=await params
   const e=await prisma.protocolEnrollment.findFirstOrThrow({where:{id,collectionId},include:{
     campaign:true,plant:{select:{plantId:true}},revision:true,history:{orderBy:{createdAt:'desc'},take:50},
@@ -25,6 +26,10 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
   const scope=()=> <Scope slug={slug} mode="decision" id={id} version={e.version}/>
   const now=new Date()
   const resume=edit&&e.status==='PAUSED'?await prisma.$transaction(db=>resumePreview(db,collectionId,id,now)):null
+  const target=role==='MANAGER'&&edit&&e.status!=='BLOCKED'?await prisma.protocolRevision.findFirst({
+    where:{collectionId,protocolId:e.protocolId,number:{gt:e.revision.number},protocol:{archivedAt:null}},orderBy:{number:'desc'}}):null
+  const migration=target?await prisma.$transaction(db=>reviewMigration(db,{collectionId,userId:viewer.id},
+    {enrollmentId:id,version:e.version,revisionId:target.id})).catch(()=>null):null
   const plant=collectionPath(slug,'/instances/'+e.plantInstanceId)
   return <main className="space-y-4">
     <Link className="underline" href={collectionPath(slug,'/workflows')}>Workflows</Link>
@@ -47,24 +52,33 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
         {edit&&e.status==='ACTIVE'&&t.eligibleAt<=now&&<>
           <form action={protocolAction} className="grid gap-3">{scope()}<input type="hidden" name="taskId" value={t.id}/>
             {report?<><label><input type="checkbox" name="confirmed" required/> I completed this action now for {e.plant.plantId}.</label>
-              <Button name="command" value="REPORT">Record completed action</Button></>:
+              <input type="hidden" name="command" value="REPORT"/><Button>Record completed action</Button></>:
               t.kind==='EVALUATE'&&question?<><Select name="answer" required label="Observed result"><option value="">Choose a result</option>
                 {question.answers.map(a=><option key={a.label} value={a.label}>{prose(a.label)}</option>)}</Select>
-                <Field name="notes" label="Observation notes"/><Button name="command" value="EVALUATE">Record evaluation</Button></>:
-              ['MANUAL','ADVANCE'].includes(t.kind)?<Button name="command" value="ADVANCE">Confirm administrative step</Button>:
-                <Link className="underline" href={plant}>Open the accession to record the actual work</Link>}
+                <Field name="notes" label="Observation notes"/><input type="hidden" name="command" value="EVALUATE"/><Button>Record evaluation</Button></>:
+              ['MANUAL','ADVANCE'].includes(t.kind)?<><input type="hidden" name="command" value="ADVANCE"/><Button>Confirm administrative step</Button></>:
+                <Link className="underline" href={t.kind==='TREAT'&&e.treatmentPlanId?collectionPath(slug,'/treatments/plans/'+e.treatmentPlanId):plant}>Open the record to log the actual work</Link>}
           </form>
           {role==='MANAGER'&&action?.waivable&&<form action={protocolAction}>{scope()}<input type="hidden" name="taskId" value={t.id}/>
-            <Field required name="reason" label="Reason to waive"/><Button name="command" value="WAIVE">Waive without recording work</Button></form>}
+            <Field required name="reason" label="Reason to waive"/><input type="hidden" name="command" value="WAIVE"/><Button>Waive without recording work</Button></form>}
         </>}
       </Card>})}
     {resume&&<Card><p>{resume.policy}</p><p>{resume.pending.filter(t=>t.overdue).length} overdue · {resume.elapsed?'Time gate elapsed':'Time gate unchanged'}</p>
-      <form action={protocolAction}>{scope()}<input type="hidden" name="preview" value={resume.digest}/><Button name="command" value="RESUME">Resume</Button></form></Card>}
-    {edit&&<details><summary>Manage enrollment</summary><form action={protocolAction} className="flex flex-wrap items-end gap-3">{scope()}
-      <Field required name="reason" label="Reason"/>
-      {e.status==='ACTIVE'&&<Button name="command" value="PAUSE">Pause</Button>}
-      {role==='MANAGER'&&e.status==='BLOCKED'&&<Button name="command" value="RETRY">Retry</Button>}
-      {role==='MANAGER'&&<Button name="command" value="CANCEL">Cancel enrollment</Button>}</form></details>}
+      <form action={protocolAction}>{scope()}<input type="hidden" name="preview" value={resume.digest}/><input type="hidden" name="command" value="RESUME"/><Button>Resume</Button></form></Card>}
+    {edit&&<details><summary>Manage enrollment</summary>
+      {[...(e.status==='ACTIVE'?['PAUSE']:[]),...(role==='MANAGER'&&e.status==='BLOCKED'?['RETRY']:[]),...(role==='MANAGER'?['CANCEL']:[])].map(command=>
+        <form key={command} action={protocolAction} className="flex flex-wrap items-end gap-3">{scope()}
+          <input type="hidden" name="command" value={command}/><Field required name="reason" label={'Reason to '+command.toLowerCase()}/>
+          <Button>{command[0]+command.slice(1).toLowerCase()} enrollment</Button></form>)}</details>}
+    {target&&<details><summary>Review revision {target.number}</summary>
+      {migration&&<><p>Stage keys remain unchanged. Current timing and completed actions are retained.</p>
+        {migration.visits.map(v=><p key={v.id}>{v.stageKey} · {v.obligations.map(t=>t.actionKey+' '+t.status).join(', ')}</p>)}
+        <pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify(migration.changes,null,2)}</pre></>}
+      {migration?.compatible?<form action={protocolAction}><Scope slug={slug} id={id} version={e.version} mode="migrate"/>
+        <input type="hidden" name="hash" value={migration.hash}/><input type="hidden" name="revisionId" value={target.id}/>
+        <Button>Move this accession to revision {target.number}</Button></form>:
+        <p>Safe migration could not be verified. Continue this revision or cancel and enroll separately.</p>}
+    </details>}
     <Card><h2>Recent history</h2>{e.history.map(h=><p key={h.id}>{formatDateTime(h.createdAt,e.timezone)} · {h.kind.toLowerCase()}</p>)}</Card>
   </main>
 }

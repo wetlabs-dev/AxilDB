@@ -273,7 +273,7 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
 
     for (const membership of user.memberships) {
       const collection = membership.collection
-      const items = await getCareQueue(prisma, {
+      const items = await getCareQueue(prisma, { internalWorkflows:true,
         collectionId: collection.id,
         collectionSlug: collection.slug,
         userId: user.id,

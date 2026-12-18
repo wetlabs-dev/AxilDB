@@ -248,7 +248,7 @@ export async function reviewPlanControl(db: DB, p: PlanControl) {
     return fail(400, 'invalid_plan_change')
   const plan = await db.treatmentPlan.findFirst({
     where: {
-      id: planId, collectionId, status: 'ACTIVE', plantConditionId: null,
+      id: planId, collectionId, status: 'ACTIVE', plantConditionId: null, protocolEnrollment:null,
       plantInstance: { collectionId, status: 'ACTIVE' },
     },
     include: {

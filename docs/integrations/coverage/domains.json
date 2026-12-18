@@ -1,4 +1,5 @@
 [
+  {"prefix":"workflows/","domain":"Accession protocols","status":"partial","reason":"Scoped definitions, enrollment, decisions and evidence. Historical checklist retirement and treatment safety review remain native."},
   {"prefix":"account/integrations/documents","domain":"Private documents","status":"partial","reason":"Browser and API downloads recheck current source access. Private saved reports use a seven-day retention period."},
   {"prefix":"shared-exhibit/","domain":"Temporary exhibit","status":"web-only-by-design","reason":"Recipient browser downloads a reviewed list with a separate expiring capability. Sharing operations are registered independently."},
   {"prefix":"care/intelligence/","domain":"Collection intelligence","status":"partial","reason":"Scoped findings, area observations, previewed profile, override, monitoring, location and guide changes. Timed watches are browser-owned. No automated treatment."},

@@ -1,3 +1,4 @@
+import { guardAccessions } from '@/lib/protocols/retention'
 import { randomUUID } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { generatePlantId } from './plant-id'
@@ -413,6 +414,7 @@ export async function archiveAccession(
 ) {
   const collection = { id: collectionId }
   await activeParent(tx, collectionId, id)
+  await guardAccessions(tx,collectionId,[id])
   const updated = await tx.plantInstance.update({
     where: { id },
     data: {

@@ -1,3 +1,4 @@
+import { projectApplication } from './regimen'
 import { z } from 'zod'
 import type { ProtocolEnrollment, ProtocolObligation, ProtocolVisit } from '@prisma/client'
 import { after, anchorDate, quantityOf, validateDefinition, type Stage, type Values } from './definition'
@@ -12,7 +13,7 @@ export async function lockEnrollment(db: DB, collectionId: string, id: string) {
     WHERE id=${id} AND "collectionId"=${collectionId} FOR UPDATE`
   if (rows.length !== 1) throw Error('Enrollment unavailable')
   const e = await db.protocolEnrollment.findFirstOrThrow({ where: { id,collectionId },
-    include: { revision:true, plant: { select: { status:true } }, visits:{ where:{exitedAt:null}, take:1 } } })
+    include: { revision:true, plant: { select: { status:true, plantDefinitionId:true } }, visits:{ where:{exitedAt:null}, take:1 } } })
   if (e.endedAt || e.plant.status !== 'ACTIVE') throw Error('This enrollment is no longer active.')
   return e
 }
@@ -28,6 +29,7 @@ export async function enter(db: DB, e: ProtocolEnrollment, stage: Stage, ordinal
         required:action.required,eligibleAt:dueAt,dueAt}
     }) },
   } })
+  await projectApplication(db,e,visit.id)
   await history(db,e,actorId,'ENTER',{visitId:visit.id,stage:stage.key,revisionId:e.revisionId,at:now})
   return visit
 }
@@ -88,6 +90,21 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
       await history(db,e,actorId,'CONFLICT',{visitId,conflict})
       return save(null,'Conflicting temporary setting · '+conflict)
     }
+    if(open&&stage.actions.some(a=>a.recommendedSubstrate&&a.kind==='REPOT')){
+      const options=await db.plantDefinitionSubstrateRecommendation.findMany({
+        where:{collectionId,plantDefinitionId:e.plant.plantDefinitionId,suitability:'RECOMMENDED',
+          recipeVersion:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null}}},
+        orderBy:[{rank:'asc'},{id:'asc'}],take:2,select:{rank:true,substrateRecipeVersionId:true}})
+      if(!options.length||options[0].rank===options[1]?.rank)
+        return save(null,'Review the primary substrate recommendation and retry.')
+      const substrate=options[0].substrateRecipeVersionId
+      const pinned=(current.context as {substrate?:string}).substrate
+      if(pinned&&pinned!==substrate) return save(null,'Recommended substrate changed. Review before repotting.')
+      if(!pinned){
+        await db.protocolVisit.update({where:{id:visitId},data:{context:json({...current.context as object,substrate})}})
+        await history(db,e,actorId,'SUBSTRATE_SELECTED',{visitId,substrate})
+      }
+    }
     if (open) return save(null)
     const latest = await db.protocolObligation.findFirst({where:{visitId,required:true,status:{in:['DONE','WAIVED']},
       kind:{notIn:['EVALUATE','ADVANCE']}},orderBy:{resolvedAt:'desc'}})
@@ -114,7 +131,11 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
     if (!next) throw Error('Missing transition')
     await closeVisit(db,visitId,now,next==='complete'?'COMPLETED':'ADVANCED')
     await history(db,e,actorId,'TRANSITION',{visitId,from:stage.key,to:next,at:now})
-    if (next==='complete') return save(null,null,true)
+    if (next==='complete') {
+      if(e.treatmentPlanId) await db.treatmentPlan.update({where:{collectionId,id:e.treatmentPlanId,status:'ACTIVE'},
+        data:{status:'COMPLETED',completedAt:now}})
+      return save(null,null,true)
+    }
     current=await enter(db,e,def.stages.find(s=>s.key===next)!,current.ordinal+1,now,actorId)
   }
   return save(now)
@@ -125,6 +146,7 @@ export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:Prot
   if (task.status!=='PENDING' || record.occurredAt < task.eligibleAt || record.occurredAt>now ||
       e.status!=='ACTIVE' || task.collectionId!==e.collectionId) throw Error('This occurrence is not eligible.')
   const { collectionId } = e
+  if(task.kind==='TREAT'&&record.sourceType!=='TreatmentApplication') throw Error('An actual application is required.')
   const result = await db.protocolObligation.updateMany({where:{id:task.id,collectionId,status:'PENDING',
     visit:{enrollmentId:e.id,exitedAt:null,stageKey:stage.key}},
     data:{status:record.sourceType==='WAIVER'?'WAIVED':'DONE',resolvedAt:record.occurredAt}})
@@ -136,6 +158,7 @@ export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:Prot
     const at = after(repeat.anchor==='SCHEDULE'?task.dueAt:record.occurredAt,repeat.interval,values,e.timezone)
     await db.protocolObligation.create({data:{collectionId,visitId:task.visitId,actionKey:task.actionKey,
       kind:task.kind,required:task.required,occurrence:task.occurrence+1,eligibleAt:at,dueAt:at}})
+    if(task.kind==='TREAT') await projectApplication(db,e,task.visitId)
   }
   await history(db,e,record.recordedBy,record.sourceType,{taskId:task.id,sourceId:record.sourceId,at:record.occurredAt})
   return advance(db,collectionId,e.id,record.recordedBy,now)
@@ -181,6 +204,8 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
     const visit=e.visits[0]
     const stage=validateDefinition(e.revision.definition).stages.find(s=>s.key===visit?.stageKey)
     if (!stage) throw Error('No active stage')
+    if(p.command!=='CANCEL'&&await db.protocolObligation.count({where:{status:'REVIEW',visit:{enrollmentId:e.id}}}))
+      throw Error('Resolve corrected evidence before continuing.')
     const where={id:e.id,version:p.version}
     if('taskId' in p) {
       const t=await db.protocolObligation.findFirstOrThrow({where:{id:p.taskId,collectionId,visitId:visit.id,status:'PENDING'}})
@@ -200,6 +225,11 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
       const saved=await satisfy(db,e,stage,t,{sourceType:p.command==='WAIVE'?'WAIVER':p.command,
         sourceId:requestKey,recordedBy:userId,occurredAt,snapshot:p},now)
       return {id:e.id,version:saved.version}
+    }
+    if(e.treatmentPlanId) {
+      const status=p.command==='PAUSE'?'PAUSED':p.command==='CANCEL'?'CANCELLED':'ACTIVE'
+      await db.treatmentPlan.update({where:{collectionId,id:e.treatmentPlanId},
+        data:p.command==='ASSIGN'?{assignedToUserId:p.assigneeId}:{status,cancelledAt:status==='CANCELLED'?now:null}})
     }
     await history(db,e,userId,p.command,p)
     if(p.command==='ASSIGN') {

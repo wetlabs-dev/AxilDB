@@ -10,7 +10,7 @@ import { Card,Button,Field,Select } from '@/components/ui'
 import { protocolAction } from '@/app/workflow-actions'
 import { Scope } from '../fields'
 
-export default async function Enroll({searchParams}:{searchParams:Promise<{preview?:string;revision?:string;search?:string}>}){
+export default async function Enroll({searchParams}:{searchParams:Promise<{preview?:string;revision?:string;search?:string;plant?:string}>}){
   const {collection:{id:collectionId,slug},user}=await workflowMember('GARDENER')
   const q=await searchParams
   const root=collectionPath(slug,'/workflows')
@@ -23,6 +23,11 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
       <Card><h2>{p.count} selected · revision {p.revision}</h2>
         {p.members.map(m=><p key={m.id}>{m.plantId} · {m.excluded??'Included'} · {m.protocolEnrollments.length} existing enrollments
           {m.overlaps.length>0&&' · Review overlapping settings for '+m.overlaps.map(c=>c.dimension).join(', ')}</p>)}</Card>
+      {p.regimen&&<Card><h2>Safety review · {prose(p.regimen.recipe.name)}</h2>
+        <p>{p.regimen.count} applications per accession. Check the current label before every application.</p>
+        <p>{prose(p.regimen.recipe.instructions??'')}</p>
+        <pre className="whitespace-pre-wrap break-words">{JSON.stringify(p.regimen.recipe.safety,null,2)}</pre>
+        {p.regimen.reviews.map(r=><p key={r.plantId}>{r.plantId} · {r.warnings.map(w=>w.message).join(' · ')||'No configured warnings'}</p>)}</Card>}
       <Card><h2>Earliest projected dates · {p.timezone}</h2>
         <p>These dates assume immediate responses. A repeated stage may extend the schedule.</p>
         {p.projection.stages.map(s=><p key={s.key}>{prose(s.title)} · {formatDateTime(s.entry,p.timezone)} · {s.milestones.reduce((n,m)=>n+m.dates.length,0)} actions per accession</p>)}
@@ -30,16 +35,17 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
       <form action={protocolAction} className="grid gap-3"><Scope slug={slug} mode="activate"/>
         <input type="hidden" name="preview" value={q.preview}/>
         <label><input required type="checkbox" name="confirm"/> I reviewed this exact selection and its temporary settings.</label>
-        <Button>Activate {p.count} enrollments</Button></form></main>
+        <Button>Activate {p.count} {p.count === 1 ? 'enrollment' : 'enrollments'}</Button></form></main>
   }
   if(!q.revision) return back
   const revision=await prisma.protocolRevision.findFirstOrThrow({where:{collectionId,id:q.revision,protocol:{archivedAt:null}}})
   const def=validateDefinition(revision.definition)
-  const [plants,locations,tags]=await Promise.all([
-    prisma.plantInstance.findMany({where:{collectionId,status:'ACTIVE',plantId:{contains:q.search??'',mode:'insensitive'}},
+  const [plants,locations,tags,treatments]=await Promise.all([
+    prisma.plantInstance.findMany({where:{collectionId,id:q.plant,status:'ACTIVE',plantId:{contains:q.search??'',mode:'insensitive'}},
       orderBy:{plantId:'asc'},take:101,select:{plantId:true,id:true,plantDefinitionId:true}}),
     prisma.location.findMany({where:{collectionId,status:'ACTIVE'},take:100,orderBy:{name:'asc'}}),
-    prisma.plantTag.findMany({where:{collectionId,active:true,archivedAt:null},take:100,orderBy:{name:'asc'}})])
+    prisma.plantTag.findMany({where:{collectionId,active:true,archivedAt:null},take:100,orderBy:{name:'asc'}}),
+    prisma.treatmentDefinition.findMany({where:{collectionId,active:true,archivedAt:null},take:250,orderBy:{name:'asc'},select:{id:true,name:true}})])
   return <main className="space-y-4">{back}<h1 className="font-serif text-3xl">Enroll in {prose(def.name)}</h1>
     <form><input type="hidden" name="revision" value={revision.id}/><Field name="search" label="Find accessions" defaultValue={q.search}/><Button>Search</Button></form>
     <form action={protocolAction} className="grid gap-4"><Scope slug={slug} mode="preview"/>
@@ -50,12 +56,14 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
         <option value="LOCATION">Location</option><option value="TAG">Tag</option></Select>
         {plants.length>100&&<p>Showing the first 100. Narrow your search to see more.</p>}
         <div className="max-h-64 overflow-auto">{plants.slice(0,100).map(p=><label key={p.id} className="block py-2">
-          <input type="checkbox" name="plant" value={p.id}/> {p.plantId}</label>)}</div>
+          <input type="checkbox" name="plant" defaultChecked={p.id===q.plant} value={p.id}/> {p.plantId}</label>)}</div>
         <Select label="Definition of" name="DEFINITION"><option value="">Choose an accession</option>{plants.map(p=><option key={p.id} value={p.plantDefinitionId}>{p.plantId}</option>)}</Select>
         <Select label="Location" name="LOCATION"><option value="">Choose a location</option>{locations.map(l=><option key={l.id} value={l.id}>{prose(l.name)}</option>)}</Select>
         <label><input type="checkbox" name="descendants"/> Include child locations</label>
         <Select label="Tag" name="TAG"><option value="">Choose a tag</option>{tags.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select></Card>
       <Card className="grid gap-3 sm:grid-cols-2">{def.parameters.map(p=>{
+        if(p.type==='TREATMENT') return <Select key={p.key} label={p.label} name={'param.'+p.key} required defaultValue={p.default}>
+          <option value="">Choose a recipe</option>{treatments.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select>
         const numeric=['INTEGER','DECIMAL','DURATION'].includes(p.type)
         return <div key={p.key}>{numeric&&<input type="hidden" name={'number.'+p.key} value="true"/>}
           <Field name={'param.'+p.key} type={numeric?'number':'text'} label={prose(p.label)+(p.unit?' · '+p.unit.toLowerCase():'')}

@@ -309,13 +309,22 @@ CREATE TRIGGER protocol_campaign_immutable BEFORE UPDATE OR DELETE ON "ProtocolC
 DO $protocol$
 BEGIN
   IF to_regclass('public."ProtocolEnrollment"') IS NOT NULL AND EXISTS (SELECT FROM pg_roles WHERE rolname='axil_worker') THEN
+    GRANT SELECT ("activeVersionId") ON "SubstrateRecipe" TO axil_worker;
     GRANT SELECT (id,"userId","enabledAt") ON "UserTwoFactor" TO axil_worker;
     GRANT SELECT ON "ProtocolRevision","ProtocolCampaign","ProtocolEnrollment","ProtocolVisit","ProtocolObligation","ProtocolContribution","ProtocolEvidence","ProtocolHistory" TO axil_worker;
     GRANT INSERT ON "ProtocolEvidence","ProtocolHistory","ProtocolObligation","ProtocolVisit","ProtocolContribution" TO axil_worker;
     GRANT UPDATE (status,attention,"nextWakeAt",attempts,version,"endedAt","updatedAt") ON "ProtocolEnrollment" TO axil_worker;
-    GRANT UPDATE ("anchorAt","eligibleAt","exitedAt","exitReason") ON "ProtocolVisit" TO axil_worker;
+    GRANT UPDATE (context,"anchorAt","eligibleAt","exitedAt","exitReason") ON "ProtocolVisit" TO axil_worker;
     GRANT UPDATE ("endsAt") ON "ProtocolContribution" TO axil_worker;
     GRANT UPDATE (status,"resolvedAt") ON "ProtocolObligation" TO axil_worker;
   END IF;
 END
 $protocol$;
+
+-- Removing a user or accession must never silently erase historical participation.
+ALTER TABLE "WorkflowRun" DROP CONSTRAINT "WorkflowRun_startedByUserId_fkey",
+  ADD CONSTRAINT "WorkflowRun_startedByUserId_fkey" FOREIGN KEY ("startedByUserId")
+  REFERENCES "User"("id") ON DELETE NO ACTION ON UPDATE CASCADE;
+ALTER TABLE "WorkflowRunPlant" DROP CONSTRAINT "WorkflowRunPlant_plantInstanceId_fkey",
+  ADD CONSTRAINT "WorkflowRunPlant_plantInstanceId_fkey" FOREIGN KEY ("plantInstanceId")
+  REFERENCES "PlantInstance"("id") ON DELETE NO ACTION ON UPDATE CASCADE;

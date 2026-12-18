@@ -1,3 +1,5 @@
+import { protocolRead, changes, isProtocol, inspectProtocol, applyProtocol } from './protocols'
+import { authorize } from '../protocols/store'
 import { reviewWatering, correctWatering } from './watering-correction'
 import { reminderDeliveryState } from "../reminder-state"
 import {
@@ -27,6 +29,7 @@ import { operations, type Operation } from './registry'
 import * as s from './audit-contracts'
 type DB = Prisma.TransactionClient
 const _contracts = [
+  ...changes,
   s.wateringCorrection,
   s.scheduleChange,
   s.reminderControl,
@@ -68,6 +71,8 @@ async function permission(
     actor.role !== 'MANAGER'
   )
     return fail(403, 'manager_required')
+  if(op.id.startsWith('protocols.')) await authorize(db,{userId:ctx.user.id,collectionId:c},
+    /^protocols\.(edit|publish|control|migrate)\./.test(op.id)?'MANAGER':'GARDENER')
   const pair = [
     opFor(op.id.replace(/commit$/, 'preview')),
     opFor(op.id.replace(/preview$/, 'commit')),
@@ -101,6 +106,12 @@ async function inspect(
     ctx.maxPermissions,
     ctx.disabledOperations,
   ]
+  if(isProtocol(p)){
+    const reviewed=await inspectProtocol(db,{collectionId:c,userId:ctx.user.id},p)
+    state.push(reviewed.state,ctx.user.id,ctx.authorizationId,p.idempotencyKey)
+    if('protocolReport' in p) warnings[0]='Only report an action you explicitly confirmed was performed.'
+    return {hash:requestHash(state),summary:reviewed.summary,warnings,p}
+  }
   if (recommendationId) {
     await requireCollectionScope(
       db,
@@ -411,6 +422,7 @@ async function apply(
   ctx: IntegrationContext,
   previewId: string
 ) {
+  if(isProtocol(p)) return applyProtocol(db,{collectionId:p.collectionId,userId:ctx.user.id},p,previewId)
   if ('preparedAndApplied' in p) return commitPreparation(db, ctx, p, previewId)
   if ('children' in p) return recordGroup(db, ctx, p, previewId)
   const userId = ctx.user.id
@@ -541,6 +553,8 @@ export async function configuration(
         s.directoryQuery.parse(input)
       )
     )
+  if (op.handler === 'protocolRead')
+    return op.outputSchema.parse(await protocolRead(db,{collectionId:c,userId:ctx.user.id},op.id,input))
   if (op.handler === 'preparationRead')
     return op.outputSchema.parse(
       await readPreparation(db, c, String(input.preparationId))

@@ -1,3 +1,4 @@
+import { reviewCorrection } from '../protocols/corrections'
 import type { Prisma } from '@prisma/client'
 import { dateInputValue, parseDateLocal, addCalendarDays } from '../time'
 import type { IntegrationContext } from './authorization'
@@ -53,6 +54,7 @@ export async function correctWatering(db: DB, ctx: IntegrationContext, p: Input,
     where: { id: event.id, collectionId: p.collectionId, performedAt: event.performedAt },
     data: { performedAt: start },
   })
+  await reviewCorrection(db,p.collectionId,ctx.user.id,'PlantCareEvent',event.id,p.reason,new Date())
   const check = await inspectSchedule(db, ctx.user.id, target)
   if (check.lastCompleted?.getTime() !== next.getTime()) return fail(409, 'watering_history_changed')
   await db.auditLog.create({ data: {

@@ -20,6 +20,7 @@ export async function reviewLegacyRun(form: FormData) {
 import { redirect } from 'next/navigation'
 import { editProtocol, transaction } from '@/lib/protocols/store'
 import { activate, previewEnrollment } from '@/lib/protocols/enrollment'
+import { migrate } from '@/lib/protocols/migrate'
 import { decide } from '@/lib/protocols/engine'
 
 export async function protocolAction(form:FormData) {
@@ -55,6 +56,12 @@ export async function protocolAction(form:FormData) {
       if(!form.has('confirm')) throw Error('Review the selection before activation.')
       const result=await transaction(prisma,db=>activate(db,actor,key,field('preview'),now))
       destination=root+'?campaign='+encodeURIComponent(result.campaignId)
+      break
+    }
+    case 'migrate': {
+      const saved=await transaction(prisma,db=>migrate(db,actor,key,{enrollmentId:field('id'),version:Number(field('version')),
+        revisionId:field('revisionId')},field('hash')))
+      destination=root+'/accessions/'+saved.id
       break
     }
     case 'decision': {

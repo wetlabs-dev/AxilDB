@@ -1,3 +1,4 @@
+import { validateDefinition } from './protocols/definition'
 import { activeProtocolCare } from '@/lib/inspections'
 import { inspectionCadence } from '@/lib/inspections'
 import { conditionPriority, conditionFollowUpDays } from '@/lib/care-queue-view'
@@ -56,7 +57,7 @@ export type CareQueueItem = {
   projected?: boolean
   key: string
   taskType: CareTaskType
-  source: 'derived' | 'reminder' | 'treatment-plan'
+  source: 'derived' | 'reminder' | 'treatment-plan' | 'protocol'
   title: string
   reason: string
   dueAt: Date
@@ -249,6 +250,7 @@ export async function getCareQueue(
     userId,
     now = new Date(),
     includeCompleted = false,
+    internalWorkflows = false,
     timezone,
     quietDayOverride,
     quietRuleOverride,
@@ -259,6 +261,7 @@ export async function getCareQueue(
     userId?: string
     now?: Date
     includeCompleted?: boolean
+    internalWorkflows?: boolean
     timezone?: string
     quietDayOverride?: QuietDate[]
     quietRuleOverride?: ShiftRule[]
@@ -269,14 +272,16 @@ export async function getCareQueue(
   // exclusive form of this collection lock. Read config, care state and persist
   // decisions in one transaction so a stale reader cannot overwrite a new calendar.
   if ('$transaction' in prisma) {
-    return prisma.$transaction(tx => getCareQueue(tx, { collectionId, collectionSlug, userId, now, includeCompleted, timezone, quietDayOverride, quietRuleOverride, persistQuietPlan }), { maxWait: 15000, timeout: 30000 })
+    return prisma.$transaction(tx => getCareQueue(tx, { collectionId, collectionSlug, userId, now, includeCompleted, internalWorkflows, timezone, quietDayOverride, quietRuleOverride, persistQuietPlan }), { maxWait: 15000, timeout: 30000 })
   }
   await prisma.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${`care-calendar:${collectionId}`}, 0))`
   timezone = normalizeTimeZone(timezone)
+  const staff=internalWorkflows&&userId&&await prisma.collectionMembership.findFirst({
+    where:{collectionId,userId,status:'ACTIVE',user:{disabledAt:null}},select:{id:true}})
   const instances = await prisma.plantInstance.findMany({
     where: { collectionId, status: 'ACTIVE' },
     include: {
-      inspectionProfile: true, inspectionWatches: { where: { endedAt: null } }, protocolEnrollments: activeProtocolCare, careCadenceOverrides: true,
+      inspectionProfile: true, inspectionWatches: { where: { endedAt: null } }, protocolEnrollments: {...activeProtocolCare,where:{...activeProtocolCare.where,...(internalWorkflows&&!staff?{id:{in:[]}}:{})}}, careCadenceOverrides: true,
       repottingQueueItems: { where: { status: 'QUEUED' } },
       plantDefinition: {
         include: {
@@ -333,7 +338,7 @@ export async function getCareQueue(
     }),
     prisma.collectionQuietDayShiftRule.findMany({ where: { collectionId, active: true } }),
     prisma.treatmentPlanStep.findMany({
-      where: { collectionId, status: 'PENDING', plan: { status: 'ACTIVE', plantInstance: { status: 'ACTIVE' } } },
+      where: { collectionId, status: 'PENDING', plan: { status: 'ACTIVE', plantInstance: { status: 'ACTIVE' }, ...(internalWorkflows&&!staff?{protocolEnrollment:null}:{}) } },
       include: { treatment: true, plan: { include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: true } } } }, steps: { select: { status: true } } } } },
       orderBy: [{ scheduledAt: 'asc' }, { sortOrder: 'asc' }],
     }),
@@ -646,6 +651,39 @@ export async function getCareQueue(
   }
 
   const plan = await resolveCalendarPlan(prisma, collectionId, [...new Map(items.map(item => [item.key, item])).values()], { quietDays: quietDayOverride || quietDays, rules: quietRuleOverride || quietRules, timezone }, now, persistQuietPlan)
+  if(staff){
+    const active=await prisma.protocolEnrollment.findMany({where:{collectionId,plant:{status:'ACTIVE'},
+      OR:[{status:'ACTIVE',visits:{some:{exitedAt:null,obligations:{some:{status:'PENDING',kind:{not:'TREAT'}}}}}},
+        {status:'BLOCKED'},{attention:{not:null}}]},
+      select:{id:true,plantInstanceId:true,attention:true,updatedAt:true,revision:{select:{definition:true}},
+        visits:{where:{exitedAt:null},select:{stageKey:true,obligations:{where:{status:'PENDING',kind:{not:'TREAT'}}}}}}})
+    const plants=new Map(instances.map(i=>[i.id,i]))
+    for(const e of active){
+      const instance=plants.get(e.plantInstanceId)
+      if(!instance) continue
+      const visit=e.visits[0]
+      const def=validateDefinition(e.revision.definition)
+      const stage=def.stages.find(s=>s.key===visit?.stageKey)
+      const tasks=e.attention?[{kind:'REVIEW',dueAt:e.updatedAt,id:e.id,actionKey:''}]:visit?.obligations??[]
+      for(const task of tasks){
+        const dueAt=task.dueAt
+        const title=e.attention??stage?.actions.find(a=>a.key===task.actionKey)?.title??
+          (task.kind==='EVALUATE'?stage?.evaluation?.question:'Review stage')??'Review workflow'
+        const shared=plan.find(i=>i.source==='derived'&&!i.conditionId&&!i.completedAt&&i.plantInstanceId===instance.id&&
+          ['WATER','FERTILIZE','HEALTH_CHECK','PEST_CHECK'].includes(task.kind)&&i.taskType===task.kind&&
+          dateInputValue(i.dueAt,timezone)===dateInputValue(dueAt,timezone)&&task.dueAt<=now)
+        if(shared){
+          shared.reason+=' · '+def.name+' · '+title
+          continue
+        }
+        const overdueDays=Math.max(0,daysBetween(now,dueAt,timezone))
+        plan.push({key:'PROTOCOL:'+task.id,source:'protocol',quietDayReason:null,taskType:'REMINDER',title,manualSchedule:true,
+          reason:'Workflow · '+def.name+' · '+(stage?.title??'Review'),dueAt,overdueDays,priority:clampPriority(90+overdueDays*10),
+          plantInstanceId:instance.id,plantId:instance.plantId,plantName:formatPlantDisplayName(instance.plantDefinition),
+          ...itemLocation(instance),image:photosByInstance[instance.id],href:collectionPath(collectionSlug,'/workflows/accessions/'+e.id)})
+      }
+    }
+  }
   return plan.sort((a, b) => {
     if (Boolean(a.completedAt) !== Boolean(b.completedAt)) return a.completedAt ? 1 : -1
     return b.priority - a.priority || a.dueAt.getTime() - b.dueAt.getTime()

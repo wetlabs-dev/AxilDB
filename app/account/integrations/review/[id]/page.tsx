@@ -39,7 +39,7 @@ async function approve(fd: FormData) {
         await db.integrationMutationPreview.update({where:{id},data:{parameters:{...q,tokenHash}}})
       }
     }else if(op.introduced==='v4'){
-      if(!denied&&['repotChange','careGroup','preparationWrite'].includes(op.handler)&&fd.get('attested')!=='on')throw Error('Confirm the completed care separately.')
+      if(!denied&&['repotChange','careGroup','preparationWrite','protocolReport'].includes(op.handler)&&fd.get('attested')!=='on')throw Error('Confirm the completed care separately.')
       const {row:current}=await loadChange(db,context,op,id,!denied)
       if(current.expiresAt<=new Date()||current.deniedAt||current.consumedAt)throw Error('This review is unavailable.')
     }else{
@@ -85,6 +85,7 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
       <h2 className="text-xl font-semibold">Warnings and retained guidance</h2><ul className="list-disc space-y-2 pl-5">{review.warnings.map((line,i)=><li key={i}>{['EXHIBIT','PHOTOS'].includes(review.purpose)?line:formatTypography(line)}</li>)}</ul>
       {preview.consumedAt?<p>Committed.</p>:preview.deniedAt?<p>Denied. Request a new preview to propose different changes.</p>:!available?<p>Expired. Request a new preview.</p>:preview.approvedAt?<p>Approved. Return to the integration to commit before expiry.</p>:<form action={approve} className="space-y-4">
         {preview.operation==='treatments.preparation.commit'&&<label className="block"><input type="checkbox" name="attested" required/> I confirm this solution was prepared once and applied to every listed plant. Individual quantities are unknown.</label>}
+        {preview.operation==='protocols.report.commit'&&<label className="block"><input type="checkbox" name="attested" required/> I confirm the reported physical action was performed for this accession at the stated time.</label>}
         {preview.operation==='care.group.commit'&&<label className="block"><input type="checkbox" name="attested" required/> I confirm every listed activity was physically completed for the stated plants and dates.</label>}
         {preview.operation==='care.repot.commit'&&<label className="block"><input type="checkbox" name="attested" required/> I confirm this plant was repotted on the stated date using this substrate.</label>}
         {review.purpose==='EXHIBIT'&&<ExhibitApproval id={id}/>}

@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client'
-import { collectionRoleAtLeast } from '../roles'
+import { authorize } from './store'
 
 export async function retireLegacyRun(db: Prisma.TransactionClient, input: {
   collectionId: string; userId: string; runId: string; updatedAt: Date; reason: string
@@ -7,10 +7,7 @@ export async function retireLegacyRun(db: Prisma.TransactionClient, input: {
   const { collectionId, userId, runId, updatedAt } = input
   const reason = input.reason.trim()
   if (!reason || reason.length > 1000) throw Error('Enter a review note of up to 1,000 characters.')
-  const member = await db.collectionMembership.findFirst({
-    where: { collectionId, userId, status: 'ACTIVE', collection: { status: 'ACTIVE' } },
-  })
-  if (!collectionRoleAtLeast(member?.role, 'MANAGER')) throw Error('Manager membership required.')
+  await authorize(db,{collectionId,userId},'MANAGER')
   const result = await db.workflowRun.updateMany({
     where: { id: runId, collectionId, updatedAt, status: 'ACTIVE' },
     data: { status: 'RETIRED' },

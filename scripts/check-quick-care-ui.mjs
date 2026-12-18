@@ -69,13 +69,12 @@ try{
   const latencies=[]
   for(const id of f.plants.slice(3)){const start=Date.now();await page.goto(path(id));await page.getByRole('button',{name:'Record watering',exact:true}).click();await expect(page.getByRole('button',{name:/Watered today at/})).toBeVisible();latencies.push(Date.now()-start)}
   for(const width of [320,820,844]){await page.setViewportSize({width,height:width===844?390:1000});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:`${out}/responsive-${width}.jpg`,type:'jpeg'})}
-  // Exercise real workflow server actions in both directions of header overlap.
+  // Historical records cannot replay physical care.
   async function workflow(id){return db.workflowRun.create({data:{collectionId:f.collectionId,title:'Quick Care overlap',startedByUserId:f.userId,scopeType:'PLANT_INSTANCE',plants:{create:{collectionId:f.collectionId,plantInstanceId:id}},steps:{create:{collectionId:f.collectionId,stepType:'WATER',title:'Water this plant'}}},include:{steps:true}})}
-  const existingRun=await workflow(f.plants[0]);await page.goto(`${base}/c/quick-care-review/workflows/runs/${existingRun.id}`);await page.getByRole('button',{name:'Complete step',exact:true}).click();await expect.poll(async()=> (await db.workflowRunStep.findUniqueOrThrow({where:{id:existingRun.steps[0].id}})).status).toBe('COMPLETED')
-  assert.equal(await db.plantCareEvent.count({where:{plantInstanceId:f.plants[0],eventType:'WATERED'}}),1,'Workflow recognizes header watering')
-  await db.plantCareEvent.deleteMany({where:{plantInstanceId:f.plants[3]}})
-  const freshRun=await workflow(f.plants[3]);await page.goto(`${base}/c/quick-care-review/workflows/runs/${freshRun.id}`);await page.getByRole('button',{name:'Complete step',exact:true}).click();await expect.poll(async()=> (await db.workflowRunStep.findUniqueOrThrow({where:{id:freshRun.steps[0].id}})).status).toBe('COMPLETED')
-  await page.goto(path(f.plants[3]));await expect(page.getByRole('button',{name:/Watered today at/})).toBeVisible();assert.equal(await db.plantCareEvent.count({where:{plantInstanceId:f.plants[3],eventType:'WATERED'}}),1,'Header recognizes workflow watering')
+  const existingRun=await workflow(f.plants[0]);await page.goto(`${base}/c/quick-care-review/workflows/runs/${existingRun.id}`)
+  await expect(page.getByRole('heading',{name:'Quick Care overlap'})).toBeVisible()
+  assert.equal(await page.getByRole('button',{name:'Complete step',exact:true}).count(),0)
+  assert.equal(await db.plantCareEvent.count({where:{plantInstanceId:f.plants[0],eventType:'WATERED'}}),1,'Reading history preserves the original watering')
   // Server authorization and stale/forged action protection use the actual API.
   const viewer=await db.user.create({data:{email:`viewer-${randomUUID()}@example.test`,passwordHash:'fixture',emailVerifiedAt:new Date(),twoFactor:{create:{enabledAt:new Date(),secretCiphertext:'fixture'}}}});await db.collectionMembership.create({data:{collectionId:f.collectionId,userId:viewer.id,role:'VIEWER',status:'ACTIVE'}})
   const token=randomBytes(32).toString('hex');await db.session.create({data:{userId:viewer.id,tokenHash:createHash('sha256').update(token).digest('hex'),expiresAt:new Date(Date.now()+3600000),twoFactorVerifiedAt:new Date()}})

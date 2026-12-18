@@ -1,3 +1,4 @@
+import { regimenReview } from './regimen'
 import { z } from 'zod'
 import { timeZoneForPreference } from '../time'
 import { parameters, validateDefinition } from './definition'
@@ -19,7 +20,7 @@ export const selectionSchema=z.strictObject({
 })
 type Selection=z.infer<typeof selectionSchema>
 
-async function resolve(db:DB,actor:Actor,input:Selection) {
+export async function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
   const {collectionId,userId}=actor
   const {targets,revisionId,assigneeId,campaignId}=input
   const revision=await db.protocolRevision.findFirstOrThrow({where:{id:revisionId,collectionId,protocol:{archivedAt:null}},
@@ -68,15 +69,16 @@ async function resolve(db:DB,actor:Actor,input:Selection) {
   })
   const count=members.filter(m=>!m.excluded).length
   if(!count) throw Error('No eligible accessions selected.')
-  return {input,values,timezone,references,members,count,protocolId:revision.protocolId,revision:revision.number,def}
+  const regimen=await regimenReview(db,collectionId,def,values,members.filter(m=>!m.excluded).map(m=>m.id),now)
+  return {regimen,input,values,timezone,references,members,count,protocolId:revision.protocolId,revision:revision.number,def}
 }
 
 export async function previewEnrollment(db:DB,actor:Actor,key:string,raw:unknown,now:Date) {
   const input=selectionSchema.parse(raw)
   return once(db,actor,key,{preview:input},'GARDENER',async()=>{
-    const plan=await resolve(db,actor,input)
+    const plan=await resolve(db,actor,input,now)
     return {type:'ENROLL',input,hash:digest(plan),count:plan.count,members:plan.members,timezone:plan.timezone,
-      references:plan.references,revision:plan.revision,expiresAt:+now+900000,
+      regimen:plan.regimen,references:plan.references,revision:plan.revision,expiresAt:+now+900000,
       projection:simulate(plan.def,plan.values,now,plan.timezone)}
   })
 }
@@ -87,10 +89,16 @@ export async function activate(db:DB,actor:Actor,key:string,previewKey:string,no
     const receipt=await db.protocolReceipt.findFirstOrThrow({where:{collectionId,actorId:userId,requestKey:previewKey}})
     const preview=z.object({type:z.literal('ENROLL'),input:selectionSchema,hash:z.string(),expiresAt:z.number()}).parse(receipt.result)
     if(preview.expiresAt<=+now) throw Error('Preview expired.')
-    const plan=await resolve(db,actor,preview.input)
+    // Internal keys contain a slash, which caller-supplied keys cannot contain.
+    // Claim the preview in the activation transaction. Same-key retries return via once.
+    const claim={collectionId,actorId:userId,requestKey:'activation/'+receipt.id}
+    if(await db.protocolReceipt.findUnique({where:{collectionId_actorId_requestKey:claim}}))
+      throw Error('Preview already activated. Preview again.')
+    await db.protocolReceipt.create({data:{...claim,digest:receipt.digest,result:json({key})}})
+    const plan=await resolve(db,actor,preview.input,now)
     if(digest(plan)!==preview.hash) throw Error('Selection or configuration changed. Preview again.')
     const {protocolId,input,values,timezone,references,members}=plan
-    if(plan.def.stages.some(s=>s.actions.some(a=>a.kind==='TREAT'))) throw Error('Treatment safety review required.')
+    const regimen=plan.regimen
     const {revisionId,title,assigneeId}=input
     const campaignId=input.campaignId??(await db.protocolCampaign.create({data:{
       collectionId,protocolId,revisionId,title,parameters:json(values),selection:json({previewKey,members}),initiatedBy:userId,
@@ -98,8 +106,10 @@ export async function activate(db:DB,actor:Actor,key:string,previewKey:string,no
     const enrollments=[]
     for(const member of members){
       if(member.excluded) continue
+      const treatmentPlanId=regimen?(await db.treatmentPlan.create({data:{collectionId,plantInstanceId:member.id,title,
+        startedAt:now,createdByUserId:userId,updatedByUserId:userId,assignedToUserId:assigneeId}})).id:undefined
       const e=await db.protocolEnrollment.create({data:{collectionId,protocolId,revisionId,campaignId,
-        plantInstanceId:member.id,context:json({references,plantId:member.plantId,location:member.currentLocationId}),
+        plantInstanceId:member.id,treatmentPlanId,context:json({initiatedBy:userId,regimen:regimen?{recipe:regimen.recipe,count:regimen.count}:null,references,plantId:member.plantId,location:member.currentLocationId}),
         parameters:json(values),timezone,assigneeId,status:'ACTIVE',activatedAt:now}})
       await history(db,e,userId,'ACTIVATE',{previewKey,revisionId,assigneeId,at:now})
       const state=await advance(db,collectionId,e.id,userId,now)
