@@ -151,7 +151,7 @@ export async function preparePlan(db: DB, ctx: IntegrationContext, p: Plan) {
   })
   if (active) return fail(409, 'active_plan_exists')
   const last = await db.treatmentApplication.findFirst({
-    where: { collectionId, plantInstanceId, treatmentDefinitionId },
+    where: { voidedAt: null, collectionId, plantInstanceId, treatmentDefinitionId },
     orderBy: { appliedAt: 'desc' },
     select: { appliedAt: true },
   })

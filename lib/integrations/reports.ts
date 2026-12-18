@@ -307,7 +307,7 @@ export async function documentReport(
               e.status
           )
         for (const e of await db.treatmentApplication.findMany({
-          where: { ...filter, appliedAt: range },
+          where: { voidedAt: null, ...filter, appliedAt: range },
           orderBy: [{ appliedAt: 'desc' }, { id: 'desc' }],
           take: q.historyLimit,
         }))

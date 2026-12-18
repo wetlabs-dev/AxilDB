@@ -22,8 +22,8 @@ export async function regimenReview(db:DB,collectionId:string,def:Definition,val
     select:{id:true,plantId:true,plantDefinition:{select:{tags:{select:{plantTagId:true}}}},
       blooms:{where:{bloomEndDate:null},select:{id:true},take:1},
       quarantines:{where:{status:'ACTIVE'},select:{id:true},take:1},
-      treatmentApplications:{where:{collectionId,treatmentDefinitionId},orderBy:{appliedAt:'desc'},take:1,select:{appliedAt:true}},
-      _count:{select:{treatmentApplications:{where:{collectionId,treatmentDefinitionId}}}}}})
+      treatmentApplications:{where:{collectionId,treatmentDefinitionId,voidedAt:null},orderBy:{appliedAt:'desc'},take:1,select:{appliedAt:true}},
+      _count:{select:{treatmentApplications:{where:{collectionId,treatmentDefinitionId,voidedAt:null}}}}}})
   if(plants.length!==plantIds.length||await db.treatmentPlan.count({where:{collectionId,plantInstanceId:{in:plantIds},
     status:{in:['ACTIVE','PAUSED','BLOCKED']},steps:{some:{treatmentDefinitionId}}}})) throw Error('Review existing treatment plans.')
   const reviews=plants.map(p=>{

@@ -72,6 +72,8 @@ protocols() {
     SELECT to_jsonb(v) FROM "ProtocolVisit" v ORDER BY id;
     SELECT to_jsonb(o) FROM "ProtocolObligation" o ORDER BY id;
     SELECT to_jsonb(p) FROM "ProtocolEvidence" p ORDER BY id;
+    SELECT to_jsonb(a) FROM "TreatmentApplication" a ORDER BY id;
+    SELECT to_jsonb(b) FROM "TreatmentApplicationBatchItem" b ORDER BY id;
     SELECT to_jsonb(h) FROM "ProtocolHistory" h ORDER BY id;'
 }
 protocols axildb_integrations >"$temp/current"

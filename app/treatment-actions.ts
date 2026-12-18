@@ -1,5 +1,8 @@
 'use server'
 
+import { workflowMember } from '@/lib/protocols/access'
+import { transaction } from '@/lib/protocols/store'
+import { voidRegimenApplication } from '@/lib/protocols/void-application'
 import { reviewCorrection } from '@/lib/protocols/corrections'
 import { recordRegimenApplication } from '@/lib/protocols/applications'
 import { skippedStep } from '../lib/treatment-step'
@@ -133,7 +136,7 @@ async function applicationContext(collectionId: string, plantInstanceId: string,
     conditionId ? prisma.plantCondition.findFirstOrThrow({ where: { id: conditionId, collectionId, plantInstanceId } }) : Promise.resolve(null),
     prisma.bloomEvent.findFirst({ where: { collectionId, plantInstanceId, bloomEndDate: null }, select: { id: true } }),
     prisma.plantQuarantine.findFirst({ where: { collectionId, plantInstanceId, status: 'ACTIVE' }, select: { id: true } }),
-    prisma.treatmentApplication.findFirst({ where: { collectionId, plantInstanceId, treatmentDefinitionId }, orderBy: { appliedAt: 'desc' }, select: { appliedAt: true } }),
+    prisma.treatmentApplication.findFirst({ where: { voidedAt: null, collectionId, plantInstanceId, treatmentDefinitionId }, orderBy: { appliedAt: 'desc' }, select: { appliedAt: true } }),
   ])
   const plantTags = new Set(plant.plantDefinition.tags.map((assignment) => assignment.plantTagId))
   const warnings = treatmentSafetyWarnings({ treatment, conditionCategory: condition?.category, applicableConditionTypes: treatment.conditionTypes.map((item) => item.conditionType), tagCautions: treatment.cautionTags.filter((item) => plantTags.has(item.plantTagId)), activeBloom: Boolean(activeBloom), activeQuarantine: Boolean(activeQuarantine), lastAppliedAt: lastApplication?.appliedAt, now:appliedAt })
@@ -172,13 +175,15 @@ export async function recordTreatmentApplication(fd: FormData) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collection.id + ':catalog'}, 0))`
     const recipe=await tx.treatmentDefinition.findFirstOrThrow({where:{id:treatmentDefinitionId,collectionId:collection.id,
       active:true,archivedAt:null,updatedAt:context.treatment.updatedAt}})
-    const history={collectionId:collection.id,plantInstanceId,treatmentDefinitionId}
+    const history={collectionId:collection.id,plantInstanceId,treatmentDefinitionId,voidedAt:null}
     if(recipe.maximumApplications!=null&&await tx.treatmentApplication.count({where:history})>=recipe.maximumApplications)
       throw Error('The maximum application count has been reached.')
     if(recipe.minimumIntervalDays&&await tx.treatmentApplication.findFirst({where:{...history,
       appliedAt:{gt:new Date(+appliedAt-recipe.minimumIntervalDays*86400000)}}})&&
       (!blocking||!intervalOverrideNote)) throw Error('Review the updated application interval.')
     if (treatmentPlanStepId) {
+      if(planId&&await tx.protocolEnrollment.findFirst({where:{collectionId:collection.id,treatmentPlanId:planId}})&&
+        !checked(fd,'physicallyApplied')) throw Error('Confirm the treatment actually occurred.')
       const claimed = await tx.treatmentPlanStep.updateMany({ where: { id: treatmentPlanStepId, collectionId: collection.id, status: 'PENDING', plan:{status:'ACTIVE'} }, data: { status: 'IN_PROGRESS' } })
       if (claimed.count !== 1) throw new Error('This treatment step is already being completed.')
     }
@@ -255,8 +260,11 @@ export async function recordTreatmentOutcome(fd: FormData) {
   const effectiveness = allowed(value(fd, 'effectiveness'), treatmentEffectiveness)
   const applicationOutcome = allowed(value(fd, 'outcome'), treatmentApplicationOutcomes) || 'UNKNOWN'
   if (!effectiveness) throw new Error('Choose an effectiveness rating.')
-  const application = await prisma.treatmentApplication.findFirstOrThrow({ where: { id: treatmentApplicationId, collectionId: collection.id }, include: { plantInstance: { select: { plantId: true } } } })
+  const application = await prisma.treatmentApplication.findFirstOrThrow({ where: { voidedAt: null, id: treatmentApplicationId, collectionId: collection.id }, include: { plantInstance: { select: { plantId: true } } } })
   const outcome = await prisma.$transaction(async (tx) => {
+    const eligible=await tx.$queryRaw<{id:string}[]>`SELECT id FROM "TreatmentApplication"
+      WHERE id=${treatmentApplicationId} AND "collectionId"=${collection.id} AND "voidedAt" IS NULL FOR UPDATE`
+    if(!eligible.length) throw Error('Review the current application before recording an outcome.')
     const created = await tx.treatmentApplicationOutcome.create({ data: { collectionId: collection.id, treatmentApplicationId, recordedByUserId: user.id, outcome: applicationOutcome, effectiveness, observedConditionSeverity: optional(fd, 'observedConditionSeverity', 40), conditionResponse: optional(fd, 'conditionResponse', 500), adverseEffects: optional(fd, 'adverseEffects', 1000), notes: optional(fd, 'notes') } })
     if (created.adverseEffects) await tx.treatmentApplication.update({ where: { id: application.id }, data: { adverseReaction: true } })
     await emitDomainEvent(tx, { eventType: 'treatment.application_outcome_recorded', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-outcome:${created.id}`, payload: { subjectId: created.id, plantInstanceId: application.plantInstanceId, plantId: application.plantInstance.plantId, displayName: application.treatmentNameSnapshot, effectiveness, outcome: applicationOutcome } })
@@ -266,14 +274,25 @@ export async function recordTreatmentOutcome(fd: FormData) {
   redirect(collectionPath(collection.slug, application.treatmentPlanId ? `/treatments/plans/${application.treatmentPlanId}` : `/instances/${application.plantInstanceId}#treatments`))
 }
 
+export async function voidTreatmentApplication(fd:FormData) {
+  const {collection,user}=await workflowMember('MANAGER',value(fd,'collectionSlug'))
+  const result=await transaction(prisma,db=>voidRegimenApplication(db,{collectionId:collection.id,userId:user.id},
+    value(fd,'requestKey'),{applicationId:value(fd,'applicationId'),planId:value(fd,'planId'),
+      updatedAt:value(fd,'updatedAt'),reason:value(fd,'reason'),enrollmentVersion:Number(value(fd,'enrollmentVersion')),
+      recordedInError:checked(fd,'recordedInError')},new Date()))
+  revalidatePath(collectionPath(collection.slug,'/workflows'),'layout')
+  revalidatePath(collectionPath(collection.slug,'/treatments'),'layout')
+  redirect(collectionPath(collection.slug,'/treatments/plans/'+result.planId))
+}
+
 export async function correctTreatmentApplication(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(value(fd, 'collectionSlug'))
   const id = value(fd, 'treatmentApplicationId')
   const correctionReason = optional(fd, 'correctionReason', 1000)
   if (!correctionReason) throw new Error('Explain why this historical application record is being corrected.')
-  const existing = await prisma.treatmentApplication.findFirstOrThrow({ where: { id, collectionId: collection.id }, include: { plantInstance: { select: { plantId: true } } } })
+  const existing = await prisma.treatmentApplication.findFirstOrThrow({ where: { voidedAt: null, id, collectionId: collection.id }, include: { plantInstance: { select: { plantId: true } } } })
   const saved = await prisma.$transaction(async (tx) => {
-    const updated = await tx.treatmentApplication.update({ where: { id }, data: {
+    const updated = await tx.treatmentApplication.update({ where: { id, collectionId:collection.id, voidedAt:null,updatedAt:existing.updatedAt }, data: {
       doseAmount: number(fd, 'doseAmount'), doseUnit: allowed(value(fd, 'doseUnit'), treatmentDoseUnits),
       waterVolumeMl: number(fd, 'waterVolumeMl'), strength: optional(fd, 'strength', 160),
       applicationMethod: allowed(value(fd, 'applicationMethod'), treatmentApplicationMethods), notes: optional(fd, 'notes'),

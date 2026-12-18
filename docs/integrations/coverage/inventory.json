@@ -1175,35 +1175,35 @@
       "prefix": "treatments/",
       "domain": "Treatment management",
       "status": "partial",
-      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, quarantine and reports remain web-only."
+      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, manager-only application voids, quarantine and reports remain web-only."
     },
     {
       "path": "app/treatments/batch/page.tsx",
       "prefix": "treatments/",
       "domain": "Treatment management",
       "status": "partial",
-      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, quarantine and reports remain web-only."
+      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, manager-only application voids, quarantine and reports remain web-only."
     },
     {
       "path": "app/treatments/page.tsx",
       "prefix": "treatments/",
       "domain": "Treatment management",
       "status": "partial",
-      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, quarantine and reports remain web-only."
+      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, manager-only application voids, quarantine and reports remain web-only."
     },
     {
       "path": "app/treatments/plans/[id]/page.tsx",
       "prefix": "treatments/",
       "domain": "Treatment management",
       "status": "partial",
-      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, quarantine and reports remain web-only."
+      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, manager-only application voids, quarantine and reports remain web-only."
     },
     {
       "path": "app/treatments/reports/page.tsx",
       "prefix": "treatments/",
       "domain": "Treatment management",
       "status": "partial",
-      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, quarantine and reports remain web-only."
+      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, manager-only application voids, quarantine and reports remain web-only."
     },
     {
       "path": "app/two-factor/page.tsx",

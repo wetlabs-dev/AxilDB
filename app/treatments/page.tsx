@@ -57,7 +57,7 @@ export default async function TreatmentsPage({ searchParams }: { searchParams: P
   const { collection } = await requireCollectionGardener()
   const sp = await searchParams
   const [treatments, products, tags, plants, conditions, plans, untreatedConditions] = await Promise.all([
-    prisma.treatmentDefinition.findMany({ where: { collectionId: collection.id }, include: { conditionTypes: true, products: { include: { product: true }, orderBy: { sortOrder: 'asc' } }, cautionTags: true, applications: { include: { outcomes: true } }, planSteps: { include: { plan: { include: { applications: { include: { outcomes: true } } } } } } }, orderBy: [{ active: 'desc' }, { name: 'asc' }] }),
+    prisma.treatmentDefinition.findMany({ where: { collectionId: collection.id }, include: { conditionTypes: true, products: { include: { product: true }, orderBy: { sortOrder: 'asc' } }, cautionTags: true, applications: { where: { voidedAt: null }, include: { outcomes: true } }, planSteps: { include: { plan: { include: { applications: { where: { voidedAt: null }, include: { outcomes: true } } } } } } }, orderBy: [{ active: 'desc' }, { name: 'asc' }] }),
     prisma.treatmentProduct.findMany({ where: { collectionId: collection.id }, orderBy: [{ active: 'desc' }, { name: 'asc' }] }),
     prisma.plantTag.findMany({ where: { collectionId: collection.id, active: true }, orderBy: { name: 'asc' } }),
     prisma.plantInstance.findMany({ where: { collectionId: collection.id, status: 'ACTIVE' }, include: { plantDefinition: true }, orderBy: { plantId: 'asc' }, take: 750 }),

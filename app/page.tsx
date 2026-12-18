@@ -419,7 +419,7 @@ export default async function Dashboard({
   const [activeTreatmentPlans, overdueTreatmentSteps, adverseTreatmentApplications] = await Promise.all([
     canViewTreatmentRecords ? prisma.treatmentPlan.count({ where: { collectionId: collection.id, status: 'ACTIVE' } }) : Promise.resolve(0),
     canViewTreatmentRecords ? prisma.treatmentPlanStep.count({ where: { collectionId: collection.id, status: 'PENDING', scheduledAt: { lt: new Date() }, plan: { status: 'ACTIVE' } } }) : Promise.resolve(0),
-    canViewTreatmentRecords ? prisma.treatmentApplication.count({ where: { collectionId: collection.id, adverseReaction: true, appliedAt: { gte: new Date(Date.now() - 30 * 86_400_000) } } }) : Promise.resolve(0),
+    canViewTreatmentRecords ? prisma.treatmentApplication.count({ where: { voidedAt: null, collectionId: collection.id, adverseReaction: true, appliedAt: { gte: new Date(Date.now() - 30 * 86_400_000) } } }) : Promise.resolve(0),
   ])
   const [
     pendingMembers,

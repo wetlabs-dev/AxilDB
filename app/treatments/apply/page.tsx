@@ -25,7 +25,7 @@ export default async function TreatmentApplyPage({ searchParams }: { searchParam
     const [activeBloom, activeQuarantine, lastApplication, tagAssignments] = await Promise.all([
       prisma.bloomEvent.findFirst({ where: { collectionId: collection.id, plantInstanceId: plant.id, bloomEndDate: null }, select: { id: true } }),
       prisma.plantQuarantine.findFirst({ where: { collectionId: collection.id, plantInstanceId: plant.id, status: 'ACTIVE' }, select: { id: true } }),
-      prisma.treatmentApplication.findFirst({ where: { collectionId: collection.id, plantInstanceId: plant.id, treatmentDefinitionId: treatment.id }, orderBy: { appliedAt: 'desc' }, select: { appliedAt: true } }),
+      prisma.treatmentApplication.findFirst({ where: { voidedAt: null, collectionId: collection.id, plantInstanceId: plant.id, treatmentDefinitionId: treatment.id }, orderBy: { appliedAt: 'desc' }, select: { appliedAt: true } }),
       prisma.plantDefinitionTag.findMany({ where: { plantDefinitionId: plant.plantDefinitionId }, select: { plantTagId: true } }),
     ])
     const tagIds = new Set(tagAssignments.map((item) => item.plantTagId))

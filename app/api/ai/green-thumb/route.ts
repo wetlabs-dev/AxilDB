@@ -141,14 +141,14 @@ export async function POST(req: Request) {
     include: {
       conditionTypes: true,
       products: { include: { product: true }, orderBy: { sortOrder: 'asc' } },
-      planSteps: { include: { plan: { include: { applications: { include: { outcomes: true } } } } } },
+      planSteps: { include: { plan: { include: { applications: { where: { voidedAt: null }, include: { outcomes: true } } } } } },
     },
     orderBy: { name: 'asc' },
     take: 6,
   }) : []
   const [activeTreatmentPlans, recentTreatmentApplications] = await Promise.all([
     prisma.treatmentPlan.findMany({ where: { collectionId: collection.id, plantInstanceId: plant.id, status: 'ACTIVE' }, include: { steps: { orderBy: { scheduledAt: 'asc' } } }, take: 3 }),
-    prisma.treatmentApplication.findMany({ where: { collectionId: collection.id, plantInstanceId: plant.id }, include: { outcomes: { orderBy: { observedAt: 'desc' }, take: 1 } }, orderBy: { appliedAt: 'desc' }, take: 5 }),
+    prisma.treatmentApplication.findMany({ where: { voidedAt: null, collectionId: collection.id, plantInstanceId: plant.id }, include: { outcomes: { orderBy: { observedAt: 'desc' }, take: 1 } }, orderBy: { appliedAt: 'desc' }, take: 5 }),
   ])
 
   const sourceHusbandryGuide = plant.plantDefinition.husbandryGuide?.sourcePlantDefinitionId

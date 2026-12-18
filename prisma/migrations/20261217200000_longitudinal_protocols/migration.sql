@@ -382,3 +382,26 @@ REVOKE ALL ON FUNCTION public.protocol_project_application() FROM PUBLIC;
 CREATE TRIGGER protocol_project_application AFTER INSERT ON public."ProtocolObligation"
   FOR EACH ROW WHEN (NEW.kind='TREAT' AND NEW.status='PENDING')
   EXECUTE FUNCTION public.protocol_project_application();
+
+-- A void invalidates a record without erasing its attribution or batch membership.
+ALTER TABLE public."TreatmentApplication"
+  ADD COLUMN "voidedAt" TIMESTAMP(3),
+  ADD COLUMN "voidedByUserId" TEXT,
+  ADD COLUMN "voidReason" TEXT,
+  ADD CONSTRAINT treatment_void_complete CHECK (
+    ("voidedAt" IS NULL AND "voidedByUserId" IS NULL AND "voidReason" IS NULL)
+    OR ("voidedAt" IS NOT NULL AND "voidedByUserId" IS NOT NULL AND "voidReason" IS NOT NULL
+      AND length(trim("voidReason")) BETWEEN 1 AND 1000)
+  );
+CREATE FUNCTION public.protect_voided_application() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+  IF OLD."voidedAt" IS NOT NULL THEN
+    RAISE EXCEPTION 'Voided treatment records are immutable';
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER protect_voided_application BEFORE UPDATE OR DELETE ON public."TreatmentApplication"
+  FOR EACH ROW EXECUTE FUNCTION public.protect_voided_application();

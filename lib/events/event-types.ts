@@ -25,7 +25,7 @@ export const DOMAIN_EVENT_TYPES = [
   'plant_definition.substrate_recommendation_added', 'plant_definition.substrate_recommendation_removed',
   'plant.substrate_assigned', 'plant.substrate_changed', 'plant.received_substrate_recorded',
   'treatment.definition_created', 'treatment.definition_updated', 'treatment.definition_archived', 'treatment.product_created', 'treatment.product_updated',
-  'treatment.plan_started', 'treatment.plan_step_completed', 'treatment.applied', 'treatment.batch_applied', 'treatment.application_corrected', 'treatment.outcome_recorded', 'treatment.application_outcome_recorded', 'treatment.adverse_reaction_recorded', 'treatment.plan_completed', 'treatment.plan_cancelled',
+  'treatment.plan_started', 'treatment.plan_step_completed', 'treatment.applied', 'treatment.batch_applied', 'treatment.application_corrected', 'treatment.application_voided', 'treatment.outcome_recorded', 'treatment.application_outcome_recorded', 'treatment.adverse_reaction_recorded', 'treatment.plan_completed', 'treatment.plan_cancelled',
   'collection.created', 'collection.updated', 'collection.archived',
   'membership.requested', 'membership.approved', 'membership.role_changed', 'membership.removed',
   'event.corrected', 'event.redacted',

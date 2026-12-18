@@ -10,8 +10,8 @@ export default async function TreatmentReportsPage({ searchParams }: { searchPar
   const sp = await searchParams
   const [treatments, plans, applications] = await Promise.all([
     prisma.treatmentDefinition.findMany({ where: { collectionId: collection.id }, orderBy: { name: 'asc' } }),
-    prisma.treatmentPlan.findMany({ where: { collectionId: collection.id, ...(sp.status ? { status: sp.status } : {}), ...(sp.outcome ? { finalOutcome: sp.outcome } : {}), ...(sp.treatment ? { steps: { some: { treatmentDefinitionId: sp.treatment } } } : {}) }, include: { condition: true, plantInstance: { include: { currentLocation: true, plantDefinition: true } }, steps: { orderBy: { scheduledAt: 'asc' } }, applications: { include: { outcomes: true } } }, orderBy: { updatedAt: 'desc' } }),
-    prisma.treatmentApplication.findMany({ where: { collectionId: collection.id, ...(sp.treatment ? { treatmentDefinitionId: sp.treatment } : {}) }, include: { treatment: true, condition: true }, orderBy: { appliedAt: 'desc' } }),
+    prisma.treatmentPlan.findMany({ where: { collectionId: collection.id, ...(sp.status ? { status: sp.status } : {}), ...(sp.outcome ? { finalOutcome: sp.outcome } : {}), ...(sp.treatment ? { steps: { some: { treatmentDefinitionId: sp.treatment } } } : {}) }, include: { condition: true, plantInstance: { include: { currentLocation: true, plantDefinition: true } }, steps: { orderBy: { scheduledAt: 'asc' } }, applications: { where: { voidedAt: null }, include: { outcomes: true } } }, orderBy: { updatedAt: 'desc' } }),
+    prisma.treatmentApplication.findMany({ where: { voidedAt: null, collectionId: collection.id, ...(sp.treatment ? { treatmentDefinitionId: sp.treatment } : {}) }, include: { treatment: true, condition: true }, orderBy: { appliedAt: 'desc' } }),
   ])
   const grouped = treatments.map((treatment) => {
     const treatmentPlans = plans.filter((plan) => plan.steps.some((step) => step.treatmentDefinitionId === treatment.id))

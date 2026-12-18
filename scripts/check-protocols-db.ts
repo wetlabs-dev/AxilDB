@@ -1,3 +1,4 @@
+import { voidRegimenApplication } from '../lib/protocols/void-application'
 import { treatmentExample } from '../lib/protocols/starters'
 import { retireLegacyRun } from '../lib/protocols/legacy'
 import { lifecycle } from "./check-protocol-lifecycle"
@@ -163,7 +164,26 @@ async function main(){
   assert.equal(await client.protocolEnrollment.count({where:{revisionId:rx.id,status:'ACTIVE'}}),68)
   assert.equal(await client.treatmentPlanStep.count({where:{status:'PENDING'}}),1)
   const second=await client.treatmentApplication.findFirstOrThrow({where:{plantInstanceId:review.members[0].id},orderBy:{appliedAt:'asc'},skip:1})
-  await transaction(client,db=>reviewCorrection(db,collectionId,userId,'TreatmentApplication',second.id,'Fixture correction',now))
+  const initial=await client.protocolEnrollment.findUniqueOrThrow({where:{treatmentPlanId:second.treatmentPlanId!}})
+  const request={planId:second.treatmentPlanId,applicationId:second.id,updatedAt:second.updatedAt.toISOString(),
+    recordedInError:true,reason:'Incorrect second application',enrollmentVersion:initial.version}
+  const invalidate=(input=request)=>transaction(client,db=>voidRegimenApplication(db,actor,'void-second',input,now))
+  await assert.rejects(invalidate({...request,recordedInError:false}))
+  await assert.rejects(invalidate({...request,enrollmentVersion:initial.version-1}),{code:'P2025'})
+  await assert.rejects(invalidate({...request,updatedAt:new Date(0).toISOString()}),{code:'P2025'})
+  await client.collectionMembership.updateMany({where:actor,data:{role:'GARDENER'}})
+  await assert.rejects(invalidate(),/membership/)
+  await client.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
+  assert.equal(await client.treatmentApplication.count({where:{voidedAt:{not:null}}}),0)
+  assert.deepEqual(await invalidate(),await invalidate())
+  assert.equal(await client.treatmentApplication.count({where:{voidedAt:null}}),202)
+  assert.equal(await client.treatmentApplication.count({where:{plantInstanceId:review.members[0].id,voidedAt:null}}),2)
+  assert.equal(await client.treatmentApplication.count({where:{plantInstanceId:review.members[1].id,voidedAt:null}}),3)
+  assert.equal(await client.treatmentApplicationBatchItem.count({where:{status:'VOIDED'}}),1)
+  assert.equal(await client.domainEvent.count({where:{aggregateId:second.id,eventType:'treatment.application_voided'}}),1)
+  assert.equal(await client.auditLog.count({where:{entityId:second.id,action:'VOID_TREATMENT_APPLICATION'}}),1)
+  await assert.rejects(client.treatmentApplication.update({where:{id:second.id},data:{voidedAt:null,voidReason:null,voidedByUserId:null}}),/immutable/)
+  console.log('Scoped application void retained original records, invalidated one batch item and rejected stale or unauthorized submissions')
   assert.equal(await client.treatmentPlanStep.count({where:{status:'COMPLETED'}}),202)
   assert.equal(await client.protocolEnrollment.count({where:{revisionId:rx.id,status:'BLOCKED'}}),1)
   assert.equal(await client.protocolEvidence.count({where:{sourceType:'TreatmentApplication'}}),203)

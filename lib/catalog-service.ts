@@ -316,8 +316,8 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
       conditions: { where: { status: { in: ['OPEN', 'IMPROVING'] } }, orderBy: { observedAt: 'desc' } },
       blooms: { where: { bloomEndDate: null }, select: { id: true }, take: 1 },
       quarantines: { where: { status: 'ACTIVE' }, select: { id: true }, take: 1 },
-      treatmentApplications: { where: { treatmentDefinitionId }, orderBy: { appliedAt: 'desc' }, select: { appliedAt: true }, take: 1 },
-      _count: { select: { treatmentApplications: { where: { treatmentDefinitionId } } } },
+      treatmentApplications: { where: { treatmentDefinitionId, voidedAt:null }, orderBy: { appliedAt: 'desc' }, select: { appliedAt: true }, take: 1 },
+      _count: { select: { treatmentApplications: { where: { treatmentDefinitionId, voidedAt:null } } } },
     },
   })
   if (plants.length !== plantIds.length) throw new Error('One or more selected plants are unavailable in this collection.')

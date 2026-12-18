@@ -68,7 +68,10 @@ assert.match(planPage, /after uploading a photo/)
 
 const batchPage = readFileSync('app/treatments/batch/page.tsx', 'utf8')
 assert.match(batchPage, /Include nested locations/)
-assert.match(batchPage, /Override shared values/)
+assert.match(batchPage, /Individual application details/)
+assert.match(batchPage, /Individual dose if measured/)
+assert.match(batchPage, /planStep:/)
+assert.match(batchPage, /name="physicallyApplied" required/)
 assert.match(batchPage, /name="acknowledgeWarnings"/)
 
 const searchPage = readFileSync('app/search/page.tsx', 'utf8')

@@ -313,7 +313,7 @@ export default async function InstanceDetail({
       take: 12,
     }) : Promise.resolve([]),
     canViewTreatmentRecords ? prisma.treatmentApplication.findMany({
-      where: { collectionId: collection.id, plantInstanceId: id },
+      where: { voidedAt: null, collectionId: collection.id, plantInstanceId: id },
       include: { outcomes: { orderBy: { observedAt: 'desc' }, take: 1 }, product: true },
       orderBy: { appliedAt: 'desc' },
       take: 12,
