@@ -38,8 +38,8 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 30. Treatment plan interface and engine relationship | PARTIAL | — | — |
 | ☐ | 31. Treatment recipe integration | PARTIAL | — | — |
 | ☐ | 32. Treatment application completion | PARTIAL | — | — |
-| ☐ | 33. Shared treatment preparation and batch application | PARTIAL | — | — |
-| ☐ | 34. Treatment completion and outcome | PARTIAL | — | — |
+| ☐ | 33. Shared treatment preparation and batch application | PARTIAL | catalog-service.ts, preparation.ts, applications.ts | Shared consumption, exact membership, omitted plants and unknown allocation tested. Known individual allocation coverage pending. |
+| ☐ | 34. Treatment completion and outcome | PARTIAL | RegimenProgress.tsx, engine.ts | Chrome verified unknown and uncertain outcomes. Broader issue and quarantine regressions pending. |
 | ☐ | 35. Historical corrections and reconciliation | PARTIAL | — | — |
 | ☐ | 36. Background execution architecture | PARTIAL | worker.ts, process-domain-events.ts, roles.sql | Concurrent clocks passed, worker secret read denied |
 | ☐ | 37. Automatic execution boundaries | PARTIAL | worker.ts, process-domain-events.ts, roles.sql | Concurrent clocks passed, worker secret read denied |
@@ -57,7 +57,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 49. Notifications and attention management | PARTIAL | — | — |
 | ☐ | 50. Starter protocol library | PARTIAL | starters.ts, simulate.ts | Structure and projected timing passed, full execution pending |
 | ☐ | 51. Mandatory tissue culture reference protocol | PARTIAL | starters.ts, engine.ts, events.ts | Day 133 fixture passed, including missing substrate and delayed ventilation |
-| ☐ | 52. Mandatory treatment reference protocol | PARTIAL | regimen.ts, applications.ts, catalog-service.ts | 68 accessions and concentration rejection tested, UI parity outstanding |
+| ☐ | 52. Mandatory treatment reference protocol | PARTIAL | regimen.ts, applications.ts, catalog-service.ts | 68 accessions and concentration rejection tested. Chrome verified matching completed regimen details. |
 | ☐ | 53. Legacy migration and retirement | PARTIAL | legacy.ts, archive routes, retirement.ts | Restricted migration, manager disposition and Chrome archive privacy fixtures passed. Broader role matrix pending |
 | ☐ | 54. Legacy authorization remediation | PARTIAL | legacy.ts, archive routes, retirement.ts | Restricted migration, manager disposition and Chrome archive privacy fixtures passed. Broader role matrix pending |
 | ☐ | 55. Accession retirement and deletion integration | PARTIAL | legacy.ts, archive routes, retirement.ts | Active membership guard and historical delete restriction tested. Full retirement matrix pending |
@@ -79,7 +79,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 71. Mandatory end-to-end acceptance scenarios | PARTIAL | — | — |
 | ☐ | A. Complete tissue culture lifecycle | PARTIAL | scripts/check-protocol-lifecycle.ts | Delayed vent, No, Uncertain, Yes, blocked recommendation, retry and canonical repot passed |
 | ☐ | B. Individual progression within a campaign | PARTIAL | scripts/check-protocols-db.ts | Independent progress and cancellation tested, movement and pause pending |
-| ☐ | C. Treatment campaign and shared preparation | PARTIAL | scripts/check-protocols-db.ts | 68 + 67 + 68 exact members, 203 records, shared volume and no invented allocations. Follow-up evaluation and UI comparison pending |
+| ☐ | C. Treatment campaign and shared preparation | PARTIAL | scripts/check-protocols-db.ts | 68 + 67 + 68 exact members, 203 records, shared volume and no invented allocations. Uncertain follow-up matched in both views. Omitted plant showed two of three applications. Full independent review pending |
 | ☐ | D. Routine care and overlapping obligations | PARTIAL | — | — |
 | ☐ | E. Canonical event interoperability | PARTIAL | events.ts | Explicit ambiguous match, stale choice and replay passed. Transport matrix pending |
 | ☐ | F. Versioning and migration | PARTIAL | migrate.ts | Prior visit pinned after compatible migration, more negative cases needed |

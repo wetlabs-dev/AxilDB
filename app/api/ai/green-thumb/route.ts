@@ -1,3 +1,4 @@
+import { treatmentProgress } from '@/lib/protocols/progress'
 import { RequestLimiter } from '@/lib/request-limiter'
 import { readFile } from 'fs/promises'
 import path from 'path'
@@ -147,7 +148,7 @@ export async function POST(req: Request) {
     take: 6,
   }) : []
   const [activeTreatmentPlans, recentTreatmentApplications] = await Promise.all([
-    prisma.treatmentPlan.findMany({ where: { collectionId: collection.id, plantInstanceId: plant.id, status: 'ACTIVE' }, include: { steps: { orderBy: { scheduledAt: 'asc' } } }, take: 3 }),
+    prisma.treatmentPlan.findMany({ where: { collectionId: collection.id, plantInstanceId: plant.id, status: 'ACTIVE' }, include: { protocolEnrollment:{select:{context:true}}, steps: { orderBy: { scheduledAt: 'asc' } } }, take: 3 }),
     prisma.treatmentApplication.findMany({ where: { voidedAt: null, collectionId: collection.id, plantInstanceId: plant.id }, include: { outcomes: { orderBy: { observedAt: 'desc' }, take: 1 } }, orderBy: { appliedAt: 'desc' }, take: 5 }),
   ])
 
@@ -246,7 +247,7 @@ export async function POST(req: Request) {
       notes: bloom.notes || null,
     })),
     attachedPhoto: selectedPhoto ? { caption: selectedPhoto.caption || null } : null,
-    activeTreatmentPlans: activeTreatmentPlans.map((plan) => ({ title: plan.title, progress: `${plan.steps.filter((step) => step.status === 'COMPLETED').length}/${plan.steps.length}`, nextStep: plan.steps.find((step) => step.status === 'PENDING')?.title || null })),
+    activeTreatmentPlans: activeTreatmentPlans.map((plan) => ({ title: plan.title, progress: treatmentProgress(plan), nextStep: plan.steps.find((step) => step.status === 'PENDING')?.title || null })),
     recentTreatmentApplications: recentTreatmentApplications.map((application) => ({ treatment: application.treatmentNameSnapshot, appliedAt: fmtDate(application.appliedAt, timezone), adverseReaction: application.adverseReaction, outcome: application.outcomes[0]?.outcome || null, effectiveness: application.outcomes[0]?.effectiveness || null })),
     collectionTreatmentOptions: availableTreatments.map((treatment) => {
       const plans = [...new Map(treatment.planSteps.map((step) => [step.plan.id, step.plan])).values()]

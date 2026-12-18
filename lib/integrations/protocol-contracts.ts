@@ -16,6 +16,7 @@ export const progress=scope.extend({...page,enrollmentId:id.optional(),plantInst
 export const enrollments=z.strictObject({more:z.boolean(),items:z.array(z.strictObject({
   enrollmentId:id,version:z.number(),revisionId:id,plantInstanceId:id,plantId:z.string(),campaignId:id,campaign:z.string(),
   status:z.string(),stage:z.string().nullable(),assigneeId:id.nullable(),nextWakeAt:z.string().nullable(),attention:z.string().nullable(),
+  applications:z.strictObject({completed:z.number().int().nonnegative(),planned:z.number().int().positive().nullable()}).nullable(),
   pending:z.array(z.strictObject({id,kind:z.string(),required:z.boolean(),dueAt:z.string(),occurrence:z.number()})),
 }))})
 export const history=scope.extend({...page,enrollmentId:id})

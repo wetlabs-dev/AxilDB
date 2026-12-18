@@ -72,6 +72,16 @@ try {
     await expect(page.getByRole('button',{name:'Save draft'})).toBeEnabled()
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
   }
+  const assessed=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId:collection.id,status:'COMPLETED',
+    treatmentPlanId:{not:null},visits:{some:{obligations:{some:{kind:'EVALUATE',status:'DONE'}}}}}})
+  for(const route of [path+'/accessions/'+assessed.id,base+'/c/protocol-fixture/treatments/plans/'+assessed.treatmentPlanId]){
+    await page.goto(route)
+    const summary=page.getByRole('heading',{name:'Regimen progress'}).locator('..')
+    await expect(summary).toContainText('3 of 3 applications completed')
+    await expect(summary).toContainText('Uncertain')
+    await expect(page.getByText('Amend final outcome')).toHaveCount(0)
+    await expect(page.getByText('Duplicate / extend plan')).toHaveCount(0)
+  }
   const remaining=await db.treatmentPlanStep.findFirstOrThrow({where:{collectionId:collection.id,status:'PENDING',
     plan:{status:'ACTIVE',protocolEnrollment:{isNot:null}}},include:{plan:true}})
   await page.goto(base+'/c/protocol-fixture/treatments/batch')
@@ -83,6 +93,8 @@ try {
   await expect(picker).toHaveValue(remaining.id)
   await expect(page.locator('input[name="physicallyApplied"]')).not.toBeChecked()
   await page.goto(base+'/c/protocol-fixture/treatments/plans/'+remaining.treatmentPlanId)
+  await expect(page.getByText('2 of 3 applications completed',{exact:false})).toBeVisible()
+  await expect(page.getByText('Outcome unknown',{exact:true})).toBeVisible()
   const review=page.getByText('Void an application entered in error',{exact:true}).first()
   await review.click()
   const form=review.locator('..').locator('form')

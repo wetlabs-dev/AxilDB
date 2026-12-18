@@ -1,3 +1,4 @@
+import { RegimenProgress } from '@/components/RegimenProgress'
 import { PlantPhotoUploadForm } from '@/components/PlantPhotoUploadForm'
 import { PlantImage } from '@/components/PlantImage'
 import { reviewMigration } from '@/lib/protocols/migrate'
@@ -56,6 +57,7 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     <Link className="underline" href={collectionPath(slug,'/workflows')}>Workflows</Link>
     <h1 className="font-serif text-3xl"><Link href={plant}>{e.plant.plantId}</Link> · {prose(def.name)}</h1>
     <p>{prose(e.campaign.title)} · Revision {e.revision.number} · {e.status.toLowerCase()}</p>
+    {e.treatmentPlanId&&<RegimenProgress collectionId={collectionId} enrollmentId={id} planId={e.treatmentPlanId}/>}
     {e.attention&&<p role="alert">{prose(e.attention)}</p>}
     {!!disputed.length&&<Card className="space-y-3">
       <h2 className="text-xl font-semibold">Review corrected evidence</h2>

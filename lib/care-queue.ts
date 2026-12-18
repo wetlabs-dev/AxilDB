@@ -1,3 +1,4 @@
+import { treatmentProgress } from './protocols/progress'
 import { validateDefinition } from './protocols/definition'
 import { activeProtocolCare } from '@/lib/inspections'
 import { inspectionCadence } from '@/lib/inspections'
@@ -339,7 +340,7 @@ export async function getCareQueue(
     prisma.collectionQuietDayShiftRule.findMany({ where: { collectionId, active: true } }),
     prisma.treatmentPlanStep.findMany({
       where: { collectionId, status: 'PENDING', plan: { status: 'ACTIVE', plantInstance: { status: 'ACTIVE' }, ...(internalWorkflows&&!staff?{protocolEnrollment:null}:{}) } },
-      include: { treatment: true, plan: { include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: true } } } }, steps: { select: { status: true } } } } },
+      include: { treatment: true, plan: { include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: true } } } }, protocolEnrollment:{select:{context:true}}, steps: { select: { status: true } } } } },
       orderBy: [{ scheduledAt: 'asc' }, { sortOrder: 'asc' }],
     }),
     prisma.location.findMany({
@@ -561,7 +562,6 @@ export async function getCareQueue(
 
   for (const step of treatmentSteps) {
     const instance = step.plan.plantInstance
-    const completedSteps = step.plan.steps.filter((item) => item.status === 'COMPLETED').length
     const adjusted = quietAdjusted(dayStart(step.scheduledAt, timezone), 'TREATMENT', instance.id)
     const dueAt = adjusted.dueAt
     const overdueDays = Math.max(0, daysBetween(now, dueAt, timezone))
@@ -594,7 +594,7 @@ export async function getCareQueue(
       treatmentPlanStepId: step.id,
       treatmentName: step.treatment?.name || snapshot?.name || null,
       treatmentPlanTitle: step.plan.title,
-      treatmentProgress: `${completedSteps}/${step.plan.steps.length} steps complete`,
+      treatmentProgress: `${treatmentProgress(step.plan)} complete`,
       treatmentSafetySummary: safetySummary || null,
       originalDueAt: adjusted.originalDueAt || null,
       quietDayName: adjusted.quietDayName || null,

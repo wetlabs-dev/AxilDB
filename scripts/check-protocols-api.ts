@@ -267,11 +267,23 @@ async function main() {
       t.plantInstanceId===a.plantInstanceId&&t.stepId===a.treatmentPlanStepId)))
     assert.equal(await prisma.protocolEvidence.count({where:{collectionId,sourceType:'TreatmentApplication'}}),2)
     assert.equal((await prisma.treatmentPlanStep.findUniqueOrThrow({where:{id:links[2].treatmentPlan!.steps[0].id}})).status,'PENDING')
+    const progressArgs={collectionId,campaignId:campaign.campaignId}
+    const beforeVoid=await check('protocols/progress/read',progressArgs)
+    const throughMcp=await sdk.callTool({name:'protocols_progress_read',arguments:progressArgs})
+    assert.deepEqual(throughMcp.structuredContent,beforeVoid)
+    assert.deepEqual(beforeVoid.items.map((item:{applications:unknown})=>item.applications),
+      [1,1,0].map(completed=>({completed,planned:3})))
     const mistaken=applied[0]
     const enrolled=await prisma.protocolEnrollment.findFirstOrThrow({where:{collectionId,treatmentPlanId:mistaken.treatmentPlanId}})
     await transaction(prisma,db=>voidRegimenApplication(db,actor,'void-external-regimen',{applicationId:mistaken.id,
       planId:mistaken.treatmentPlanId,updatedAt:mistaken.updatedAt.toISOString(),enrollmentVersion:enrolled.version,
       reason:'Fixture correction',recordedInError:true},new Date()))
+    const correctedPlan=await check('care/plans/read',{collectionId,planId:mistaken.treatmentPlanId})
+    const disputedStep=correctedPlan.steps.find((step:{id:string})=>step.id===mistaken.treatmentPlanStepId)
+    assert.equal(disputedStep.status,'REVIEW')
+    assert.equal(disputedStep.applicationId,null)
+    const corrected=await check('protocols/progress/read',{collectionId,enrollmentId:enrolled.id})
+    assert.deepEqual(corrected.items[0].applications,{completed:0,planned:3})
     const read=await check('treatments/preparation/read',{collectionId,preparationId:result.id})
     assert.equal(read.applications.length,1)
     assert.equal(read.applications[0].applicationId,applied[1].id)

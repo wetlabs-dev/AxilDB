@@ -1696,6 +1696,40 @@
                     "null"
                   ]
                 },
+                "applications": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "completed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "planned": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "completed",
+                        "planned"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "pending": {
                   "type": "array",
                   "items": {
@@ -1743,6 +1777,7 @@
                 "assigneeId",
                 "nextWakeAt",
                 "attention",
+                "applications",
                 "pending"
               ],
               "additionalProperties": false

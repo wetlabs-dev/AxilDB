@@ -1,3 +1,4 @@
+import { regimenTotal } from '../protocols/progress'
 import { reviewMigration,migrate } from '../protocols/migrate'
 import { authorize,editProtocol,type DB,type Actor } from '../protocols/store'
 import { validateDefinition } from '../protocols/definition'
@@ -37,7 +38,12 @@ export async function protocolRead(db:DB,actor:Actor,id:string,raw:unknown){
   const rows=await db.protocolEnrollment.findMany({where:{collectionId,id:enrollmentId,plantInstanceId,campaignId,status},
     include:{campaign:{select:{title:true}},plant:{select:{plantId:true}},visits:{where:{exitedAt:null},
       include:{obligations:{where:{status:'PENDING'},orderBy:{id:'asc'},take:21}}}},orderBy:{id:'asc'},skip:offset,take:limit+1})
+  const planIds=rows.slice(0,limit).flatMap(e=>e.treatmentPlanId?[e.treatmentPlanId]:[])
+  const counts=planIds.length?await db.treatmentApplication.groupBy({by:['treatmentPlanId','plantInstanceId'],
+    where:{collectionId,treatmentPlanId:{in:planIds},treatmentPlanStepId:{not:null},voidedAt:null},_count:{_all:true}}):[]
   return {more:rows.length>limit,items:rows.slice(0,limit).map(e=>({
+    applications:e.treatmentPlanId?{planned:regimenTotal(e.context),completed:counts.find(c=>
+      c.treatmentPlanId===e.treatmentPlanId&&c.plantInstanceId===e.plantInstanceId)?._count._all??0}:null,
     enrollmentId:e.id,revisionId:e.revisionId,version:e.version,plantInstanceId:e.plantInstanceId,plantId:e.plant.plantId,
     campaignId:e.campaignId,campaign:e.campaign.title,status:e.status,stage:e.visits[0]?.stageKey??null,assigneeId:e.assigneeId,
     nextWakeAt:e.nextWakeAt?.toISOString()??null,attention:e.attention,

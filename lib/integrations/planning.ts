@@ -65,7 +65,7 @@ export async function readPlan(db: DB, collectionId: string, id: string) {
         take: 61,
         include: {
           application: {
-            select: { id: true, collectionId: true, plantInstanceId: true },
+            select: { id: true, collectionId: true, plantInstanceId: true, voidedAt: true },
           },
         },
       },
@@ -86,7 +86,7 @@ export async function readPlan(db: DB, collectionId: string, id: string) {
       scheduledAt: s.scheduledAt.toISOString(),
       completedAt: s.completedAt?.toISOString() ?? null,
       applicationId:
-        s.application?.collectionId === collectionId &&
+        s.application?.collectionId === collectionId && !s.application.voidedAt &&
         s.application.plantInstanceId === plan.plantInstanceId
           ? s.application.id
           : null,
