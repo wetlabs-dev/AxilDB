@@ -61,9 +61,10 @@ import sys,os
 sys.path.insert(0,os.path.realpath('scripts/deployment-agent'))
 import web_release as w
 w.migration()
+w.workflow.migration()
 plan=w.live(revision=w.REV)
 w.check_images(plan)
-w.require(not w.schema(w.DB),'Expected the existing Phase II schema')
+w.require(w.schema(w.DB)==149,'Expected the existing Phase II schema')
 w.require(not any((w.ACTIVE/'hold').iterdir()),'Resolve migration hold first')
 w.require(w.shutil.disk_usage(w.STATE).free>24*2**30,'Insufficient disk reserve')
 PY
@@ -72,7 +73,7 @@ test "$approval" = 'INSTALL PHASE II WEB'
 install -d -m 0755 "$dest" "$dest/scripts" "$lib"
 install -m 0644 scripts/deployment-agent/*.py "$lib/"
 install -m 0644 scripts/deployment-agent/{phase2-web.conf,install-web.sh,"$socket","$service"} "$lib/"
-for f in docker/phase2/roles.sql scripts/oauth/database-role.sql prisma/migrations/20261213190000_inspections/migration.sql; do
+for f in docker/phase2/roles.sql scripts/oauth/database-role.sql prisma/migrations/20261213190000_inspections/migration.sql prisma/migrations/20261217200000_longitudinal_protocols/migration.sql scripts/deployment-agent/cadence-reader.sql; do
   install -D -m 0644 "$f" "$dest/$f"
 done
 test -d "$units/axildb-deploy.service.d" || install -d -m 0755 "$units/axildb-deploy.service.d"

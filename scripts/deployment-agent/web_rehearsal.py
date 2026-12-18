@@ -5,6 +5,7 @@ import secrets
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from web_release import REV, exercise, schema, migrate, permissions
+from rehearsal_images import REVISION, PREFIX, select_images
 from host_transition import (compose_model, compose, up, write, generate, query,
                              OAUTH, provision, require, check_app)
 from assurance import drill
@@ -33,8 +34,14 @@ def main(root, current=False):
         current=True
         revision='c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7'
         prefix='axil-operations-old:'
+    protocols=sys.argv[1:]==['--workflows']
+    if protocols:
+        current=True
+        revision='c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7'
+        prefix='axil-operations-old:'
+    count=153 if current else 149
     old=dict(revision=revision,tags={k:prefix+k for k in ('runner','worker','backup')})
-    new=dict(revision='unknown',tags={k:'axil-phase2:'+k for k in old['tags']})
+    new=dict(protocols=protocols,revision=REVISION if protocols else 'unknown',tags={k:(PREFIX if protocols else 'axil-phase2:')+k for k in old['tags']})
     folder=root/('axilp2'+secrets.token_hex(8))
     folder.mkdir()
     generate(folder/'credentials')
@@ -57,7 +64,7 @@ node scripts/oauth/provision.mjs'''])
         up(folder,'db')
         compose(folder,'run','--rm','--no-deps','-T','setup')
         query(db,provision(folder/'credentials'))
-        require(schema(db)==current,'Unexpected baseline schema')
+        require(schema(db)==count,'Unexpected baseline schema')
         before=query(db,OAUTH)
         up(folder,'app')
         check_app(folder)
@@ -69,8 +76,8 @@ node scripts/oauth/provision.mjs'''])
         isolated.mkdir()
         drill(isolated,folder/'media/backups/web-test',old['tags'],revision,before.splitlines()[0],
               expected_tables=153 if current else 149,
-              exercise=lambda path,clone:exercise(path,clone,old,new,current))
-        require(schema(db)==current and query(db,OAUTH)==before,'Rehearsal changed source')
+              exercise=lambda path,clone:exercise(path,clone,old,new,count))
+        require(schema(db)==count and query(db,OAUTH)==before,'Rehearsal changed source')
         if not current:
             migrate(db)
         permissions(db)

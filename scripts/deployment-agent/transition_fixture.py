@@ -3,6 +3,7 @@ import secrets
 import os
 import runpy
 from pathlib import Path
+from rehearsal_images import REVISION, PREFIX, select_images
 from host_transition import (OAUTH, TABLES, compose, compose_model, copy_media, generate,
                              query, restore, snapshot, up, write, require)
 
@@ -22,14 +23,14 @@ def exercise(source, path):
         copy_media(target,root)
     else:
         copy_media(target,root,uid=os.getuid(),gid=os.getgid())
-    images={k:'axil-phase2:'+k for k in ['runner','worker','backup']}
-    config=compose_model(target,images,'unknown')
+    images={k:PREFIX+k for k in ['runner','worker','backup']}
+    config=compose_model(target,images,REVISION)
     write(target/'compose.json',config)
     expected=query(source,OAUTH)
-    checksum=snapshot(source,target,expected_tables=153)
+    checksum=snapshot(source,target,expected_tables=163)
     try:
         try:
-            restore(target,checksum,expected,expected_tables=153)
+            restore(target,checksum,expected,expected_tables=163)
         except RuntimeError:
             # Diagnostic output limited to this synthetic project. The host
             # controller never prints resolved config or service logs.
@@ -55,7 +56,7 @@ def exercise(source, path):
             require(query(target.name+'-db-1',OAUTH)==expected,'Image rollback changed OAuth state')
             print('Fallback images passed',flush=True)
         compose(target,'stop','app','db')
-        require(query(source,TABLES)=='plants|153' and query(source,OAUTH)==expected,
+        require(query(source,TABLES)=='plants|163' and query(source,OAUTH)==expected,
                 'Original project changed')
         up(target,'db')
         require(query(target.name+'-db-1',OAUTH)==expected,'Restart lost OAuth data')
@@ -76,8 +77,8 @@ def exercise_routine(folder, config, tags, expected):
     file=folder/'compose.json'
     require(config['networks']=={'data':{'internal':True}},'Unsafe fixture')
     ids={k:run('docker','image','inspect','--format','{{.Id}}',t) for k,t in tags.items()}
-    old=dict(tags=tags,ids=ids,revision='unknown')
-    new=dict(ids=ids,revision='unknown')
+    old=dict(tags=tags,ids=ids,revision=REVISION)
+    new=dict(ids=ids,revision=REVISION)
     # Use alternate private tags for the same tested target on Docker Desktop.
     new['tags']={k:folder.name+':'+k for k in ids}
     for k in ids:
@@ -104,7 +105,7 @@ def exercise_routine(folder, config, tags, expected):
                 raise RuntimeError('Failed readiness accepted')
             def ready(*args,**kwargs):
                 if args[0]=='curl':
-                    return json.dumps(dict(status='ready',revision='unknown'))
+                    return json.dumps(dict(status='ready',revision=REVISION))
                 return external(*args,**kwargs)
             with patch.object(rr,'run',ready):
                 rr.recover(record)

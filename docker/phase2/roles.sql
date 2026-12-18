@@ -68,6 +68,12 @@ $inspection$;
 DO $protocol$
 BEGIN
   IF to_regclass('public."ProtocolEnrollment"') IS NOT NULL AND EXISTS (SELECT FROM pg_roles WHERE rolname='axil_worker') THEN
+    -- pg_restore --no-owner --no-acl restores functions as the database admin.
+    -- Restore the non-superuser boundary before starting any application process.
+    ALTER FUNCTION public.protocol_project_plan() OWNER TO axil_migrate;
+    ALTER FUNCTION public.protocol_project_application() OWNER TO axil_migrate;
+    REVOKE ALL ON FUNCTION public.protocol_project_plan() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.protocol_project_application() FROM PUBLIC;
     GRANT SELECT ("activeVersionId") ON "SubstrateRecipe" TO axil_worker;
     GRANT SELECT (id,"userId","enabledAt") ON "UserTwoFactor" TO axil_worker;
     GRANT SELECT ON "ProtocolRevision","ProtocolCampaign","ProtocolEnrollment","ProtocolVisit","ProtocolObligation","ProtocolContribution","ProtocolEvidence","ProtocolHistory" TO axil_worker;

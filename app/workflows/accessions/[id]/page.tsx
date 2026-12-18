@@ -30,6 +30,13 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     link?.sourceType==='PlantCareEvent'?await prisma.plantCareEvent.findFirst({where:{id:link.sourceId,collectionId,
       eventType:'WATERED',plantInstanceId:e.plantInstanceId,performedAt:{gte:issue.eligibleAt,lte:new Date()}}}):null
   const edit=!disputed.length&&collectionRoleAtLeast(role,'GARDENER')&&!e.endedAt
+  const candidates=role==='MANAGER'&&edit&&visit?await prisma.protocolHistory.findMany({
+    where:{collectionId,enrollmentId:id,kind:'AMBIGUOUS',OR:visit.obligations.map(t=>({details:{path:['taskId'],equals:t.id}}))},
+    select:{details:true}}):[]
+  const links=candidates.map(row=>row.details as {sourceId:string;sourceType:string;eventId:string;taskId:string;occurredAt:string})
+    .filter(row=>row.sourceId&&row.occurredAt)
+  const used=links.length?await prisma.protocolEvidence.findMany({where:{collectionId,
+    OR:links.map(({sourceType,sourceId})=>({sourceType,sourceId}))},select:{sourceType:true,sourceId:true}}):[]
   const scope=()=> <Scope slug={slug} mode="decision" id={id} version={e.version}/>
   const now=new Date()
   const resume=edit&&e.status==='PAUSED'?await prisma.$transaction(db=>resumePreview(db,collectionId,id,now)):null
@@ -83,6 +90,15 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
         <p>Due {formatDateTime(t.dueAt,e.timezone)} · {t.required?'Required':'Optional'} · Occurrence {t.occurrence}</p>
         {action?.instructions&&<p>{prose(action.instructions)}</p>}
         {edit&&e.status==='ACTIVE'&&t.eligibleAt<=now&&<>
+          {links.filter(l=>l.taskId===t.id&&!used.some(u=>u.sourceType===l.sourceType&&u.sourceId===l.sourceId)).map(l=>
+            <form key={l.eventId} action={protocolAction} className="grid gap-2">
+              <Scope slug={slug} mode="linkEvidence" id={id} version={e.version}/>
+              <input type="hidden" name="taskId" value={t.id}/>
+              <input type="hidden" name="eventId" value={l.eventId}/>
+              <p>This record matches multiple obligations. Linking it here leaves the others open.</p>
+              <p>{formatDateTime(new Date(l.occurredAt),e.timezone)} · {l.sourceId}</p>
+              <Button>Link this record to this obligation</Button>
+            </form>)}
           <form action={protocolAction} className="grid gap-3">{scope()}<input type="hidden" name="taskId" value={t.id}/>
             {report?<><label><input type="checkbox" name="confirmed" required/> I completed this action now for {e.plant.plantId}.</label>
               <input type="hidden" name="command" value="REPORT"/><Button>Record completed action</Button></>:

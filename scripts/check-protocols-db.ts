@@ -8,7 +8,7 @@ import { reviewCorrection, resolveCorrection } from '../lib/protocols/correction
 import { guardAccessions } from '../lib/protocols/retention'
 import { recordBatchTreatmentApplicationsService } from '../lib/catalog-service'
 import { inspectionCadence, inspectionInclude } from '../lib/inspections'
-import { reconcileProtocolEvent } from '../lib/protocols/events'
+import { reconcileProtocolEvent, resolveEvidence } from '../lib/protocols/events'
 import { tickProtocols } from '../lib/protocols/worker'
 import assert from 'node:assert/strict'
 import { PrismaClient } from '@prisma/client'
@@ -243,6 +243,30 @@ async function main(){
     await transaction(client,db=>decide(db,actor,'cancel-delayed',{command:'CANCEL',version:retried.version,
       enrollmentId:retried.id,reason:'Cancel test'},at))
     assert.equal((await readDelayed()).treatmentPlan?.steps[0].status,'CANCELLED')
+    const ambiguous=await plant('AMBIGUOUS')
+    const pair=await transaction(client,db=>editProtocol(db,actor,'pair-draft',{operation:'CREATE',kind:'BOTANICAL',
+      name:'Two observations',draft:{category:'Test',description:'Test',outcome:'Review',stages:[{key:'observe',title:'Observe',
+        actions:['first','second'].map(key=>({key,title:key,kind:'WATER'})),next:'complete'}]}}))
+    await transaction(client,db=>editProtocol(db,actor,'pair-publish',{operation:'PUBLISH',...pair}))
+    const pairRev=await client.protocolRevision.findFirstOrThrow({where:{protocolId:pair.id}})
+    await transaction(client,db=>previewEnrollment(db,actor,'pair-preview',{revisionId:pairRev.id,title:'Pair',
+      targets:{by:'ACCESSION',ids:[ambiguous.id]},values:{}},now))
+    const {enrollments:[paired]}=await transaction(client,db=>activate(db,actor,'pair-activate','pair-preview',now))
+    const fact=await client.plantCareEvent.create({data:{collectionId,plantInstanceId:ambiguous.id,userId,eventType:'WATERED',performedAt:now}})
+    const ambiguousEvent=await client.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',
+      aggregateId:fact.id,actorUserId:userId,occurredAt:now,visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'pair-history'}})
+    for(let i=0;i<2;i++) await reconcileProtocolEvent(clockClient,ambiguousEvent,now)
+    const matching={visit:{enrollmentId:paired.id}}
+    assert.equal(await client.protocolHistory.count({where:{enrollmentId:paired.id,kind:'AMBIGUOUS'}}),2)
+    const tasks=await client.protocolObligation.findMany({where:{...matching,status:'PENDING'}})
+    assert.equal(tasks.length,2)
+    const {version}=await client.protocolEnrollment.findUniqueOrThrow({where:{id:paired.id}})
+    const choice={version,enrollmentId:paired.id,eventId:ambiguousEvent.id,taskId:tasks[1].id}
+    await assert.rejects(transaction(client,db=>resolveEvidence(db,actor,'pair-stale',{...choice,version:version-1},now)))
+    for(let i=0;i<2;i++) await transaction(client,db=>resolveEvidence(db,actor,'pair-resolve',choice,now))
+    await reconcileProtocolEvent(clockClient,ambiguousEvent,now)
+    assert.equal(await client.protocolObligation.count({where:{...matching,status:'PENDING',id:tasks[0].id}}),1)
+    assert.equal(await client.protocolEvidence.count({where:{sourceId:fact.id,obligationId:tasks[1].id}}),1)
     const watered=await plant('RETIME')
     const routine=await transaction(client,db=>editProtocol(db,actor,'water-draft',{operation:'CREATE',kind:'BOTANICAL',
       name:'Watering dates',draft:{category:'Test',description:'Test',outcome:'Review',stages:[{key:'water',title:'Water',

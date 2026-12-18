@@ -46,7 +46,14 @@ echo 'COMMIT;'
 snapshot() {
   docker exec "$db" pg_dump -Fc -U axil_backup axildb_integrations >"$temp/$1.dump"
   docker exec "$db" createdb -U postgres "$1"
-  docker exec -i "$db" pg_restore -U postgres --exit-on-error -d "$1" <"$temp/$1.dump"
+  docker exec -i "$db" pg_restore -U postgres --exit-on-error --no-owner --no-acl -d "$1" <"$temp/$1.dump"
+  (
+    echo 'BEGIN;'
+    sed "s/ON DATABASE axildb /ON DATABASE $1 /g" docker/phase2/roles.sql
+    cat scripts/deployment-agent/cadence-reader.sql
+    echo 'COMMIT;'
+  ) | docker exec -i "$db" psql -X -q -v ON_ERROR_STOP=1 -U postgres "$1"
+
 }
 archive() {
   docker exec "$db" psql -XAtq -v ON_ERROR_STOP=1 -U postgres "$1" -c '
@@ -57,6 +64,8 @@ archive() {
 archive axildb_integrations >"$temp/original"
 snapshot before_protocols
 archive before_protocols | diff "$temp/original" -
+python3 -IB scripts/check-protocol-controller.py "$db" before_protocols
+archive before_protocols | diff "$temp/original" -
 DATABASE_URL="postgresql://axil_migrate:$POSTGRES_PASSWORD@127.0.0.1:55445/axildb_integrations" node_modules/.bin/prisma migrate deploy
 archive axildb_integrations | diff "$temp/original" -
 test "$(docker exec "$db" psql -XAtq -U postgres axildb_integrations -c 'SELECT count(*) FROM "ProtocolEnrollment"')" = 0
@@ -66,6 +75,7 @@ export INTELLIGENCE_RESTRICTED=1
 node --import tsx scripts/check-protocols-db.ts
 node --import tsx scripts/check-protocols-api.ts
 snapshot after_protocols
+python3 -IB scripts/check-protocol-controller.py "$db" after_protocols
 protocols() {
   docker exec "$db" psql -XAtq -v ON_ERROR_STOP=1 -U postgres "$1" -c '
     SELECT to_jsonb(e) FROM "ProtocolEnrollment" e ORDER BY id;

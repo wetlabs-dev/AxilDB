@@ -73,7 +73,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 65. Operational diagnostics | PARTIAL | — | — |
 | ☐ | 66. Audit and provenance | PARTIAL | — | — |
 | ☐ | 67. Documentation | PARTIAL | lib/user-manual.ts, design.md | Manual updated, full operational guide outstanding |
-| ☐ | 68. Database migration and deployment | PARTIAL | 20261217200000_longitudinal_protocols | Disposable migrations only, updater compatibility and rollback pending |
+| ☐ | 68. Database migration and deployment | PARTIAL | 20261217200000_longitudinal_protocols | Local controller and rollback tests passed. Installed agent compatibility blocked |
 | ☐ | 69. Backup, restore, and recovery | PARTIAL | — | — |
 | ☐ | 70. Implementation milestones and coordination | PARTIAL | — | — |
 | ☐ | 71. Mandatory end-to-end acceptance scenarios | PARTIAL | — | — |
@@ -81,16 +81,16 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | B. Individual progression within a campaign | PARTIAL | scripts/check-protocols-db.ts | Independent progress and cancellation tested, movement and pause pending |
 | ☐ | C. Treatment campaign and shared preparation | PARTIAL | scripts/check-protocols-db.ts | 68 + 67 + 68 exact members, 203 records, shared volume and no invented allocations. Follow-up evaluation and UI comparison pending |
 | ☐ | D. Routine care and overlapping obligations | PARTIAL | — | — |
-| ☐ | E. Canonical event interoperability | PARTIAL | — | — |
+| ☐ | E. Canonical event interoperability | PARTIAL | events.ts | Explicit ambiguous match, stale choice and replay passed. Transport matrix pending |
 | ☐ | F. Versioning and migration | PARTIAL | migrate.ts | Prior visit pinned after compatible migration, more negative cases needed |
 | ☐ | G. Recovery and concurrency | PARTIAL | worker.ts, enrollment.ts | Parallel ticks and duplicate activation tested, recovery rehearsal pending |
 | ☐ | H. Historical correction | PARTIAL | corrections.ts | Correction blocked one enrollment and retained evidence, resolution pending |
 | ☐ | I. Authorization and privacy | PARTIAL | scripts/check-protocols-api.ts | Membership downgrade and revoked grant tested, full privacy matrix pending |
-| ☐ | J. Legacy migration | PARTIAL | — | — |
+| ☐ | J. Legacy migration | PARTIAL | check-protocol-upgrade.sh | Archive equality passed. Interrupted run review pending |
 | ☐ | K. UI and application-wide decluttering | PARTIAL | scripts/check-protocols-ui.mjs | Chrome editor, publication, preview and activation passed before singular label adjustment |
 | ☐ | L. Lifecycle and retirement | PARTIAL | — | — |
 | ☐ | M. Simulation and safety | PARTIAL | — | — |
-| ☐ | N. Operational readiness | PARTIAL | — | — |
+| ☐ | N. Operational readiness | PARTIAL | web_rehearsal.py | ARM64 functional rehearsal passed. Security build and native amd64 release checks outstanding |
 | ☐ | 72. Automated testing and regression coverage | PARTIAL | — | — |
 | ☐ | 73. Scope exclusions and architectural guardrails | PARTIAL | — | — |
 | ☐ | 74. Release readiness and security review | PARTIAL | — | — |
@@ -130,3 +130,17 @@ The combined upgrade and Chrome fixture passed with the standalone production la
 The prior gap in canonical voiding for enrolled applications now has a manager-only web action. The server checks current membership, MFA, enrollment version, plan, application timestamp and the associated occurrence. An explicit confirmation is required that the application did not occur. The transaction marks the batch item void, preserves the application, emits a staff treatment event, records the actor and reason, and holds dependent progression for review. Shared preparation volume is unchanged. Valid application counts, safety history, exports, reports, ordinary accession history and external treatment history exclude void records.
 
 The 68-accession database fixture preserved 203 rows, counted 202 valid applications and left three valid applications on an adjacent accession. It rejected a gardener, missing attestation and stale versions, verified one event on retry and rejected reversal. The restored copy matched the original treatment rows and batch items. A separate Chrome test voided a linked application and verified the remaining count and blocked enrollment. Production build, integration coverage, typography, event, treatment, relational and external workflow checks passed. Broader reporting and browser coverage remain under review.
+
+## Phase II functional rehearsal and release blockers
+
+The Docker Desktop ARM64 fixture used the repository Dockerfile at 5dd959212653eef7ae3454b82aa71cf4eebb5ed3 and local controller changes. The prior runner reported c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7. With AXILDB_WORKFLOW_REHEARSAL set to the full candidate revision, the following passed in disposable projects.
+
+- `AXILDB_TEST_ROUTINE=1 python3 -B scripts/deployment-agent/phase2.py` exercised delayed database availability, an injected routing failure and image recovery with unchanged database identity, fixture media, role separation and OAuth signing state.
+- `python3 -IB scripts/deployment-agent/web_rehearsal.py --workflows` restored a restricted backup, migrated the clone from 153 to 163 tables and booted both application revisions on that clone. It checked the source schema and OAuth state again.
+- Fifteen controller, rebuild and cleanup unit tests passed with the local working tree. The database harness checked ownership, trigger privileges and restoration before and after migration.
+
+Security build blocked. The ARM64 Alpine 3.24 package indexes offered BusyBox 1.37.0-r32. The secure rebuild requires at least r34 and failed closed. Functional images are ineligible for release. Retain this gate. Repeat on the final tree with fresh packages, native amd64 scans, SBOMs, bundle inventory and image digests. The installed controller has no established trust for the new migration. A successful local controller rehearsal does not establish deployment through the live Updates interface.
+
+## Scenario E · ambiguous evidence
+
+After the image rehearsal, added explicit manager selection on the accession page. The PostgreSQL fixture matched one watering against two obligations. Duplicate delivery recorded only two candidate links. A stale choice failed, a repeated authorized choice returned its receipt and only the chosen occurrence acquired evidence. The adjacent obligation remained pending. Browser verification and the remaining transport matrix are outstanding.

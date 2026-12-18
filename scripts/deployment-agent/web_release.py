@@ -18,6 +18,8 @@ from host_transition import (APPS, TABLES, ROOT, OAUTH, check_app, compose, dige
 from routine_release import (ACTIVE, FILE, PLAN, JOURNAL, SHA, ORIGIN, activate,
                              check_images, eligible, render)
 from host_evidence import scan
+from tempfile import TemporaryDirectory
+import workflow_release as workflow
 
 BASE='c1caeec588a5daad30995a34fea427a94f6a8d1a'
 MAIN='7c73eb319b541f958dcd0a4e32d5fe930daffaed'
@@ -39,20 +41,34 @@ def migration():
 
 def schema(db):
     result=query(db,TABLES)
-    require(result in ('axil_migrate|149','axil_migrate|153'),'Unexpected schema ownership or table count')
+    require(result in ('axil_migrate|149','axil_migrate|153','axil_migrate|163'),'Unexpected schema ownership or table count')
     rows=query(db,'''SELECT migration_name || ':' || checksum FROM "_prisma_migrations"
-        WHERE rolled_back_at IS NULL AND (finished_at IS NULL OR migration_name='20261213190000_inspections')
+        WHERE rolled_back_at IS NULL AND (finished_at IS NULL OR migration_name IN ('20261213190000_inspections','20261217200000_longitudinal_protocols'))
         ORDER BY migration_name''')
     require(query(db,'SELECT count(*) FROM "_prisma_migrations" WHERE rolled_back_at IS NULL AND finished_at IS NULL')=='0',
             'Unfinished migration')
-    applied=result=='axil_migrate|153'
-    require(rows==(NAME+':'+CHECKSUM if applied else ''),'Migration history drift')
-    return applied
+    count=int(result.split('|')[1])
+    expected=[] if count==149 else [NAME+':'+CHECKSUM]
+    if count==163:
+        expected.append(workflow.NAME+':'+workflow.CHECKSUM)
+    require(rows.splitlines()==expected,'Migration history drift')
+    return count
+
+
+def migrate_target(db, baseline, protocols):
+    require(schema(db)==baseline,'Database changed before migration')
+    if baseline==149:
+        migrate(db)
+    if baseline<163 and protocols:
+        workflow.apply(db,schema)
+    if schema(db)==163:
+        workflow.verify(db)
+    permissions(db)
 
 
 def migrate(db):
     # Only locally shipped, digest-pinned additive DDL. Never execute SQL from a request or git fetch.
-    require(not schema(db),'Unexpected migration state')
+    require(schema(db)==149,'Unexpected migration state')
     query(db, f"""BEGIN;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
@@ -62,7 +78,7 @@ SET LOCAL ROLE axil_migrate;
 INSERT INTO "_prisma_migrations" (id, checksum, migration_name, started_at, finished_at, applied_steps_count)
 VALUES (gen_random_uuid()::text,'{CHECKSUM}','{NAME}',now(),clock_timestamp(),1);
 COMMIT;""")
-    require(schema(db),'Migration verification failed')
+    require(schema(db)==153,'Migration verification failed')
 
 
 def permissions(db):
@@ -101,6 +117,9 @@ def discover(old):
         paths=git('diff','--name-only','--no-renames',base,target,'--').splitlines()
         runtime=[p for p in paths if not p.startswith(('scripts/deployment-agent/','scripts/check-'))
                  and p not in ('AGENTS.md','docs/security/web-updater.md')]
+        if any(path in workflow.BLOBS for path in runtime):
+            workflow.verify_target(git,target)
+            runtime=[path for path in runtime if path not in workflow.BLOBS]
         if runtime:
             eligible(runtime)
         require(git('rev-parse',target+':'+SQL)==git('rev-parse',BASE+':'+SQL),'Unsupported migration')
@@ -113,11 +132,19 @@ def review(old,target,actor,applied):
     require(not any((ACTIVE/'hold').iterdir()),'Migration hold or unresolved operation')
     require(shutil.disk_usage(STATE).free>24*2**30,'At least 24 GiB free required')
     check_images(old)
-    if applied:
+    if applied>=153:
         permissions(DB)
-    files=[] if applied else [dict(path=SQL,blob=git('rev-parse',target+':'+SQL),
+    files=[] if applied>=153 else [dict(path=SQL,blob=git('rev-parse',target+':'+SQL),
                                     sql=migration()+'\n'+GRANTS,requiresApproval=True)]
-    stamp=[actor,old['revision'],target,files,digest(FILE),inspect(DB)['Id'],old['ids']]
+    if git('ls-tree',target,'--',workflow.SQL):
+        if applied<163:
+            files.append(workflow.review_file(git,target))
+        else:
+            workflow.verify_target(git,target)
+            workflow.verify(DB)
+    else:
+        require(applied<163,'Refusing a release without workflow support')
+    stamp=['secure-rebuild-workflows-v1',applied,actor,old['revision'],target,files,digest(FILE),inspect(DB)['Id'],old['ids']]
     token=hashlib.sha256(json.dumps(stamp,sort_keys=True).encode()).hexdigest()
     return dict(previous=old['revision'],revision=target,ready=True,reviewable=True,
                 migrations=[f['path'] for f in files],
@@ -125,38 +152,109 @@ def review(old,target,actor,applied):
                 checks=[dict(name='Phase II runtime, storage, schema and image identity',ok=True,
                              message='Verified. Build and scan precede downtime.'),
                         dict(name='Owner recovery and downtime approval',ok=True,
-                             message='Proceed only with a fresh verified off-host VM recovery point. Approval authorizes downtime and the displayed grants. Image recovery retains additive schema changes.')])
+                             message='Proceed only with a fresh verified off-host VM recovery point. Approve downtime, both image rebuilds and the displayed database changes. Image recovery retains schema changes.')])
+
+
+KINDS = ('runner','worker','backup')
+
+
+RUNTIME_DOCKERFILE='8e0f426cd6b81d42dd966bb0b1cd83fe0f670d72523d86039327a76a594ad044'
+PATCH = """ARG AXIL_REFRESH
+RUN test -n "$AXIL_REFRESH" && apk update && apk upgrade --no-cache && apk add --no-cache --upgrade 'busybox>=1.37.0-r34' 'busybox-binsh>=1.37.0-r34' 'ssl_client>=1.37.0-r34' && rm -f /var/cache/apk/APKINDEX.*
+"""
+CHECK = """set -eu
+for pkg in busybox busybox-binsh ssl_client; do
+  value=$(apk --no-network --repositories-file /dev/null info -v | sed -n "s/^$pkg-\\([0-9].*\\)$/\\1/p")
+  test -n "$value"
+  case "$(apk --no-network --repositories-file /dev/null version -t "$value" 1.37.0-r34)" in
+    '>'|'=') echo "$pkg $value";;
+    *) exit 1;;
+  esac
+done
+"""
+
+
+def runtime_file(source,output):
+    template=source/'Dockerfile'
+    require(digest(template)==RUNTIME_DOCKERFILE,'Unexpected runtime recipe')
+    marker='FROM base AS runtime\n'
+    recipe=template.read_text()
+    require(recipe.count(marker)==1,'Missing runtime stage')
+    output.write_text(recipe.replace(marker,marker+PATCH))
+
+
+def verify_packages(kind,image):
+    try:
+        result=run('docker','run','--rm','--network','none','--read-only','--cap-drop','ALL',
+                   '--security-opt','no-new-privileges','--entrypoint','/bin/sh',image,'-ec',CHECK,timeout=90)
+    except RuntimeError:
+        raise RuntimeError('BusyBox package verification failed for '+kind+'. Require 1.37.0-r34 or newer.')
+    print(kind,result,flush=True)
+
+
+def rebuild(folder,revision,role):
+    require(SHA.fullmatch(revision) and role in ('incoming','recovery'),'Invalid build')
+    version=dict(revision=revision,tags={},ids={})
+    source=folder/role
+    source.mkdir()
+    archive=folder/(role+'.tar')
+    git('archive','--format=tar','--output',archive,revision)
+    run('tar','--no-same-owner','-xf',archive,'-C',source,umask=0o022)
+    recipe=folder/(role+'.Dockerfile')
+    runtime_file(source,recipe)
+    refresh=secrets.token_hex(16)
+    with TemporaryDirectory(prefix='axildb-build-') as tmp:
+        for kind in KINDS:
+            tag='axildb-phase2-'+kind+':'+role+'-'+folder.name
+            run('docker','build','--pull','--no-cache-filter','base,runtime,backup' if kind=='backup' else 'base,runtime',
+                '-f',recipe,'--build-arg','AXIL_REFRESH='+refresh,'--target',kind,'--build-arg','GIT_COMMIT='+revision,'-t',tag,source,
+                env=dict(os.environ,BUILDX_CONFIG=tmp),timeout=2400)
+            version['tags'][kind]=tag
+            version['ids'][kind]=run('docker','image','inspect','--format','{{.Id}}',tag)
+            verify_packages(role+' '+kind,version['ids'][kind])
+    check_images(version)
+    require(run('docker','run','--rm','--network','none',version['tags']['runner'],'cat','/app/REVISION')
+            ==revision,'Image revision mismatch')
+    return version
+
+
+def verify_pair(folder,new,recovery):
+    inventory,_=scan(folder,dict(new,source=dict(images=recovery['ids'])))
+    report=folder/'assessment/inventory.json'
+    require(digest(report)==inventory,'Runtime scan inventory changed')
+    data=json.loads(report.read_text())
+    images=data['images']
+    expected={}
+    for prefix,release in [('',new),('previous-',recovery)]:
+        for kind in KINDS:
+            expected.setdefault(release['ids'][kind],[]).append(prefix+kind)
+    require(data['revision']==new['revision'] and set(images)==set(expected),'Incomplete runtime image inventory')
+    blocked=[]
+    for image,names in expected.items():
+        item=images[image]
+        require(sorted(item['services'])==sorted(names) and type(item['matches']) is int and item['matches']>=0,
+                'Runtime scan coverage mismatch')
+        if item['matches']:
+            blocked.append('/'.join(names)+' '+str(item['matches']))
+    require(not blocked,'Runtime scan blocked. Package matches by image: '+', '.join(blocked))
 
 
 def build(folder,old,target):
-    version=dict(revision=target,tags={},ids={})
-    source=folder/'source'
-    source.mkdir()
-    git('archive','--format=tar','--output',folder/'source.tar',target)
-    run('tar','--no-same-owner','-xf',folder/'source.tar','-C',source,umask=0o022)
-    for kind in ('runner','worker','backup'):
-        tag='axildb-phase2-'+kind+':'+target
-        run('docker','build','--pull','--target',kind,'--build-arg','GIT_COMMIT='+target,
-            '-t',tag,source,timeout=2400)
-        version['tags'][kind]=tag
-        version['ids'][kind]=run('docker','image','inspect','--format','{{.Id}}',tag)
-    check_images(version)
-    inventory,_=scan(folder,dict(version,source=dict(images=old['ids'])))
-    report=folder/'assessment/inventory.json'
-    require(digest(report)==inventory and all(item['matches']==0 for item in
-            json.loads(report.read_text())['images'].values()),'Runtime scan requires owner review')
-    require(run('docker','run','--rm','--network','none',version['tags']['runner'],'cat','/app/REVISION')
-            ==target,'Image revision mismatch')
-    return version
+    require(git('rev-parse',old['revision']+':Dockerfile')==git('rev-parse',target+':Dockerfile'),
+            'Runtime build instructions differ')
+    recovery=rebuild(folder,old['revision'],'recovery')
+    new=rebuild(folder,target,'incoming')
+    verify_pair(folder,new,recovery)
+    check_images(recovery)
+    check_images(new)
+    return new,dict(old,**recovery)
 
 
 def exercise(folder,db,old,new,applied):
     config=json.loads((folder/'compose.json').read_text())
     before=query(db,OAUTH)
     compose(folder,'stop','app')
-    if not applied:
-        migrate(db)
-    permissions(db)
+    migrate_target(db,applied,new['protocols'])
     for release in (new,old):
         # Both revisions must boot on the upgraded copy before touching production.
         data=json.loads(json.dumps(config))
@@ -175,35 +273,41 @@ def exercise(folder,db,old,new,applied):
 def deploy(old,target,applied,req,progress):
     folder=STATE/('web-'+req['job'])
     folder.mkdir(mode=0o700)
-    progress('BUILDING','Building and scanning the approved runtime images.')
-    new=build(folder,old,target)
+    progress('BUILDING','Rebuilding and scanning both the current recovery revision and incoming release.')
+    new,recovery=build(folder,old,target)
+    new['protocols']=bool(git('ls-tree',target,'--',workflow.SQL))
+    progress('BUILDING','Checking refreshed recovery images against a separate isolated backup before downtime.')
+    backup_test(recovery,stopped=False,expected_tables=applied)
+    check_images(recovery)
+    check_images(new)
     require(discover(old['revision'])['revision']==target and live(revision=old['revision'])==old
             and schema(DB)==applied and review(old,target,req['actor'],applied)['migrationReview']['digest']
             ==req['approval'],'Preflight changed during build')
     config=json.loads(FILE.read_text())
     updated=render(config,old,new)
-    shutil.copyfile(FILE,folder/'prior.json')
-    record=dict(step='stopping',previous=old,next=new,folder=folder.name,database=inspect(DB)['Id'],
-                manifest=digest(FILE),actor=req['actor'],approval=req['approval'],started=time.time())
+    shutil.copyfile(FILE,folder/'original.json')
+    write(folder/'prior.json',render(config,old,recovery))
+    record=dict(step='stopping',previous=recovery,original=old,next=new,folder=folder.name,database=inspect(DB)['Id'],
+                manifest=digest(folder/'prior.json'),originalDigest=digest(FILE),actor=req['actor'],approval=req['approval'],started=time.time())
     write(LOG,record)
     try:
         progress('BACKUP','Pausing writes and verifying a new backup in an isolated project.')
         check_images(old)
+        check_images(recovery)
         check_images(new)
         compose(ACTIVE,'stop',*APPS)
         def rehearsal(path,db):
             progress('PREPARING','Testing the migration, new app and previous app against the restored copy.')
-            exercise(path,db,old,new,applied)
-        record['backup']=backup_test(old,stopped=True,expected_tables=153 if applied else 149,exercise=rehearsal)
+            exercise(path,db,recovery,new,applied)
+        record['backup']=backup_test(recovery,stopped=True,expected_tables=applied,exercise=rehearsal)
         record['step']='migrating'
         write(LOG,record)
         require(not any((ACTIVE/'hold').iterdir()) and inspect(DB)['Id']==record['database']
-                and digest(FILE)==record['manifest'] and schema(DB)==applied,'Host changed')
+                and digest(FILE)==record['originalDigest'] and schema(DB)==applied,'Host changed')
         check_images(new)
-        if not applied:
-            progress('MIGRATING','Applying approved additive schema and restricted worker grants.')
-            migrate(DB)
-        permissions(DB)
+        check_images(recovery)
+        progress('MIGRATING','Checking and applying reviewed migrations and restricted grants.')
+        migrate_target(DB,applied,new['protocols'])
         record['step']='activating'
         write(LOG,record)
         progress('DEPLOYING','Starting the new application and workers.')

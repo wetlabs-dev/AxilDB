@@ -1,7 +1,7 @@
 import type { DomainEvent, PrismaClient } from '@prisma/client'
 import { validateDefinition, type Values } from './definition'
 import { history, lockEnrollment, satisfy } from './engine'
-import { transaction, type DB } from './store'
+import { once, transaction, type Actor, type DB } from './store'
 
 const care=new Map([
   ['care.watered',['WATERED','WATER']],['care.fertilized',['FERTILIZED','FERTILIZE']],
@@ -33,7 +33,20 @@ async function canonical(db:DB,event:DomainEvent,collectionId:string){
 
 export async function reconcileProtocolEvent(client:PrismaClient,event:DomainEvent,now=new Date()){
   if(!event.collectionId||(!care.has(event.eventType)&&!['plant.location_moved','plant.photo_added'].includes(event.eventType))) return
-  return transaction(client,async db=>{
+  return transaction(client,async db=>{await matchEvent(db,event,now)})
+}
+
+type Choice={enrollmentId:string;taskId:string;eventId:string;version:number}
+export async function resolveEvidence(db:DB,actor:Actor,key:string,choice:Choice,now:Date){
+  return once(db,actor,key,{command:'LINK_EVIDENCE',...choice},'MANAGER',async()=>{
+    const event=await db.domainEvent.findFirstOrThrow({where:{id:choice.eventId,collectionId:actor.collectionId}})
+    const result=await matchEvent(db,event,now,{...choice,userId:actor.userId})
+    if(!result) throw Error('The evidence or obligation has changed. Review the accession again.')
+    return {id:result.id}
+  })
+}
+
+async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {userId:string}){
     const current=await db.domainEvent.findFirst({where:{id:event.id,collectionId:event.collectionId,reconstructed:false,
       redactedAt:null,supersededByEventId:null}})
     if(!current?.actorUserId||!current.collectionId) return
@@ -56,19 +69,38 @@ export async function reconcileProtocolEvent(client:PrismaClient,event:DomainEve
       return [{task,e,stage}]
     })
     if(!matches.length) return
-    if(matches.length>1){
+    const prior=await db.protocolHistory.findMany({where:{collectionId,kind:'AMBIGUOUS',
+      details:{path:['eventId'],equals:event.id}},select:{enrollmentId:true,details:true}})
+    const recorded=(id:string,taskId:string)=>prior.some(row=>row.enrollmentId===id&&
+      (row.details as {taskId:string}).taskId===taskId)
+    if(!choice&&(matches.length>1||prior.length)){
       for(const {e,task} of matches){
-        const attention='Review ambiguous evidence'
-        if(e.attention===attention) continue
-        const changed=await db.protocolEnrollment.updateMany({where:{id:e.id,version:e.version},
-          data:{attention,version:{increment:1}}})
-        if(changed.count) await history(db,e,'system:protocol-events','AMBIGUOUS',{eventId:event.id,taskId:task.id})
+        if(recorded(e.id,task.id)) continue
+        await history(db,e,'system:protocol-events','AMBIGUOUS',{eventId:event.id,taskId:task.id,
+          sourceType,sourceId,occurredAt:occurredAt.toISOString(),reference:fact.reference})
+        if(e.attention) continue
+        await db.protocolEnrollment.updateMany({where:{id:e.id,version:e.version},
+          data:{attention:'Review ambiguous evidence',version:{increment:1}}})
       }
       return
     }
-    const {task,e,stage}=matches[0]
+    const selected=choice?matches.find(m=>m.task.id===choice.taskId&&m.e.id===choice.enrollmentId):matches[0]
+    if(!selected) return
+    const {task,e,stage}=selected
     const locked=await lockEnrollment(db,collectionId,e.id)
-    await satisfy(db,locked,stage,task,{sourceType,sourceId,occurredAt,recordedBy:actorUserId,
+    if(choice){
+      const snapshot=prior.find(row=>row.enrollmentId===e.id&&
+        (row.details as {taskId:string}).taskId===task.id)?.details as Record<string,unknown>|undefined
+      if(locked.version!==choice.version||!snapshot||snapshot.sourceId!==sourceId||
+         snapshot.sourceType!==sourceType||snapshot.occurredAt!==occurredAt.toISOString()||
+         snapshot.reference!==fact.reference) return
+      await history(db,e,choice.userId,'EVIDENCE_SELECTED',{eventId:event.id,taskId:task.id})
+      for(const other of new Set(prior.map(row=>row.enrollmentId))){
+        if(other===e.id) continue
+        await db.protocolEnrollment.updateMany({where:{collectionId,id:other,attention:'Review ambiguous evidence'},
+          data:{attention:null,version:{increment:1}}})
+      }
+    }
+    return satisfy(db,locked,stage,task,{sourceType,sourceId,occurredAt,recordedBy:actorUserId,
       snapshot:{eventId:event.id,kind,reference:fact.reference}},now)
-  })
 }

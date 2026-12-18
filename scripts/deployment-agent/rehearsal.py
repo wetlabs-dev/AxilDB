@@ -1,5 +1,6 @@
 """Disposable network and project for native or local smoke tests."""
 import json
+from rehearsal_images import REVISION, PREFIX, select_images
 import secrets
 import subprocess
 from host_scope import attach_fixture, check_fixture
@@ -27,6 +28,7 @@ node scripts/oauth/provision.mjs'''])
         command=['sh','-ec','''export PGPASSWORD="$$(cat /run/secrets/migrate)"
 exec psql -Xq -v ON_ERROR_STOP=1 -U axil_migrate -h db -d axildb'''])
     attach_fixture(config)
+    select_images(config)
     source = path/'compose.json'
     source.write_text(json.dumps(config))
     def compose(*args, **kwargs):
@@ -40,7 +42,7 @@ exec psql -Xq -v ON_ERROR_STOP=1 -U axil_migrate -h db -d axildb'''])
         compose('up','--wait','db')
         compose('run','--rm','setup')
         ownership = "SELECT tableowner,count(*) FROM pg_tables WHERE schemaname='public' GROUP BY tableowner"
-        if sql(ownership) != 'plants|153':
+        if sql(ownership) != 'plants|163':
             raise RuntimeError('Fixture differs from the reviewed Phase I table ownership')
         if sql("""SELECT rolname,rolsuper,rolcreatedb,rolcreaterole,rolcanlogin FROM pg_roles
                   WHERE left(rolname,3) <> 'pg_' ORDER BY rolname""") != 'axildb_oauth|f|f|f|t\nplants|t|t|t|t':
@@ -65,7 +67,7 @@ exec psql -Xq -v ON_ERROR_STOP=1 -U axil_migrate -h db -d axildb'''])
         # Reapply the desired generation twice, simulating recovery after interruption.
         for _ in range(2):
             sql(provision(directory))
-        if sql(ownership) != 'axil_migrate|153':
+        if sql(ownership) != 'axil_migrate|163':
             raise RuntimeError('Incomplete table ownership transfer')
         if not before or before != sql('SELECT md5(value::text) FROM "OAuthSecret"'):
             raise RuntimeError('OAuth state changed')
@@ -172,8 +174,8 @@ ROLLBACK;
                 'cat backups/*/'+name,stdout=subprocess.PIPE).stdout)
         drill_dir = path/('axilp2'+secrets.token_hex(8))
         drill_dir.mkdir()
-        drill(drill_dir,archive,{k:'axil-phase2:'+k for k in ['runner','worker','backup']},
-              'unknown',before,expected_tables=153)
+        drill(drill_dir,archive,{k:PREFIX+k for k in ['runner','worker','backup']},
+              REVISION,before,expected_tables=163)
         print('Rehearsal passed')
     finally:
         compose('down','--volumes')

@@ -98,10 +98,10 @@ class WebTests(unittest.TestCase):
         manifest.write_text('{}')
         old=dict(revision=web.REV,ids={})
         with patch.multiple(web,ACTIVE=self.root,STATE=self.root,FILE=manifest,
-                check_images=Mock(),inspect=Mock(return_value=dict(Id='db')),git=Mock(return_value='blob')), \
+                check_images=Mock(),inspect=Mock(return_value=dict(Id='db')),git=Mock(side_effect=lambda cmd,*args:'' if cmd=='ls-tree' else 'blob')), \
                 patch.object(web.shutil,'disk_usage',return_value=Mock(free=100*2**30)):
             def review(actor):
-                return web.review(old,web.BASE,actor,False)['migrationReview']
+                return web.review(old,web.BASE,actor,149)['migrationReview']
             a=review('owner')
             self.assertIn(web.GRANTS,a['files'][0]['sql'])
             self.assertNotEqual(a['digest'],review('other')['digest'])
@@ -134,14 +134,46 @@ class WebTests(unittest.TestCase):
         new=dict(revision=web.BASE)
         activate=Mock(side_effect=[RuntimeError('activation failed'),None])
         with patch.multiple(web,STATE=self.root,ACTIVE=self.root,FILE=manifest,PLAN=self.root/'plan.json',
-                            LOG=self.root/'web-release.json',check_images=Mock(),schema=Mock(return_value=False),
-                            build=Mock(return_value=new),live=Mock(return_value=old),activate=activate,
+                            LOG=self.root/'web-release.json',check_images=Mock(),schema=Mock(return_value=149),git=Mock(return_value=""),
+                            build=Mock(return_value=(new,old)),live=Mock(return_value=old),activate=activate,
                             discover=Mock(return_value=new),review=Mock(return_value=dict(migrationReview=dict(digest='d'))),
                             render=Mock(return_value={'new':True}),inspect=Mock(return_value=dict(Id='db')),
-                            backup_test=Mock(return_value='verified'),compose=Mock(),permissions=Mock(),migrate=Mock()):
+                            backup_test=Mock(return_value='verified'),compose=Mock(),permissions=Mock(),migrate_target=Mock()):
             (self.root/'hold').mkdir()
-            result=web.deploy(old,web.BASE,False,dict(actor='owner',approval='d',job='b'*32),Mock())
+            result=web.deploy(old,web.BASE,149,dict(actor='owner',approval='d',job='b'*32),Mock())
             self.assertTrue(result['restored'])
-            activate.assert_called_with({},old,'db')
+            activate.assert_called_with({'new':True},old,'db')
             self.assertEqual(json.loads(web.LOG.read_text())['step'],'restored')
             self.assertEqual(json.loads(web.PLAN.read_text()),old)
+
+class WorkflowGateTests(unittest.TestCase):
+    def test_bound_migration_and_permissions(self):
+        from hashlib import sha256
+        import workflow_release as w
+        for path, expected in w.BLOBS.items():
+            import subprocess
+            self.assertEqual(subprocess.check_output(['git','hash-object',path],cwd=w.ROOT,text=True).strip(),expected)
+        self.assertEqual(sha256(w.migration().encode()).hexdigest(),w.CHECKSUM)
+        def tree(cmd, target, separator, path):
+            self.assertEqual((cmd,separator),('ls-tree','--'))
+            return f'100644 blob {w.BLOBS[path]}\t{path}'
+        self.assertEqual(w.review_file(tree,'fixture')['sql'],w.migration())
+        for change in ['120000','100755','000000']:
+            with self.assertRaises(RuntimeError):
+                w.verify_target(lambda *args:tree(*args).replace('100644',change),'fixture')
+        with self.assertRaises(RuntimeError):
+            w.verify_target(lambda *args:tree(*args).replace(w.BLOBS[w.SQL],'a'*40),'fixture')
+
+    def test_schema_history(self):
+        inspection=web.NAME+':'+web.CHECKSUM
+        protocols=web.workflow.NAME+':'+web.workflow.CHECKSUM
+        def check(count,rows,unfinished='0'):
+            with patch.object(web,'query',side_effect=['axil_migrate|'+str(count),rows,unfinished]):
+                return web.schema('test')
+        self.assertEqual(check(149,''),149)
+        self.assertEqual(check(153,inspection),153)
+        self.assertEqual(check(163,inspection+'\n'+protocols),163)
+        for args in [(163,inspection),(153,protocols),(149,inspection),(164,''),(153,inspection,'1'),
+                     (163,inspection+'\n'+protocols[:-1]),(163,inspection+'\n'+protocols+'\n'+protocols)]:
+            with self.assertRaises(RuntimeError):
+                check(*args)

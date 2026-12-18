@@ -22,6 +22,7 @@ import { editProtocol, transaction } from '@/lib/protocols/store'
 import { activate, previewEnrollment } from '@/lib/protocols/enrollment'
 import { resolveCorrection } from '@/lib/protocols/corrections'
 import { migrate } from '@/lib/protocols/migrate'
+import { resolveEvidence } from '@/lib/protocols/events'
 import { decide } from '@/lib/protocols/engine'
 
 export async function protocolAction(form:FormData) {
@@ -70,6 +71,12 @@ export async function protocolAction(form:FormData) {
         enrollmentId:field('id'),version:Number(field('version')),reason:field('reason'),
         decision:field('decision'),evidenceId:field('evidenceId')||undefined,performedAt:field('performedAt')||undefined,
       },now))
+      destination=root+'/accessions/'+encodeURIComponent(saved.id)
+      break
+    }
+    case 'linkEvidence': {
+      const saved=await transaction(prisma,db=>resolveEvidence(db,actor,key,{enrollmentId:field('id'),
+        version:Number(field('version')),taskId:field('taskId'),eventId:field('eventId')},now))
       destination=root+'/accessions/'+encodeURIComponent(saved.id)
       break
     }

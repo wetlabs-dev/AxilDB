@@ -3,6 +3,7 @@ from pathlib import Path
 import secrets
 import tempfile
 from host_scope import attach_fixture
+from rehearsal_images import REVISION, PREFIX, select_images
 from host_transition import (APPS, compose, compose_model, generate, require, run,
                              up, write, check_app, snapshot, restore, query, OAUTH)
 
@@ -18,7 +19,7 @@ def exercise(source):
         media=folder/'media'
         for sub in ['uploads','labels','backups','backups/.migration']:
             (media/sub).mkdir(parents=True)
-        tags={t:'axil-phase2:'+t for t in ['runner','worker','backup']}
+        tags={t:PREFIX+t for t in ['runner','worker','backup']}
         # Use the image's own revision on both stamped and local images.
         rev=run('docker','run','--rm','--network','none',tags['runner'],'cat','REVISION')
         values={n:dict(NEXT_PUBLIC_APP_URL='https://app.axildb.com',
@@ -33,14 +34,15 @@ def exercise(source):
             item['volumes']=[m for m in item['volumes'] if Path(m['source']).is_relative_to(folder)]
             item.pop('restart',None)
         attach_fixture(live)
+        select_images(live)
         live['services']['ingress']=dict(image=tags['worker'],networks=['edge'],read_only=True,
                                         cap_drop=['ALL'],user='10001:10001')
         require('axildb_default' not in str(live) and 'excluded' not in str(live),'Unsafe fixture')
         write(folder/'compose.json',isolated)
-        dump=snapshot(source,folder)
+        dump=snapshot(source,folder,expected_tables=163)
         run('docker','network','create','--internal',edge)
         try:
-            restore(folder,dump,query(source,OAUTH))
+            restore(folder,dump,query(source,OAUTH),expected_tables=163)
             compose(folder,'stop','app')
             write(folder/'compose.json',live)
             up(folder,'agent-fixture')
