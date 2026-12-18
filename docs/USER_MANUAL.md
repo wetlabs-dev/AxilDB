@@ -462,9 +462,9 @@ App route: `/treatments`
 
 - Gardeners and managers can open Treatments from the Admin sidebar to create collection-scoped treatments and products, set applicable condition types, link products, and record deterministic safety details.
 - Start a treatment plan from Treatment Management, Care Queue condition actions, Green Thumb, or an open condition on a specimen. Choose generated dates or review a custom step draft before starting. Active steps can be edited, added, or skipped with a reason; photo steps require an uploaded image, and quarantine steps update the specimen quarantine record.
-- Loggers and above can continue due treatment steps from the Care Queue. Application steps require actual amount, unit, water volume, strength, method, product, notes, and safety acknowledgement where warnings apply.
+- Loggers can record ordinary treatment steps from the Care Queue. Advancing an enrolled regimen requires a gardener or manager with two-factor authentication. Application steps require actual amount, unit, water volume, strength, method, product, notes, and safety acknowledgement where warnings apply.
 - Use Record one-off treatment when an application does not need a plan. Link it to an open condition when applicable.
-- Use Batch application to filter active specimens by location and descendants, condition, severity, quarantine, or search. Shared values can be overridden per specimen. AxilDB rechecks every selection, stores warnings per application, prevents duplicate submission, and completes a matching pending plan step when one exists.
+- Use Batch application to filter active specimens by location and descendants, condition, severity, quarantine, or search. Enter the preparation total once. Leave individual doses blank when unknown. Choose the matching plan step for each plant you treated and confirm the actual applications. Leaving a step unselected keeps it pending.
 - Record one or more follow-up outcomes for each application, then complete the plan with a final condition outcome and effectiveness rating after all required steps are complete.
 - Closing a plan includes a linked-condition review. Resolve it, retain it with an updated severity and follow-up, and optionally create a reminder. Completed plans can be duplicated or amended with a required reason.
 - Review plans and application history from each specimen. Treatment events also appear on the Plant Health Timeline.
@@ -499,6 +499,7 @@ App route: `/workflows`
 - Choose Enroll accessions. Select individual plants, a location, a tag or a plant definition. Review the exact list and exclusions before activation. Later moves leave membership unchanged.
 - Use the Care Queue for daily work. Record watering, inspections, movements and actual treatment applications in their normal forms. Check progress after event processing. Never repeat physical work to clear a pending task.
 - Answer evaluations from the accession’s workflow. Choose Uncertain when the observation is inconclusive. Review the configured branch before submitting.
+- When corrected evidence requires review, a manager can inspect the affected occurrence and later visits. Accept an eligible corrected watering date to recalculate timing. Retire a disputed enrollment to stop progression and retain the original records. Retirement does not undo a treatment.
 - Pause removes temporary settings. Review overdue tasks before resuming. Original dates remain fixed. Cancellation ends the enrollment and retains its evidence.
 
 ### Notes

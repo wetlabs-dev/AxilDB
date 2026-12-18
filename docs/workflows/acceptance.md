@@ -108,3 +108,19 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 - The isolated Node 22 production build passed before the legacy foreign key changes. This does not validate the Phase II release controller, scanner, backup, upgrade or rollback.
 - `bash scripts/check-protocol-upgrade.sh` passed on Node 22.24.0 against disposable PostgreSQL 16.16. Applied baseline migrations through inspections, seeded active and completed legacy runs with an interrupted step, restored a restricted backup and compared template, run and step rows. The migration under axil_migrate produced identical archive rows and zero inferred enrollments. After the database and integration fixtures, another restricted dump restored identical enrollments, visits, obligations, evidence and history. This verifies database recovery only. Phase II image rehearsal, filesystem and OAuth recovery, production baseline compatibility and rollback through Updates are outstanding.
 - The independent reviewer could not start due to a usage limit. No independent sign-off yet.
+
+## Independent review and remediation · 18 December
+
+A read-only review of treatment progression and authorization identified five blocking concerns. This review covered part of §70. A second full-scope review remains open.
+
+| Finding | Changes | Evidence and remaining work |
+|---|---|---|
+| Treatment branches could repeat or bypass the series | Graph traversal tracks whether treatment was reached | Both negative examples passed in scripts/check-protocols.ts |
+| Timing and maximum count could drift | Native and linked writes recheck timing and counts under the catalog lock, including product expiry in linked writes | More intervening-record and expiry tests required |
+| A logger could advance a regimen and a batch could auto-select an unreviewed step | Explicit step selection, physical confirmation and in-transaction gardener authorization | Missing confirmation and logger submission rejected before the 68-member run |
+| Pending steps and blocked plans could diverge | Plan projection triggers and cancellation synchronization | Restricted worker blocked the linked plan on role downgrade, direct plan mutation failed and cancellation closed the pending step. Timed automatic completion still needs a dedicated test |
+| Historical corrections lost prior state | Immutable prior status, timestamps and downstream visit history, explicit manager disposition | Original watering evidence retained after a date correction. Stale date rejected and next eligibility recomputed. Disputed second application excluded from completed steps without deleting any application. Canonical voiding still outstanding |
+
+The isolated production build, TypeScript, typography, integration inventory, coverage, treatment, domain event, relational and external workflow regressions passed at this milestone. Production was not changed.
+
+The combined upgrade and Chrome fixture passed with the standalone production launcher and local OAuth process. The readiness endpoint returned ready. The fixture has no image REVISION file and reported unknown, so this result does not attest a release digest. Verified blank plan selection and unchecked physical confirmation, then selected a real pending step and the canonical ML and OTHER values. Tested an Uncertain follow-up on one regimen, synchronized completion and no invented outcome. The other 65 eligible evaluations remained pending.

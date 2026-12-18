@@ -22,7 +22,7 @@ try {
   const page=await ctx.newPage()
   page.setDefaultTimeout(9000)
   const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
+  page.on('pageerror',e=>errors.push(new URL(page.url()).pathname+' '+e.message))
   await page.goto(path+'?tab=library')
   assert(!await page.getByText('Editable examples').count())
   await ctx.addCookies([{name:'axildb_session',value:token,url:base}])
@@ -35,6 +35,16 @@ try {
     await expect(page.getByRole('button',{name:'Save draft'})).toBeEnabled()
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
   }
+  const remaining=await db.treatmentPlanStep.findFirstOrThrow({where:{collectionId:collection.id,status:'PENDING',
+    plan:{status:'ACTIVE',protocolEnrollment:{isNot:null}}},include:{plan:true}})
+  await page.goto(base+'/c/protocol-fixture/treatments/batch')
+  const picker=page.locator('select[name="planStep:'+remaining.plan.plantInstanceId+'"]')
+  await expect(picker).toHaveValue('')
+  await page.locator('select[name="doseUnit"]').selectOption('ML')
+  await page.locator('select[name="applicationMethod"]').selectOption('OTHER')
+  await picker.selectOption(remaining.id)
+  await expect(picker).toHaveValue(remaining.id)
+  await expect(page.locator('input[name="physicallyApplied"]')).not.toBeChecked()
   await page.goto(path+'?tab=library')
   await page.getByRole('button',{name:'Add Bare-Root Establishment'}).click()
   await expect(page.getByRole('heading',{name:'Bare-Root Establishment'})).toBeVisible()

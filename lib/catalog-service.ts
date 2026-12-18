@@ -323,7 +323,11 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
   if (plants.length !== plantIds.length) throw new Error('One or more selected plants are unavailable in this collection.')
   const timezone = timeZoneForPreference(await db.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } }))
   const appliedAt = external ? new Date(value(fd, 'appliedAt')) : parseDateTimeLocal(value(fd, 'appliedAt'), timezone) || new Date()
-  const product = treatment.products.find((item) => item.product.id === value(fd, 'treatmentProductId'))?.product || treatment.products[0]?.product || null
+  if(!Number.isFinite(+appliedAt)||appliedAt>new Date()) throw Error('Review the actual application date.')
+  const productId=value(fd,'treatmentProductId')
+  const product=productId?treatment.products.find(item=>item.product.id===productId)?.product:treatment.products[0]?.product
+  if((productId&&!product)||(product&&(!product.active||product.archivedAt||product.collectionId!==collection.id||
+    (product.expirationDate&&product.expirationDate<=appliedAt)))) throw Error('Review the selected treatment product.')
   const shared = { doseAmount: number(fd, 'doseAmount'), doseUnit: allowed(value(fd, 'doseUnit'), treatmentDoseUnits), waterVolumeMl: number(fd, 'waterVolumeMl'), strength: optional(fd, 'strength', 160), applicationMethod: allowed(value(fd, 'applicationMethod'), treatmentApplicationMethods), targetArea: allowed(value(fd, 'targetArea'), treatmentTargetAreas), notes: optional(fd, 'notes') }
   const plantContexts = plants.map((plant) => {
     const condition = plant.conditions.find((item) => treatment.conditionTypes.some((type) => type.conditionType === item.category)) || null
@@ -350,11 +354,12 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
   const batch = await withinTransaction(db, async (tx) => {
     const created = await tx.treatmentApplicationBatch.create({ data: { collectionId: collection.id, treatmentDefinitionId, createdByUserId: user.id, idempotencyKey, appliedAt, sharedValuesJson: json({...shared,requestDigest}) } })
     for (const { plant, condition, warnings } of plantContexts) {
-      const candidates=external?[]:await tx.treatmentPlanStep.findMany({where:{collectionId:collection.id,treatmentDefinitionId,
-        stepType:'APPLY_TREATMENT',status:'PENDING',scheduledAt:{lte:appliedAt},
-        plan:{plantInstanceId:plant.id,status:'ACTIVE'}},
-        orderBy:[{scheduledAt:'asc'},{id:'asc'}],take:2,include:{plan:{select:{id:true}}}})
-      const pendingStep=candidates.length===1?candidates[0]:null
+      const chosen=external?'':value(fd,'planStep:'+plant.id)
+      const pendingStep=chosen?await tx.treatmentPlanStep.findFirstOrThrow({where:{id:chosen,
+        collectionId:collection.id,treatmentDefinitionId,stepType:'APPLY_TREATMENT',status:'PENDING',
+        scheduledAt:{lte:appliedAt},plan:{collectionId:collection.id,plantInstanceId:plant.id,status:'ACTIVE'}},
+        include:{plan:{select:{id:true}}}}):null
+      if(pendingStep&&!checked(fd,'physicallyApplied')) throw Error('Confirm the selected applications actually occurred.')
       const item = await tx.treatmentApplicationBatchItem.create({ data: { collectionId: collection.id, batchId: created.id, plantInstanceId: plant.id, plantConditionId: condition?.id || null, treatmentPlanStepId: pendingStep?.id || null, status: 'COMPLETED', warningSnapshotJson: json(warnings) } })
       const perPlantDose = number(fd, `doseAmount:${plant.id}`)
       const perPlantNotes = optional(fd, `notes:${plant.id}`)

@@ -126,7 +126,7 @@ export async function startTreatmentPlan(fd: FormData) {
   redirect(collectionPath(collection.slug, `/treatments/plans/${plan.id}`))
 }
 
-async function applicationContext(collectionId: string, plantInstanceId: string, treatmentDefinitionId: string, conditionId?: string | null) {
+async function applicationContext(collectionId: string, plantInstanceId: string, treatmentDefinitionId: string, appliedAt:Date, conditionId?: string | null) {
   const [plant, treatment, condition, activeBloom, activeQuarantine, lastApplication] = await Promise.all([
     prisma.plantInstance.findFirstOrThrow({ where: { id: plantInstanceId, collectionId }, include: { plantDefinition: { include: { tags: { include: { plantTag: true } } } } } }),
     prisma.treatmentDefinition.findFirstOrThrow({ where: { id: treatmentDefinitionId, collectionId, active: true }, include: { conditionTypes: true, cautionTags: true, products: { include: { product: true }, orderBy: { sortOrder: 'asc' } } } }),
@@ -136,7 +136,7 @@ async function applicationContext(collectionId: string, plantInstanceId: string,
     prisma.treatmentApplication.findFirst({ where: { collectionId, plantInstanceId, treatmentDefinitionId }, orderBy: { appliedAt: 'desc' }, select: { appliedAt: true } }),
   ])
   const plantTags = new Set(plant.plantDefinition.tags.map((assignment) => assignment.plantTagId))
-  const warnings = treatmentSafetyWarnings({ treatment, conditionCategory: condition?.category, applicableConditionTypes: treatment.conditionTypes.map((item) => item.conditionType), tagCautions: treatment.cautionTags.filter((item) => plantTags.has(item.plantTagId)), activeBloom: Boolean(activeBloom), activeQuarantine: Boolean(activeQuarantine), lastAppliedAt: lastApplication?.appliedAt })
+  const warnings = treatmentSafetyWarnings({ treatment, conditionCategory: condition?.category, applicableConditionTypes: treatment.conditionTypes.map((item) => item.conditionType), tagCautions: treatment.cautionTags.filter((item) => plantTags.has(item.plantTagId)), activeBloom: Boolean(activeBloom), activeQuarantine: Boolean(activeQuarantine), lastAppliedAt: lastApplication?.appliedAt, now:appliedAt })
   return { plant, treatment, condition, warnings, activeQuarantine }
 }
 
@@ -152,7 +152,10 @@ export async function recordTreatmentApplication(fd: FormData) {
     }
     plantInstanceId = step.plan.plantInstanceId; conditionId = step.plan.plantConditionId; treatmentDefinitionId = step.treatmentDefinitionId; planId = step.treatmentPlanId
   }
-  const context = await applicationContext(collection.id, plantInstanceId, treatmentDefinitionId, conditionId)
+  const timezone = timeZoneForPreference(await prisma.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } }))
+  const appliedAt = value(fd,'appliedAt') ? parseDateTimeLocal(value(fd, 'appliedAt'), timezone) : new Date()
+  if(!appliedAt||appliedAt>new Date()) throw Error('Review the actual application date.')
+  const context = await applicationContext(collection.id, plantInstanceId, treatmentDefinitionId, appliedAt, conditionId)
   const blocking = context.warnings.some((warning) => warning.severity === 'BLOCKING')
   if ((context.warnings.length || blocking) && !checked(fd, 'acknowledgeWarnings')) throw new Error('Review and acknowledge the treatment safety warnings before recording this application.')
   const intervalOverrideNote = optional(fd, 'intervalOverrideNote', 1000)
@@ -160,14 +163,21 @@ export async function recordTreatmentApplication(fd: FormData) {
   const productId = value(fd, 'treatmentProductId') || context.treatment.products[0]?.product.id || null
   const product = productId ? context.treatment.products.find((item) => item.product.id === productId)?.product : null
   if (productId && !product) throw new Error('The selected product is not linked to this treatment.')
-  const timezone = timeZoneForPreference(await prisma.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } }))
-  const appliedAt = parseDateTimeLocal(value(fd, 'appliedAt'), timezone) || new Date()
   const followUpDueAt = parseDateLocal(value(fd, 'followUpDueAt'), timezone) || (context.treatment.defaultFollowUpDays ? addTreatmentDays(appliedAt, context.treatment.defaultFollowUpDays, timezone) : null)
   const startQuarantine = checked(fd, 'startQuarantine') && !context.activeQuarantine
   const quarantineLocationId = value(fd, 'quarantineLocationId') || null
   const quarantineLocation = startQuarantine && quarantineLocationId ? await prisma.location.findFirstOrThrow({ where: { id: quarantineLocationId, collectionId: collection.id, status: 'ACTIVE' } }) : null
   const moveToQuarantine = startQuarantine && checked(fd, 'moveToQuarantine') && Boolean(quarantineLocation)
   const application = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collection.id + ':catalog'}, 0))`
+    const recipe=await tx.treatmentDefinition.findFirstOrThrow({where:{id:treatmentDefinitionId,collectionId:collection.id,
+      active:true,archivedAt:null,updatedAt:context.treatment.updatedAt}})
+    const history={collectionId:collection.id,plantInstanceId,treatmentDefinitionId}
+    if(recipe.maximumApplications!=null&&await tx.treatmentApplication.count({where:history})>=recipe.maximumApplications)
+      throw Error('The maximum application count has been reached.')
+    if(recipe.minimumIntervalDays&&await tx.treatmentApplication.findFirst({where:{...history,
+      appliedAt:{gt:new Date(+appliedAt-recipe.minimumIntervalDays*86400000)}}})&&
+      (!blocking||!intervalOverrideNote)) throw Error('Review the updated application interval.')
     if (treatmentPlanStepId) {
       const claimed = await tx.treatmentPlanStep.updateMany({ where: { id: treatmentPlanStepId, collectionId: collection.id, status: 'PENDING', plan:{status:'ACTIVE'} }, data: { status: 'IN_PROGRESS' } })
       if (claimed.count !== 1) throw new Error('This treatment step is already being completed.')
@@ -360,7 +370,7 @@ export async function amendTreatmentPlanOutcome(fd: FormData) {
 
 export async function recordBatchTreatmentApplications(fd: FormData) {
   const { user, collection } = await requireCollectionLogger(value(fd, 'collectionSlug'))
-  const batch = await prisma.$transaction(tx => recordBatchTreatmentApplicationsService(tx, { user, collection }, fd))
+  const batch = await prisma.$transaction(tx => recordBatchTreatmentApplicationsService(tx, { user, collection }, fd),{timeout:30000})
   await audit(user, 'CREATE', 'TREATMENT_APPLICATION_BATCH', batch.id, `Applied ${batch.treatmentDefinitionId} to ${selected(fd, 'plantInstanceId').length} plants`, { plantCount: selected(fd, 'plantInstanceId').length }, collection.id)
   redirect(collectionPath(collection.slug, `/treatments?view=batches&batch=${batch.id}`))
 }

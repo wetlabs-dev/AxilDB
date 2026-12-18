@@ -1,4 +1,3 @@
-import { projectApplication } from './regimen'
 import { z } from 'zod'
 import type { ProtocolEnrollment, ProtocolObligation, ProtocolVisit } from '@prisma/client'
 import { after, anchorDate, quantityOf, validateDefinition, type Stage, type Values } from './definition'
@@ -29,7 +28,6 @@ export async function enter(db: DB, e: ProtocolEnrollment, stage: Stage, ordinal
         required:action.required,eligibleAt:dueAt,dueAt}
     }) },
   } })
-  await projectApplication(db,e,visit.id)
   await history(db,e,actorId,'ENTER',{visitId:visit.id,stage:stage.key,revisionId:e.revisionId,at:now})
   return visit
 }
@@ -63,14 +61,14 @@ async function applyCare(db: DB,e: ProtocolEnrollment,visit: ProtocolVisit,stage
   if (pending.length) await db.protocolContribution.createMany({data:pending})
 }
 
-async function closeVisit(db:DB,visitId:string,at:Date,reason:string) {
+export async function closeVisit(db:DB,visitId:string,at:Date,reason:string) {
   await removeCare(db,visitId,at)
   await db.protocolObligation.updateMany({where:{visitId,status:'PENDING'},
     data:{status:reason==='CANCELLED'?'CANCELLED':'SUPERSEDED',resolvedAt:at}})
   await db.protocolVisit.update({where:{id:visitId,exitedAt:null},data:{exitedAt:at,exitReason:reason}})
 }
 
-export async function advance(db:DB, collectionId:string, id:string, actorId:string, now:Date) {
+export async function advance(db:DB, collectionId:string, id:string, actorId:string, now:Date, retimeGate=false) {
   const e = await lockEnrollment(db,collectionId,id)
   if (e.status !== 'ACTIVE' || !e.activatedAt) throw Error('Enrollment is not running.')
   const def = validateDefinition(e.revision.definition)
@@ -112,6 +110,9 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
     const due = after(anchorAt,stage.wait,values,e.timezone)
     const eligibleAt = new Date(Math.max(+due,+current.enteredAt,+(latest?.resolvedAt ?? current.enteredAt)))
     await db.protocolVisit.update({where:{id:visitId},data:{anchorAt,eligibleAt}})
+    if(retimeGate&&(stage.evaluation||stage.manual)) await db.protocolObligation.updateMany({
+      where:{visitId,status:'PENDING',kind:{in:['EVALUATE','ADVANCE']}},
+      data:{eligibleAt,dueAt:eligibleAt}})
     if (eligibleAt>now) return save(eligibleAt)
     let next = stage.next
     if (stage.evaluation || stage.manual) {
@@ -132,8 +133,6 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
     await closeVisit(db,visitId,now,next==='complete'?'COMPLETED':'ADVANCED')
     await history(db,e,actorId,'TRANSITION',{visitId,from:stage.key,to:next,at:now})
     if (next==='complete') {
-      if(e.treatmentPlanId) await db.treatmentPlan.update({where:{collectionId,id:e.treatmentPlanId,status:'ACTIVE'},
-        data:{status:'COMPLETED',completedAt:now}})
       return save(null,null,true)
     }
     current=await enter(db,e,def.stages.find(s=>s.key===next)!,current.ordinal+1,now,actorId)
@@ -158,7 +157,6 @@ export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:Prot
     const at = after(repeat.anchor==='SCHEDULE'?task.dueAt:record.occurredAt,repeat.interval,values,e.timezone)
     await db.protocolObligation.create({data:{collectionId,visitId:task.visitId,actionKey:task.actionKey,
       kind:task.kind,required:task.required,occurrence:task.occurrence+1,eligibleAt:at,dueAt:at}})
-    if(task.kind==='TREAT') await projectApplication(db,e,task.visitId)
   }
   await history(db,e,record.recordedBy,record.sourceType,{taskId:task.id,sourceId:record.sourceId,at:record.occurredAt})
   return advance(db,collectionId,e.id,record.recordedBy,now)
@@ -204,7 +202,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
     const visit=e.visits[0]
     const stage=validateDefinition(e.revision.definition).stages.find(s=>s.key===visit?.stageKey)
     if (!stage) throw Error('No active stage')
-    if(p.command!=='CANCEL'&&await db.protocolObligation.count({where:{status:'REVIEW',visit:{enrollmentId:e.id}}}))
+    if(await db.protocolObligation.count({where:{status:'REVIEW',visit:{enrollmentId:e.id}}}))
       throw Error('Resolve corrected evidence before continuing.')
     const where={id:e.id,version:p.version}
     if('taskId' in p) {
@@ -217,7 +215,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
         const q=stage.evaluation
         if(t.kind!=='EVALUATE'|| !q?.answers.some(a=>a.label===p.answer)) throw Error('Invalid evaluation')
         if((q.photo==='REQUIRED'&&!p.photoId)||(q.photo==='NONE'&&p.photoId)) throw Error('Check photo requirements')
-        if(p.photoId) await db.photo.findFirstOrThrow({where:{collectionId,id:p.photoId,entityType:'PLANT_INSTANCE',entityId:e.plantInstanceId,moderationStatus:'APPROVED'}})
+        if(p.photoId) await db.photo.findFirstOrThrow({where:{collectionId,id:p.photoId,entityType:'PLANT_INSTANCE',entityId:e.plantInstanceId,moderationStatus:'APPROVED',nsfwFlagged:false,createdAt:{lte:now}}})
         occurredAt=new Date(p.observedAt)
       } else if(p.command==='WAIVE') {
         if(!stage.actions.some(a=>a.key===t.actionKey&&a.waivable)) throw Error('This milestone cannot be waived.')
@@ -236,6 +234,8 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
       if(p.assigneeId) await eligibleAssignee(db,collectionId,p.assigneeId)
       await db.protocolEnrollment.update({where,data:{assigneeId:p.assigneeId,version:{increment:1}}})
     } else if(p.command==='CANCEL') {
+      if(e.treatmentPlanId) await db.treatmentPlanStep.updateMany({
+        where:{collectionId,treatmentPlanId:e.treatmentPlanId,status:'PENDING'},data:{status:'CANCELLED'}})
       await closeVisit(db,visit.id,now,'CANCELLED')
       await db.protocolEnrollment.update({where,data:{status:'CANCELLED',endedAt:now,nextWakeAt:null,version:{increment:1}}})
     } else if(p.command==='PAUSE') {

@@ -1,7 +1,6 @@
-import type { ProtocolEnrollment } from '@prisma/client'
 import { treatmentSafetyWarnings, treatmentSnapshot } from '../treatments'
 import { quantityOf, type Definition, type Values } from './definition'
-import { json, type DB } from './store'
+import { type DB } from './store'
 
 export async function regimenReview(db:DB,collectionId:string,def:Definition,values:Values,plantIds:string[],now:Date) {
   if(def.kind!=='TREATMENT') return null
@@ -38,15 +37,4 @@ export async function regimenReview(db:DB,collectionId:string,def:Definition,val
   })
   return {reviews,count,recipe:{...treatmentSnapshot(recipe),updatedAt:recipe.updatedAt,products:recipe.products.map(p=>({
     id:p.product.id,name:p.product.name,amount:p.amount,unit:p.unit,concentration:p.product.concentration,updatedAt:p.product.updatedAt}))}}
-}
-
-// The plan step is the domain projection of this occurrence. Its ID is the obligation ID.
-export async function projectApplication(db:DB,e:ProtocolEnrollment,visitId:string) {
-  if(!e.treatmentPlanId) return
-  const task=await db.protocolObligation.findFirst({where:{visitId,kind:'TREAT',status:'PENDING'}})
-  if(!task) return
-  const recipe=(e.context as unknown as {regimen:NonNullable<Awaited<ReturnType<typeof regimenReview>>>}).regimen.recipe
-  await db.treatmentPlanStep.create({data:{id:task.id,collectionId:e.collectionId,treatmentPlanId:e.treatmentPlanId,
-    stepType:'APPLY_TREATMENT',title:'Apply '+recipe.name,treatmentDefinitionId:recipe.id,instructions:recipe.instructions,
-    scheduledAt:task.eligibleAt,sortOrder:task.occurrence-1,treatmentSnapshotJson:json(recipe)}})
 }

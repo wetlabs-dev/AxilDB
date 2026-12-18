@@ -1,8 +1,9 @@
+import { treatmentExample } from '../lib/protocols/starters'
 import { retireLegacyRun } from '../lib/protocols/legacy'
 import { lifecycle } from "./check-protocol-lifecycle"
 import { reviewMigration, migrate } from '../lib/protocols/migrate'
 import { getCareQueue } from '../lib/care-queue'
-import { reviewCorrection } from '../lib/protocols/corrections'
+import { reviewCorrection, resolveCorrection } from '../lib/protocols/corrections'
 import { guardAccessions } from '../lib/protocols/retention'
 import { recordBatchTreatmentApplicationsService } from '../lib/catalog-service'
 import { inspectionCadence, inspectionInclude } from '../lib/inspections'
@@ -113,9 +114,19 @@ async function main(){
   const start=new Date(+now-24*86400000)
   const review=await transaction(client,db=>previewEnrollment(db,actor,'preview-regimen',selection,start))
   await transaction(client,db=>activate(db,actor,'activate-regimen','preview-regimen',start))
-  const batch=async(day:number,dose=1)=>{
+  const plans=new Map<number,Map<string,string>>()
+  const batch=async(day:number,dose=1,confirm=true)=>{
+    if(!plans.has(day)){
+      const steps=await client.treatmentPlanStep.findMany({where:{collectionId,status:'PENDING',treatmentDefinitionId:recipe.id},
+        include:{plan:true}})
+      plans.set(day,new Map(steps.map(s=>[s.plan.plantInstanceId,s.id])))
+    }
     const fd=new FormData()
-    review.members.filter((_,i)=>day!==10||i!==67).forEach(m=>fd.append('plantInstanceId',m.id))
+    if(confirm) fd.set('physicallyApplied','on')
+    review.members.filter((_,i)=>day!==10||i!==67).forEach(m=>{
+      fd.append('plantInstanceId',m.id)
+      fd.set('planStep:'+m.id,plans.get(day)!.get(m.id)!)
+    })
     fd.set('treatmentDefinitionId',recipe.id)
     fd.set('doseAmount',String(dose))
     fd.set('doseUnit','ML')
@@ -128,6 +139,10 @@ async function main(){
     await transaction(client,db=>recordBatchTreatmentApplicationsService(db,{collection:{id:collectionId,slug:'protocol-fixture'},
       user:{id:userId,email:'protocol@example.invalid',role:'USER'}},fd))
   }
+  await assert.rejects(batch(1,1,false),/actually occurred/)
+  await client.collectionMembership.updateMany({where:actor,data:{role:'LOGGER'}})
+  await assert.rejects(batch(1),/membership/)
+  await client.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
   await assert.rejects(batch(1,2),/concentration/)
   assert.equal(await client.treatmentApplicationBatch.count(),0)
   await batch(1)
@@ -154,6 +169,14 @@ async function main(){
   assert.equal(await client.protocolEvidence.count({where:{sourceType:'TreatmentApplication'}}),203)
   await assert.rejects(guardAccessions(client,collectionId,[review.members[0].id],true),/retains/)
   await assert.rejects(guardAccessions(client,collectionId,[review.members[1].id]),/active/)
+  const disputed=await client.protocolEnrollment.findFirstOrThrow({where:{treatmentPlanId:second.treatmentPlanId!}})
+  const retirement={enrollmentId:disputed.id,version:disputed.version,decision:'RETIRE',reason:'Insufficient evidence'}
+  const reconcile=()=>transaction(client,db=>resolveCorrection(db,actor,'resolve-treatment',retirement,now))
+  assert.deepEqual(await reconcile(),await reconcile())
+  assert.equal(await client.treatmentPlanStep.count({where:{treatmentPlanId:second.treatmentPlanId!,status:'DISPUTED'}}),1)
+  assert.equal(await client.treatmentPlanStep.count({where:{treatmentPlanId:second.treatmentPlanId!,status:'COMPLETED'}}),2)
+  assert.equal(await client.protocolEnrollment.count({where:{id:disputed.id,status:'RETIRED',nextWakeAt:null}}),1)
+  assert.equal(await client.treatmentApplication.count(),203)
   const clockClient=new PrismaClient({datasourceUrl:workerUrl.href})
   try {
     await lifecycle(client,clockClient,actor,updated.id)
@@ -161,6 +184,77 @@ async function main(){
     const outcome=await tickProtocols(clockClient,new Date(+now+3*86400000))
     assert.equal(outcome.failed,0)
     assert.equal(await client.protocolObligation.count({where:{kind:'EVALUATE',status:'PENDING'}}),66)
+    const response=await client.protocolObligation.findFirstOrThrow({where:{kind:'EVALUATE',status:'PENDING',
+      visit:{enrollment:{revisionId:rx.id}}},include:{visit:{include:{enrollment:true}}}})
+    const respondent=response.visit.enrollment
+    const observedAt=new Date(+now+3*86400000)
+    await transaction(client,db=>decide(db,actor,'regimen-response',{command:'EVALUATE',enrollmentId:respondent.id,
+      taskId:response.id,version:respondent.version,observedAt:observedAt.toISOString(),answer:'Uncertain'},observedAt))
+    const assessed=await client.treatmentPlan.findUniqueOrThrow({where:{id:respondent.treatmentPlanId!}})
+    assert.equal(assessed.status,'COMPLETED')
+    assert.equal(assessed.finalOutcome,null)
+    assert.equal(await client.treatmentApplicationOutcome.count(),0)
+    assert.equal(await client.protocolObligation.count({where:{kind:'EVALUATE',status:'PENDING'}}),65)
+    const delayed=treatmentExample(false)
+    const {name,kind,...config}=delayed
+    const staged=await transaction(client,db=>editProtocol(db,actor,'delayed-treatment',{operation:'CREATE',
+      name:'Delayed treatment',kind,draft:{...config,stages:[{key:'wait',title:'Wait before application',
+        wait:{amount:1,unit:'HOUR'},next:'applications'},...config.stages]}}))
+    await transaction(client,db=>editProtocol(db,actor,'delayed-publish',{operation:'PUBLISH',...staged}))
+    const delayedRevision=await client.protocolRevision.findFirstOrThrow({where:{protocolId:staged.id}})
+    const delayPlant=await plant('DELAYED')
+    await transaction(client,db=>previewEnrollment(db,actor,'preview-delayed',{...selection,revisionId:delayedRevision.id,
+      targets:{by:'ACCESSION',ids:[delayPlant.id]}},now))
+    const {enrollments:[delayedEnrollment]}=await transaction(client,db=>activate(db,actor,'activate-delay','preview-delayed',now))
+    const readDelayed=()=>client.protocolEnrollment.findUniqueOrThrow({where:{id:delayedEnrollment.id},include:{
+      treatmentPlan:{include:{steps:true}}}})
+    const at=new Date(+now+3600000)
+    await client.collectionMembership.updateMany({where:actor,data:{role:'VIEWER'}})
+    assert.equal((await tickProtocols(clockClient,at)).failed,0)
+    const stopped=await readDelayed()
+    assert.equal(stopped.treatmentPlan?.status,'BLOCKED')
+    assert.equal(stopped.treatmentPlan?.steps.length,0)
+    await assert.rejects(clockClient.treatmentPlan.update({where:{id:stopped.treatmentPlanId!},data:{status:'ACTIVE'}}))
+    await client.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
+    await transaction(client,db=>decide(db,actor,'retry-delayed',{command:'RETRY',version:stopped.version,
+      enrollmentId:stopped.id,reason:'Membership restored'},at))
+    const retried=await readDelayed()
+    assert.equal(retried.treatmentPlan?.steps[0].status,'PENDING')
+    await transaction(client,db=>decide(db,actor,'cancel-delayed',{command:'CANCEL',version:retried.version,
+      enrollmentId:retried.id,reason:'Cancel test'},at))
+    assert.equal((await readDelayed()).treatmentPlan?.steps[0].status,'CANCELLED')
+    const watered=await plant('RETIME')
+    const routine=await transaction(client,db=>editProtocol(db,actor,'water-draft',{operation:'CREATE',kind:'BOTANICAL',
+      name:'Watering dates',draft:{category:'Test',description:'Test',outcome:'Review',stages:[{key:'water',title:'Water',
+        actions:[{key:'water',title:'Water',kind:'WATER',repeat:{count:2,anchor:'COMPLETION',missed:'OUTSTANDING',
+          interval:{amount:24,unit:'HOUR'}}}],next:'complete'}]}}))
+    await transaction(client,db=>editProtocol(db,actor,'water-publish',{operation:'PUBLISH',...routine}))
+    const revisionId=(await client.protocolRevision.findFirstOrThrow({where:{protocolId:routine.id}})).id
+    const hour=3600000
+    const before=new Date(+now-4*hour)
+    await transaction(client,db=>previewEnrollment(db,actor,'water-preview',{revisionId,title:'Watering dates',
+      targets:{by:'ACCESSION',ids:[watered.id]},values:{}},before))
+    const {enrollments:[enrollment]}=await transaction(client,db=>activate(db,actor,'water-activate','water-preview',before))
+    const original=new Date(+now-3*hour), corrected=new Date(+now-hour)
+    const water=await client.plantCareEvent.create({data:{collectionId,plantInstanceId:watered.id,userId,eventType:'WATERED',performedAt:original}})
+    const event=await client.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',
+      aggregateId:water.id,actorUserId:userId,occurredAt:original,visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'water-history'}})
+    await reconcileProtocolEvent(clockClient,event,now)
+    await transaction(client,async db=>{
+      await db.plantCareEvent.update({where:{id:water.id},data:{performedAt:corrected}})
+      await reviewCorrection(db,collectionId,userId,'PlantCareEvent',water.id,'Date corrected',now)
+    })
+    const evidence=await client.protocolEvidence.findFirstOrThrow({where:{sourceId:water.id}})
+    const blocked=await client.protocolEnrollment.findUniqueOrThrow({where:{id:enrollment.id}})
+    const acceptDate=(performedAt:Date)=>transaction(client,db=>resolveCorrection(db,actor,'water-resolve',{
+      enrollmentId:enrollment.id,version:blocked.version,decision:'ACCEPT_DATE',reason:'Verified watering log',
+      evidenceId:evidence.id,performedAt:performedAt.toISOString()},now))
+    await assert.rejects(acceptDate(original),/changed/)
+    await acceptDate(corrected)
+    const pending=await client.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId:enrollment.id},status:'PENDING'}})
+    assert.equal(+pending.eligibleAt,+corrected+24*hour)
+    assert.equal(await client.protocolEvidence.count({where:{sourceId:water.id,occurredAt:original}}),1)
+    console.log('Disputed treatment retirement and watering correction with recalculated eligibility passed')
   } finally { await clockClient.$disconnect() }
   const legacyPlant=await plant('ARCHIVE')
   const template=await client.workflowTemplate.create({data:{collectionId,name:'Historical custom checklist'}})

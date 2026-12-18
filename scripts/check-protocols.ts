@@ -22,3 +22,13 @@ assert.throws(() => simulate(culture, { initial_water: 0 },start,zone))
 assert.throws(() => simulate(culture, { extra: true },start,zone))
 assert.throws(() => validateDefinition({...culture, execute: 'unsupported'}))
 console.log('Protocol structure, delayed loop, projection, DST and treatment timing passed')
+
+const repeated=treatmentExample()
+repeated.stages[1].evaluation!.answers[0].to=repeated.stages[0].key
+assert.throws(()=>validateDefinition(repeated),/repeats the application/)
+const bypass=treatmentExample()
+const entry=structuredClone(bypass.stages[1])
+entry.key='entry'
+entry.evaluation!.answers[0].to=bypass.stages[0].key
+bypass.stages.unshift(entry)
+assert.throws(()=>validateDefinition(bypass),/skips the required/)

@@ -328,3 +328,57 @@ ALTER TABLE "WorkflowRun" DROP CONSTRAINT "WorkflowRun_startedByUserId_fkey",
 ALTER TABLE "WorkflowRunPlant" DROP CONSTRAINT "WorkflowRunPlant_plantInstanceId_fkey",
   ADD CONSTRAINT "WorkflowRunPlant_plantInstanceId_fkey" FOREIGN KEY ("plantInstanceId")
   REFERENCES "PlantInstance"("id") ON DELETE NO ACTION ON UPDATE CASCADE;
+
+-- The restricted clock can advance an enrollment but cannot directly write
+-- arbitrary plans, steps or physical application records.
+CREATE FUNCTION public.protocol_project_plan() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF TG_RELID <> 'public."ProtocolEnrollment"'::regclass THEN
+    RAISE EXCEPTION 'Invalid projection source';
+  END IF;
+  UPDATE public."TreatmentPlan"
+    SET status = NEW.status,
+        "completedAt" = CASE WHEN NEW.status = 'COMPLETED' THEN NEW."endedAt" ELSE NULL END,
+        "updatedAt" = CURRENT_TIMESTAMP
+    WHERE id = NEW."treatmentPlanId" AND "collectionId" = NEW."collectionId"
+      AND "plantInstanceId" = NEW."plantInstanceId" AND status IN ('ACTIVE','BLOCKED','PAUSED');
+  IF NOT FOUND THEN RAISE EXCEPTION 'Treatment plan state has changed'; END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.protocol_project_plan() FROM PUBLIC;
+CREATE TRIGGER protocol_project_plan AFTER UPDATE OF status ON public."ProtocolEnrollment"
+  FOR EACH ROW WHEN (NEW."treatmentPlanId" IS NOT NULL AND OLD.status IS DISTINCT FROM NEW.status
+    AND NEW.status IN ('BLOCKED','COMPLETED'))
+  EXECUTE FUNCTION public.protocol_project_plan();
+
+CREATE FUNCTION public.protocol_project_application() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  plan_id text;
+  recipe jsonb;
+BEGIN
+  IF TG_RELID <> 'public."ProtocolObligation"'::regclass THEN
+    RAISE EXCEPTION 'Invalid occurrence source';
+  END IF;
+  SELECT e."treatmentPlanId", e.context->'regimen'->'recipe' INTO STRICT plan_id,recipe
+    FROM public."ProtocolVisit" v
+    JOIN public."ProtocolEnrollment" e ON e.id=v."enrollmentId" AND e."collectionId"=v."collectionId"
+    JOIN public."TreatmentPlan" p ON p.id=e."treatmentPlanId" AND p."collectionId"=e."collectionId"
+      AND p."plantInstanceId"=e."plantInstanceId"
+    JOIN public."TreatmentDefinition" d ON d.id=e.context->'regimen'->'recipe'->>'id' AND d."collectionId"=e."collectionId"
+    WHERE v.id=NEW."visitId" AND v."collectionId"=NEW."collectionId" AND v."exitedAt" IS NULL
+      AND e.status='ACTIVE' AND p.status='ACTIVE' AND NEW.occurrence <= (e.context->'regimen'->>'count')::integer;
+  INSERT INTO public."TreatmentPlanStep"
+    (id,"collectionId","treatmentPlanId","treatmentDefinitionId","stepType",title,instructions,
+     "scheduledAt","sortOrder","treatmentSnapshotJson","updatedAt")
+    VALUES (NEW.id,NEW."collectionId",plan_id,recipe->>'id','APPLY_TREATMENT','Apply '||(recipe->>'name'),
+      recipe->>'instructions',NEW."eligibleAt",NEW.occurrence-1,recipe,CURRENT_TIMESTAMP);
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.protocol_project_application() FROM PUBLIC;
+CREATE TRIGGER protocol_project_application AFTER INSERT ON public."ProtocolObligation"
+  FOR EACH ROW WHEN (NEW.kind='TREAT' AND NEW.status='PENDING')
+  EXECUTE FUNCTION public.protocol_project_application();

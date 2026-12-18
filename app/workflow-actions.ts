@@ -20,6 +20,7 @@ export async function reviewLegacyRun(form: FormData) {
 import { redirect } from 'next/navigation'
 import { editProtocol, transaction } from '@/lib/protocols/store'
 import { activate, previewEnrollment } from '@/lib/protocols/enrollment'
+import { resolveCorrection } from '@/lib/protocols/corrections'
 import { migrate } from '@/lib/protocols/migrate'
 import { decide } from '@/lib/protocols/engine'
 
@@ -62,6 +63,14 @@ export async function protocolAction(form:FormData) {
       const saved=await transaction(prisma,db=>migrate(db,actor,key,{enrollmentId:field('id'),version:Number(field('version')),
         revisionId:field('revisionId')},field('hash')))
       destination=root+'/accessions/'+saved.id
+      break
+    }
+    case 'reconcile': {
+      const saved=await transaction(prisma,db=>resolveCorrection(db,actor,key,{
+        enrollmentId:field('id'),version:Number(field('version')),reason:field('reason'),
+        decision:field('decision'),evidenceId:field('evidenceId')||undefined,performedAt:field('performedAt')||undefined,
+      },now))
+      destination=root+'/accessions/'+encodeURIComponent(saved.id)
       break
     }
     case 'decision': {

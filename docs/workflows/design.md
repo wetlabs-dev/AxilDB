@@ -17,3 +17,26 @@ Treatment plans use shared visits and obligations. Existing TreatmentApplication
 ## Release constraints
 
 The installed Phase II updater pins a single inspection migration and checks table counts. The design needs additive schema, worker grants, restore and readiness updates. Rehearse a schema-aware updater and rollback on disposable copies before release. No schema bypass, remote publication or production operation is authorized by this plan. Track each requirement and scenario in [acceptance](acceptance.md).
+
+## Treatment and correction review
+
+Each pending treatment occurrence creates one TreatmentPlanStep with the same identifier. A database trigger derives its target, recipe snapshot and time from the active enrollment and visit. The clock has no direct write grant on TreatmentPlan or TreatmentPlanStep. A second trigger projects blocked and completed states onto the scoped plan. Both functions restrict the triggering relation, fix the search path, qualify table names and revoke public execution. Native cancel and retirement close pending projections explicitly. Restore tests must include the projection functions and verify their owners.
+
+Application submission acquires the collection catalog lock and validates the actual application time. Batch review binds an explicitly selected step per accession. An unselected step stays open. Shared volume is stored once, while an unmeasured allocation remains unknown. A logger cannot satisfy a regimen step. The existing external shared-preparation contract does not authorize advancing plan steps.
+
+When a linked record is corrected, historical evidence stays immutable. The affected obligation enters review, active progression stops and temporary care ends. The history records prior enrollment and plan states and the affected visits. A manager can accept a changed watering date in the current visit only when it still qualifies and no later occurrence in the series has been resolved. A completion-based recurrence is rescheduled from the corrected fact. Accepting a stale date fails. Retirement closes remaining work and marks contested steps disputed. It preserves both observed facts and their original associations. Retirement does not itself void a physical application.
+
+## Regression reproduction
+
+Use Node 22.24.0 with the locked dependencies and generated Prisma client. Run from the repository root with Docker available and ports 55445 and 3105 free. Use a disposable build checkout for the browser run.
+
+```sh
+npm run check:workflows
+npm run check:treatments
+npm run check:events
+bash scripts/check-protocol-upgrade.sh
+npm run build
+PROTOCOL_UI_BUILD="$PWD" bash scripts/check-protocol-upgrade.sh
+```
+
+The fixture creates an isolated loopback database, migrates through inspections, seeds legacy records and compares the restored baseline. It runs the protocol migration with the migration identity, exercises restricted app and worker paths, then compares a second restored database. The optional browser pass requires Chrome. It uses a synthetic session. These checks do not exercise the deployed web updater.

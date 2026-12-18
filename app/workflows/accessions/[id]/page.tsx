@@ -22,7 +22,14 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
   const def=validateDefinition(e.revision.definition)
   const visit=e.visits[0]
   const stage=def.stages.find(s=>s.key===visit?.stageKey)
-  const edit=collectionRoleAtLeast(role,'GARDENER')&&!e.endedAt
+  const disputed=await prisma.protocolObligation.findMany({where:{collectionId,status:'REVIEW',visit:{enrollmentId:id}},
+    include:{visit:true,evidence:true},orderBy:{dueAt:'asc'}})
+  const issue=disputed[0]
+  const link=issue?.evidence[0]
+  const corrected=disputed.length===1&&issue.kind==='WATER'&&!issue.visit.exitedAt&&!e.pausedAt&&!e.treatmentPlanId&&
+    link?.sourceType==='PlantCareEvent'?await prisma.plantCareEvent.findFirst({where:{id:link.sourceId,collectionId,
+      eventType:'WATERED',plantInstanceId:e.plantInstanceId,performedAt:{gte:issue.eligibleAt,lte:new Date()}}}):null
+  const edit=!disputed.length&&collectionRoleAtLeast(role,'GARDENER')&&!e.endedAt
   const scope=()=> <Scope slug={slug} mode="decision" id={id} version={e.version}/>
   const now=new Date()
   const resume=edit&&e.status==='PAUSED'?await prisma.$transaction(db=>resumePreview(db,collectionId,id,now)):null
@@ -36,6 +43,32 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     <h1 className="font-serif text-3xl"><Link href={plant}>{e.plant.plantId}</Link> · {prose(def.name)}</h1>
     <p>{prose(e.campaign.title)} · Revision {e.revision.number} · {e.status.toLowerCase()}</p>
     {e.attention&&<p role="alert">{prose(e.attention)}</p>}
+    {!!disputed.length&&<Card className="space-y-3">
+      <h2 className="text-xl font-semibold">Review corrected evidence</h2>
+      <p>Check the original work and all later stages before resolving this enrollment. No physical action will be repeated.</p>
+      {disputed.map(t=><div key={t.id}><p>Visit {t.visit.ordinal} · {prose(t.visit.stageKey)} · {t.kind} · occurrence {t.occurrence}</p>
+        {t.evidence.map(item=><p key={item.id}>Original record · {formatDateTime(item.occurredAt,e.timezone)}</p>)}
+        <p>Subsequent visits · {visit.ordinal-t.visit.ordinal}</p></div>)}
+      {e.treatmentPlanId&&<Link className="underline" href={collectionPath(slug,'/treatments/plans/'+e.treatmentPlanId)}>Review treatment applications</Link>}
+      {role==='MANAGER'&&<>
+        {corrected&&<form action={protocolAction}>
+          <Scope slug={slug} mode="reconcile" id={id} version={e.version}/>
+          <input type="hidden" name="decision" value="ACCEPT_DATE"/>
+          <input type="hidden" name="evidenceId" value={link.id}/>
+          <input type="hidden" name="performedAt" value={corrected.performedAt.toISOString()}/>
+          <p>Corrected watering · {formatDateTime(corrected.performedAt,e.timezone)}</p>
+          <Field required name="reason" label="Why the corrected date qualifies"/>
+          <Button>Accept date and recalculate timing</Button>
+        </form>}
+        <form action={protocolAction}>
+          <Scope slug={slug} mode="reconcile" id={id} version={e.version}/>
+          <input type="hidden" name="decision" value="RETIRE"/>
+          <p>Retiring closes remaining work and any linked plan. Disputed steps stay in history and no longer count as completed.</p>
+          <Field required name="reason" label="Reason for retiring after review"/>
+          <Button>Retire disputed enrollment</Button>
+        </form>
+      </>}
+    </Card>}
     {stage&&<Card className="space-y-2"><h2 className="text-xl font-semibold">{prose(stage.title)}</h2>
       {stage.instructions&&<p>{prose(stage.instructions)}</p>}
       <p>Entered {formatDateTime(visit.enteredAt,e.timezone)}</p>

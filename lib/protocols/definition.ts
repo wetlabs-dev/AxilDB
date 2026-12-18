@@ -190,6 +190,24 @@ export function validateDefinition(raw: unknown): Definition {
   }
   walk(def.stages[0].key)
   if (seen.size !== stages.size + 1) throw Error('Every stage and completion must be reachable')
+  if(treatments){
+    if(treatments!==1) throw Error('Use exactly one application series per regimen.')
+    const checked=new Set<string>()
+    function verifySeries(key:string,applied:boolean){
+      if(key==='complete'){
+        if(!applied) throw Error('A branch skips the required application series.')
+        return
+      }
+      const stage=stages.get(key)!
+      const records=stage.actions.some(a=>a.kind==='TREAT')
+      if(applied&&records) throw Error('A branch repeats the application series.')
+      const state=String(applied)+':'+key
+      if(checked.has(state)) return
+      checked.add(state)
+      for(const dest of routes(stage)) verifySeries(dest,applied||records)
+    }
+    verifySeries(def.stages[0].key,false)
+  }
   const exit = new Set(['complete'])
   for (let i = 0; i < stages.size; i++) for (const s of def.stages)
     if (routes(s).some(k => exit.has(k))) exit.add(s.key)
