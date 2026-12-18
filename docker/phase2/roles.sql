@@ -74,6 +74,12 @@ BEGIN
     ALTER FUNCTION public.protocol_project_application() OWNER TO axil_migrate;
     REVOKE ALL ON FUNCTION public.protocol_project_plan() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.protocol_project_application() FROM PUBLIC;
+    -- Digest scheduling reads. No narrative, preparation, or future-column grants.
+    GRANT SELECT (id, "plantInstanceId", "activatedAt", activity, mode, interval, unit)
+      ON "PlantInstanceCareCadenceOverride" TO axil_worker;
+    GRANT SELECT (id, "plantInstanceId", status, "sourceReminderId") ON "RepottingQueueItem" TO axil_worker;
+    GRANT SELECT (id, "plantInstanceId", "fertilizerRecipeId", "fertilizationStrength", "fertilizationFrequency",
+      "fertilizationCadenceDays", "fertilizationPaused") ON "PlantHusbandryOverride" TO axil_worker;
     GRANT SELECT ("activeVersionId") ON "SubstrateRecipe" TO axil_worker;
     GRANT SELECT (id,"userId","enabledAt") ON "UserTwoFactor" TO axil_worker;
     GRANT SELECT ON "ProtocolRevision","ProtocolCampaign","ProtocolEnrollment","ProtocolVisit","ProtocolObligation","ProtocolContribution","ProtocolEvidence","ProtocolHistory" TO axil_worker;

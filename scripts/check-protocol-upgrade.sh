@@ -26,6 +26,7 @@ import {PrismaClient} from '@prisma/client'
 const db=new PrismaClient()
 const {id:collectionId}=await db.collection.create({data:{name:'Migration',slug:'legacy-pre-upgrade'}})
 const {id:startedByUserId}=await db.user.create({data:{email:'archive@example.invalid',passwordHash:'disabled'}})
+await db.emailPreference.create({data:{userId:startedByUserId,careQueueDigestLastSentAt:new Date('2026-03-08T07:15:00Z')},select:{id:true}})
 const {id:templateId}=await db.workflowTemplate.create({data:{name:'Custom',collectionId}})
 await db.workflowTemplate.create({data:{name:'Unused',collectionId,isBuiltIn:true}})
 for(const status of ['COMPLETED','ACTIVE']) await db.workflowRun.create({data:{
@@ -78,6 +79,7 @@ snapshot after_protocols
 python3 -IB scripts/check-protocol-controller.py "$db" after_protocols
 protocols() {
   docker exec "$db" psql -XAtq -v ON_ERROR_STOP=1 -U postgres "$1" -c '
+    SELECT "userId","careDigestEmailClaimedAt","careDigestPushClaimedAt","careQueueDigestLastSentAt" FROM "EmailPreference" ORDER BY id;
     SELECT to_jsonb(e) FROM "ProtocolEnrollment" e ORDER BY id;
     SELECT to_jsonb(v) FROM "ProtocolVisit" v ORDER BY id;
     SELECT to_jsonb(o) FROM "ProtocolObligation" o ORDER BY id;

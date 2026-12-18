@@ -3,11 +3,11 @@ from host_transition import ROOT, TABLES, digest, query, require
 
 NAME = '20261217200000_longitudinal_protocols'
 SQL = 'prisma/migrations/' + NAME + '/migration.sql'
-CHECKSUM = '1a2467a3ad0e0d552931d4b87205ccfcb03eec6f4a1fcfdb6a5a26d73b434f5c'
+CHECKSUM = '80e92917168538a739f96b65ec93239fbb5f2320ec450e95e405a6222329b777'
 BLOBS = {
-    SQL: 'bda709052fdf8b73f08d1ec2a23f9a7813de5ba2',
-    'prisma/schema.prisma': '256a5e115f47f3f1cfd4d4aa10d0e09b62ae23e3',
-    'docker/phase2/roles.sql': 'fa9f5378fa998bef8d82fbbcb005390d8a8fafcf',
+    SQL: 'e013ee03a8f4e875cffa2e6cd8867413941b09f0',
+    'prisma/schema.prisma': 'c0b5cf16e3ea336845ad4218e769e3b7045cd176',
+    'docker/phase2/roles.sql': '0ccf771c7c50e8f84dd71179a7c7e91ded2f1a8f',
     'public/manual/USER_MANUAL.md': '3169b4d8002a40d42c33915de5bb37c0cac28a22',
 }
 
@@ -48,6 +48,7 @@ def verify(db):
       OR has_table_privilege('axil_worker','"TreatmentPlanStep"','INSERT')
       OR has_table_privilege('axil_worker','"TreatmentApplication"','INSERT')
       OR has_column_privilege('axil_worker','"UserTwoFactor"','secretCiphertext','SELECT')
+      OR has_table_privilege('axil_worker','"RepottingQueueItem"','UPDATE')
       OR NOT has_table_privilege('axil_app','"ProtocolEnrollment"','INSERT')
       OR NOT has_column_privilege('axil_worker','"ProtocolEnrollment"','status','UPDATE')
       OR NOT has_table_privilege('axil_backup','"ProtocolEvidence"','SELECT')""") == 'f',
@@ -55,6 +56,10 @@ def verify(db):
     query(db, """SET ROLE axil_worker;
       SELECT id, status, "nextWakeAt" FROM "ProtocolEnrollment" LIMIT 1;
       SELECT "activeVersionId" FROM "SubstrateRecipe" LIMIT 1;
+      SELECT "careDigestEmailClaimedAt","careDigestPushClaimedAt" FROM "EmailPreference" LIMIT 1;
+      SELECT "plantInstanceId", activity, mode, interval, unit FROM "PlantInstanceCareCadenceOverride" LIMIT 1;
+      SELECT "sourceReminderId" FROM "RepottingQueueItem" LIMIT 1;
+      SELECT "fertilizationPaused","fertilizerRecipeId" FROM "PlantHusbandryOverride" LIMIT 1;
       RESET ROLE; SET ROLE axil_app; SELECT "voidedAt" FROM "TreatmentApplication" LIMIT 1;
       RESET ROLE; SET ROLE axil_backup; SELECT id FROM "ProtocolHistory" LIMIT 1;""")
 

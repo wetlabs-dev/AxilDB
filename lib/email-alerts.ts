@@ -3,7 +3,8 @@ import type { PrismaClient } from '@prisma/client'
 import { appUrl, sendEmail } from '@/lib/email'
 import { renderBrandedEmail } from '@/lib/email-templates'
 import { getCareQueue, type CareQueueItem, type CareTaskType } from '@/lib/care-queue'
-import { sendPushNotification } from '@/lib/push'
+import { assertMigrationOutboundReleased } from '@/lib/migration-hold'
+import { isInQuietHours, sendPushNotification } from '@/lib/push'
 import { calendarDayIndexInTimeZone, endOfDayInTimeZone, timeZoneForPreference } from '@/lib/time'
 
 type ServerMetricSnapshot = {
@@ -65,6 +66,10 @@ const careDigestCategories = [
   'pest/health check',
   'bloom follow-up',
   'propagation follow-up',
+  'workflow',
+  'treatment',
+  'pruning',
+  'quarantine review',
   'manual reminder',
 ] as const
 
@@ -98,14 +103,13 @@ function currentMinutesInTimeZone(timezone: string, now = new Date()) {
 }
 
 function shouldSendCareQueueDigest(
-  preference: { timezone?: string | null; careQueueDigestSendTime?: string | null; careQueueDigestLastSentAt?: Date | null } | null | undefined,
-  now = new Date(),
+  preference: { timezone?: string | null; careQueueDigestSendTime?: string | null } | null | undefined,
+  lastSent: Date | null, now: Date,
 ) {
   const timezone = timeZoneForPreference(preference)
   const sendMinute = minutesFromTime(preference?.careQueueDigestSendTime)
   if (currentMinutesInTimeZone(timezone, now) < sendMinute) return false
 
-  const lastSent = preference?.careQueueDigestLastSentAt
   if (!lastSent) return true
   return calendarDayIndexInTimeZone(lastSent, timezone) < calendarDayIndexInTimeZone(now, timezone)
 }
@@ -129,6 +133,11 @@ function blankCareCategories(): Record<CareDigestCategory, number> {
 
 function careDigestCategory(type: CareTaskType): CareDigestCategory {
   if (type === 'WATER') return 'watering'
+  if (type === 'PRUNE') return 'pruning'
+  if (type === 'FERTILIZE') return 'fertilizing'
+  if (type === 'REPOT') return 'repotting'
+  if (type === 'TREATMENT') return 'treatment'
+  if (type === 'QUARANTINE_REVIEW') return 'quarantine review'
   if (type === 'PEST_CHECK' || type === 'HEALTH_CHECK') return 'pest/health check'
   if (type === 'BLOOM_CHECK') return 'bloom follow-up'
   if (type === 'PROPAGATION_CHECK') return 'propagation follow-up'
@@ -152,10 +161,6 @@ function categorySummary(categories: Record<CareDigestCategory, number>) {
 
 function enabled(value: boolean | null | undefined) {
   return value !== false
-}
-
-function explicitlyEnabled(value: boolean | null | undefined) {
-  return value === true
 }
 
 export async function sendCareQueueDigestEmail(user: AlertUser, digest: CareQueueDigest) {
@@ -235,9 +240,12 @@ export function serverHealthAlertFromSnapshot(snapshot: ServerMetricSnapshot): S
   }
 }
 
-export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new Date()) {
+export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new Date(),
+  delivery = { email: sendCareQueueDigestEmail, push: sendPushNotification }) {
+  await assertMigrationOutboundReleased()
   const users = await prisma.user.findMany({
     where: {
+      disabledAt: null,
       emailPreference: {
         OR: [{ careQueueDigestEmailEnabled: true }, { careQueueDigestPushEnabled: true }],
       },
@@ -256,11 +264,14 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
   let failed = 0
 
   for (const user of users) {
-    const emailEnabled = explicitlyEnabled(user.emailPreference?.careQueueDigestEmailEnabled)
-    const pushEnabled = explicitlyEnabled(user.emailPreference?.careQueueDigestPushEnabled)
+    const preference = user.emailPreference
+    if (!preference) continue
+    const timezone = timeZoneForPreference(preference)
+    const emailEnabled = user.emailVerifiedAt && preference.careQueueDigestEmailEnabled &&
+      shouldSendCareQueueDigest(preference, preference.careDigestEmailClaimedAt, now)
+    const pushEnabled = preference.careQueueDigestPushEnabled && !isInQuietHours(preference, now) &&
+      shouldSendCareQueueDigest(preference, preference.careDigestPushClaimedAt, now)
     if (!emailEnabled && !pushEnabled) continue
-    const timezone = timeZoneForPreference(user.emailPreference)
-    if (!shouldSendCareQueueDigest(user.emailPreference, now)) continue
 
     const digest: CareQueueDigest = {
       totalDue: 0,
@@ -273,7 +284,7 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
 
     for (const membership of user.memberships) {
       const collection = membership.collection
-      const items = await getCareQueue(prisma, { internalWorkflows:true,
+      const items = await getCareQueue(prisma, { internalWorkflows:true, digestOnly:true,
         collectionId: collection.id,
         collectionSlug: collection.slug,
         userId: user.id,
@@ -294,7 +305,7 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
       }
 
       for (const item of dueItems) {
-        const category = careDigestCategory(item.taskType)
+        const category = item.source === 'protocol' ? 'workflow' : careDigestCategory(item.taskType)
         digest.categories[category] += 1
         collectionDigest.categories[category] += 1
       }
@@ -307,45 +318,54 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
 
     if (!digest.totalDue) continue
 
-    let delivered = false
-    if (pushEnabled) {
-      const result = await sendPushNotification(user.id, {
-        title: 'Care queue items are due',
-        body: `${digest.totalDue} care queue item${digest.totalDue === 1 ? '' : 's'} need attention.`,
-        url: '/care',
-        tag: 'care-queue-digest',
-        preferenceKey: 'careQueueDigestPushEnabled',
-      }, prisma)
-      delivered = result.sent > 0 || delivered
-    }
-
-    try {
-      if (emailEnabled && user.emailVerifiedAt) {
-        const currentPreference = await prisma.emailPreference.findUnique({
-          where: { userId: user.id },
-          select: {
-            careQueueDigestEmailEnabled: true,
-            careQueueDigestSendTime: true,
-            careQueueDigestLastSentAt: true,
-            timezone: true,
+    // Compare and reserve before external I/O. An interrupted send is ambiguous,
+    // so only a confirmed pre-delivery skip can release a reservation.
+    for (const channel of ['email', 'push'] as const) {
+      if (!(channel === 'email' ? emailEnabled : pushEnabled)) continue
+      const field = channel === 'email' ? 'careDigestEmailClaimedAt' : 'careDigestPushClaimedAt'
+      try {
+        const claim = await prisma.emailPreference.updateMany({
+          where: {
+            id: preference.id, userId: user.id, timezone: preference.timezone,
+            careQueueDigestSendTime: preference.careQueueDigestSendTime,
+            [field]: preference[field],
+            ...(channel === 'email' ? {careQueueDigestEmailEnabled:true} : {
+              careQueueDigestPushEnabled:true, quietHoursStart:preference.quietHoursStart, quietHoursEnd:preference.quietHoursEnd,
+            }),
+            user: {
+              disabledAt: null,
+              ...(channel === 'email' ? {email:user.email, emailVerifiedAt:user.emailVerifiedAt} : {}),
+              AND: digest.collections.map(c => ({memberships:{some:{
+                collectionId:c.id, status:'ACTIVE', collection:{status:'ACTIVE'},
+              }}})),
+            },
           },
+          data: {[field]: now},
         })
-        if (currentPreference?.careQueueDigestEmailEnabled === true && shouldSendCareQueueDigest(currentPreference, now)) {
-          await sendCareQueueDigestEmail(user, digest)
-          delivered = true
+        if (!claim.count) continue
+        if (channel === 'push') {
+          const result = await delivery.push(user.id, {
+            title: 'Care queue items are due',
+            body: `${digest.totalDue} care queue item${digest.totalDue === 1 ? '' : 's'} need attention.`,
+            url: '/care', tag: 'care-queue-digest', preferenceKey: 'careQueueDigestPushEnabled',
+          }, prisma)
+          if (result.skipped) {
+            await prisma.emailPreference.updateMany({where:{id:preference.id,[field]:now},data:{[field]:preference[field]}})
+            continue
+          }
+          if (!result.sent) { failed += 1; continue }
+        } else {
+          await delivery.email(user, digest)
           sent += 1
         }
-      }
-      if (delivered) {
-        await prisma.emailPreference.upsert({
-          where: { userId: user.id },
-          update: { careQueueDigestLastSentAt: now },
-          create: { userId: user.id, careQueueDigestLastSentAt: now },
+        await prisma.emailPreference.updateMany({
+          where: {id:preference.id, OR:[{careQueueDigestLastSentAt:null},{careQueueDigestLastSentAt:{lt:now}}]},
+          data: {careQueueDigestLastSentAt:now},
         })
+      } catch {
+        failed += 1
+        console.error('Care queue digest delivery requires review', {userId:user.id,channel})
       }
-    } catch (error) {
-      failed += 1
-      console.error('Failed to send AxilDB care queue digest', { userId: user.id, error: error instanceof Error ? error.message : String(error) })
     }
   }
 

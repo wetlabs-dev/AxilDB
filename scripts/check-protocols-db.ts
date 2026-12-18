@@ -1,3 +1,4 @@
+import {sendCareQueueDigestAlerts, type CareQueueDigest} from '../lib/email-alerts'
 import { voidRegimenApplication } from '../lib/protocols/void-application'
 import { treatmentExample } from '../lib/protocols/starters'
 import { acknowledgeInterruption, pendingLegacyReviews, retireLegacyRun } from '../lib/protocols/legacy'
@@ -89,6 +90,51 @@ async function main(){
     assert.equal(await client.protocolContribution.count({where:{endsAt:null}}),0)
     assert.equal(await client.protocolObligation.count({where:{kind:'ADVANCE',status:'PENDING'}}),2)
     assert.equal((await readCare(next)).cadence?.interval,11)
+    const previous=await worker.emailPreference.findFirstOrThrow({where:{user:{email:'archive@example.invalid'}}})
+    assert.equal(previous.careDigestEmailClaimedAt?.toISOString(),'2026-03-08T07:15:00.000Z')
+    assert.deepEqual(previous.careDigestPushClaimedAt,previous.careQueueDigestLastSentAt)
+    await client.user.update({where:{id:userId},data:{emailVerifiedAt:now}})
+    await client.emailPreference.create({data:{userId,timezone:'America/New_York',careQueueDigestSendTime:'00:00',
+      careQueueDigestEmailEnabled:true,careQueueDigestPushEnabled:true}})
+    const deliveries:CareQueueDigest[]=[]
+    let pushes=0
+    const delivery={
+      email:async (_user:unknown,digest:CareQueueDigest)=>{deliveries.push(digest);return {mode:'log' as const,messageId:'fixture'}},
+      push:async ()=>{pushes++;return {considered:1,sent:1,skipped:false}},
+    }
+    const dispatch=(date:Date)=>sendCareQueueDigestAlerts(worker,date,delivery)
+    const concurrent=await Promise.all([dispatch(next),dispatch(next)])
+    assert.equal(concurrent.reduce((sum,r)=>sum+r.failed,0),0)
+    assert.equal(deliveries.length,1)
+    assert.equal(pushes,1)
+    assert.equal(deliveries[0].collections.length,1)
+    assert(deliveries[0].totalDue>=2)
+    assert(deliveries[0].categories.workflow>=2)
+    await dispatch(next)
+    assert.equal(deliveries.length,1)
+    assert.equal(pushes,1)
+    await client.emailPreference.update({where:{userId},data:{careQueueDigestEmailEnabled:false,
+      quietHoursStart:'20:00',quietHoursEnd:'07:00'}})
+    const morning=new Date(+next+3*86400000)
+    morning.setUTCHours(8,0,0,0)
+    await dispatch(morning)
+    assert.equal(pushes,1)
+    morning.setUTCHours(16)
+    await dispatch(morning)
+    assert.equal(pushes,2)
+    assert.equal(deliveries.length,1)
+    const later=new Date(+morning+86400000)
+    await client.emailPreference.update({where:{userId},data:{careQueueDigestEmailEnabled:true}})
+    const skipped=await sendCareQueueDigestAlerts(worker,later,{
+      email:async()=>{throw Error('Synthetic ambiguous provider response')},
+      push:async()=>({sent:0,considered:0,skipped:true}),
+    })
+    assert.equal(skipped.failed,1)
+    await dispatch(later)
+    assert.equal(deliveries.length,1)
+    assert.equal(pushes,3)
+    await client.emailPreference.update({where:{userId},data:{careQueueDigestEmailEnabled:false,careQueueDigestPushEnabled:false}})
+    console.log('Legacy digest timestamps, concurrent channel reservations, retry, quiet hours and opt-out passed')
     await assert.rejects(worker.userTwoFactor.findFirst({select:{secretCiphertext:true}}))
   } finally { await worker.$disconnect() }
   const scope={collectionId,collectionSlug:'protocol-fixture',internalWorkflows:true,persistQuietPlan:false}
@@ -199,6 +245,10 @@ async function main(){
   assert.equal(await client.treatmentApplication.count(),203)
   const clockClient=new PrismaClient({datasourceUrl:workerUrl.href})
   try {
+    const due=await getCareQueue(clockClient,{...scope,digestOnly:true,userId,now:new Date(+now+30*86400000)})
+    assert.equal(due.filter(i=>i.taskType==='TREATMENT').length,1)
+    const visible=await getCareQueue(client,{...scope,userId,now:new Date(+now+30*86400000)})
+    assert.deepEqual(due.map(i=>i.key).sort(),visible.map(i=>i.key).sort())
     await lifecycle(client,clockClient,actor,updated.id)
     for(let i=0;i<2;i++) assert.equal((await tickProtocols(clockClient,new Date(+now+3*86400000))).failed,0)
     const outcome=await tickProtocols(clockClient,new Date(+now+3*86400000))

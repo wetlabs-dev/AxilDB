@@ -309,6 +309,12 @@ CREATE TRIGGER protocol_campaign_immutable BEFORE UPDATE OR DELETE ON "ProtocolC
 DO $protocol$
 BEGIN
   IF to_regclass('public."ProtocolEnrollment"') IS NOT NULL AND EXISTS (SELECT FROM pg_roles WHERE rolname='axil_worker') THEN
+    -- Digest scheduling reads. No narrative, preparation, or future-column grants.
+    GRANT SELECT (id, "plantInstanceId", "activatedAt", activity, mode, interval, unit)
+      ON "PlantInstanceCareCadenceOverride" TO axil_worker;
+    GRANT SELECT (id, "plantInstanceId", status, "sourceReminderId") ON "RepottingQueueItem" TO axil_worker;
+    GRANT SELECT (id, "plantInstanceId", "fertilizerRecipeId", "fertilizationStrength", "fertilizationFrequency",
+      "fertilizationCadenceDays", "fertilizationPaused") ON "PlantHusbandryOverride" TO axil_worker;
     GRANT SELECT ("activeVersionId") ON "SubstrateRecipe" TO axil_worker;
     GRANT SELECT (id,"userId","enabledAt") ON "UserTwoFactor" TO axil_worker;
     GRANT SELECT ON "ProtocolRevision","ProtocolCampaign","ProtocolEnrollment","ProtocolVisit","ProtocolObligation","ProtocolContribution","ProtocolEvidence","ProtocolHistory" TO axil_worker;
@@ -405,3 +411,13 @@ END;
 $$;
 CREATE TRIGGER protect_voided_application BEFORE UPDATE OR DELETE ON public."TreatmentApplication"
   FOR EACH ROW EXECUTE FUNCTION public.protect_voided_application();
+
+-- A provider may accept delivery before a worker exits. Reserve each channel
+-- before dispatch, preserving the old once-per-local-day limit on upgrade.
+ALTER TABLE public."EmailPreference"
+  ADD COLUMN "careDigestEmailClaimedAt" TIMESTAMP(3),
+  ADD COLUMN "careDigestPushClaimedAt" TIMESTAMP(3);
+UPDATE public."EmailPreference"
+  SET "careDigestEmailClaimedAt" = "careQueueDigestLastSentAt",
+      "careDigestPushClaimedAt" = "careQueueDigestLastSentAt"
+  WHERE "careQueueDigestLastSentAt" IS NOT NULL;

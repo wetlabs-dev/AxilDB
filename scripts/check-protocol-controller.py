@@ -26,6 +26,8 @@ def run(container,database):
         web.migrate_target(container,count,True)
         if web.schema(container)!=163:
             raise ValueError('Controller migration incomplete')
+        if query(container, """SELECT has_column_privilege('axil_worker','"PlantHusbandryOverride"','overrideNotes','SELECT')""")!='f':
+            raise ValueError('Unexpected worker access to husbandry notes in isolated fixture')
         print('Controller migration and restricted privileges verified on',database)
 
 

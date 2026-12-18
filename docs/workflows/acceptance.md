@@ -54,7 +54,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 46. Treatment Workflow editor | PARTIAL | — | — |
 | ☐ | 47. Application-wide hook and entry-point redesign | PARTIAL | — | — |
 | ☐ | 48. Navigation and terminology | PARTIAL | — | — |
-| ☐ | 49. Notifications and attention management | PARTIAL | — | — |
+| ☐ | 49. Notifications and attention management | PARTIAL | email-alerts.ts, care-queue.ts, workflow migration | Concurrent digest, preference, retry, restricted worker and restore fixtures passed. Assignment and overlapping care review remain open. |
 | ☐ | 50. Starter protocol library | PARTIAL | starters.ts, simulate.ts | Structure and projected timing passed, full execution pending |
 | ☐ | 51. Mandatory tissue culture reference protocol | PARTIAL | starters.ts, engine.ts, events.ts | Day 133 fixture passed, including missing substrate and delayed ventilation |
 | ☐ | 52. Mandatory treatment reference protocol | PARTIAL | regimen.ts, applications.ts, catalog-service.ts | 68 accessions and concentration rejection tested. Chrome verified matching completed regimen details. |
@@ -185,3 +185,15 @@ Release remains blocked pending remediation and review, validation of the final 
 ## Shared regimen applications
 
 The disposable upgrade suite passed with one product, a documented ingredient quantity and reference volume, no duplicate default dose and explicit per-accession step selection. Tests exercised MCP preview, REST retry, authorization revocation, wrong dose and mismatched membership. Workflow tests reject conflicting references and nonfinite quantities. TypeScript, typography and integration coverage passed with 179 registered operations. Multi-product regimens and browser approval interaction remain open.
+
+## Care queue digest and worker recovery
+
+The worker now reserves each enabled delivery channel once per user and local calendar day before contacting the provider. Existing last-sent times initialize both reservations on upgrade. A confirmed push skip releases that reservation. An ambiguous provider failure leaves the reservation in place to avoid duplicate delivery, so that channel may miss a day. The successful delivery timestamp remains separate. Check the worker’s delivery review log before investigating missing messages. No personal reminders are created.
+
+The restricted worker reproduced a missing read on PlantInstanceCareCadenceOverride. The migration and restored role grant specific scheduling columns for overrides and repotting. Digest queries omit substrate composition, product lists, location type and treatment display details. The fixture verifies the worker has no access to husbandry override notes on a clean baseline. An existing installation may retain earlier broader grants. This migration does not revoke those grants.
+
+The disposable PostgreSQL rehearsal used simulated delivery with concurrent workers, a repeated invocation, an opted-out channel, quiet hours, a skipped push and an ambiguous email error. The restricted digest and application returned identical care keys with one pending treatment. Backup and restore matched the digest timestamps, protocol records and evidence. Actual provider delivery and the full overlapping-care matrix remain unverified.
+
+## Native validation at 59b6060
+
+[Linux amd64 validation](https://github.com/wetlabs-dev/AxilDB/actions/runs/50407161903) passed runtime and disposable database checks. The source and image assessment failed. Comparison with 79065ac found identical sets of 1,072 advisory, package, version and severity combinations and identical per-report counts. No execution failures occurred. The raw reports, SBOMs and image identities were retained. This is not security clearance. Neither this run nor its predecessor covers the subsequent progress and notification changes.

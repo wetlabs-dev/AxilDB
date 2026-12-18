@@ -252,6 +252,7 @@ export async function getCareQueue(
     now = new Date(),
     includeCompleted = false,
     internalWorkflows = false,
+    digestOnly = false,
     timezone,
     quietDayOverride,
     quietRuleOverride,
@@ -263,6 +264,7 @@ export async function getCareQueue(
     now?: Date
     includeCompleted?: boolean
     internalWorkflows?: boolean
+    digestOnly?: boolean
     timezone?: string
     quietDayOverride?: QuietDate[]
     quietRuleOverride?: ShiftRule[]
@@ -273,23 +275,21 @@ export async function getCareQueue(
   // exclusive form of this collection lock. Read config, care state and persist
   // decisions in one transaction so a stale reader cannot overwrite a new calendar.
   if ('$transaction' in prisma) {
-    return prisma.$transaction(tx => getCareQueue(tx, { collectionId, collectionSlug, userId, now, includeCompleted, internalWorkflows, timezone, quietDayOverride, quietRuleOverride, persistQuietPlan }), { maxWait: 15000, timeout: 30000 })
+    return prisma.$transaction(tx => getCareQueue(tx, { collectionId, collectionSlug, userId, now, includeCompleted, internalWorkflows, digestOnly, timezone, quietDayOverride, quietRuleOverride, persistQuietPlan }), { maxWait: 15000, timeout: 30000 })
   }
   await prisma.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${`care-calendar:${collectionId}`}, 0))`
   timezone = normalizeTimeZone(timezone)
   const staff=internalWorkflows&&userId&&await prisma.collectionMembership.findFirst({
     where:{collectionId,userId,status:'ACTIVE',user:{disabledAt:null}},select:{id:true}})
-  const instances = await prisma.plantInstance.findMany({
-    where: { collectionId, status: 'ACTIVE' },
-    include: {
+  const instanceInclude = {
       inspectionProfile: true, inspectionWatches: { where: { endedAt: null } }, protocolEnrollments: {...activeProtocolCare,where:{...activeProtocolCare.where,...(internalWorkflows&&!staff?{id:{in:[]}}:{})}}, careCadenceOverrides: true,
-      repottingQueueItems: { where: { status: 'QUEUED' } },
+      repottingQueueItems: { where: { status: 'QUEUED' }, select:{sourceReminderId:true} },
       plantDefinition: {
         include: {
           inspectionProfile: true, careCadences: true,
           primaryRepottingWindow: true,
           alternateRepottingWindow: true,
-          husbandryGuide: { include: { fertilizerRecipe: { include: { products: { include: { product: true }, orderBy: { sortOrder: 'asc' } } } } } },
+          husbandryGuide: { include: { fertilizerRecipe: { include: { products: !digestOnly && { include: { product: true }, orderBy: { sortOrder: 'asc' as const } } } } } },
           substrateRecommendations: {
             where: { collectionId },
             include: { recipeVersion: { include: { recipe: true, components: { include: { component: true }, orderBy: { sortOrder: 'asc' } } } } },
@@ -298,11 +298,18 @@ export async function getCareQueue(
           },
         },
       },
-      husbandryOverride: { include: { fertilizerRecipe: { include: { products: { include: { product: true }, orderBy: { sortOrder: 'asc' } } } } } },
+      husbandryOverride: { select: { fertilizationStrength:true, fertilizationFrequency:true, fertilizationCadenceDays:true, fertilizationPaused:true, fertilizerRecipe: { include: { products: !digestOnly && { include: { product: true }, orderBy: { sortOrder: 'asc' as const } } } } } },
       currentSubstrate: { include: { recipeVersion: { include: { recipe: true } } } },
-      currentLocation: { include: { locationType: true } },
-    },
-  })
+      currentLocation: { include: { locationType: !digestOnly } },
+    } as const
+  const where = {collectionId, status:'ACTIVE' as const}
+  // The reminder role does not need substrate composition or display-only relationships.
+  const instances = digestOnly
+    ? (await prisma.plantInstance.findMany({where, include: {
+      ...instanceInclude, currentSubstrate:false,
+      plantDefinition:{include:{...instanceInclude.plantDefinition.include, substrateRecommendations:false}},
+    }})).map(row=>({...row,currentSubstrate:null,plantDefinition:{...row.plantDefinition,substrateRecommendations:[]}}))
+    : await prisma.plantInstance.findMany({where,include:instanceInclude})
   const activePlantInstanceIds = instances.map((instance) => instance.id)
   const [careEvents, conditions, adjustments, photos, openBlooms, activeQuarantines, reminders, quietDays, quietRules, treatmentSteps, locations] = await Promise.all([
     latestCareEvents(prisma, collectionId, activePlantInstanceIds),
@@ -314,12 +321,12 @@ export async function getCareQueue(
     latestInstancePhotos(prisma, collectionId, activePlantInstanceIds),
     prisma.bloomEvent.findMany({
       where: { collectionId, bloomEndDate: null, plantInstance: { status: 'ACTIVE' } },
-      include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: true } } } } },
+      include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: !digestOnly } } } } },
       orderBy: { bloomStartDate: 'desc' },
     }),
     prisma.plantQuarantine.findMany({
       where: { collectionId, status: 'ACTIVE', plantInstance: { status: 'ACTIVE' } },
-      include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: true } } } } },
+      include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: !digestOnly } } } } },
       orderBy: { targetReleaseDate: 'asc' },
     }),
     userId
@@ -340,12 +347,12 @@ export async function getCareQueue(
     prisma.collectionQuietDayShiftRule.findMany({ where: { collectionId, active: true } }),
     prisma.treatmentPlanStep.findMany({
       where: { collectionId, status: 'PENDING', plan: { status: 'ACTIVE', plantInstance: { status: 'ACTIVE' }, ...(internalWorkflows&&!staff?{protocolEnrollment:null}:{}) } },
-      include: { treatment: true, plan: { include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: true } } } }, protocolEnrollment:{select:{context:true}}, steps: { select: { status: true } } } } },
+      include: { treatment: !digestOnly, plan: { include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: !digestOnly } } } }, protocolEnrollment:{select:{context:true}}, steps: { select: { status: true } } } } },
       orderBy: [{ scheduledAt: 'asc' }, { sortOrder: 'asc' }],
     }),
     prisma.location.findMany({
       where: { collectionId },
-      include: { locationType: true },
+      include: { locationType: !digestOnly },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     }),
   ])
@@ -427,6 +434,7 @@ export async function getCareQueue(
       const dueAt = schedule.dueAt
       if (!dueAt) continue
       const recommendation = instance.plantDefinition.substrateRecommendations[0]
+      const current = instance.currentSubstrate
       pushDerived({
         key: `${task}:${instance.id}`, taskType: task, title: `${label}: ${instance.plantId}`,
         reason: `${source==='Workflow'?'Workflow · ':''}${cadenceLabel(cadence)}; ${schedule.basis.toLowerCase()}.`,
@@ -440,13 +448,13 @@ export async function getCareQueue(
         ...(task === 'FERTILIZE' ? {
           fertilizerRecipeId: fertilizer.recipe?.id || null,
           fertilizerRecipeName: fertilizer.recipe?.name || null,
-          fertilizerRecipeSummary: fertilizer.recipe ? fertilizerRecipeSummary(fertilizer.recipe) : null,
+          fertilizerRecipeSummary: !digestOnly && fertilizer.recipe ? fertilizerRecipeSummary(fertilizer.recipe) : null,
           fertilizerStrength: (instance.plantDefinition.husbandryGuide?.sourcePlantDefinitionId ? instance.husbandryOverride?.fertilizationStrength : guide.fertilizationStrength) || fertilizer.recipe?.strengthLabel || null,
           fertilizerSource: fertilizer.source,
         } : {}),
         ...(task === 'REPOT' ? {
           repottingPlanAvailable: Boolean(instance.plantDefinition.primaryRepottingWindow?.isActive || instance.plantDefinition.alternateRepottingWindow?.isActive),
-          currentSubstrate: instance.currentSubstrate?.recipeVersion?.recipe.name || instance.currentSubstrate?.substrateMode || null,
+          currentSubstrate: current?.recipeVersion?.recipe.name || current?.substrateMode || null,
           recommendedSubstrateRecipeVersionId: recommendation?.substrateRecipeVersionId || null,
           recommendedSubstrate: recommendation ? `${recommendation.recipeVersion.recipe.name} v${recommendation.recipeVersion.versionNumber}` : null,
           recommendedSubstrateComposition: recommendation?.recipeVersion.components.map(row => ({ id: row.id, percentByVolume: Number(row.percentByVolume), component: row.component })) || [],
