@@ -167,3 +167,11 @@ The web editor exposes photo requirements and the accession page offers upload a
 - Chrome deleted the fixture photo through the manager’s confirmation dialog. The enrollment displayed correction review and retained both evidence records. The test used synthetic photo metadata. It did not run a live moderation provider.
 - The MCP SDK previewed a photo-backed botanical evaluation. The REST fixture rejected the wrong accession, use through the ordinary evaluation endpoint, a missing commit grant, media grant revocation and removal after approval. The valid approved commit and retry produced one evidence record. The new pair is default-denied. The inventory now contains 177 operations.
 - Final browser approval interaction for this pair, treatment-linked external evaluations, provider-level moderation and the full authorization matrix remain open.
+
+## Application Updates discovery and package availability
+
+Remote main was a06d2c1bb892ec3596aca3c267992ff26d0c073b when checked. Its latest listed security assessment was a failure on the earlier c4159b15 revision. No passing result for the new candidate can be inferred from this.
+
+`python3 -IB scripts/check-workflow-discovery.py` exercised a temporary local release channel and the committed controller package. The package discovered 31d708b from both c4159b15 and a06d2c1b, verified pinned files and declined to offer an already installed revision. The controller test suite passed 31 tests, including recovery with distinct original, incoming and rebuilt image identities and rejection of a changed recovery manifest.
+
+A disposable linux/amd64 container using the pinned Node base and the controller’s exact Alpine upgrade and verification commands installed BusyBox, busybox-binsh and ssl_client 1.37.0-r35 and sqlite-libs 3.54.1-r1. The ARM64 index still offered r32. This package check does not establish a clean image scan. The earlier secure-rebuild-v2 controller rejects the four new pinned paths. The local application package cannot change its host’s trust policy. Confirm controller eligibility, native validation, protected recovery, explicit authorization and web rollout before production.

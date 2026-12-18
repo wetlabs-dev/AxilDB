@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import threading
 import unittest
-from unittest.mock import patch, Mock
+from unittest.mock import patch, Mock, call
 import uuid
 
 import core
@@ -130,21 +130,33 @@ class WebTests(unittest.TestCase):
     def test_activation_failure_restores_manifest(self):
         manifest=self.root/'compose.json'
         manifest.write_text('{}')
-        old=dict(revision=web.REV)
-        new=dict(revision=web.BASE)
+        old=dict(revision=web.REV,ids={'runner':'original'})
+        recovery=dict(revision=web.REV,ids={'runner':'rebuilt'})
+        new=dict(revision=web.BASE,ids={'runner':'candidate'})
         activate=Mock(side_effect=[RuntimeError('activation failed'),None])
         with patch.multiple(web,STATE=self.root,ACTIVE=self.root,FILE=manifest,PLAN=self.root/'plan.json',
                             LOG=self.root/'web-release.json',check_images=Mock(),schema=Mock(return_value=149),git=Mock(return_value=""),
-                            build=Mock(return_value=(new,old)),live=Mock(return_value=old),activate=activate,
+                            build=Mock(return_value=(new,recovery)),live=Mock(return_value=old),activate=activate,
                             discover=Mock(return_value=new),review=Mock(return_value=dict(migrationReview=dict(digest='d'))),
-                            render=Mock(return_value={'new':True}),inspect=Mock(return_value=dict(Id='db')),
+                            render=lambda config,prior,release:dict(image=release['ids']['runner']),inspect=Mock(return_value=dict(Id='db')),
                             backup_test=Mock(return_value='verified'),compose=Mock(),permissions=Mock(),migrate_target=Mock()):
             (self.root/'hold').mkdir()
             result=web.deploy(old,web.BASE,149,dict(actor='owner',approval='d',job='b'*32),Mock())
             self.assertTrue(result['restored'])
-            activate.assert_called_with({'new':True},old,'db')
-            self.assertEqual(json.loads(web.LOG.read_text())['step'],'restored')
-            self.assertEqual(json.loads(web.PLAN.read_text()),old)
+            self.assertEqual(activate.call_args_list,[
+                call({'image':'candidate'},new,'db'),
+                call({'image':'rebuilt'},recovery,'db'),
+            ])
+            record=json.loads(web.LOG.read_text())
+            self.assertEqual(record['step'],'restored')
+            self.assertEqual(record['original'],old)
+            self.assertEqual(record['previous'],recovery)
+            self.assertEqual(json.loads(web.PLAN.read_text()),recovery)
+            prior=self.root/record['folder']/'prior.json'
+            prior.write_text('{"image":"candidate"}')
+            with self.assertRaisesRegex(RuntimeError,'Recovery manifest changed'):
+                web.rollback(record)
+            self.assertEqual(activate.call_count,2)
 
 class WorkflowGateTests(unittest.TestCase):
     def test_bound_migration_and_permissions(self):
