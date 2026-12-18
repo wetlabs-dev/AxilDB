@@ -3976,6 +3976,364 @@
       }
     },
     {
+      "id": "treatments.regimen.preview",
+      "permission": "treatments.regimen.preview",
+      "displayName": "Preview regimen applications",
+      "description": "One reported preparation for an exact set of treated accessions and pending workflow steps. Requires browser confirmation of physical application.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/treatments/regimen/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "treatments_regimen_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "preparationWrite",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "care.plans.read",
+        "treatments.history.read",
+        "treatments.record.preview",
+        "treatments.record.commit",
+        "treatments.preparation.read",
+        "treatments.preparation.preview",
+        "treatments.preparation.commit"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "preparedAndApplied": {
+            "type": "boolean",
+            "const": true
+          },
+          "treatmentDefinitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "appliedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "mix": {
+            "type": "object",
+            "properties": {
+              "preparedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "productId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "productAmount": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
+              },
+              "productUnit": {
+                "type": "string",
+                "enum": [
+                  "ML",
+                  "L",
+                  "MG",
+                  "G",
+                  "TSP",
+                  "TBSP",
+                  "US_FL_OZ",
+                  "OZ_MASS",
+                  "DROPS"
+                ]
+              },
+              "preparedVolume": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
+              },
+              "volumeUnit": {
+                "type": "string",
+                "enum": [
+                  "ML",
+                  "L",
+                  "US_GAL",
+                  "IMP_GAL"
+                ]
+              },
+              "applicationMethod": {
+                "type": "string",
+                "enum": [
+                  "FOLIAR_SPRAY",
+                  "SOIL_DRENCH",
+                  "ROOT_DIP",
+                  "TOP_DRESS",
+                  "SUBSTRATE_APPLICATION",
+                  "TRAP",
+                  "BARRIER",
+                  "MANUAL_REMOVAL",
+                  "ENVIRONMENTAL_ADJUSTMENT",
+                  "ISOLATION",
+                  "PRUNING",
+                  "WIPE_DOWN",
+                  "DRENCH",
+                  "SPOT_TREATMENT",
+                  "DIP",
+                  "WIPE",
+                  "SOIL_AMENDMENT",
+                  "OTHER"
+                ]
+              }
+            },
+            "required": [
+              "preparedAt",
+              "productId",
+              "productAmount",
+              "productUnit",
+              "preparedVolume",
+              "volumeUnit",
+              "applicationMethod"
+            ],
+            "additionalProperties": false
+          },
+          "plantInstanceIds": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "applications": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "plantInstanceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "enrollmentId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "version": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "stepId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "required": [
+                "plantInstanceId",
+                "enrollmentId",
+                "version",
+                "stepId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "preparedAndApplied",
+          "treatmentDefinitionId",
+          "appliedAt",
+          "mix",
+          "plantInstanceIds",
+          "applications"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "treatments.regimen.commit",
+      "permission": "treatments.regimen.commit",
+      "displayName": "Commit reviewed regimen applications",
+      "description": "One reported preparation for an exact set of treated accessions and pending workflow steps. Requires browser confirmation of physical application.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/treatments/regimen/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "treatments_regimen_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "preparationWrite",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "care.plans.read",
+        "treatments.history.read",
+        "treatments.record.preview",
+        "treatments.record.commit",
+        "treatments.preparation.read",
+        "treatments.preparation.preview",
+        "treatments.preparation.commit"
+      ],
+      "confirmation": "axildb",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "treatments.preparation.commit",
       "permission": "treatments.preparation.commit",
       "displayName": "Commit shared treatment preparation",

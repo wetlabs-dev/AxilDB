@@ -1,3 +1,4 @@
+import { reviewedDose } from './concentration'
 import { treatmentSafetyWarnings, treatmentSnapshot } from '../treatments'
 import { quantityOf, type Definition, type Values } from './definition'
 import { type DB } from './store'
@@ -11,6 +12,7 @@ export async function regimenReview(db:DB,collectionId:string,def:Definition,val
   const count=action.repeat?quantityOf(action.repeat.count,values):1
   const recipe=await db.treatmentDefinition.findFirstOrThrow({where:{collectionId,id:treatmentDefinitionId,active:true,archivedAt:null},
     include:{cautionTags:{orderBy:{id:'asc'}},products:{orderBy:{id:'asc'},include:{product:true}}}})
+  reviewedDose(recipe)
   if(!recipe.instructions||!recipe.applicationMethod||recipe.products.some(p=>p.collectionId!==collectionId||
       p.product.collectionId!==collectionId||!p.product.active||p.product.archivedAt||
       (p.product.expirationDate&&p.product.expirationDate<=now)))

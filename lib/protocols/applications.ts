@@ -3,6 +3,8 @@ import { validateDefinition } from './definition'
 import { lockEnrollment, satisfy } from './engine'
 import { authorize, type DB } from './store'
 
+import { checkPreparation } from './concentration'
+
 export async function recordRegimenApplication(db:DB,app:TreatmentApplication,now:Date,
   preparation:Pick<TreatmentApplication,'doseAmount'|'doseUnit'|'waterVolumeMl'>=app){
   const {collectionId,plantInstanceId,treatmentPlanId,treatmentPlanStepId,appliedAt,appliedByUserId}=app
@@ -16,7 +18,7 @@ export async function recordRegimenApplication(db:DB,app:TreatmentApplication,no
   const task=await db.protocolObligation.findFirstOrThrow({where:{collectionId,id:treatmentPlanStepId,visitId:e.visits[0].id,
     kind:'TREAT',status:'PENDING',eligibleAt:{lte:appliedAt}}})
   const stage=validateDefinition(e.revision.definition).stages.find(s=>s.key===e.visits[0].stageKey)!
-  const recipe=(e.context as unknown as {regimen:{recipe:{id:string;updatedAt:string;products:{id:string;updatedAt:string}[]}}}).regimen.recipe
+  const recipe=(e.context as unknown as {regimen:{recipe:{id:string;updatedAt:string;products:{id:string;updatedAt:string;amount:number|null;unit:string|null}[]}}}).regimen.recipe
   if(recipe.id!==app.treatmentDefinitionId) throw Error('Recipe mismatch.')
   const current=await db.treatmentDefinition.findFirstOrThrow({where:{collectionId,id:recipe.id,active:true,archivedAt:null,
     updatedAt:new Date(recipe.updatedAt)},include:{products:{include:{product:true}}}})
@@ -26,16 +28,9 @@ export async function recordRegimenApplication(db:DB,app:TreatmentApplication,no
     throw Error('The application conflicts with recorded treatment timing.')
   if(current.maximumApplications!=null&&await db.treatmentApplication.count({where})>=current.maximumApplications)
     throw Error('The maximum application count has been reached.')
-  const {defaultDoseAmount:dose,defaultDoseUnit:unit,defaultWaterVolumeMl:volume}=current
-  if(dose!=null){
-    const {doseAmount,doseUnit,waterVolumeMl}=preparation
-    if(!unit||unit!==doseUnit||!doseAmount||doseAmount<=0||dose<=0||
-      (volume==null ? doseAmount!==dose : !waterVolumeMl||waterVolumeMl<=0||volume<=0||
-        Math.abs(doseAmount*volume-dose*waterVolumeMl)>Number.EPSILON*4*Math.abs(dose*waterVolumeMl)))
-      throw Error('The preparation does not match the reviewed dose or concentration.')
-  }
-  if(current.products.length!==recipe.products.length||current.products.some(({product:p})=>!p.active||p.archivedAt||(p.expirationDate&&p.expirationDate<=appliedAt)||
-    p.collectionId!==collectionId||!recipe.products.some(r=>r.id===p.id&&r.updatedAt===p.updatedAt.toISOString()))||
+  checkPreparation(current,preparation)
+  if(current.products.length!==recipe.products.length||current.products.some(({product:p,amount,unit})=>!p.active||p.archivedAt||(p.expirationDate&&p.expirationDate<=appliedAt)||
+    p.collectionId!==collectionId||!recipe.products.some(r=>r.id===p.id&&r.updatedAt===p.updatedAt.toISOString()&&r.amount===amount&&r.unit===unit))||
     (recipe.products.length&&!recipe.products.some(r=>r.id===app.treatmentProductId))||
     current.applicationMethod!==app.applicationMethod) throw Error('Review the product and application method.')
   await satisfy(db,e,stage,task,{sourceType:'TreatmentApplication',sourceId:app.id,recordedBy:appliedByUserId,occurredAt:appliedAt,

@@ -1,3 +1,5 @@
+import { voidRegimenApplication } from '../lib/protocols/void-application'
+import { activate, previewEnrollment } from '../lib/protocols/enrollment'
 import { editProtocol,transaction } from '../lib/protocols/store'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -220,6 +222,61 @@ async function main() {
     await run('evidence',{protocolEvidence:evidence})
     assert.equal(await prisma.protocolEvidence.count({where:{obligationId:evidence.taskId}}),1)
     console.log('Scoped MCP photo preview, media revocation, removal and reviewed REST commit passed')
+    const product=await prisma.treatmentProduct.create({data:{collectionId,name:'Fixture product'}})
+    const recipe=await prisma.treatmentDefinition.create({data:{collectionId,name:'Fixture',slug:'mix',category:'OTHER',
+      instructions:'Test only',applicationMethod:'OTHER',minimumIntervalDays:7,maximumApplications:3,
+      defaultWaterVolumeMl:1000,
+      products:{create:{collectionId,treatmentProductId:product.id,amount:1,unit:'ML'}}}})
+    const rx=await transaction(prisma,db=>editProtocol(db,actor,'regimen-api',{operation:'STARTER',index:4}))
+    await transaction(prisma,db=>editProtocol(db,actor,'regimen-publish',{operation:'PUBLISH',...rx}))
+    const regimen=await prisma.protocolRevision.findFirstOrThrow({where:{protocolId:rx.id}})
+    const started=new Date(Date.now()-86400000)
+    await transaction(prisma,db=>previewEnrollment(db,actor,'rx-preview',{revisionId:regimen.id,title:'Regimen',
+      targets:{by:'ACCESSION',ids:plants.map(p=>p.id)},values:{recipe:recipe.id}},started))
+    const campaign=await transaction(prisma,db=>activate(db,actor,'rx-activate','rx-preview',started))
+    const links=await prisma.protocolEnrollment.findMany({where:{campaignId:campaign.campaignId},orderBy:{id:'asc'},
+      include:{treatmentPlan:{include:{steps:true}}}})
+    const applications=links.slice(0,2).map(e=>({plantInstanceId:e.plantInstanceId,enrollmentId:e.id,
+      version:e.version,stepId:e.treatmentPlan!.steps[0].id}))
+    const mix={productId:product.id,preparedAt:new Date(Date.now()-180000).toISOString(),productAmount:2,
+      productUnit:'ML',preparedVolume:2,volumeUnit:'L',applicationMethod:'OTHER'}
+    const payload={collectionId,treatmentDefinitionId:recipe.id,preparedAndApplied:true,
+      appliedAt:new Date(Date.now()-60000).toISOString(),mix,applications,plantInstanceIds:applications.map(a=>a.plantInstanceId)}
+    const path='treatments/regimen/preview'
+    for(const diff of [{applications:applications.slice(1)},{applications:applications.map(a=>({...a,version:a.version+1}))},
+      {mix:{...mix,productAmount:3}},{applications:applications.map((a,i)=>({...a,stepId:applications[1-i].stepId}))}]){
+      assert((await call(path,{...payload,...diff,idempotencyKey:randomUUID()})).status>=400)
+    }
+    await check('treatments/preparation/preview',{...payload,idempotencyKey:randomUUID()},400)
+    const proposal=await sdk.callTool({name:'treatments_regimen_preview',arguments:{...payload,idempotencyKey:randomUUID()}})
+    assert(!proposal.isError,JSON.stringify(proposal))
+    const rxPreview=(proposal.structuredContent as {previewId:string}).previewId
+    const confirm={collectionId,previewId:rxPreview,idempotencyKey:randomUUID()}
+    const applyPath='treatments/regimen/commit'
+    await check(applyPath,confirm,409)
+    await prisma.integrationMutationPreview.update({where:{id:rxPreview},data:{approvedAt:new Date()}})
+    await setGrants({...grants,'care.plans.read':[]})
+    assert((await call(applyPath,confirm)).status>=400)
+    await setGrants(grants)
+    assert.equal(await prisma.treatmentApplication.count({where:{collectionId}}),0)
+    const result=await check(applyPath,confirm)
+    assert.deepEqual(await check(applyPath,confirm),result)
+    const applied=await prisma.treatmentApplication.findMany({where:{collectionId,batchItem:{batchId:result.id}}})
+    assert.equal(applied.length,2)
+    assert(applied.every(a=>a.doseAmount===null&&a.waterVolumeMl===null&&applications.some(t=>
+      t.plantInstanceId===a.plantInstanceId&&t.stepId===a.treatmentPlanStepId)))
+    assert.equal(await prisma.protocolEvidence.count({where:{collectionId,sourceType:'TreatmentApplication'}}),2)
+    assert.equal((await prisma.treatmentPlanStep.findUniqueOrThrow({where:{id:links[2].treatmentPlan!.steps[0].id}})).status,'PENDING')
+    const mistaken=applied[0]
+    const enrolled=await prisma.protocolEnrollment.findFirstOrThrow({where:{collectionId,treatmentPlanId:mistaken.treatmentPlanId}})
+    await transaction(prisma,db=>voidRegimenApplication(db,actor,'void-external-regimen',{applicationId:mistaken.id,
+      planId:mistaken.treatmentPlanId,updatedAt:mistaken.updatedAt.toISOString(),enrollmentVersion:enrolled.version,
+      reason:'Fixture correction',recordedInError:true},new Date()))
+    const read=await check('treatments/preparation/read',{collectionId,preparationId:result.id})
+    assert.equal(read.applications.length,1)
+    assert.equal(read.applications[0].applicationId,applied[1].id)
+    assert.deepEqual(read.mix,mix)
+    console.log('MCP regimen selection, concentration checks, grant revocation, exact membership and REST retry passed')
     await setGrants({...grants,'protocols.progress.read':[]})
     assert((await call('protocols/progress/read',{collectionId})).status>=400)
     await sdk.close()

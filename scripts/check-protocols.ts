@@ -32,3 +32,13 @@ entry.key='entry'
 entry.evaluation!.answers[0].to=bypass.stages[0].key
 bypass.stages.unshift(entry)
 assert.throws(()=>validateDefinition(bypass),/skips the required/)
+
+import { checkPreparation, reviewedDose } from '../lib/protocols/concentration'
+const reference = {defaultDoseAmount:null,defaultDoseUnit:null,defaultWaterVolumeMl:1000,products:[{amount:1,unit:'ML'}]}
+const scaled = {doseAmount:0.3,doseUnit:'ML',waterVolumeMl:300}
+checkPreparation(reference,scaled)
+assert.throws(()=>reviewedDose({...reference,defaultWaterVolumeMl:null}))
+assert.throws(()=>reviewedDose({...reference,defaultDoseAmount:2,defaultDoseUnit:'ML'}))
+assert.throws(()=>reviewedDose({...reference,products:[]}))
+assert.throws(()=>checkPreparation(reference,{...scaled,doseAmount:Infinity}))
+assert.throws(()=>checkPreparation(reference,{...scaled,doseAmount:0.3001}))

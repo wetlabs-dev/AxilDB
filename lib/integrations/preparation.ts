@@ -1,6 +1,9 @@
 import type { Prisma } from '@prisma/client'
 import { recordBatchTreatmentApplicationsService } from '../catalog-service'
-import { preparationValues, type preparation } from './audit-contracts'
+import { waterMl } from '../recipe-scaling'
+import { applicationUnit, checkPreparation } from '../protocols/concentration'
+import { authorize, digest } from '../protocols/store'
+import { preparationValues, type preparation, type regimenPreparation } from './audit-contracts'
 import { operations } from './registry'
 import { previewState } from './workflows'
 import { collectionContext } from './mutations'
@@ -8,7 +11,13 @@ import type { IntegrationContext } from './authorization'
 import { fail } from './contracts'
 
 type DB = Prisma.TransactionClient
-type Input = ReturnType<typeof preparation.parse>
+type Input = ReturnType<typeof preparation.parse> | ReturnType<typeof regimenPreparation.parse>
+
+function quantities(mix:Input['mix']){
+  const doseUnit=applicationUnit(mix.productUnit)
+  return {doseAmount:mix.productAmount,doseUnit,
+    waterVolumeMl:waterMl({amount:mix.preparedVolume,unit:mix.volumeUnit}).toNumber()}
+}
 
 export async function reviewPreparation(
   db: DB,
@@ -69,6 +78,45 @@ export async function reviewPreparation(
   const warnings = [
     'Product consumption is counted once. Individual amounts, remaining solution and discarded volume are unknown.',
   ]
+  if ('applications' in p) {
+    await authorize(db,{collectionId,userId:ctx.user.id},'GARDENER')
+    const targets=new Map(p.applications.map(link=>[link.plantInstanceId,link]))
+    if(targets.size!==p.applications.length||targets.size!==plantInstanceIds.length||
+      plantInstanceIds.some(id=>!targets.has(id))||new Set(p.applications.map(link=>link.stepId)).size!==targets.size)
+      return fail(400,'invalid_regimen_targets')
+    const at=new Date(appliedAt)
+    if(product.archivedAt||(product.expirationDate&&product.expirationDate<=at)||
+      recipe.applicationMethod!==mix.applicationMethod||!recipe.defaultWaterVolumeMl)
+      return fail(409,'review_regimen_recipe')
+    checkPreparation(recipe,quantities(mix))
+    const steps=await db.treatmentPlanStep.findMany({where:{collectionId,id:{in:p.applications.map(a=>a.stepId)},
+      treatmentDefinitionId,stepType:'APPLY_TREATMENT',status:'PENDING',scheduledAt:{lte:at},
+      plan:{collectionId,status:'ACTIVE',plantInstanceId:{in:plantInstanceIds}}},
+      orderBy:{id:'asc'},select:{id:true,scheduledAt:true,plan:{select:{id:true,plantInstanceId:true,
+        plantInstance:{select:{plantId:true,collectionId:true}},protocolEnrollment:{select:{id:true,version:true,collectionId:true,
+          plantInstanceId:true,status:true,context:true,revisionId:true,visits:{where:{exitedAt:null},select:{obligations:{
+            where:{collectionId,kind:'TREAT',status:'PENDING',eligibleAt:{lte:at}},select:{id:true,occurrence:true}}}}}}}}}})
+    if(steps.length!==targets.size) return fail(409,'unavailable_regimen_steps')
+    for(const step of steps){
+      const plan=step.plan
+      const link=targets.get(plan.plantInstanceId)
+      const e=plan.protocolEnrollment
+      const task=e?.visits[0]?.obligations.find(t=>t.id===step.id)
+      if(!link||!task||!e||e.id!==link.enrollmentId||e.version!==link.version||e.status!=='ACTIVE'||
+        e.collectionId!==collectionId||plan.plantInstance.collectionId!==collectionId||
+        e.plantInstanceId!==plan.plantInstanceId||link.stepId!==step.id)
+        return fail(409,'stale_regimen_selection')
+      const pinned=(e.context as unknown as {regimen:{recipe:{id:string;updatedAt:string;products:unknown[]}}}).regimen.recipe
+      const ingredient=recipe.products[0]
+      if(pinned.id!==recipe.id||pinned.updatedAt!==recipe.updatedAt.toISOString()||
+        digest(pinned.products)!==digest([{id:product.id,name:product.name,amount:ingredient.amount,unit:ingredient.unit,
+          concentration:product.concentration,updatedAt:product.updatedAt.toISOString()}]))
+        return fail(409,'regimen_recipe_changed')
+      summary.push(plan.plantInstance.plantId+' · application '+task.occurrence+' · step '+step.id+' · enrollment '+e.id+' · version '+e.version)
+    }
+    state.push(digest(steps),digest(recipe))
+    warnings.push('Only the listed pending steps will advance. Omitted accessions remain unchanged.')
+  }
   const op = operations.find((o) => o.id === 'treatments.record.preview')!
   // Preserve the 50-target safety review bound for each child. No volume
   // or dose is passed to individual applications.
@@ -81,7 +129,7 @@ export async function reviewPreparation(
       applicationMethod: mix.applicationMethod,
       notes: '',
       idempotencyKey: p.idempotencyKey,
-    })
+    }, 'applications' in p)
     summary.push(...child.plants.map((t) => t.plantId + ' (' + t.id + ')'))
     state.push(child.hash)
     warnings.push(...child.warnings)
@@ -113,16 +161,23 @@ export async function commitPreparation(
     acknowledgeWarnings: 'on',
   }))
     fd.set(k, v)
+  const links='applications' in p?new Map(p.applications.map(a=>[a.plantInstanceId,a.stepId])):undefined
+  if(links){
+    fd.set('physicallyApplied','on')
+    for(const [key,value] of Object.entries(quantities(p.mix))) fd.set(key,String(value))
+  }
   const batch = await recordBatchTreatmentApplicationsService(
     db,
     actor,
     fd,
-    true
+    true,
+    links
   )
   const rows = await db.treatmentApplication.findMany({
     where: { collectionId: p.collectionId, batchItem: { batchId: batch.id } },
     select: {
       plantInstanceId: true,
+      treatmentPlanStepId:true,
       doseAmount: true,
       waterVolumeMl: true,
       treatmentProductId: true,
@@ -133,6 +188,7 @@ export async function commitPreparation(
     rows.some(
       (r) =>
         !p.plantInstanceIds.includes(r.plantInstanceId) ||
+        r.treatmentPlanStepId!==(links?.get(r.plantInstanceId)??null) ||
         r.doseAmount !== null ||
         r.waterVolumeMl !== null ||
         r.treatmentProductId !== p.mix.productId
@@ -173,6 +229,7 @@ export async function readPreparation(
               id: true,
               collectionId: true,
               plantInstanceId: true,
+              voidedAt: true,
               waterVolumeMl: true,
               doseAmount: true,
               treatmentProductId: true,
@@ -192,7 +249,7 @@ export async function readPreparation(
     batch.items.length > 100
   )
     return fail(404, 'preparation_unavailable')
-  const applications = batch.items.map((row) => {
+  const applications = batch.items.flatMap((row) => {
     const a = row.application
     if (
       !a ||
@@ -200,11 +257,13 @@ export async function readPreparation(
       row.plantInstance.collectionId !== collectionId ||
       a.collectionId !== collectionId ||
       a.plantInstanceId !== row.plantInstanceId ||
+      row.status !== (a.voidedAt ? 'VOIDED' : 'COMPLETED') ||
       a.treatmentProductId !== value.data.productId ||
       a.waterVolumeMl !== null ||
       a.doseAmount !== null
     )
       return fail(409, 'application_changed')
+    if(a.voidedAt) return []
     return {
       applicationId: a.id,
       plantInstanceId: a.plantInstanceId,

@@ -74,3 +74,9 @@ Send a POST to `/api/v1/protocols/evidence/preview` or use `protocols_evidence_p
 ```
 
 Use only the observed answer and time reported by the user. After browser approval, submit the collection ID, preview ID and a separate idempotency key to `/api/v1/protocols/evidence/commit` or `protocols_evidence_commit`. A retry uses the same commit key. Neither operation uploads photos, changes moderation, diagnoses a plant or records a treatment. Treatment-linked evaluations still require native review. The archive and correction adjudication remain restricted to the web application.
+
+### Recording a shared regimen preparation
+
+Use `POST /api/v1/treatments/regimen/preview` or `treatments_regimen_preview` only after the user explicitly reports preparation and physical application. Include one mix and the exact set of 1–100 accessions. Each item in `applications` identifies its `plantInstanceId`, `enrollmentId`, enrollment `version` and pending `stepId`. Set `preparedAndApplied` to true only for confirmed work. Omit untreated plants. The recipe must have one active product and a documented reference volume. Conflicting quantities require review.
+
+After browser approval use `POST /api/v1/treatments/regimen/commit` or `treatments_regimen_commit` with the approved preview and a separate commit key. Reuse that key for retries. One preparation records product consumption once. Individual amounts remain unknown. Approval does not attest to physical work. Standalone preparations cannot advance a regimen.

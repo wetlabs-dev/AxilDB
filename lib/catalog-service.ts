@@ -294,14 +294,17 @@ export async function saveTreatmentProductService(db: Prisma.TransactionClient, 
   return saved
 }
 
-export async function recordBatchTreatmentApplicationsService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData, external = false) {
+export async function recordBatchTreatmentApplicationsService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData, external = false,
+  reviewedSteps?:ReadonlyMap<string,string>) {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collection.id + ':catalog'}, 0))`
   const plantIds = [...new Set(selected(fd, 'plantInstanceId'))]
+  if(reviewedSteps&&(!external||reviewedSteps.size!==plantIds.length||plantIds.some(id=>!reviewedSteps.get(id))))
+    throw Error('The approved application list has changed.')
   if(plantIds.length>250) throw Error('Select at most 250 plants.')
   if (!plantIds.length) throw new Error('Select at least one plant.')
   const treatmentDefinitionId = value(fd, 'treatmentDefinitionId')
   const idempotencyKey = value(fd, 'idempotencyKey') || crypto.randomUUID()
-  const requestDigest=createHash('sha256').update(JSON.stringify([user.id,external,[...fd.entries()].filter(([k])=>!k.startsWith('$ACTION_')).sort(([a],[b])=>a.localeCompare(b))])).digest('hex')
+  const requestDigest=createHash('sha256').update(JSON.stringify([user.id,external,...(reviewedSteps?[[...reviewedSteps]]:[]),[...fd.entries()].filter(([k])=>!k.startsWith('$ACTION_')).sort(([a],[b])=>a.localeCompare(b))])).digest('hex')
   const prior=await db.treatmentApplicationBatch.findUnique({where:{collectionId_idempotencyKey:{collectionId:collection.id,idempotencyKey}}})
   if(prior){
     if(prior.createdByUserId!==user.id||(prior.sharedValuesJson as {requestDigest?:string})?.requestDigest!==requestDigest)
@@ -354,7 +357,7 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
   const batch = await withinTransaction(db, async (tx) => {
     const created = await tx.treatmentApplicationBatch.create({ data: { collectionId: collection.id, treatmentDefinitionId, createdByUserId: user.id, idempotencyKey, appliedAt, sharedValuesJson: json({...shared,requestDigest}) } })
     for (const { plant, condition, warnings } of plantContexts) {
-      const chosen=external?'':value(fd,'planStep:'+plant.id)
+      const chosen=external?reviewedSteps?.get(plant.id):value(fd,'planStep:'+plant.id)
       const pendingStep=chosen?await tx.treatmentPlanStep.findFirstOrThrow({where:{id:chosen,
         collectionId:collection.id,treatmentDefinitionId,stepType:'APPLY_TREATMENT',status:'PENDING',
         scheduledAt:{lte:appliedAt},plan:{collectionId:collection.id,plantInstanceId:plant.id,status:'ACTIVE'}},

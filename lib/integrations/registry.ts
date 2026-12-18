@@ -73,6 +73,16 @@ function protocolOps():Operation[]{
 }
 export const operations: readonly Operation[] = [
   ...protocolOps(),
+  ...(['preview','commit'] as const).map(phase=>({
+    ...workflowOperation('treatments.regimen.'+phase,phase==='preview'?'Preview regimen applications':'Commit reviewed regimen applications',
+      'One reported preparation for an exact set of treated accessions and pending workflow steps. Requires browser confirmation of physical application.',
+      'treatments/regimen/'+phase,'preparationWrite',phase==='preview'?audit.regimenPreparation:audit.commit,
+      phase==='preview'?audit.preview:audit.committed,{post:true,write:true,bulk:true,dependencies:[
+        ...protocolReads,'protocols.templates.read','protocols.progress.read','care.plans.read','treatments.history.read',
+        'treatments.record.preview','treatments.record.commit','treatments.preparation.read',
+        'treatments.preparation.preview','treatments.preparation.commit']}),
+    introduced:'v4' as const,category:'Workflows' as const,
+  })),
   {...workflowOperation('treatments.preparation.commit','Commit shared treatment preparation','One reported single-product preparation and up to 100 explicitly treated plants. No inferred application quantities.','treatments/preparation/commit','preparationWrite',audit.commit,audit.committed,{post:true,write:true,bulk:true,dependencies:['products.read', 'recipes.read', 'treatments.history.read', 'plants.instances.read', 'treatments.record.preview', 'treatments.record.commit', 'treatments.preparation.read']}),introduced:'v4'},
   {...workflowOperation('treatments.preparation.preview','Preview shared treatment preparation','One reported single-product preparation and up to 100 explicitly treated plants. No inferred application quantities.','treatments/preparation/preview','preparationWrite',audit.preparation,audit.preview,{post:true,write:true,bulk:true,dependencies:['products.read', 'recipes.read', 'treatments.history.read', 'plants.instances.read', 'treatments.record.preview', 'treatments.record.commit', 'treatments.preparation.read']}),introduced:'v4'},
   {...workflowOperation('treatments.preparation.read','Read shared treatment preparation','One reported single-product preparation and up to 100 explicitly treated plants. No inferred application quantities.','treatments/preparation/read','preparationRead',audit.preparationQuery,audit.preparationResult,{post:true,dependencies:['products.read', 'recipes.read', 'treatments.history.read', 'plants.instances.read']}),introduced:'v4'},

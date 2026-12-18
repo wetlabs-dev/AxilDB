@@ -38,7 +38,7 @@ export async function queue(db: Prisma.TransactionClient, context: IntegrationCo
   const items=await getCareQueue(db,{collectionId,collectionSlug:collection.slug,userId:context.user.id,timezone,persistQuietPlan:false})
   return {items,timezone}
 }
-export async function previewState(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, data: Care|Treatment) {
+export async function previewState(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, data: Care|Treatment, linkedRegimen=false) {
   await db.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${data.collectionId + ':catalog'}, 0))`
   const {actor,plants,ids}=await workflowTargets(db,context,op,data)
   const warnings:string[]=[]
@@ -93,7 +93,9 @@ export async function previewState(db: Prisma.TransactionClient, context: Integr
       for(const warning of plantWarnings)warnings.push(`${plant.plantId}: ${warning.message}`)
       states.push({conditions,blooms,quarantines,tags,applications})
     }
-    warnings.push('These quantities are reported facts, not verified pesticide directions. No follow-ups or treatment plan steps will be changed.')
+    warnings.push(linkedRegimen
+      ? 'Review the product label. Only the selected treatment steps and their dependent workflow stages can advance.'
+      : 'These quantities are reported facts, not verified pesticide directions. No follow-ups or treatment plan steps will be changed.')
     extra={treatment,recipe,states}
   }
   return {actor,plants,recipeName,hash:requestHash({plants,extra,grants:context.grants,max:context.maxPermissions,disabled:context.disabledOperations}),warnings}

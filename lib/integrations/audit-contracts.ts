@@ -478,6 +478,14 @@ export const preparation = scope.extend({
   mix: preparationValues,
   plantInstanceIds: z.array(id).min(1).max(100),
 })
+export const regimenPreparation = preparation.extend({
+  applications: z.array(z.strictObject({
+    plantInstanceId: id,
+    enrollmentId: id,
+    version: z.number().int().positive(),
+    stepId: id,
+  })).min(1).max(100),
+})
 export const preparationQuery = scope.extend({ preparationId: id })
 export const preparationResult = z.object({
   preparationId: id,

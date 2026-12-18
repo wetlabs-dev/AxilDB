@@ -40,6 +40,7 @@ const _contracts = [
   s.wishlist,
   s.newLocation,
   s.acquisition,
+  s.regimenPreparation,
   s.preparation,
   s.composite,
   s.repot,

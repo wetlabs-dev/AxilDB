@@ -175,3 +175,13 @@ Remote main was a06d2c1bb892ec3596aca3c267992ff26d0c073b when checked. Its lates
 `python3 -IB scripts/check-workflow-discovery.py` exercised a temporary local release channel and the committed controller package. The package discovered 31d708b from both c4159b15 and a06d2c1b, verified pinned files and declined to offer an already installed revision. The controller test suite passed 31 tests, including recovery with distinct original, incoming and rebuilt image identities and rejection of a changed recovery manifest.
 
 A disposable linux/amd64 container using the pinned Node base and the controller’s exact Alpine upgrade and verification commands installed BusyBox, busybox-binsh and ssl_client 1.37.0-r35 and sqlite-libs 3.54.1-r1. The ARM64 index still offered r32. This package check does not establish a clean image scan. The earlier secure-rebuild-v2 controller rejects the four new pinned paths. The local application package cannot change its host’s trust policy. Confirm controller eligibility, native validation, protected recovery, explicit authorization and web rollout before production.
+
+## Native assessment and release decision at 79065ac
+
+[Linux amd64 assessment and artifacts](https://github.com/wetlabs-dev/AxilDB/actions/runs/50393278220) failed with 1,072 package and advisory matches across the assessed inputs and no scanner execution errors. Matches can overlap across images. The runner, worker and backup reported zero each. The builder reported 25, PostgreSQL 85, Caddy 3, documentation 941 and the tunnel 42. The unchanged PostgreSQL image includes a critical match for CVE-2025-68121 in the Go runtime bundled in gosu. The tunnel reported 11 high matches. Prior temporary decisions do not cover this report automatically. No waiver granted. The assessment predates the regimen API changes.
+
+Release remains blocked pending remediation and review, validation of the final candidate and verification of the installed updater. The older secure rebuild controller rejects the pinned migration inputs. A simulated channel with a newer controller cannot establish production eligibility.
+
+## Shared regimen applications
+
+The disposable upgrade suite passed with one product, a documented ingredient quantity and reference volume, no duplicate default dose and explicit per-accession step selection. Tests exercised MCP preview, REST retry, authorization revocation, wrong dose and mismatched membership. Workflow tests reject conflicting references and nonfinite quantities. TypeScript, typography and integration coverage passed with 179 registered operations. Multi-product regimens and browser approval interaction remain open.
