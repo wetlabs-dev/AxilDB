@@ -248,7 +248,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
       if(e.treatmentPlanId) await db.treatmentPlanStep.updateMany({
         where:{collectionId,treatmentPlanId:e.treatmentPlanId,status:'PENDING'},data:{status:'CANCELLED'}})
       await closeVisit(db,visit.id,now,'CANCELLED')
-      await db.protocolEnrollment.update({where,data:{status:'CANCELLED',endedAt:now,nextWakeAt:null,version:{increment:1}}})
+      await db.protocolEnrollment.update({where,data:{status:'CANCELLED',endedAt:now,nextWakeAt:null,attention:null,version:{increment:1}}})
     } else if(p.command==='PAUSE') {
       if(e.status!=='ACTIVE') throw Error('Only active enrollments can pause.')
       await removeCare(db,visit.id,now)

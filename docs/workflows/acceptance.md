@@ -17,23 +17,23 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 9. Template revisions and active enrollment migration | PARTIAL | store.ts | TypeScript passed |
 | ☐ | 10. Parameterized protocols | PARTIAL | definition.ts, starters.ts, simulate.ts | check-protocols.ts passed structure and projection cases |
 | ☐ | 11. Contextual domain references | PARTIAL | store.ts | TypeScript passed |
-| ☐ | 12. Stage-based execution model | PARTIAL | engine.ts | TypeScript passed, integration pending |
-| ☐ | 13. Supported execution primitives | PARTIAL | engine.ts | TypeScript passed, integration pending |
+| ☐ | 12. Stage-based execution model | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
+| ☐ | 13. Supported execution primitives | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
 | ☐ | 14. Timing semantics | PARTIAL | definition.ts, starters.ts, simulate.ts | check-protocols.ts passed structure and projection cases |
-| ☐ | 15. Recurring stage obligations | PARTIAL | engine.ts | TypeScript passed, integration pending |
-| ☐ | 16. Stage transition policies | PARTIAL | engine.ts | TypeScript passed, integration pending |
+| ☐ | 15. Recurring stage obligations | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
+| ☐ | 16. Stage transition policies | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
 | ☐ | 17. Evaluations and reevaluation loops | PARTIAL | definition.ts, starters.ts, simulate.ts | check-protocols.ts passed structure and projection cases |
 | ☐ | 18. Enrollment campaigns and individual accession state | PARTIAL | enrollment.ts | Restricted two-accession fixture and stale location preview passed |
 | ☐ | 19. Enrollment target selection | PARTIAL | enrollment.ts | Restricted two-accession fixture and stale location preview passed |
-| ☐ | 20. Enrollment lifecycle | PARTIAL | engine.ts | TypeScript passed, integration pending |
-| ☐ | 21. Enrollment assignment and responsibility | PARTIAL | engine.ts | TypeScript passed, integration pending |
-| ☐ | 22. Concurrent Workflows | PARTIAL | engine.ts | TypeScript passed, integration pending |
-| ☐ | 23. Temporary husbandry configuration | PARTIAL | engine.ts | TypeScript passed, integration pending |
-| ☐ | 24. Restoration of normal care | PARTIAL | engine.ts | TypeScript passed, integration pending |
-| ☐ | 25. Care queue and unified obligations | PARTIAL | inspections.ts, care-queue.ts, schedules.ts | Restricted cadence overlay and current fallback passed, task integration pending |
-| ☐ | 26. Canonical domain event integration | PARTIAL | events.ts, events/process.ts | Health check replay passed, other adapters pending |
+| ☐ | 20. Enrollment lifecycle | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
+| ☐ | 21. Enrollment assignment and responsibility | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
+| ☐ | 22. Concurrent Workflows | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
+| ☐ | 23. Temporary husbandry configuration | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
+| ☐ | 24. Restoration of normal care | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
+| ☐ | 25. Care queue and unified obligations | PARTIAL | inspections.ts, care-queue.ts, schedules.ts | Restricted cadence overlay, current fallback, shared checks and snooze tested |
+| ☐ | 26. Canonical domain event integration | PARTIAL | events.ts, events/process.ts | Health and pest event replay with four links passed, other adapters pending |
 | ☐ | 27. Physical actions and factual integrity | PARTIAL | archive routes, legacy.ts, app/api/photos | TypeScript passed, privacy tests pending |
-| ☐ | 28. Canonical action adapters | PARTIAL | events.ts, events/process.ts | Health check replay passed, other adapters pending |
+| ☐ | 28. Canonical action adapters | PARTIAL | events.ts, events/process.ts | Health and pest event replay with four links passed, other adapters pending |
 | ☐ | 29. Treatment Workflow design | PARTIAL | — | — |
 | ☐ | 30. Treatment plan interface and engine relationship | PARTIAL | — | — |
 | ☐ | 31. Treatment recipe integration | PARTIAL | — | — |
@@ -80,7 +80,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | A. Complete tissue culture lifecycle | PARTIAL | scripts/check-protocol-lifecycle.ts | Delayed vent, No, Uncertain, Yes, blocked recommendation, retry and canonical repot passed |
 | ☐ | B. Individual progression within a campaign | PARTIAL | scripts/check-protocols-db.ts | Independent progress and cancellation tested, movement and pause pending |
 | ☐ | C. Treatment campaign and shared preparation | PARTIAL | scripts/check-protocols-db.ts | 68 + 67 + 68 exact members, 203 records, shared volume and no invented allocations. Uncertain follow-up matched in both views. Omitted plant showed two of three applications. Full independent review pending |
-| ☐ | D. Routine care and overlapping obligations | PARTIAL | — | — |
+| ☐ | D. Routine care and overlapping obligations | PARTIAL | check-shared-inspections.ts, check-protocols-ui.mjs | Shared checks, snooze, cancellation, configuration restoration and Chrome passed. Separate manual deferral review pending. |
 | ☐ | E. Canonical event interoperability | PARTIAL | events.ts | Explicit ambiguous match, stale choice and replay passed. Transport matrix pending |
 | ☐ | F. Versioning and migration | PARTIAL | migrate.ts | Prior visit pinned after compatible migration, more negative cases needed |
 | ☐ | G. Recovery and concurrency | PARTIAL | worker.ts, enrollment.ts | Parallel ticks and duplicate activation tested, recovery rehearsal pending |
@@ -197,3 +197,11 @@ The disposable PostgreSQL rehearsal used simulated delivery with concurrent work
 ## Native validation at 59b6060
 
 [Linux amd64 validation](https://github.com/wetlabs-dev/AxilDB/actions/runs/50407161903) passed runtime and disposable database checks. The source and image assessment failed. Comparison with 79065ac found identical sets of 1,072 advisory, package, version and severity combinations and identical per-report counts. No execution failures occurred. The raw reports, SBOMs and image identities were retained. This is not security clearance. Neither this run nor its predecessor covers the subsequent progress and notification changes.
+
+## Scenario D · Quick Care and shared inspection evidence
+
+The disposable upgrade suite (`PROTOCOL_UI_BUILD=/tmp/ax-protocol-build.0qzkmLnv bash scripts/check-protocol-upgrade.sh`) passed on a standalone production build. The PostgreSQL fixture in `scripts/check-shared-inspections.ts` exercised the Quick Care mutation with two active protocols and a third conflicting watering setting. The conflict blocked, cancellation cleared its warning and the two compatible contributions stayed active. Each routine inspection listed two workflow links. A two-day health snooze moved routine care and left one shared protocol item due without crediting either obligation.
+
+Two concurrent submissions with the same receipt and a fresh same-day repeat produced exactly one health record and one pest record at a common timestamp. Replaying each event concurrently through the restricted worker produced two links per record. Both enrollments completed. The underlying eight-day watering override and the updated twelve-day health interval became effective. The browser fixture separately exercised empty selection, both checks together and a single repeat at 390 pixels. No physical care was recorded outside the fixture.
+
+`npm run check:quick-care` passed the separate 25-plant fixture. Care cadence, scheduling, workflow, typography, integration coverage, TypeScript and production build checks passed. A dedicated test for a manual calendar deferral remains open.

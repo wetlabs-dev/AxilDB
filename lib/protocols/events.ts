@@ -1,3 +1,4 @@
+import { sharedInspection } from './shared-care'
 import type { DomainEvent, PrismaClient } from '@prisma/client'
 import { validateDefinition, type Values } from './definition'
 import { history, lockEnrollment, removeCare, satisfy } from './engine'
@@ -67,7 +68,7 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
       if(!action||action.kind!==kind) return []
       if(action.reference && (e.parameters as Values)[action.reference]!==fact.reference) return []
       if(action.recommendedSubstrate&&(!fact.reference||(task.visit.context as {substrate?:string}).substrate!==fact.reference)) return []
-      return [{task,e,stage}]
+      return [{task,e,stage,action}]
     })
     if(!matches.length) return
     // An incoming event can arrive before the next clock tick. Recheck the
@@ -91,6 +92,18 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
       details:{path:['eventId'],equals:event.id}},select:{enrollmentId:true,details:true}})
     const recorded=(id:string,taskId:string)=>prior.some(row=>row.enrollmentId===id&&
       (row.details as {taskId:string}).taskId===taskId)
+    const eligible=matches.filter(m=>!blocked.has(m.e.id))
+    if(!choice && !prior.length && !blocked.size && sharedInspection(eligible.map(({task,e,action,stage})=>({
+      enrollmentId:e.id,timezone:e.timezone,dueAt:task.dueAt,kind,title:action.title,instructions:action.instructions,stageInstructions:stage.instructions,
+    })))){
+      // Lock in the same order across event consumers. All links commit or none do.
+      for(const {task,e,stage} of eligible.sort((a,b)=>a.e.id.localeCompare(b.e.id))){
+        const locked=await lockEnrollment(db,collectionId,e.id)
+        await satisfy(db,locked,stage,task,{sourceType,sourceId,occurredAt,recordedBy:actorUserId,
+          snapshot:{eventId:event.id,kind,reference:fact.reference,shared:true}},now)
+      }
+      return
+    }
     if(!choice&&(matches.length>1||prior.length)){
       for(const {e,task} of matches){
         if(blocked.has(e.id)||recorded(e.id,task.id)) continue
@@ -102,7 +115,7 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
       }
       return
     }
-    const selected=choice?matches.find(m=>m.task.id===choice.taskId&&m.e.id===choice.enrollmentId):matches[0]
+    const selected=choice?matches.find(m=>m.task.id===choice.taskId&&m.e.id===choice.enrollmentId):eligible[0]
     if(!selected) return
     const {task,e,stage}=selected
     const locked=await lockEnrollment(db,collectionId,e.id)

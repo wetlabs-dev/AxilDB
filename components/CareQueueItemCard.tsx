@@ -349,6 +349,13 @@ function DesktopPrimaryAction({
   )
 }
 
+function WorkflowLinks({item}:{item: CareQueueItem}) {
+  if (!item.workflows?.length) return null
+  return <ul className="grid gap-1 text-sm">{item.workflows.map(link=><li key={link.href}>
+    <Link prefetch={false} className="underline" href={link.href}>Workflow · {formatTypography(link.label)}</Link>
+  </li>)}</ul>
+}
+
 export function CareQueueItemCard({
   item,
   collectionSlug,
@@ -378,6 +385,7 @@ export function CareQueueItemCard({
           <MetaRow item={item} timezone={timezone} />
           <PlantHeading item={item} collectionSlug={collectionSlug} />
           <p className="text-sm text-stone-700">{formatTypography(item.reason)}</p>
+          <WorkflowLinks item={item} />
           <QuietDayNotice item={item} />
           <CareQueueItemDetails item={item} collectionSlug={collectionSlug} back={back} canAct={canAct} timezone={timezone} substrateVersions={substrateVersions} />
           <Link prefetch={false} href={item.href} className="text-sm font-medium text-[#2f6b45] underline">View record</Link>
@@ -395,6 +403,7 @@ export function CareQueueItemCard({
               <PlantHeading item={item} collectionSlug={collectionSlug} />
             </div>
             <p className="line-clamp-1 text-sm text-stone-700">{formatTypography(summary)}</p>
+            <WorkflowLinks item={item} />
             <QuietDayNotice item={item} />
           </div>
           <div className="flex shrink-0 flex-col items-stretch gap-2 sm:flex-row md:flex-col lg:flex-row">

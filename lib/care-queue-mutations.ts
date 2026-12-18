@@ -74,11 +74,30 @@ function appendConditionNote(existing: string | null | undefined, note: string |
   return [existing, entry].filter(Boolean).join('\n\n')
 }
 
-async function complete(prisma: Prisma.TransactionClient, context: MutationContext, fd: FormData): Promise<MutationResult> {
+async function complete(prisma: Prisma.TransactionClient, context: MutationContext, fd: FormData, inspectionAt?: Date): Promise<MutationResult> {
   const preferences = await prisma.emailPreference.findUnique({ where: { userId: context.user.id } })
   const timezone = timeZoneForPreference(preferences)
   const taskType = val(fd, 'taskType') || 'OTHER'
   const quickCare = fd.get('quickCare') === 'on'
+  if (quickCare && taskType === 'INSPECTION') {
+    const checks = fd.getAll('completedCheck')
+    if (!checks.length || checks.length > 2 || new Set(checks).size !== checks.length ||
+        checks.some(check => check !== 'HEALTH_CHECK' && check !== 'PEST_CHECK') ||
+        fd.getAll('plantInstanceId').length !== 1 || [...fd.keys()].some(key =>
+          !['taskType','plantInstanceId','collectionSlug','completedCheck','quickCare'].includes(key)))
+      throw new Error('Select the checks you completed for this plant.')
+    const inspectedAt = new Date()
+    let events = 0
+    for (const check of checks) {
+      const record = new FormData()
+      record.set('taskType', String(check))
+      record.set('plantInstanceId', val(fd, 'plantInstanceId') || '')
+      record.set('queueCompletion', 'on')
+      const result = await complete(prisma, context, record, inspectedAt)
+      if (result.eventId) events++
+    }
+    return {events, skipped: checks.length - events}
+  }
   if (quickCare && (!['WATER', 'FERTILIZE'].includes(taskType) || fd.get('reminderId') || fd.get('conditionId') || fd.get('bloomEventId'))) throw new Error('Choose a routine Quick Care activity.')
   const reminderId = val(fd, 'reminderId')
 
@@ -122,7 +141,7 @@ async function complete(prisma: Prisma.TransactionClient, context: MutationConte
   const substrateRecipeVersionId = substrateMode === 'RECIPE'
     ? (await requireSubstrateRecipeVersion(prisma, context.collection.id, val(fd, 'substrateRecipeVersionId')))?.id || null
     : null
-  const performedAt = quickCare ? new Date() : parseDateLocal(val(fd, 'performedAt'), timezone) || new Date()
+  const performedAt = inspectionAt ?? (quickCare ? new Date() : parseDateLocal(val(fd, 'performedAt'), timezone) || new Date())
 
   await lockCarePlants(prisma, context.collection.id, [plantInstanceId])
   const bulkType = Object.entries(bulkCareEvents).find(([, event]) => event === careEventForTask(taskType))?.[0]
@@ -144,7 +163,7 @@ async function complete(prisma: Prisma.TransactionClient, context: MutationConte
       substrateRecipeVersionId,
       metadata: {
         taskType,
-        ...(quickCare ? { source: 'QUICK_CARE', intentionalRepeat: fd.get('intentionalRepeat') === 'on' } : {}),
+        ...(quickCare || inspectionAt ? { source: 'QUICK_CARE', intentionalRepeat: fd.get('intentionalRepeat') === 'on' } : {}),
         conditionId: val(fd, 'conditionId') || null,
         bloomEventId: val(fd, 'bloomEventId') || null,
         fertilizerRecipeId,

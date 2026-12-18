@@ -42,3 +42,12 @@ assert.throws(()=>reviewedDose({...reference,defaultDoseAmount:2,defaultDoseUnit
 assert.throws(()=>reviewedDose({...reference,products:[]}))
 assert.throws(()=>checkPreparation(reference,{...scaled,doseAmount:Infinity}))
 assert.throws(()=>checkPreparation(reference,{...scaled,doseAmount:0.3001}))
+
+import { sharedInspection } from '../lib/protocols/shared-care'
+const common = {enrollmentId:'a',kind:'PEST_CHECK',title:'Check pests',timezone:zone,dueAt:start}
+const other = {...common,enrollmentId:'b'}
+assert(sharedInspection([common,other]))
+for (const mismatch of [common,{...other,kind:'HEALTH_CHECK'},{...other,instructions:'Inspect roots'},
+  {...other,stageInstructions:'Check undersides'},{...other,dueAt:new Date(+start+86400000)}]) {
+  assert(!sharedInspection([common,mismatch]))
+}

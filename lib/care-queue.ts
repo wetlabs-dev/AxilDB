@@ -1,3 +1,4 @@
+import { sharedInspection } from './protocols/shared-care'
 import { treatmentProgress } from './protocols/progress'
 import { validateDefinition } from './protocols/definition'
 import { activeProtocolCare } from '@/lib/inspections'
@@ -59,6 +60,7 @@ export type CareQueueItem = {
   key: string
   taskType: CareTaskType
   source: 'derived' | 'reminder' | 'treatment-plan' | 'protocol'
+  workflows?: { label:string; href:string }[]
   title: string
   reason: string
   dueAt: Date
@@ -663,32 +665,58 @@ export async function getCareQueue(
     const active=await prisma.protocolEnrollment.findMany({where:{collectionId,plant:{status:'ACTIVE'},
       OR:[{status:'ACTIVE',visits:{some:{exitedAt:null,obligations:{some:{status:'PENDING',kind:{not:'TREAT'}}}}}},
         {status:'BLOCKED'},{attention:{not:null}}]},
-      select:{id:true,plantInstanceId:true,attention:true,updatedAt:true,revision:{select:{definition:true}},
+      orderBy:{id:'asc'},select:{id:true,timezone:true,plantInstanceId:true,attention:true,updatedAt:true,revision:{select:{definition:true}},
         visits:{where:{exitedAt:null},select:{stageKey:true,obligations:{where:{status:'PENDING',kind:{not:'TREAT'}}}}}}})
     const plants=new Map(instances.map(i=>[i.id,i]))
-    for(const e of active){
-      const instance=plants.get(e.plantInstanceId)
-      if(!instance) continue
+    const prepared=active.map(e=>{
       const visit=e.visits[0]
       const def=validateDefinition(e.revision.definition)
       const stage=def.stages.find(s=>s.key===visit?.stageKey)
+      return {e,visit,def,stage}
+    })
+    const groups=new Map<string,Parameters<typeof sharedInspection>[0]>()
+    for(const {e,visit,stage} of prepared){
+      for(const task of visit?.obligations??[]){
+        if(task.eligibleAt>now) continue
+        const key=task.kind+':'+e.plantInstanceId
+        const group=groups.get(key)??[]
+        const action=stage?.actions.find(a=>a.key===task.actionKey)
+        group.push({enrollmentId:e.id,timezone:e.timezone,dueAt:task.dueAt,kind:task.kind,
+          title:action?.title??'',instructions:action?.instructions,stageInstructions:stage?.instructions})
+        groups.set(key,group)
+      }
+    }
+    const routine=new Map(plan.filter(i=>i.source==='derived'&&!i.conditionId&&!i.completedAt&&i.key===i.taskType+':'+i.plantInstanceId)
+      .map(i=>[i.key,i]))
+    const combined=new Map<string,CareQueueItem>()
+    for(const {e,visit,def,stage} of prepared){
+      const instance=plants.get(e.plantInstanceId)
+      if(!instance) continue
       const tasks=e.attention?[{kind:'REVIEW',dueAt:e.updatedAt,id:e.id,actionKey:''}]:visit?.obligations??[]
       for(const task of tasks){
         const dueAt=task.dueAt
         const title=e.attention??stage?.actions.find(a=>a.key===task.actionKey)?.title??
           (task.kind==='EVALUATE'?stage?.evaluation?.question:'Review stage')??'Review workflow'
-        const shared=plan.find(i=>i.source==='derived'&&!i.conditionId&&!i.completedAt&&i.plantInstanceId===instance.id&&
-          ['WATER','FERTILIZE','HEALTH_CHECK','PEST_CHECK'].includes(task.kind)&&i.taskType===task.kind&&
-          dateInputValue(i.dueAt,timezone)===dateInputValue(dueAt,timezone)&&task.dueAt<=now)
+        const key=task.kind+':'+instance.id
+        const group=groups.get(key)??[]
+        const compatible=task.dueAt<=now && (group.length===1 || sharedInspection(group))
+        const candidate=routine.get(key)
+        const routineMatch=compatible && candidate && ['WATER','FERTILIZE','HEALTH_CHECK','PEST_CHECK'].includes(task.kind) &&
+          dateInputValue(candidate.dueAt,timezone)===dateInputValue(dueAt,timezone) ? candidate : undefined
+        const shared=compatible ? routineMatch??combined.get(key) : undefined
+        const href=collectionPath(collectionSlug,'/workflows/accessions/'+e.id)
         if(shared){
-          shared.reason+=' · '+def.name+' · '+title
+          shared.workflows ??= []
+          shared.workflows.push({label:def.name+' · '+title,href})
           continue
         }
         const overdueDays=Math.max(0,daysBetween(now,dueAt,timezone))
-        plan.push({key:'PROTOCOL:'+task.id,source:'protocol',quietDayReason:null,taskType:'REMINDER',title,manualSchedule:true,
+        const item:(typeof plan)[number]={key:'PROTOCOL:'+task.id,source:'protocol',quietDayReason:null,taskType:'REMINDER',title,manualSchedule:true,
           reason:'Workflow · '+def.name+' · '+(stage?.title??'Review'),dueAt,overdueDays,priority:clampPriority(90+overdueDays*10),
           plantInstanceId:instance.id,plantId:instance.plantId,plantName:formatPlantDisplayName(instance.plantDefinition),
-          ...itemLocation(instance),image:photosByInstance[instance.id],href:collectionPath(collectionSlug,'/workflows/accessions/'+e.id)})
+          ...itemLocation(instance),image:photosByInstance[instance.id],href}
+        plan.push(item)
+        if(compatible) combined.set(key,item)
       }
     }
   }

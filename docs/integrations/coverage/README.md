@@ -82,3 +82,9 @@ Use `POST /api/v1/treatments/regimen/preview` or `treatments_regimen_preview` on
 After browser approval use `POST /api/v1/treatments/regimen/commit` or `treatments_regimen_commit` with the approved preview and a separate commit key. Reuse that key for retries. One preparation records product consumption once. Individual amounts remain unknown. Approval does not attest to physical work. Standalone preparations cannot advance a regimen.
 
 The protocol progress response includes `applications` for treatment enrollments. The planned count comes from the reviewed enrollment, including future applications whose dates depend on earlier work. The completed count excludes voided records. Other protocols return null. Counts alone establish neither effectiveness nor issue resolution. A disputed plan step retains its history and no longer identifies a voided record as an active application.
+
+### Inspection evidence across protocols
+
+A combined Quick Care submission records health and pests separately. The external care operations retain separate canonical dimensions and their existing approval rules. No integration acquires the native browser’s permissions. To inspect progression, use the separately authorized protocol progress and history operations after event processing.
+
+One eligible inspection can satisfy matching obligations in distinct enrollments for the same accession and collection. The dimension, local due day, time zone, action title, action instructions and stage instructions must agree. Repeated obligations within one enrollment, differing requirements and previously ambiguous matches require review. An inspection never counts as the other dimension. Snoozing routine care does not defer a protocol deadline or create evidence.

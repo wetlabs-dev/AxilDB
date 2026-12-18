@@ -1,3 +1,4 @@
+import {sharedInspectionFixture} from './check-shared-inspections'
 import {sendCareQueueDigestAlerts, type CareQueueDigest} from '../lib/email-alerts'
 import { voidRegimenApplication } from '../lib/protocols/void-application'
 import { treatmentExample } from '../lib/protocols/starters'
@@ -418,6 +419,7 @@ async function main(){
     assert.equal(+pending.eligibleAt,+corrected+24*hour)
     assert.equal(await client.protocolEvidence.count({where:{sourceId:water.id,occurredAt:original}}),1)
     console.log('Disputed treatment retirement and watering correction with recalculated eligibility passed')
+    await sharedInspectionFixture(client,clockClient,actor,(await plant('SHARED')).id)
   } finally { await clockClient.$disconnect() }
   const legacyPlant=await plant('ARCHIVE')
   const template=await client.workflowTemplate.create({data:{collectionId,name:'Historical custom checklist'}})

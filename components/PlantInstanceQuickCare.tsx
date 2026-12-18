@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Droplets, Loader2, Sprout } from 'lucide-react'
+import { QuickInspection } from './QuickInspection'
 import { CareQueuePhoto } from '@/components/CareQueuePhoto'
 import { addCalendarDays, formatDate, startOfDayInTimeZone } from '@/lib/time'
 import type { QuickCareState } from '@/lib/quick-care'
@@ -57,6 +58,7 @@ export function PlantInstanceQuickCare({ collectionSlug, plantInstanceId, initia
   }
   return <div className="relative inline-flex items-center gap-1" role="group" aria-label="Plant care actions">
     {button('WATER')}{state.canFertilize && button('FERTILIZE')}
+    <QuickInspection key={plantInstanceId} collectionSlug={collectionSlug} plantInstanceId={plantInstanceId}/>
     <CareQueuePhoto compact item={photo} collectionSlug={collectionSlug} canUpload onSaved={() => { setNotice('Plant photograph added.'); router.refresh() }} />
     {(notice || error) && <div className="ax-quick-care-notice" role={error ? 'alert' : 'status'}>{error || notice}<button type="button" aria-label="Dismiss care message" onClick={() => { setError(''); setNotice('') }}>×</button>{error && receipt.current && <button type="button" disabled={Boolean(pending)} onClick={() => void record('WATER')}>Retry</button>}</div>}
     <dialog ref={dialog} onCancel={event => { event.preventDefault(); if (!pending) setRepeat(null) }} className="ax-quick-care-dialog m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border p-5 shadow-xl backdrop:bg-black/40" aria-label="Care already recorded">
