@@ -1,7 +1,6 @@
 import { formatTypography } from '@/lib/typography'
 import { PlantImage, type PlantImageFrame } from '@/components/PlantImage'
 import { regenerateCollectionBriefing } from '@/app/collection-actions'
-import { startWorkflowRun } from '@/app/workflow-actions'
 import { ConfirmDeleteButton } from '@/components/ConfirmDeleteButton'
 import { PlantIdPreviewLink } from '@/components/PlantIdPreviewLink'
 import { Button, Card, Select } from '@/components/ui'
@@ -16,7 +15,6 @@ import { prisma } from '@/lib/prisma'
 import { isServerAdminRole } from '@/lib/roles'
 import { allowedEventVisibilities } from '@/lib/events/visibility'
 import { resolveSunshineTarget, sunshineCountLabel, sunshineCounts, sunshineKey } from '@/lib/sunshine'
-import { ensureStarterWorkflowTemplates, workflowProgress, workflowScopeLabel } from '@/lib/workflows'
 import { cn, fmtDate, plantName } from '@/lib/utils'
 import { plantInstanceTypeLabel, transitionalPlantInstanceTypes } from '@/lib/plant-instance-types'
 import { Archive, ClipboardCheck, ClipboardList, Flower2, GalleryHorizontal, GitBranch, Leaf, ListChecks, MapPin, ShieldCheck, Sparkles, Sprout, Sun } from 'lucide-react'
@@ -26,7 +24,7 @@ import type { ReactNode } from 'react'
 type PhotoLookup = Record<string, PlantImageFrame | undefined>
 type BriefingPlantLink = { plantId: string; href: string; aliases: string[] }
 type DashboardStat = [label: string, value: number, Icon: typeof Leaf, href: string]
-type ActivityKind = 'propagation' | 'bloom' | 'sport' | 'acquired' | 'archive' | 'sunshine' | 'location' | 'condition' | 'workflow' | 'exhibit'
+type ActivityKind = 'propagation' | 'bloom' | 'sport' | 'acquired' | 'archive' | 'sunshine' | 'location' | 'condition' | 'exhibit'
 type ActivityItem = {
   id: string
   kind: ActivityKind
@@ -81,7 +79,6 @@ const activityStyles: Record<ActivityKind, { label: string; className: string; i
   },
   location: { label: 'Location move', icon: MapPin, className: 'border-sky-200 bg-sky-50', imageClassName: 'bg-sky-100 text-sky-800' },
   condition: { label: 'Condition resolved', icon: ShieldCheck, className: 'ax-status-success', imageClassName: 'ax-status-success' },
-  workflow: { label: 'Workflow', icon: ListChecks, className: 'ax-status-violet', imageClassName: 'ax-status-violet' },
   exhibit: { label: 'Exhibit', icon: GalleryHorizontal, className: 'ax-status-rose', imageClassName: 'ax-status-rose' },
 }
 const activityKinds = Object.keys(activityStyles) as ActivityKind[]
@@ -335,12 +332,10 @@ export default async function Dashboard({
       && isServerAdminRole(context.user.role),
   )
   const canViewCollectionUpdates = canEditInCollection(context.user, context)
-  const canStartWorkflows = canCreateInCollection(context.user, context)
   const canViewTreatmentRecords = Boolean(context.user && (context.membership?.status === 'ACTIVE' || isServerAdminRole(context.user.role)))
   const canReviewCollectionWork = canEditInCollection(context.user, context)
   const canManageReviews = canManageCollection(context.user, context)
   const canReviewServerWork = Boolean(context.user && isServerAdminRole(context.user.role))
-  await ensureStarterWorkflowTemplates(prisma, collection.id)
   const briefing = canGenerateBriefing
     ? await getOrCreateTodaysCollectionBriefing(prisma, {
         collectionId: collection.id,
@@ -362,8 +357,6 @@ export default async function Dashboard({
     archived,
     careItems,
     recentSunshine,
-    workflowTemplates,
-    activeWorkflowRuns,
     domainActivityEvents,
   ] = await Promise.all([
     prisma.plantInstance.count({ where: { ...collectionWhere, status: 'ACTIVE' } }),
@@ -411,23 +404,12 @@ export default async function Dashboard({
       take: includesActivityKind('sunshine') ? queryTake : 0,
       select: { id: true, targetType: true, targetId: true, createdAt: true },
     }),
-    prisma.workflowTemplate.findMany({
-      where: { collectionId: collection.id, isArchived: false },
-      orderBy: [{ isBuiltIn: 'desc' }, { name: 'asc' }],
-      take: 8,
-    }),
-    prisma.workflowRun.findMany({
-      where: { collectionId: collection.id, status: 'ACTIVE' },
-      include: { steps: true, location: true, assignedTo: { select: { email: true } }, plants: true },
-      orderBy: { startedAt: 'desc' },
-      take: 4,
-    }),
     prisma.domainEvent.findMany({
       where: {
         collectionId: collection.id,
         visibility: { in: allowedEventVisibilities({ siteRole: context.user?.role, collectionRole: context.membership?.role, publicCollection: collection.visibility === 'PUBLIC' }) },
         redactedAt: null,
-        eventType: { in: ['plant.created', 'plant.archived', 'plant.restored', 'plant.location_moved', 'condition.resolved', 'bloom.started', 'bloom.peaked', 'propagation.started', 'propagation.succeeded', 'workflow.run_completed', 'exhibit.published'] },
+        eventType: { in: ['plant.created', 'plant.archived', 'plant.restored', 'plant.location_moved', 'condition.resolved', 'bloom.started', 'bloom.peaked', 'propagation.started', 'propagation.succeeded', 'exhibit.published'] },
       },
       orderBy: { occurredAt: 'desc' },
       take: queryTake,
@@ -544,11 +526,9 @@ export default async function Dashboard({
       : event.eventType.startsWith('propagation.') ? 'propagation'
         : event.eventType === 'plant.location_moved' ? 'location'
           : event.eventType === 'condition.resolved' ? 'condition'
-            : event.eventType.startsWith('workflow.') ? 'workflow'
               : event.eventType.startsWith('exhibit.') ? 'exhibit'
                 : event.eventType === 'plant.archived' ? 'archive' : 'acquired'
     const href = plantInstanceId ? collectionPath(collection.slug, `/instances/${plantInstanceId}`)
-      : kind === 'workflow' ? collectionPath(collection.slug, `/workflows/runs/${event.aggregateId}`)
         : kind === 'exhibit' ? collectionPath(collection.slug, `/exhibits/${event.aggregateId}`) : collectionPath(collection.slug)
     return {
       id: event.id, kind, href, date: event.occurredAt,
@@ -726,43 +706,6 @@ export default async function Dashboard({
         </Card>
       )}
 
-      <Card>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h3 className="font-serif text-2xl font-semibold">Workflow launchpad</h3>
-            <p className="mt-1 text-sm text-stone-600">Start a common greenhouse workflow or jump back into active runs.</p>
-          </div>
-          <Link className="rounded-full border border-stone-300 bg-white/70 px-3 py-1 text-xs font-semibold text-stone-700" href={collectionPath(collection.slug, '/workflows')}>
-            All workflows
-          </Link>
-        </div>
-        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-          {canStartWorkflows ? (
-            <form action={startWorkflowRun} className="grid gap-3 rounded-lg border border-stone-200 bg-white/55 p-3">
-              <input type="hidden" name="collectionSlug" value={collection.slug} />
-              <input type="hidden" name="scopeType" value="COLLECTION" />
-              <Select label="Start workflow" name="templateId">
-                {workflowTemplates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
-              </Select>
-              <Button>Start collection workflow</Button>
-            </form>
-          ) : (
-            <p className="rounded-lg border border-stone-200 bg-white/55 p-3 text-sm text-stone-600">Viewer access can inspect workflows but cannot start runs.</p>
-          )}
-          <div className="grid gap-2">
-            {activeWorkflowRuns.length === 0 && <p className="rounded-lg border border-stone-200 bg-white/55 p-3 text-sm text-stone-600">No active workflow runs.</p>}
-            {activeWorkflowRuns.map((run) => {
-              const progress = workflowProgress(run)
-              return (
-                <Link key={run.id} href={collectionPath(collection.slug, `/workflows/runs/${run.id}`)} className="rounded-lg border border-stone-200 bg-white/55 p-3 text-sm transition hover:border-[#8fa58f]">
-                  <span className="font-serif text-lg font-semibold">{formatTypography(run.title)}</span>
-                  <span className="mt-1 block text-stone-600">{workflowScopeLabel(run.scopeType)} · {run.location ? `${run.location.code} ${run.location.name}` : `${run.plants.length} selected plant${run.plants.length === 1 ? '' : 's'}`} · {progress.completed}/{progress.total} steps</span>
-                </Link>
-              )
-            })}
-          </div>
-        </div>
-      </Card>
 
       {canViewCollectionUpdates && (
         <Card>
@@ -815,7 +758,7 @@ export default async function Dashboard({
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h3 className="font-bold">Recent activity</h3>
-            <p className="mt-1 text-sm text-stone-600">The event stream for acquisitions, propagation, blooms, moves, resolved conditions, workflows, exhibits, sunshine, and archives.</p>
+            <p className="mt-1 text-sm text-stone-600">The event stream for acquisitions, propagation, blooms, moves, resolved conditions, exhibits, sunshine, and archives.</p>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
             {includedActivityKinds.length !== activityKinds.length && (

@@ -1,3 +1,4 @@
+import { activeProtocolCare } from '@/lib/inspections'
 import { inspectionCadence } from '@/lib/inspections'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { cadenceActivities, resolveInitialCareSchedule, validateCadenceState } from '@/lib/care-cadences'
@@ -22,7 +23,7 @@ export async function auditCareScheduleBatch(db: PrismaClient | Prisma.Transacti
   const take = Math.min(250, options.batchSize || 100)
   const plants = await db.plantInstance.findMany({
     where: { collectionId, status: 'ACTIVE', ...(options.after ? { id: { gt: options.after } } : {}) }, orderBy: { id: 'asc' }, take,
-    include: { inspectionProfile: true, inspectionWatches: { where: { endedAt: null } }, careCadenceOverrides: true, careAdjustments: { where: { collectionId } }, currentLocation: { select: { name: true } },
+    include: { inspectionProfile: true, inspectionWatches: { where: { endedAt: null } }, protocolEnrollments: activeProtocolCare, careCadenceOverrides: true, careAdjustments: { where: { collectionId } }, currentLocation: { select: { name: true } },
       plantDefinition: { include: { inspectionProfile: true, careCadences: true, husbandryGuide: { include: { fertilizerRecipe: true } } } },
       husbandryOverride: { include: { fertilizerRecipe: true } } },
   })

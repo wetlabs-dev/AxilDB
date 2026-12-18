@@ -12,7 +12,6 @@ import { careFilterPresentation, careFilterTaskType } from '@/lib/care-category-
 import { CareForecast } from '@/components/CareForecast'
 import { formatDate } from '@/lib/time'
 import { CheckCircle2 } from 'lucide-react'
-import { startWorkflowRun } from '@/app/workflow-actions'
 import { CareQueueLocationBoard } from '@/components/CareQueueLocationBoard'
 import { useCareQueue } from '@/components/CareQueueOptimistic'
 import { Button, Card } from '@/components/ui'
@@ -36,8 +35,8 @@ const filters = [
   ['completed', 'Completed'],
 ] as const
 
-export function CareQueueView({ collectionSlug, canAct, timezone, filter, search, grouping: initialGrouping, locationSort: initialSort, initialPreference, canRemember, selectedLocationParam, locations, substrateVersions, workflowTemplates }: {
- initialPreference: CareViewPreference; canRemember: boolean; collectionSlug: string; canAct: boolean; timezone?: string; filter: string; search: string; grouping: CareQueueGroupingMode; locationSort: CareQueueLocationSort; selectedLocationParam?: string; locations: LocationNode[]; substrateVersions: Array<{ id: string; label: string }>; workflowTemplates: Array<{ id: string; name: string }>
+export function CareQueueView({ collectionSlug, canAct, timezone, filter, search, grouping: initialGrouping, locationSort: initialSort, initialPreference, canRemember, selectedLocationParam, locations, substrateVersions }: {
+ initialPreference: CareViewPreference; canRemember: boolean; collectionSlug: string; canAct: boolean; timezone?: string; filter: string; search: string; grouping: CareQueueGroupingMode; locationSort: CareQueueLocationSort; selectedLocationParam?: string; locations: LocationNode[]; substrateVersions: Array<{ id: string; label: string }>
 }) {
  const [view,setView] = useState<CarePresentation>({grouping:initialGrouping,locationSort:initialSort})
  const [conflicts,setConflicts] = useState(0)
@@ -79,7 +78,6 @@ export function CareQueueView({ collectionSlug, canAct, timezone, filter, search
           <Link className="min-h-11 rounded border px-3 py-2" href={`${collectionPath(collectionSlug,'/care/bulk')}?${continuation}`}>Bulk care by location</Link>
           {canAct&&<Link className="min-h-11 rounded border px-3 py-2" href={`${collectionPath(collectionSlug,'/care/sync')}?${continuation}`}>Sync care schedules</Link>}
           <Link className="min-h-11 rounded border px-3 py-2" href={`${collectionPath(collectionSlug,'/care/checklist')}?${continuation}`}>Weekly checklist</Link>
-          {canAct&&workflowTemplates.length>0&&<details data-care-workflow className="care-workflow-menu" onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus()}}}><summary className="min-h-11 cursor-pointer rounded border px-3 py-2">Start workflow</summary><form action={startWorkflowRun} className="care-view-popover space-y-2 rounded border p-3"><input type="hidden" name="collectionSlug" value={collectionSlug}/><input type="hidden" name="scopeType" value="COLLECTION"/><p>Scope: this collection</p><label className="grid gap-1">Workflow<select name="templateId" className="ax-control min-h-11 max-w-full rounded border p-2">{workflowTemplates.map(template=><option key={template.id} value={template.id}>{template.name}</option>)}</select></label><Button>Start workflow</Button></form></details>}
           <a className="min-h-11 px-2 py-2 underline" href="#care-forecast">Forecast{conflicts>0?` · ${conflicts} scheduling conflict${conflicts===1?'':'s'}`:''}</a>
         </nav>
       </header>
@@ -129,7 +127,7 @@ export function CareQueueView({ collectionSlug, canAct, timezone, filter, search
         </Card>
       ) : null}
       {sections.length > 0 && (
-        <CareQueueLocationBoard visibleItems={items} sections={sections} collectionSlug={context.collection.slug} back={back} canAct={canAct} timezone={timezone} substrateVersions={substrateVersions} workflowTemplates={workflowTemplates.map((template) => ({ id: template.id, name: template.name }))} resultsSummary={`${locationCount} location${locationCount===1?'':'s'} with visible care`} />
+        <CareQueueLocationBoard visibleItems={items} sections={sections} collectionSlug={context.collection.slug} back={back} canAct={canAct} timezone={timezone} substrateVersions={substrateVersions} resultsSummary={`${locationCount} location${locationCount===1?'':'s'} with visible care`} />
       )}
       <section id="care-forecast" className="care-forecast-section" aria-label="Care planning"><CareForecast collectionSlug={collectionSlug} onConflictCount={setConflicts}/></section><CareQueueFeedback/>
     </div>

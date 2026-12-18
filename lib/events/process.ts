@@ -1,3 +1,4 @@
+import { reconcileProtocolEvent } from '../protocols/events'
 import { assertMigrationOutboundReleased } from '@/lib/migration-hold'
 import { Prisma, type DomainEvent, type PrismaClient } from '@prisma/client'
 import { deliverUpgradeNotification } from '../server-upgrade-notifications'
@@ -60,6 +61,7 @@ async function processEvent(prisma: PrismaClient, event: DomainEvent, maxAttempt
   })
   try {
     if (event.eventType === 'server.upgrade_completed' || event.eventType === 'server.upgrade_failed') await deliverUpgradeNotification(prisma, event)
+    await reconcileProtocolEvent(prisma,event)
     const consumers = consumersForEvent(event.eventType)
     for (const consumer of consumers) await consumer.handler(event)
     await prisma.$transaction([

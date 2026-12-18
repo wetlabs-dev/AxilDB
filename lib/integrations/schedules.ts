@@ -1,3 +1,4 @@
+import { activeProtocolCare } from '@/lib/inspections'
 import type { Prisma } from '@prisma/client'
 import {
   cadenceActivities,
@@ -105,7 +106,7 @@ export async function inspectSchedule(
       inspectionProfile: true,
       inspectionAssignedAt: true,
       inspectionWatches: { where: { endedAt: null }, orderBy: { id: 'asc' } },
-      careCadenceOverrides: { where: { activity } },
+      protocolEnrollments: activeProtocolCare, careCadenceOverrides: { where: { activity } },
       careAdjustments: {
         where: { collectionId, taskType: task },
         orderBy: { id: 'asc' },

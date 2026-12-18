@@ -1,3 +1,4 @@
+import { activeProtocolCare } from '@/lib/inspections'
 import { inspectionCadence } from '@/lib/inspections'
 import { conditionPriority, conditionFollowUpDays } from '@/lib/care-queue-view'
 import { cadenceActivities, cadenceLabel, resolveInitialCareSchedule } from '@/lib/care-cadences'
@@ -275,7 +276,7 @@ export async function getCareQueue(
   const instances = await prisma.plantInstance.findMany({
     where: { collectionId, status: 'ACTIVE' },
     include: {
-      inspectionProfile: true, inspectionWatches: { where: { endedAt: null } }, careCadenceOverrides: true,
+      inspectionProfile: true, inspectionWatches: { where: { endedAt: null } }, protocolEnrollments: activeProtocolCare, careCadenceOverrides: true,
       repottingQueueItems: { where: { status: 'QUEUED' } },
       plantDefinition: {
         include: {
@@ -408,7 +409,7 @@ export async function getCareQueue(
 
     const fertilizer = effectiveFertilizerAssignment(instance.plantDefinition.husbandryGuide, instance.husbandryOverride)
     for (const { activity, label, task, event } of cadenceActivities) {
-      const { cadence, activatedAt } = inspectionCadence(activity, instance, now, timezone)
+      const { cadence, activatedAt, source } = inspectionCadence(activity, instance, now, timezone)
       if (!cadence) continue
       if (task === 'REPOT' && instance.repottingQueueItems.length) continue
       if (activity === 'FERTILIZING' && (!fertilizer.recipe?.active)) continue
@@ -422,7 +423,7 @@ export async function getCareQueue(
       const recommendation = instance.plantDefinition.substrateRecommendations[0]
       pushDerived({
         key: `${task}:${instance.id}`, taskType: task, title: `${label}: ${instance.plantId}`,
-        reason: `${cadenceLabel(cadence)}; ${schedule.basis.toLowerCase()}.`,
+        reason: `${source==='Workflow'?'Workflow · ':''}${cadenceLabel(cadence)}; ${schedule.basis.toLowerCase()}.`,
         scheduleAnchor: `${schedule.anchor?.toISOString() || 'initial'}:${JSON.stringify(cadence)}`,
         notBeforeDate: dateInputValue(latest ? addCalendarDays(dayStart(latest, timezone), 1, timezone) : dayStart(schedule.anchor!, timezone), timezone),
         cadenceDays: Math.max(1, daysBetween(dueAt, schedule.anchor!, timezone)),

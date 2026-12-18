@@ -251,6 +251,7 @@ model User {
 }
 
 model Collection {
+  protocols Protocol[]
   inspectionProfiles InspectionProfile[]
   inspectionCombined Boolean @default(false)
   metricCalibrations MetricCalibrationState[]
@@ -2527,6 +2528,8 @@ model PlantAlias {
 }
 
 model PlantInstance {
+  protocolEnrollments ProtocolEnrollment[]
+  @@unique([collectionId, id])
   inspectionProfileId String?
   inspectionAssignedAt DateTime?
   inspectionProfile InspectionProfile? @relation(fields: [inspectionProfileId], references: [id], onDelete: Restrict)
@@ -3092,6 +3095,8 @@ model TreatmentTagCaution {
 }
 
 model TreatmentPlan {
+  protocolEnrollment ProtocolEnrollment?
+  @@unique([collectionId, plantInstanceId, id])
   id                          String    @id @default(cuid())
   collectionId                String
   plantInstanceId             String
@@ -4361,4 +4366,187 @@ model IssueObservation {
   treatmentId String?
   eventIds String[]
   @@index([issueId, recordedAt])
+}
+
+// Longitudinal workflows. Legacy Workflow* tables remain protected archival evidence.
+model Protocol {
+  id String @id @default(cuid())
+  collectionId String
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Restrict)
+  name String
+  kind String
+  draft Json
+  version Int @default(1)
+  published Int?
+  archivedAt DateTime?
+  createdBy String
+  modifiedBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  revisions ProtocolRevision[]
+  @@unique([collectionId, id])
+  @@index([collectionId, archivedAt, name])
+}
+
+model ProtocolRevision {
+  id String @id @default(cuid())
+  collectionId String
+  protocolId String
+  protocol Protocol @relation(fields: [collectionId, protocolId], references: [collectionId, id], onDelete: Restrict)
+  number Int
+  definition Json
+  digest String
+  publishedBy String
+  publishedAt DateTime @default(now())
+  campaigns ProtocolCampaign[]
+  enrollments ProtocolEnrollment[]
+  visits ProtocolVisit[]
+  @@unique([protocolId, number])
+  @@unique([collectionId, protocolId, id])
+}
+
+model ProtocolCampaign {
+  id String @id @default(cuid())
+  collectionId String
+  protocolId String
+  revisionId String
+  revision ProtocolRevision @relation(fields: [collectionId, protocolId, revisionId], references: [collectionId, protocolId, id], onDelete: Restrict)
+  title String
+  parameters Json
+  selection Json
+  initiatedBy String
+  createdAt DateTime @default(now())
+  enrollments ProtocolEnrollment[]
+  @@unique([collectionId, protocolId, id])
+  @@index([collectionId, createdAt])
+}
+
+model ProtocolEnrollment {
+  id String @id @default(cuid())
+  collectionId String
+  protocolId String
+  revisionId String
+  revision ProtocolRevision @relation(fields: [collectionId, protocolId, revisionId], references: [collectionId, protocolId, id], onDelete: Restrict)
+  campaignId String
+  campaign ProtocolCampaign @relation(fields: [collectionId, protocolId, campaignId], references: [collectionId, protocolId, id], onDelete: Restrict)
+  plantInstanceId String
+  plant PlantInstance @relation(fields: [collectionId, plantInstanceId], references: [collectionId, id], onDelete: Restrict)
+  treatmentPlanId String? @unique
+  treatmentPlan TreatmentPlan? @relation(fields: [collectionId, plantInstanceId, treatmentPlanId], references: [collectionId, plantInstanceId, id], onDelete: Restrict)
+  status String @default("PENDING")
+  parameters Json
+  context Json
+  timezone String
+  assigneeId String?
+  version Int @default(1)
+  activatedAt DateTime?
+  pausedAt DateTime?
+  endedAt DateTime?
+  nextWakeAt DateTime?
+  attention String?
+  attempts Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  visits ProtocolVisit[]
+  history ProtocolHistory[]
+  @@unique([collectionId, plantInstanceId, treatmentPlanId])
+  @@unique([collectionId, protocolId, id])
+  @@unique([collectionId, id])
+  @@index([collectionId, plantInstanceId, status])
+  @@index([campaignId, status, id])
+  @@index([status, nextWakeAt, id])
+  @@index([collectionId, assigneeId, status])
+}
+
+model ProtocolVisit {
+  id String @id @default(cuid())
+  collectionId String
+  protocolId String
+  enrollmentId String
+  enrollment ProtocolEnrollment @relation(fields: [collectionId, protocolId, enrollmentId], references: [collectionId, protocolId, id], onDelete: Restrict)
+  revisionId String
+  revision ProtocolRevision @relation(fields: [collectionId, protocolId, revisionId], references: [collectionId, protocolId, id], onDelete: Restrict)
+  ordinal Int
+  stageKey String
+  enteredAt DateTime
+  anchorAt DateTime?
+  eligibleAt DateTime?
+  exitedAt DateTime?
+  exitReason String?
+  context Json
+  obligations ProtocolObligation[]
+  contributions ProtocolContribution[]
+  @@unique([enrollmentId, ordinal])
+  @@unique([collectionId, id])
+}
+
+model ProtocolObligation {
+  id String @id @default(cuid())
+  collectionId String
+  visitId String
+  visit ProtocolVisit @relation(fields: [collectionId, visitId], references: [collectionId, id], onDelete: Restrict)
+  actionKey String
+  kind String
+  occurrence Int
+  required Boolean
+  status String @default("PENDING")
+  eligibleAt DateTime
+  dueAt DateTime
+  resolvedAt DateTime?
+  evidence ProtocolEvidence[]
+  @@unique([visitId, actionKey, occurrence])
+  @@unique([collectionId, id])
+  @@index([collectionId, status, dueAt])
+}
+
+model ProtocolContribution {
+  id String @id @default(cuid())
+  collectionId String
+  visitId String
+  visit ProtocolVisit @relation(fields: [collectionId, visitId], references: [collectionId, id], onDelete: Restrict)
+  dimension String
+  value Json
+  policy String
+  startsAt DateTime
+  endsAt DateTime?
+  @@index([collectionId, dimension, endsAt])
+  @@index([visitId, endsAt])
+}
+
+model ProtocolEvidence {
+  id String @id @default(cuid())
+  collectionId String
+  obligationId String
+  obligation ProtocolObligation @relation(fields: [collectionId, obligationId], references: [collectionId, id], onDelete: Restrict)
+  sourceType String
+  sourceId String
+  occurredAt DateTime
+  recordedBy String
+  recordedAt DateTime @default(now())
+  snapshot Json
+  @@unique([obligationId, sourceType, sourceId])
+  @@index([collectionId, sourceType, sourceId])
+}
+
+model ProtocolHistory {
+  id String @id @default(cuid())
+  collectionId String
+  enrollmentId String
+  enrollment ProtocolEnrollment @relation(fields: [collectionId, enrollmentId], references: [collectionId, id], onDelete: Restrict)
+  kind String
+  actorId String
+  createdAt DateTime @default(now())
+  details Json
+  @@index([enrollmentId, createdAt, id])
+}
+
+model ProtocolReceipt {
+  id String @id @default(cuid())
+  collectionId String
+  actorId String
+  requestKey String
+  digest String
+  result Json
+  createdAt DateTime @default(now())
+  @@unique([collectionId, actorId, requestKey])
 }

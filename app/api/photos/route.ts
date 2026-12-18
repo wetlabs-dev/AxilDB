@@ -72,8 +72,9 @@ async function handlePost(req: Request) {
   const caption = rawCaption.trim() ? rawCaption : undefined
   const source = String(form.get('source') || '').slice(0, 500) || undefined
   const sourceUrl = String(form.get('sourceUrl') || '').slice(0, 2000) || undefined
-  const workflowRunStepId = String(form.get('workflowRunStepId') || '').trim()
-  const workflowRunId = String(form.get('workflowRunId') || '').trim()
+  if (form.has('workflowRunStepId') || form.has('workflowRunId') || source?.trim().toUpperCase() === 'WORKFLOW') {
+    return NextResponse.json({ error: 'Legacy workflow uploads are closed.' }, { status: 400 })
+  }
   const back = String(form.get('back') || '/')
   const context = await requireCollectionLogger(String(form.get('collectionSlug') || '') || await getCurrentCollectionSlug())
   const { user, collection } = context
@@ -99,19 +100,6 @@ async function handlePost(req: Request) {
   }
   const setRepresentative = form.get('setRepresentative') === 'on'
   if (setRepresentative && !canEditInCollection(user, context)) return NextResponse.json({ error: 'Collection administrator permission is required to select a representative photo.' }, { status: 403 })
-  let workflowStep: { id: string; runId: string; title: string; status: string; run: { status: string } } | null = null
-  if (workflowRunStepId) {
-    workflowStep = await prisma.workflowRunStep.findFirst({
-      where: { id: workflowRunStepId, collectionId: collection.id, stepType: 'ADD_PHOTO' },
-      include: { run: { select: { status: true } } },
-    })
-    if (!workflowStep || workflowStep.run.status !== 'ACTIVE') return redirectBack(req, back, 'workflow_step_unavailable')
-    const claimed = await prisma.workflowRunStep.updateMany({
-      where: { id: workflowRunStepId, collectionId: collection.id, status: 'PENDING', run: { status: 'ACTIVE' } },
-      data: { status: 'COMPLETING' },
-    })
-    if (claimed.count === 0) return redirectBack(req, back)
-  }
   const original = Buffer.from(await file.arrayBuffer())
   let bytes: Buffer
   try {
@@ -127,7 +115,6 @@ async function handlePost(req: Request) {
       .toBuffer()
   } catch (error) {
     console.error('Photo processing failed', { filename: file.name, type: file.type, error })
-    if (workflowRunStepId) await prisma.workflowRunStep.updateMany({ where: { id: workflowRunStepId, collectionId: collection.id, status: 'COMPLETING' }, data: { status: 'PENDING' } })
     return redirectBack(req, back, 'processing_failed')
   }
   let writtenPath: string | undefined
@@ -147,7 +134,7 @@ async function handlePost(req: Request) {
       filename,
       path: `/uploads/${filename}`,
       caption,
-      source: workflowRunStepId ? 'WORKFLOW' : source,
+      source,
       sourceUrl,
       isType: entityType === 'PLANT_DEFINITION',
       ...framingFromForm(form),
@@ -189,27 +176,6 @@ async function handlePost(req: Request) {
     persisted = photo.filename === filename
     if (!persisted) { await unlink(writtenPath).catch(() => undefined); return photoResult(req, back, collection.id, entityType, entityId, photo.id) }
     await audit(user, 'CREATE', 'PHOTO', photo.id, `Uploaded photo for ${entityType} ${entityId}`, { filename, originalBytes: original.length, storedBytes: bytes.length, maxDimension: MAX_PHOTO_DIMENSION, source, sourceUrl, framing: framingFromForm(form) }, collection.id)
-    if (workflowStep) {
-      await prisma.workflowRunStep.update({
-        where: { id: workflowStep.id },
-        data: {
-          status: 'COMPLETED',
-          completedByUserId: user.id,
-          completedAt: new Date(),
-          notes: caption || null,
-          outputJson: {
-            result: 'Photo uploaded',
-            createdRecords: [{ type: 'PHOTO', id: photo.id }],
-            entityType,
-            entityId,
-            workflowRunId: workflowRunId || workflowStep.runId,
-          },
-          createdRecordType: 'PHOTO',
-          createdRecordId: photo.id,
-        },
-      })
-      await audit(user, 'COMPLETE', 'WORKFLOW_RUN_STEP', workflowStep.id, `Completed workflow photo step ${workflowStep.title}`, { workflowRunId: workflowRunId || workflowStep.runId, photoId: photo.id }, collection.id)
-    }
 
     if (entityType === 'PLANT_INSTANCE') {
       const instance = await prisma.plantInstance.findFirst({ where: { id: entityId, collectionId: collection.id } })
@@ -255,7 +221,6 @@ async function handlePost(req: Request) {
   } catch (error) {
     if (writtenPath && !persisted) await unlink(writtenPath).catch(() => undefined)
     console.error('Photo upload failed', { entityType, entityId, filename: file.name, type: file.type, error })
-    if (workflowRunStepId) await prisma.workflowRunStep.updateMany({ where: { id: workflowRunStepId, collectionId: collection.id, status: 'COMPLETING' }, data: { status: 'PENDING' } })
     return redirectBack(req, back, 'upload_failed')
   }
 }

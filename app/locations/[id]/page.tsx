@@ -6,7 +6,6 @@ import { QuietDaysManager } from '@/components/QuietDaysManager'
 import Link from 'next/link'
 import { RefreshCw } from 'lucide-react'
 import { archiveLocation, regenerateLocationCode, updateLocation } from '@/app/actions'
-import { startWorkflowRun } from '@/app/workflow-actions'
 import { ConfirmDeleteButton } from '@/components/ConfirmDeleteButton'
 import { CompatibilityMoveForm } from '@/components/CompatibilityMoveForm'
 import { LocationEnvironmentForm } from '@/components/LocationEnvironmentForm'
@@ -19,7 +18,6 @@ import { evaluatePlantLocationCompatibility, getEffectiveLocationEnvironment, ge
 import { prisma } from '@/lib/prisma'
 import { getUserUnitPreferences } from '@/lib/units'
 
-import { ensureStarterWorkflowTemplates } from '@/lib/workflows'
 
 const selectClass = 'rounded-md border border-stone-300 bg-[#fffdf7] px-2.5 py-1.5 text-sm font-normal shadow-inner shadow-stone-200/30 outline-none transition focus:border-[#2f6b45] focus:ring-2 focus:ring-[#8fa58f]/30'
 
@@ -30,7 +28,6 @@ export default async function LocationDetail({ params }: { params: Promise<{ id:
   const canManage = canManageCollection(user, context)
   const canBulkCare = canCreateInCollection(user, context)
   const canMovePlants = canEditInCollection(user, context)
-  if (canBulkCare) await ensureStarterWorkflowTemplates(prisma, collection.id)
   const [location, allLocations, types, unitPreferences] = await Promise.all([
     prisma.location.findFirst({
       where: { id, collectionId: collection.id },
@@ -57,7 +54,7 @@ export default async function LocationDetail({ params }: { params: Promise<{ id:
   }))
   const descendantIds = descendantLocationIds(location.id, allLocations)
   const locationAndDescendantIds = [location.id, ...Array.from(descendantIds)]
-  const [directPlants, nestedPlants, childLocations, activeQuarantines, workflowTemplates, activeWorkflowRuns] = await Promise.all([
+  const [directPlants, nestedPlants, childLocations, activeQuarantines] = await Promise.all([
     prisma.plantInstance.findMany({
       where: { collectionId: collection.id, currentLocationId: location.id, status: 'ACTIVE' },
       include: { plantDefinition: true },
@@ -83,13 +80,6 @@ export default async function LocationDetail({ params }: { params: Promise<{ id:
       },
       include: { plantInstance: { include: { plantDefinition: true, currentLocation: true } } },
       orderBy: { targetReleaseDate: 'asc' },
-    }),
-    prisma.workflowTemplate.findMany({ where: { collectionId: collection.id, isArchived: false }, orderBy: [{ isBuiltIn: 'desc' }, { name: 'asc' }] }),
-    prisma.workflowRun.findMany({
-      where: { collectionId: collection.id, locationId: location.id, status: 'ACTIVE' },
-      include: { steps: true, assignedTo: { select: { email: true } } },
-      orderBy: { startedAt: 'desc' },
-      take: 6,
     }),
   ])
   const parentOptions = locationNodes.filter((item) => item.id !== location.id && !descendantIds.has(item.id))
@@ -226,48 +216,9 @@ export default async function LocationDetail({ params }: { params: Promise<{ id:
               </Link>
             ))}
           </div>
-          {canBulkCare && activeQuarantines.length > 0 && (
-            <form action={startWorkflowRun} className="mt-3 flex flex-wrap items-end gap-2 border-t border-stone-200 pt-3">
-              <input type="hidden" name="collectionSlug" value={collection.slug} />
-              <input type="hidden" name="scopeType" value="PLANTS" />
-              {activeQuarantines.map((quarantine) => <input key={quarantine.id} type="hidden" name="plantInstanceId" value={quarantine.plantInstanceId} />)}
-              <select name="templateId" className={selectClass}>
-                {workflowTemplates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
-              </select>
-              <Button>Start quarantine workflow</Button>
-            </form>
-          )}
         </Card>
       )}
 
-      {canBulkCare && (
-        <Card>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3 className="font-serif text-xl font-semibold">Location workflows</h3>
-              <p className="mt-1 text-sm text-stone-600">Start a greenhouse round, pest response, move, or other workflow scoped to this location.</p>
-            </div>
-            <form action={startWorkflowRun} className="flex flex-wrap items-end gap-2">
-              <input type="hidden" name="collectionSlug" value={collection.slug} />
-              <input type="hidden" name="scopeType" value="LOCATION" />
-              <input type="hidden" name="locationId" value={location.id} />
-              <input type="hidden" name="includeNestedLocations" value="1" />
-              <select name="templateId" className={selectClass}>
-                {workflowTemplates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
-              </select>
-              <Button>Start workflow here</Button>
-            </form>
-          </div>
-          <div className="mt-3 grid gap-2">
-            {activeWorkflowRuns.length === 0 && <p className="text-sm text-stone-600">No active workflow runs for this location.</p>}
-            {activeWorkflowRuns.map((run) => (
-              <Link key={run.id} href={collectionPath(collection.slug, `/workflows/runs/${run.id}`)} className="rounded-lg border border-stone-200 bg-white/55 p-3 text-sm underline">
-                {formatTypography(run.title)} · {run.steps.filter((step) => step.status !== 'PENDING').length}/{run.steps.length} steps · assigned to {run.assignedTo?.email || 'no one'}
-              </Link>
-            ))}
-          </div>
-        </Card>
-      )}
 
       <Card>
         <h3 className="font-serif text-xl font-semibold">Child locations</h3>

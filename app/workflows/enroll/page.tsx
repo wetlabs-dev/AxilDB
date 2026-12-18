@@ -1,0 +1,64 @@
+import Link from 'next/link'
+import { workflowMember } from '@/lib/protocols/access'
+import { collectionPath } from '@/lib/collections'
+import { prisma } from '@/lib/prisma'
+import { formatTypography as prose } from '@/lib/typography'
+import { formatDateTime } from '@/lib/time'
+import { validateDefinition } from '@/lib/protocols/definition'
+import type { previewEnrollment } from '@/lib/protocols/enrollment'
+import { Card,Button,Field,Select } from '@/components/ui'
+import { protocolAction } from '@/app/workflow-actions'
+import { Scope } from '../fields'
+
+export default async function Enroll({searchParams}:{searchParams:Promise<{preview?:string;revision?:string;search?:string}>}){
+  const {collection:{id:collectionId,slug},user}=await workflowMember('GARDENER')
+  const q=await searchParams
+  const root=collectionPath(slug,'/workflows')
+  const back=<Link className="underline" href={root+'?tab=library'}>Protocol library</Link>
+  if(q.preview){
+    const receipt=await prisma.protocolReceipt.findFirstOrThrow({where:{collectionId,actorId:user.id,requestKey:q.preview}})
+    const p=receipt.result as unknown as Awaited<ReturnType<typeof previewEnrollment>>
+    if(p.type!=='ENROLL'||p.expiresAt<=Date.now()) return <main>{back}<p>Preview expired. Select accessions again.</p></main>
+    return <main className="space-y-4">{back}<h1 className="font-serif text-3xl">Review {prose(p.input.title)}</h1>
+      <Card><h2>{p.count} selected · revision {p.revision}</h2>
+        {p.members.map(m=><p key={m.id}>{m.plantId} · {m.excluded??'Included'} · {m.protocolEnrollments.length} existing enrollments
+          {m.overlaps.length>0&&' · Review overlapping settings for '+m.overlaps.map(c=>c.dimension).join(', ')}</p>)}</Card>
+      <Card><h2>Earliest projected dates · {p.timezone}</h2>
+        <p>These dates assume immediate responses. A repeated stage may extend the schedule.</p>
+        {p.projection.stages.map(s=><p key={s.key}>{prose(s.title)} · {formatDateTime(s.entry,p.timezone)} · {s.milestones.reduce((n,m)=>n+m.dates.length,0)} actions per accession</p>)}
+        {Object.entries(p.projection.values).map(([k,v])=><p key={k}>{k} · {String(v)}</p>)}</Card>
+      <form action={protocolAction} className="grid gap-3"><Scope slug={slug} mode="activate"/>
+        <input type="hidden" name="preview" value={q.preview}/>
+        <label><input required type="checkbox" name="confirm"/> I reviewed this exact selection and its temporary settings.</label>
+        <Button>Activate {p.count} enrollments</Button></form></main>
+  }
+  if(!q.revision) return back
+  const revision=await prisma.protocolRevision.findFirstOrThrow({where:{collectionId,id:q.revision,protocol:{archivedAt:null}}})
+  const def=validateDefinition(revision.definition)
+  const [plants,locations,tags]=await Promise.all([
+    prisma.plantInstance.findMany({where:{collectionId,status:'ACTIVE',plantId:{contains:q.search??'',mode:'insensitive'}},
+      orderBy:{plantId:'asc'},take:101,select:{plantId:true,id:true,plantDefinitionId:true}}),
+    prisma.location.findMany({where:{collectionId,status:'ACTIVE'},take:100,orderBy:{name:'asc'}}),
+    prisma.plantTag.findMany({where:{collectionId,active:true,archivedAt:null},take:100,orderBy:{name:'asc'}})])
+  return <main className="space-y-4">{back}<h1 className="font-serif text-3xl">Enroll in {prose(def.name)}</h1>
+    <form><input type="hidden" name="revision" value={revision.id}/><Field name="search" label="Find accessions" defaultValue={q.search}/><Button>Search</Button></form>
+    <form action={protocolAction} className="grid gap-4"><Scope slug={slug} mode="preview"/>
+      <input type="hidden" name="revisionId" value={revision.id}/>
+      <Field name="title" required label="Campaign name" defaultValue={def.name}/>
+      <Card className="space-y-3"><Select name="by" label="Select by">
+        <option value="ACCESSION">Checked accessions</option><option value="DEFINITION">Same definition as an accession</option>
+        <option value="LOCATION">Location</option><option value="TAG">Tag</option></Select>
+        {plants.length>100&&<p>Showing the first 100. Narrow your search to see more.</p>}
+        <div className="max-h-64 overflow-auto">{plants.slice(0,100).map(p=><label key={p.id} className="block py-2">
+          <input type="checkbox" name="plant" value={p.id}/> {p.plantId}</label>)}</div>
+        <Select label="Definition of" name="DEFINITION"><option value="">Choose an accession</option>{plants.map(p=><option key={p.id} value={p.plantDefinitionId}>{p.plantId}</option>)}</Select>
+        <Select label="Location" name="LOCATION"><option value="">Choose a location</option>{locations.map(l=><option key={l.id} value={l.id}>{prose(l.name)}</option>)}</Select>
+        <label><input type="checkbox" name="descendants"/> Include child locations</label>
+        <Select label="Tag" name="TAG"><option value="">Choose a tag</option>{tags.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select></Card>
+      <Card className="grid gap-3 sm:grid-cols-2">{def.parameters.map(p=>{
+        const numeric=['INTEGER','DECIMAL','DURATION'].includes(p.type)
+        return <div key={p.key}>{numeric&&<input type="hidden" name={'number.'+p.key} value="true"/>}
+          <Field name={'param.'+p.key} type={numeric?'number':'text'} label={prose(p.label)+(p.unit?' · '+p.unit.toLowerCase():'')}
+            min={p.min} max={p.max} defaultValue={p.default} required={p.required}/></div>})}</Card>
+      <Button>Preview enrollment</Button></form></main>
+}

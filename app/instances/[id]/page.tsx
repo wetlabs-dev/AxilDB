@@ -46,7 +46,6 @@ import {
   unfollowEntity,
   savePlantHusbandryOverride,
 } from '@/app/actions'
-import { startWorkflowRun } from '@/app/workflow-actions'
 import { createPlantTransferRequest } from '@/app/transfer-actions'
 import { ConfirmDeleteButton } from '@/components/ConfirmDeleteButton'
 import { GreenThumbAssist } from '@/components/GreenThumbAssist'
@@ -76,7 +75,6 @@ import { addCalendarDays, calendarDayIndexInTimeZone, dateInputValue, formatDate
 import { collectPlantTimelineEvents, getPlantTimelineMetrics } from '@/lib/timeline/plantTimeline'
 import { allowedEventVisibilities } from '@/lib/events/visibility'
 import { dateInput, fmtDate, plantName, plantNeedsIdentification, taxonomyLabel } from '@/lib/utils'
-import { ensureStarterWorkflowTemplates } from '@/lib/workflows'
 import Link from 'next/link'
 import QRCode from 'qrcode'
 import { RefreshCw } from 'lucide-react'
@@ -128,7 +126,6 @@ export default async function InstanceDetail({
   const canEditRecordsForRole = canEditInCollection(user, context)
   const canManageRecordsForRole = canManageCollection(user, context)
   const canViewTreatmentRecords = Boolean(user && (context.membership?.status === 'ACTIVE' || isServerAdminRole(user.role)))
-  if (canCreateRecordsForRole) await ensureStarterWorkflowTemplates(prisma, collection.id)
   const preferences = user
     ? await prisma.emailPreference.findUnique({ where: { userId: user.id } })
     : null
@@ -212,17 +209,6 @@ export default async function InstanceDetail({
       take: 5,
     }),
   ])
-  const [workflowTemplates, activeWorkflowRuns] = canCreateRecords
-    ? await Promise.all([
-        prisma.workflowTemplate.findMany({ where: { collectionId: collection.id, isArchived: false }, orderBy: [{ isBuiltIn: 'desc' }, { name: 'asc' }] }),
-        prisma.workflowRun.findMany({
-          where: { collectionId: collection.id, status: 'ACTIVE', plants: { some: { plantInstanceId: id } } },
-          include: { steps: true, assignedTo: { select: { email: true } } },
-          orderBy: { startedAt: 'desc' },
-          take: 6,
-        }),
-      ])
-    : [[], []]
   const fertilizerRecipes = canCreateRecords
     ? await prisma.fertilizerRecipe.findMany({ where: { collectionId: collection.id, active: true }, orderBy: [{ draft: 'asc' }, { name: 'asc' }] })
     : []
@@ -782,7 +768,7 @@ export default async function InstanceDetail({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-bold">Quarantine</h3>
-          <p className="text-sm text-stone-600">Quarantine records are manual workflow records; moving a plant does not start or release quarantine by itself.</p>
+          <p className="text-sm text-stone-600">Record quarantine separately. Moving a plant does not start or release quarantine.</p>
         </div>
         {activeQuarantine && (
           <span className="rounded-full border border-[#c9a15b] bg-[#fff2cf] px-3 py-1 text-xs font-bold uppercase tracking-[0.12em] text-[#6f4b12]">
@@ -862,7 +848,7 @@ export default async function InstanceDetail({
         <div className="mt-4">
           {isInQuarantineLocation && (
             <p className="mb-3 rounded-lg border border-[#c9a15b] bg-[#fff8e4] p-3 text-sm text-[#6f4b12]">
-              This plant is in a quarantine-type location. Start a quarantine workflow record when you are ready.
+              This plant is in a quarantine-type location. Start a quarantine record when you are ready.
             </p>
           )}
           {canEditRecords ? (
@@ -1127,33 +1113,6 @@ export default async function InstanceDetail({
 
         <div className="xl:col-span-2">{quarantineCard}</div>
 
-        {canCreateRecords && (
-          <Card className="xl:col-span-2">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h3 className="font-bold">Active workflows</h3>
-                <p className="mt-1 text-sm text-stone-600">Start or continue greenhouse procedures involving this specimen.</p>
-              </div>
-              <form action={startWorkflowRun} className="flex flex-wrap items-end gap-2">
-                <input type="hidden" name="collectionSlug" value={collection.slug} />
-                <input type="hidden" name="scopeType" value="PLANTS" />
-                <input type="hidden" name="plantInstanceId" value={id} />
-                <select name="templateId" className="rounded-md border border-stone-300 bg-[#fffdf7] px-2.5 py-1.5 text-sm">
-                  {workflowTemplates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
-                </select>
-                <Button>Start workflow</Button>
-              </form>
-            </div>
-            <div className="mt-3 grid gap-2">
-              {activeWorkflowRuns.length === 0 && <p className="text-sm text-stone-600">No active workflow runs include this plant.</p>}
-              {activeWorkflowRuns.map((run) => (
-                <Link key={run.id} href={collectionPath(collection.slug, `/workflows/runs/${run.id}`)} className="rounded-lg border border-stone-200 bg-white/55 p-3 text-sm underline">
-                  {formatTypography(run.title)} · {run.steps.filter((step) => step.status !== 'PENDING').length}/{run.steps.length} steps · assigned to {run.assignedTo?.email || 'no one'}
-                </Link>
-              ))}
-            </div>
-          </Card>
-        )}
 
         <div className="xl:col-span-2">{careCard}</div>
 

@@ -160,15 +160,7 @@ export async function mergePlantInstances(formData: FormData) {
       }
     }
     const activeWorkflowEntries = await tx.workflowRunPlant.findMany({ where: { plantInstanceId: { in: constituentIds }, run: { status: 'ACTIVE' } } })
-    for (const runId of new Set(activeWorkflowEntries.map((entry) => entry.runId))) {
-      const entries = activeWorkflowEntries.filter((entry) => entry.runId === runId)
-      const survivorEntry = await tx.workflowRunPlant.findUnique({ where: { runId_plantInstanceId: { runId, plantInstanceId: survivor.id } } })
-      if (survivorEntry) await tx.workflowRunPlant.deleteMany({ where: { id: { in: entries.map((entry) => entry.id) } } })
-      else if (entries[0]) {
-        await tx.workflowRunPlant.update({ where: { id: entries[0].id }, data: { plantInstanceId: survivor.id } })
-        if (entries.length > 1) await tx.workflowRunPlant.deleteMany({ where: { id: { in: entries.slice(1).map((entry) => entry.id) } } })
-      }
-    }
+    if (activeWorkflowEntries.length) throw new Error('Review and retire unresolved legacy runs before combining these plants.')
     for (const constituent of constituentPlants) {
       const origin = `Originally recorded on ${constituent.plantId}.`
       const [conditions, treatmentPlans, quarantines] = await Promise.all([

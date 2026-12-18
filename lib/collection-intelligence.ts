@@ -1,3 +1,4 @@
+import { activeProtocolCare } from '@/lib/inspections'
 import {
   comparisons,
   drill,
@@ -862,7 +863,7 @@ export async function simulation(
     select: {
       inspectionProfile: true,
       inspectionAssignedAt: true,
-      careCadenceOverrides: true,
+      protocolEnrollments: activeProtocolCare, careCadenceOverrides: true,
       inspectionWatches: { where: { endedAt: null } },
       plantDefinition: {
         select: {

@@ -40,6 +40,8 @@ export async function retirementState(
   )
     return fail(409, 'invalid_retirement')
   const blockers = await Promise.all([
+    db.workflowRunPlant.count({ where: { ...scope, run: { status: 'ACTIVE' } } }),
+    db.protocolEnrollment.count({ where: { ...scope, endedAt: null } }),
     db.plantTransferRequest.count({
       where: {
         sourceCollectionId: collectionId,

@@ -1,0 +1,110 @@
+import { z } from 'zod'
+import { timeZoneForPreference } from '../time'
+import { parameters, validateDefinition } from './definition'
+import { advance, eligibleAssignee, history } from './engine'
+import { simulate } from './simulate'
+import { digest, json, once, validateReferences, type Actor, type DB } from './store'
+
+const id=z.string().trim().min(1).max(100)
+const ids=z.array(id).max(100).refine(a=>new Set(a).size===a.length)
+export const selectionSchema=z.strictObject({
+  revisionId:id,campaignId:id.optional(),title:z.string().trim().min(1).max(160),
+  assigneeId:id.optional(),values:z.record(id,z.union([z.boolean(),z.number(),z.string().max(2000)])),
+  targets:z.discriminatedUnion('by',[
+    z.strictObject({by:z.literal('ACCESSION'),ids}),
+    z.strictObject({by:z.literal('LOCATION'),id,descendants:z.boolean()}),
+    z.strictObject({by:z.literal('DEFINITION'),id}),
+    z.strictObject({by:z.literal('TAG'),id}),
+  ]),exclude:ids.default([]),
+})
+type Selection=z.infer<typeof selectionSchema>
+
+async function resolve(db:DB,actor:Actor,input:Selection) {
+  const {collectionId,userId}=actor
+  const {targets,revisionId,assigneeId,campaignId}=input
+  const revision=await db.protocolRevision.findFirstOrThrow({where:{id:revisionId,collectionId,protocol:{archivedAt:null}},
+    include:{protocol:{select:{published:true}}}})
+  if(!campaignId && revision.protocol.published!==revision.number) throw Error('Review the current published revision.')
+  const def=validateDefinition(revision.definition)
+  const values=parameters(def,input.values)
+  const references=await validateReferences(db,collectionId,def,values)
+  if(campaignId) {
+    const original=await db.protocolCampaign.findFirstOrThrow({where:{id:campaignId,collectionId,revisionId}})
+    if(digest(original.parameters)!==digest(values)||input.title!==original.title) throw Error('Campaign settings changed.')
+  }
+  if(assigneeId) await eligibleAssignee(db,collectionId,assigneeId)
+  const timezone=timeZoneForPreference(await db.emailPreference.findUnique({where:{userId},select:{timezone:true}}))
+  const locations=new Set<string>()
+  if(targets.by==='LOCATION'){
+    await db.location.findFirstOrThrow({where:{id:targets.id,collectionId,status:'ACTIVE'}})
+    locations.add(targets.id)
+    let frontier=[targets.id]
+    while(targets.descendants && frontier.length){
+      const children=await db.location.findMany({where:{collectionId,status:'ACTIVE',parentLocationId:{in:frontier}},
+        take:501,select:{id:true}})
+      frontier=children.map(c=>c.id).filter(k=>!locations.has(k))
+      frontier.forEach(k=>locations.add(k))
+      if(locations.size>500) throw Error('Narrow the location selection.')
+    }
+  }
+  const rows=await db.plantInstance.findMany({where:{collectionId,plantDefinition:{collectionId},
+    ...(targets.by==='ACCESSION'?{id:{in:targets.ids}}:targets.by==='LOCATION'?{currentLocationId:{in:[...locations]}}:
+      targets.by==='DEFINITION'?{plantDefinitionId:targets.id}:
+      {plantDefinition:{collectionId,tags:{some:{collectionId,plantTagId:targets.id,plantTag:{collectionId,active:true,archivedAt:null}}}}})},
+    orderBy:{id:'asc'},take:101,select:{id:true,plantId:true,status:true,currentLocationId:true,plantDefinitionId:true,
+      protocolEnrollments:{where:{collectionId,endedAt:null},take:21,orderBy:{id:'asc'},
+        select:{id:true,version:true,protocolId:true,status:true,visits:{where:{exitedAt:null},select:{
+          contributions:{where:{endsAt:null},orderBy:{dimension:'asc'},select:{dimension:true,value:true}}}}}}}})
+  if(rows.length>100) throw Error('Select at most 100 accessions.')
+  if((targets.by==='ACCESSION'&&rows.length!==targets.ids.length)||input.exclude.some(k=>!rows.some(r=>r.id===k)))
+    throw Error('The selection could not be resolved in this collection.')
+  const dimensions=new Set<string>(def.stages.flatMap(s=>s.care.map(c=>c.dimension)))
+  const members=rows.map(row=>{
+    if(row.protocolEnrollments.length>20) throw Error('Review concurrent enrollments first.')
+    const excluded=input.exclude.includes(row.id)?'Excluded by operator':row.status!=='ACTIVE'?'Inactive accession':
+      row.protocolEnrollments.some(e=>e.protocolId===revision.protocolId)?'Already enrolled':null
+    const overlaps=row.protocolEnrollments.flatMap(e=>e.visits.flatMap(v=>v.contributions.filter(c=>dimensions.has(c.dimension))))
+    return {...row,excluded,overlaps}
+  })
+  const count=members.filter(m=>!m.excluded).length
+  if(!count) throw Error('No eligible accessions selected.')
+  return {input,values,timezone,references,members,count,protocolId:revision.protocolId,revision:revision.number,def}
+}
+
+export async function previewEnrollment(db:DB,actor:Actor,key:string,raw:unknown,now:Date) {
+  const input=selectionSchema.parse(raw)
+  return once(db,actor,key,{preview:input},'GARDENER',async()=>{
+    const plan=await resolve(db,actor,input)
+    return {type:'ENROLL',input,hash:digest(plan),count:plan.count,members:plan.members,timezone:plan.timezone,
+      references:plan.references,revision:plan.revision,expiresAt:+now+900000,
+      projection:simulate(plan.def,plan.values,now,plan.timezone)}
+  })
+}
+
+export async function activate(db:DB,actor:Actor,key:string,previewKey:string,now:Date) {
+  const {collectionId,userId}=actor
+  return once(db,actor,key,{activate:previewKey},'GARDENER',async()=>{
+    const receipt=await db.protocolReceipt.findFirstOrThrow({where:{collectionId,actorId:userId,requestKey:previewKey}})
+    const preview=z.object({type:z.literal('ENROLL'),input:selectionSchema,hash:z.string(),expiresAt:z.number()}).parse(receipt.result)
+    if(preview.expiresAt<=+now) throw Error('Preview expired.')
+    const plan=await resolve(db,actor,preview.input)
+    if(digest(plan)!==preview.hash) throw Error('Selection or configuration changed. Preview again.')
+    const {protocolId,input,values,timezone,references,members}=plan
+    if(plan.def.stages.some(s=>s.actions.some(a=>a.kind==='TREAT'))) throw Error('Treatment safety review required.')
+    const {revisionId,title,assigneeId}=input
+    const campaignId=input.campaignId??(await db.protocolCampaign.create({data:{
+      collectionId,protocolId,revisionId,title,parameters:json(values),selection:json({previewKey,members}),initiatedBy:userId,
+    }})).id
+    const enrollments=[]
+    for(const member of members){
+      if(member.excluded) continue
+      const e=await db.protocolEnrollment.create({data:{collectionId,protocolId,revisionId,campaignId,
+        plantInstanceId:member.id,context:json({references,plantId:member.plantId,location:member.currentLocationId}),
+        parameters:json(values),timezone,assigneeId,status:'ACTIVE',activatedAt:now}})
+      await history(db,e,userId,'ACTIVATE',{previewKey,revisionId,assigneeId,at:now})
+      const state=await advance(db,collectionId,e.id,userId,now)
+      enrollments.push({id:e.id,status:state.status})
+    }
+    return {campaignId,enrollments}
+  })
+}

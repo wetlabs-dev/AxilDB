@@ -451,7 +451,7 @@ export function LocationDragDropManager({
         <div className="xl:col-span-2 rounded-lg border border-[#c9a15b] bg-[#fff8e4] p-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="font-semibold text-[#6f4b12]">Start quarantine workflow?</h3>
+              <h3 className="font-semibold text-[#6f4b12]">Start quarantine?</h3>
               <p className="text-sm text-[#6f4b12]">
                 You are moving {pendingQuarantineMove.plantIds.length} plant{pendingQuarantineMove.plantIds.length === 1 ? '' : 's'} into {pendingQuarantineMove.toLocationLabel}.
               </p>

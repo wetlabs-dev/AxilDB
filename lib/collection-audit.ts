@@ -1,3 +1,4 @@
+import { activeProtocolCare } from '@/lib/inspections'
 import type { Prisma } from '@prisma/client'
 import { createHash } from 'node:crypto'
 import { cadenceActivities } from './care-cadences'
@@ -239,7 +240,7 @@ export async function drill(
         inspectionAssignedAt: true,
         inspectionProfile: true,
         inspectionWatches: { where: { endedAt: null } },
-        careCadenceOverrides: true,
+        protocolEnrollments: activeProtocolCare, careCadenceOverrides: true,
         husbandryOverride: { select: { collectionId: true, ...feed } },
         plantDefinition: {
           select: {

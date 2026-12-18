@@ -1,3 +1,4 @@
+import { tickProtocols } from '../lib/protocols/worker'
 import { syncUpgradeNotifications } from '../lib/server-upgrade-notifications'
 import { migrationOutboundHeld } from '../lib/migration-hold'
 import { prisma } from '../lib/prisma'
@@ -9,6 +10,8 @@ const startedAt = new Date()
 
 async function main() {
   if (await migrationOutboundHeld()) { console.info('Migration hold: worker paused.'); return }
+  const clock = await tickProtocols(prisma).catch(() => ({ advanced: 0, failed: 1 }))
+  if (clock.failed) console.warn('Workflow transitions require review', clock.failed)
   if (!eventEngineEnabled()) return
   try {
     // Agent absence must not block unrelated events or already ingested alerts.
@@ -16,7 +19,7 @@ async function main() {
     const result = await processDomainEventBatch(prisma)
     await recordServerWorkerRun(prisma, {
       workerName: 'domain-events', status: 'SUCCEEDED', startedAt,
-      summary: `Processed ${result.processed} of ${result.claimed} claimed events.`, metadata: result,
+      summary: `Processed ${result.processed} of ${result.claimed} claimed events.`, metadata: { ...result, clock },
     })
     console.log(JSON.stringify(result))
   } catch (error) {

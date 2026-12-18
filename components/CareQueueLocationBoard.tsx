@@ -5,7 +5,6 @@ import { careCategoryPresentation } from '@/lib/care-category-presentation'
 import { useEffect, useMemo, useState } from 'react'
 import { CompleteVisibleCare } from '@/components/CompleteVisibleCare'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { startWorkflowRun } from '@/app/workflow-actions'
 import { CareQueueItemCard } from '@/components/CareQueueItemCard'
 import { Button } from '@/components/ui'
 import type { CareQueueItem } from '@/lib/care-queue'
@@ -19,7 +18,6 @@ export function CareQueueLocationBoard({
   canAct,
   timezone,
   substrateVersions,
-  workflowTemplates,
   resultsSummary,
 }: {
   sections: CareQueueLocationSection[]
@@ -29,7 +27,6 @@ export function CareQueueLocationBoard({
   canAct: boolean
   timezone?: string
   substrateVersions: Array<{ id: string; label: string }>
-  workflowTemplates: Array<{ id: string; name: string }>
   resultsSummary: string
 }) {
   const visibleByKey = new Map(visibleItems.map(item => [item.key, item]))
@@ -99,18 +96,6 @@ export function CareQueueLocationBoard({
               {canAct && (
                 <div className="care-location-actions flex flex-wrap gap-2">
                   <CompleteVisibleCare items={visible} label={section.label} collectionSlug={collectionSlug} timezone={timezone} substrateVersions={substrateVersions}/>
-                  {section.locationId && workflowTemplates.length > 0 && (
-                    <details className="care-workflow-menu"><summary className="min-h-11 cursor-pointer rounded border px-2 py-1 text-xs">Start workflow</summary><form action={startWorkflowRun} className="care-view-popover flex flex-wrap gap-1.5 rounded border p-3">
-                      <input type="hidden" name="collectionSlug" value={collectionSlug} />
-                      <input type="hidden" name="scopeType" value="LOCATION" />
-                      <input type="hidden" name="locationId" value={section.locationId} />
-                      <input type="hidden" name="includeNestedLocations" value="1" />
-                      <select name="templateId" aria-label={`Workflow for ${section.label}`} className="max-w-36 rounded-md border border-stone-300 bg-[#fffdf7] px-2 py-1 text-xs">
-                        {workflowTemplates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
-                      </select>
-                      <Button className="px-2.5 py-1 text-xs">Start workflow</Button>
-                    </form></details>
-                  )}
                 </div>
               )}
             </div>

@@ -1,4 +1,3 @@
-import type { PrismaClient } from '@prisma/client'
 import { plantName } from '@/lib/utils'
 
 export const workflowStepTypes = [
@@ -165,35 +164,6 @@ export const starterWorkflowTemplates = [
   },
 ] as const
 
-export async function ensureStarterWorkflowTemplates(prisma: PrismaClient, collectionId: string) {
-  const existing = await prisma.workflowTemplate.findMany({
-    where: { collectionId, isBuiltIn: true },
-    select: { name: true },
-  })
-  const existingNames = new Set(existing.map((template) => template.name))
-  for (const template of starterWorkflowTemplates) {
-    if (existingNames.has(template.name)) continue
-    await prisma.workflowTemplate.create({
-      data: {
-        collectionId,
-        name: template.name,
-        category: template.category,
-        description: template.description,
-        isBuiltIn: true,
-        steps: {
-          create: template.steps.map(([stepType, title, instructions], index) => ({
-            stepType,
-            title,
-            instructions,
-            required: true,
-            sortOrder: (index + 1) * 10,
-            outputBehavior: 'RECORD_OR_CONFIRM',
-          })),
-        },
-      },
-    })
-  }
-}
 
 export function workflowProgress(run: { steps: { status: string }[] }) {
   const total = run.steps.length

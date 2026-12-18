@@ -200,7 +200,7 @@ export async function collectPlantTimelineEvents(
   })
   const bloomIds = blooms.map((bloom) => bloom.id)
 
-  const [careEvents, conditions, photos, notes, propagationEvents, reminders, sportRecords, locationMoves, quarantines, workflowRuns, domainEvents] = await Promise.all([
+  const [careEvents, conditions, photos, notes, propagationEvents, reminders, sportRecords, locationMoves, quarantines, domainEvents] = await Promise.all([
     prisma.plantCareEvent.findMany({
       where: { collectionId: input.collectionId, plantInstanceId: { in: timelineInstanceIds } },
       orderBy: { performedAt: 'asc' },
@@ -273,14 +273,10 @@ export async function collectPlantTimelineEvents(
       },
       orderBy: { startDate: 'asc' },
     }),
-    prisma.workflowRun.findMany({
-      where: { collectionId: input.collectionId, plants: { some: { plantInstanceId: { in: timelineInstanceIds } } } },
-      include: { template: true },
-      orderBy: { startedAt: 'asc' },
-    }),
     prisma.domainEvent.findMany({
       where: {
         collectionId: input.collectionId,
+        NOT: { eventType: { startsWith: 'workflow.' } },
         visibility: { in: input.visibleEventVisibilities || ['PUBLIC', 'COLLECTION_MEMBER'] },
         redactedAt: null,
         OR: [
@@ -489,38 +485,6 @@ export async function collectPlantTimelineEvents(
     })
   }
 
-  for (const run of workflowRuns) {
-    addEvent(events, {
-      id: `workflow-start-${run.id}`,
-      type: 'WORKFLOW_STARTED',
-      category: 'documentation',
-      date: run.startedAt,
-      title: 'Workflow started',
-      summary: compactText(run.title, `${run.template?.name || 'Workflow'} started for this specimen.`),
-      icon: '📋',
-      colorVariant: 'sage',
-      href: collectionPath(input.collectionSlug, `/workflows/runs/${run.id}`),
-      sourceModel: 'WorkflowRun',
-      sourceId: run.id,
-      status: run.status,
-    })
-    if (run.completedAt) {
-      addEvent(events, {
-        id: `workflow-complete-${run.id}`,
-        type: 'WORKFLOW_COMPLETED',
-        category: 'documentation',
-        date: run.completedAt,
-        title: 'Workflow completed',
-        summary: compactText(run.summary, `${run.title} completed.`),
-        icon: '✅',
-        colorVariant: 'green',
-        href: collectionPath(input.collectionSlug, `/workflows/runs/${run.id}`),
-        sourceModel: 'WorkflowRun',
-        sourceId: run.id,
-        status: run.status,
-      })
-    }
-  }
 
   for (const event of careEvents) {
     const presentation = careEventPresentation(event.eventType)

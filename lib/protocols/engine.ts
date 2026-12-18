@@ -1,0 +1,224 @@
+import { z } from 'zod'
+import type { ProtocolEnrollment, ProtocolObligation, ProtocolVisit } from '@prisma/client'
+import { after, anchorDate, quantityOf, validateDefinition, type Stage, type Values } from './definition'
+import { digest, json, once, type Actor, type DB } from './store'
+
+export async function history(db: DB, e: ProtocolEnrollment, actorId: string, kind: string, details: unknown) {
+  await db.protocolHistory.create({ data: { collectionId: e.collectionId, enrollmentId:e.id, actorId,kind,details:json(details) } })
+}
+
+export async function lockEnrollment(db: DB, collectionId: string, id: string) {
+  const rows = await db.$queryRaw<{id:string}[]>`SELECT id FROM "ProtocolEnrollment"
+    WHERE id=${id} AND "collectionId"=${collectionId} FOR UPDATE`
+  if (rows.length !== 1) throw Error('Enrollment unavailable')
+  const e = await db.protocolEnrollment.findFirstOrThrow({ where: { id,collectionId },
+    include: { revision:true, plant: { select: { status:true } }, visits:{ where:{exitedAt:null}, take:1 } } })
+  if (e.endedAt || e.plant.status !== 'ACTIVE') throw Error('This enrollment is no longer active.')
+  return e
+}
+
+export async function enter(db: DB, e: ProtocolEnrollment, stage: Stage, ordinal: number, now: Date, actorId: string) {
+  const values = e.parameters as Values
+  const visit = await db.protocolVisit.create({ data: {
+    collectionId:e.collectionId,protocolId:e.protocolId,enrollmentId:e.id,revisionId:e.revisionId,
+    ordinal,stageKey:stage.key,enteredAt:now,context:json(e.context),
+    obligations: { create: stage.actions.map(action => {
+      const dueAt = after(now,action.initial,values,e.timezone)
+      return {actionKey:action.key,kind:action.kind,occurrence:1,
+        required:action.required,eligibleAt:dueAt,dueAt}
+    }) },
+  } })
+  await history(db,e,actorId,'ENTER',{visitId:visit.id,stage:stage.key,revisionId:e.revisionId,at:now})
+  return visit
+}
+
+export async function removeCare(db: DB, visitId: string, now: Date) {
+  await db.protocolContribution.updateMany({where:{visitId,endsAt:null},data:{endsAt:now}})
+}
+
+async function applyCare(db: DB,e: ProtocolEnrollment,visit: ProtocolVisit,stage: Stage,ready:boolean,now:Date) {
+  const desired = stage.care.filter(c=>ready || c.start==='ENTRY')
+  if (!desired.length) return
+  const existing = await db.protocolContribution.findMany({
+    where:{collectionId:e.collectionId,endsAt:null,visit:{enrollment:{plantInstanceId:e.plantInstanceId}}},
+    take:101,
+  })
+  if (existing.length > 100) throw Error('Too many active care contributions')
+  const values = e.parameters as Values
+  const pending = []
+  for (const c of desired) {
+    const profile=(e.context as {references?:Record<string,unknown>}).references?.[c.reference!]
+    const value = c.days ? {interval:quantityOf(c.days,values),unit:'DAY'} : c.text ? {text:c.text} : {profileId:values[c.reference!],profile}
+    if(existing.some(r=>(c.dimension==='PROFILE'&&r.dimension.endsWith('_INSPECTION'))||
+      (c.dimension.endsWith('_INSPECTION')&&r.dimension==='PROFILE'))) return c.dimension
+    const matching = existing.filter(r=>r.dimension===c.dimension)
+    if (matching.some(r=>digest(r.value)!==digest(value))) return c.dimension
+    if (!matching.some(r=>r.visitId===visit.id)) pending.push({
+      collectionId:e.collectionId, visitId:visit.id,dimension:c.dimension,value:json(value),
+      startsAt:now,policy:'IDENTICAL_ONLY',
+    })
+  }
+  if (pending.length) await db.protocolContribution.createMany({data:pending})
+}
+
+async function closeVisit(db:DB,visitId:string,at:Date,reason:string) {
+  await removeCare(db,visitId,at)
+  await db.protocolObligation.updateMany({where:{visitId,status:'PENDING'},
+    data:{status:reason==='CANCELLED'?'CANCELLED':'SUPERSEDED',resolvedAt:at}})
+  await db.protocolVisit.update({where:{id:visitId,exitedAt:null},data:{exitedAt:at,exitReason:reason}})
+}
+
+export async function advance(db:DB, collectionId:string, id:string, actorId:string, now:Date) {
+  const e = await lockEnrollment(db,collectionId,id)
+  if (e.status !== 'ACTIVE' || !e.activatedAt) throw Error('Enrollment is not running.')
+  const def = validateDefinition(e.revision.definition)
+  const values = e.parameters as Values
+  let current = e.visits[0] ?? await enter(db,e,def.stages[0],1,now,actorId)
+  const save = (nextWakeAt:Date|null, attention:string|null=null, complete=false) =>
+    db.protocolEnrollment.update({where:{id,version:e.version},data:{ version:{increment:1},
+      nextWakeAt,attention,attempts:0,status:complete?'COMPLETED':attention?'BLOCKED':'ACTIVE',endedAt:complete?now:null }})
+  for (let hop=0;hop<def.stages.length;hop++) {
+    const stage = def.stages.find(s=>s.key===current.stageKey)
+    if (!stage) throw Error('Unmapped stage')
+    const visitId = current.id
+    const open = await db.protocolObligation.count({where:{visitId,status:'PENDING',required:true,kind:{notIn:['EVALUATE','ADVANCE']}}})
+    const conflict = await applyCare(db,e,current,stage,!open,now)
+    if (conflict) {
+      await removeCare(db,visitId,now)
+      await history(db,e,actorId,'CONFLICT',{visitId,conflict})
+      return save(null,'Conflicting temporary setting · '+conflict)
+    }
+    if (open) return save(null)
+    const latest = await db.protocolObligation.findFirst({where:{visitId,required:true,status:{in:['DONE','WAIVED']},
+      kind:{notIn:['EVALUATE','ADVANCE']}},orderBy:{resolvedAt:'desc'}})
+    const anchorAt = anchorDate(stage,current.enteredAt,e.activatedAt,latest?.resolvedAt ?? current.enteredAt,values,e.timezone)
+    const due = after(anchorAt,stage.wait,values,e.timezone)
+    const eligibleAt = new Date(Math.max(+due,+current.enteredAt,+(latest?.resolvedAt ?? current.enteredAt)))
+    await db.protocolVisit.update({where:{id:visitId},data:{anchorAt,eligibleAt}})
+    if (eligibleAt>now) return save(eligibleAt)
+    let next = stage.next
+    if (stage.evaluation || stage.manual) {
+      const kind = stage.evaluation ? 'EVALUATE':'ADVANCE'
+      const gate = await db.protocolObligation.findFirst({where:{visitId,kind},include:{evidence:{take:1}}})
+      if (!gate) {
+        await db.protocolObligation.create({data:{collectionId,visitId,kind,required:true,actionKey:'_'+kind,
+          occurrence:1,eligibleAt,dueAt:eligibleAt}})
+        return save(null)
+      }
+      if (gate.status!=='DONE') return save(null)
+      if (stage.evaluation) {
+        const answer = (gate.evidence[0].snapshot as {answer:string}).answer
+        next = stage.evaluation.answers.find(a=>a.label===answer)?.to
+      }
+    }
+    if (!next) throw Error('Missing transition')
+    await closeVisit(db,visitId,now,next==='complete'?'COMPLETED':'ADVANCED')
+    await history(db,e,actorId,'TRANSITION',{visitId,from:stage.key,to:next,at:now})
+    if (next==='complete') return save(null,null,true)
+    current=await enter(db,e,def.stages.find(s=>s.key===next)!,current.ordinal+1,now,actorId)
+  }
+  return save(now)
+}
+
+export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:ProtocolObligation,
+  record:{ sourceType:string;sourceId:string;occurredAt:Date;recordedBy:string;snapshot:object }, now:Date) {
+  if (task.status!=='PENDING' || record.occurredAt < task.eligibleAt || record.occurredAt>now ||
+      e.status!=='ACTIVE' || task.collectionId!==e.collectionId) throw Error('This occurrence is not eligible.')
+  const { collectionId } = e
+  const result = await db.protocolObligation.updateMany({where:{id:task.id,collectionId,status:'PENDING',
+    visit:{enrollmentId:e.id,exitedAt:null,stageKey:stage.key}},
+    data:{status:record.sourceType==='WAIVER'?'WAIVED':'DONE',resolvedAt:record.occurredAt}})
+  if (result.count!==1) throw Error('The obligation has changed.')
+  await db.protocolEvidence.create({ data: { ...record,collectionId,obligationId:task.id,snapshot:json(record.snapshot) } })
+  const repeat=stage.actions.find(a=>a.key===task.actionKey)?.repeat
+  const values=e.parameters as Values
+  if (repeat && task.occurrence<quantityOf(repeat.count,values)) {
+    const at = after(repeat.anchor==='SCHEDULE'?task.dueAt:record.occurredAt,repeat.interval,values,e.timezone)
+    await db.protocolObligation.create({data:{collectionId,visitId:task.visitId,actionKey:task.actionKey,
+      kind:task.kind,required:task.required,occurrence:task.occurrence+1,eligibleAt:at,dueAt:at}})
+  }
+  await history(db,e,record.recordedBy,record.sourceType,{taskId:task.id,sourceId:record.sourceId,at:record.occurredAt})
+  return advance(db,collectionId,e.id,record.recordedBy,now)
+}
+
+const id = z.string().min(1).max(100)
+const base = { enrollmentId:id, version:z.number().int().positive() }
+const reason = z.string().trim().min(1).max(1000)
+const task = { ...base, taskId:id }
+export const decisionSchema = z.discriminatedUnion('command',[
+  z.strictObject({...task,command:z.literal('REPORT'),performedAt:z.iso.datetime({offset:true}),physicallyCompleted:z.literal(true),notes:reason.optional()}),
+  z.strictObject({...task,command:z.literal('EVALUATE'),answer:z.string().min(1).max(160),notes:reason.optional(),photoId:id.optional(),
+    observedAt:z.iso.datetime({offset:true}),measurement:z.strictObject({value:z.number().finite(),unit:z.string().min(1).max(20)}).optional()}),
+  z.strictObject({...task,command:z.literal('WAIVE'),reason}),
+  z.strictObject({...task,command:z.literal('ADVANCE')}),
+  z.strictObject({...base,command:z.enum(['CANCEL','PAUSE','RETRY']),reason}),
+  z.strictObject({...base,command:z.literal('RESUME'),preview:z.string().length(64)}),
+  z.strictObject({...base,command:z.literal('ASSIGN'),assigneeId:id.nullable()}),
+])
+
+export async function eligibleAssignee(db:DB, collectionId:string,userId:string) {
+  const member=await db.collectionMembership.findFirst({where:{collectionId,userId,status:'ACTIVE',role:{in:['GARDENER','ADMIN','MANAGER','OWNER']}, user:{disabledAt:null}}})
+  if (!member) throw Error('Select an active gardener or manager.')
+}
+
+export async function resumePreview(db:DB,collectionId:string,id:string,now:Date) {
+  const e=await lockEnrollment(db,collectionId,id)
+  if(e.status!=='PAUSED') throw Error('Only paused enrollments can resume.')
+  const visit=e.visits[0]
+  const stage=validateDefinition(e.revision.definition).stages.find(s=>s.key===visit.stageKey)!
+  const pending=await db.protocolObligation.findMany({where:{visitId:visit.id,status:'PENDING'},orderBy:{id:'asc'}})
+  const preview={id,version:e.version,care:stage.care,pending:pending.map(t=>({id:t.id,kind:t.kind,due:t.dueAt,overdue:t.dueAt<now})),
+    elapsed:!!visit.eligibleAt && visit.eligibleAt<=now,policy:'Existing dates stay fixed. Temporary settings resume after conflict checks.'}
+  return {...preview,digest:digest(preview)}
+}
+
+export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now:Date) {
+  const p=decisionSchema.parse(raw)
+  const {collectionId,userId}=actor
+  return once(db,actor,requestKey,p,['CANCEL','WAIVE','RETRY','ASSIGN'].includes(p.command)?'MANAGER':'GARDENER',async()=>{
+    const e=await lockEnrollment(db,collectionId,p.enrollmentId)
+    if(e.version!==p.version) throw Error('Review the updated enrollment.')
+    const visit=e.visits[0]
+    const stage=validateDefinition(e.revision.definition).stages.find(s=>s.key===visit?.stageKey)
+    if (!stage) throw Error('No active stage')
+    const where={id:e.id,version:p.version}
+    if('taskId' in p) {
+      const t=await db.protocolObligation.findFirstOrThrow({where:{id:p.taskId,collectionId,visitId:visit.id,status:'PENDING'}})
+      let occurredAt=now
+      if(p.command==='REPORT') {
+        if(!['DEFLASK','RINSE','PLANT','VENT','UNCOVER','OBSERVE'].includes(t.kind)) throw Error('Use the corresponding domain record.')
+        occurredAt=new Date(p.performedAt)
+      } else if(p.command==='EVALUATE') {
+        const q=stage.evaluation
+        if(t.kind!=='EVALUATE'|| !q?.answers.some(a=>a.label===p.answer)) throw Error('Invalid evaluation')
+        if((q.photo==='REQUIRED'&&!p.photoId)||(q.photo==='NONE'&&p.photoId)) throw Error('Check photo requirements')
+        if(p.photoId) await db.photo.findFirstOrThrow({where:{collectionId,id:p.photoId,entityType:'PLANT_INSTANCE',entityId:e.plantInstanceId,moderationStatus:'APPROVED'}})
+        occurredAt=new Date(p.observedAt)
+      } else if(p.command==='WAIVE') {
+        if(!stage.actions.some(a=>a.key===t.actionKey&&a.waivable)) throw Error('This milestone cannot be waived.')
+      } else if(!['ADVANCE','MANUAL'].includes(t.kind)) throw Error('A factual record or evaluation is required.')
+      const saved=await satisfy(db,e,stage,t,{sourceType:p.command==='WAIVE'?'WAIVER':p.command,
+        sourceId:requestKey,recordedBy:userId,occurredAt,snapshot:p},now)
+      return {id:e.id,version:saved.version}
+    }
+    await history(db,e,userId,p.command,p)
+    if(p.command==='ASSIGN') {
+      if(p.assigneeId) await eligibleAssignee(db,collectionId,p.assigneeId)
+      await db.protocolEnrollment.update({where,data:{assigneeId:p.assigneeId,version:{increment:1}}})
+    } else if(p.command==='CANCEL') {
+      await closeVisit(db,visit.id,now,'CANCELLED')
+      await db.protocolEnrollment.update({where,data:{status:'CANCELLED',endedAt:now,nextWakeAt:null,version:{increment:1}}})
+    } else if(p.command==='PAUSE') {
+      if(e.status!=='ACTIVE') throw Error('Only active enrollments can pause.')
+      await removeCare(db,visit.id,now)
+      await db.protocolEnrollment.update({where,data:{status:'PAUSED',pausedAt:now,nextWakeAt:null,version:{increment:1}}})
+    } else {
+      if(p.command==='RESUME') {
+        if((await resumePreview(db,collectionId,e.id,now)).digest!==p.preview) throw Error('Review the resume preview again.')
+      } else if(e.status!=='BLOCKED') throw Error('Only blocked enrollments can retry.')
+      await db.protocolEnrollment.update({where,data:{status:'ACTIVE',pausedAt:null,attention:null}})
+      await advance(db,collectionId,e.id,userId,now)
+    }
+    return {id:e.id,version:e.version+1}
+  })
+}
