@@ -1,3 +1,4 @@
+import { validateDefinition as migrationDefinition } from '../lib/protocols/definition'
 import {sharedInspectionFixture} from './check-shared-inspections'
 import {sendCareQueueDigestAlerts, type CareQueueDigest} from '../lib/email-alerts'
 import { voidRegimenApplication } from '../lib/protocols/void-application'
@@ -143,13 +144,59 @@ async function main(){
   assert(queue.some(i=>i.source==='protocol'))
   assert(!(await getCareQueue(client,scope)).some(i=>i.source==='protocol'))
   const current=await client.protocolEnrollment.findUniqueOrThrow({where:{id:two.id}})
-  await transaction(client,db=>editProtocol(db,actor,'republish-fixture',{operation:'PUBLISH',id:draft.id,version:2}))
-  const updated=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id,number:2}})
-  const req={enrollmentId:two.id,version:current.version,revisionId:updated.id}
-  const reviewed=await transaction(client,db=>reviewMigration(db,actor,req))
+  const proposed=migrationDefinition(revision.definition)
+  const changeTemplate=(operation:string,version:number)=>transaction(client,db=>editProtocol(db,actor,
+    'revision-fixture-'+version,{operation,id:draft.id,version,...(operation==='SAVE'?{name:proposed.name,draft:proposed}:{})}))
+  const propose=async(version:number,number:number)=>{
+    await changeTemplate('SAVE',version)
+    await changeTemplate('PUBLISH',version+1)
+    const updated=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id,number}})
+    const req={enrollmentId:two.id,version:current.version,revisionId:updated.id}
+    const review=()=>transaction(client,db=>reviewMigration(db,actor,req))
+    const move=(hash:string)=>transaction(client,db=>migrate(db,actor,'move-revision-'+number,req,hash))
+    return {review,move,updated}
+  }
+  const originalTitle=proposed.stages[0].title
+  proposed.stages[0].title='Changed current stage'
+  const incompatible=await propose(2,2)
+  const blocked=await incompatible.review()
+  assert(!blocked.compatible&&blocked.conflicts.some(reason=>reason.includes('visited')))
+  await assert.rejects(incompatible.move(blocked.hash),/Keep the current/)
+  proposed.stages[0].title=originalTitle
+  const originalMax=proposed.parameters[0].max
+  proposed.parameters[0].max=1
+  const originalDefault=proposed.parameters[0].default
+  proposed.parameters[0].default=1
+  const narrowed=await propose(4,3)
+  const denied=await narrowed.review()
+  assert(!denied.compatible&&denied.parameterChange)
+  await assert.rejects(narrowed.move(denied.hash),/Keep the current/)
+  proposed.parameters[0].max=originalMax
+  proposed.parameters[0].default=originalDefault
+  proposed.stages[1].wait={amount:27,unit:'DAY'}
+  const future=await propose(6,4)
+  const reviewed=await future.review()
   assert(reviewed.compatible)
-  await transaction(client,db=>migrate(db,actor,'move-revision',req,reviewed.hash))
+  assert.deepEqual(reviewed.changes.map(c=>c.key),['roots'])
+  const archiveRace=await Promise.allSettled(['a','b'].map(key=>transaction(client,db=>editProtocol(db,actor,
+    'archive-race-'+key,{operation:'ARCHIVE',id:draft.id,version:8}))))
+  assert.equal(archiveRace.filter(result=>result.status==='fulfilled').length,1)
+  const pinned=await client.protocolEnrollment.findUniqueOrThrow({where:{id:two.id},include:{revision:true}})
+  assert.deepEqual(pinned.revision,revision)
+  await assert.rejects(transaction(client,db=>previewEnrollment(db,actor,'archived-preview',
+    {...input,revisionId:future.updated.id},now)),{code:'P2025'})
+  await assert.rejects(future.move(reviewed.hash))
+  await changeTemplate('RESTORE',9)
+  await assert.rejects(future.move(reviewed.hash),/Keep the current/)
+  const fresh=await future.review()
+  assert.deepEqual(fresh.visits,reviewed.visits)
+  const moved=await future.move(fresh.hash)
+  assert.deepEqual(await future.move(fresh.hash),moved)
+  assert.equal((await client.protocolEnrollment.findUniqueOrThrow({where:{id:two.id}})).revisionId,future.updated.id)
   assert.equal((await client.protocolVisit.findFirstOrThrow({where:{enrollmentId:two.id}})).revisionId,revision.id)
+  assert.deepEqual(await client.protocolObligation.findMany({where:{visit:{enrollmentId:two.id}},orderBy:{id:'asc'},
+    select:{id:true,actionKey:true,occurrence:true,status:true,dueAt:true,resolvedAt:true}}),fresh.visits[0].obligations)
+  console.log('Changed stages, incompatible parameter bounds, archived and stale migration reviews and retained deadlines passed')
   const recipe=await client.treatmentDefinition.create({data:{collectionId,name:'Fixture',slug:'fixture',category:'OTHER',
     instructions:'Synthetic test only',applicationMethod:'OTHER',minimumIntervalDays:7,maximumApplications:3,defaultDoseAmount:1,defaultDoseUnit:'ML',defaultWaterVolumeMl:1000}})
   const regimen=await transaction(client,db=>editProtocol(db,actor,'fixture-regimen',{operation:'STARTER',index:4}))
@@ -250,7 +297,7 @@ async function main(){
     assert.equal(due.filter(i=>i.taskType==='TREATMENT').length,1)
     const visible=await getCareQueue(client,{...scope,userId,now:new Date(+now+30*86400000)})
     assert.deepEqual(due.map(i=>i.key).sort(),visible.map(i=>i.key).sort())
-    await lifecycle(client,clockClient,actor,updated.id)
+    await lifecycle(client,clockClient,actor,future.updated.id)
     for(let i=0;i<2;i++) assert.equal((await tickProtocols(clockClient,new Date(+now+3*86400000))).failed,0)
     const outcome=await tickProtocols(clockClient,new Date(+now+3*86400000))
     assert.equal(outcome.failed,0)

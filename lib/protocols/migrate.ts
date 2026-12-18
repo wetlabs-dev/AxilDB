@@ -12,7 +12,7 @@ export async function reviewMigration(db:DB,actor:Actor,raw:unknown) {
   const e=await lockEnrollment(db,collectionId,p.enrollmentId)
   if(e.version!==p.version||e.status==='BLOCKED') throw Error('Review the current state first.')
   const target=await db.protocolRevision.findFirstOrThrow({where:{collectionId,protocolId:e.protocolId,id:p.revisionId,
-    number:{gt:e.revision.number},protocol:{archivedAt:null}}})
+    number:{gt:e.revision.number},protocol:{archivedAt:null}},include:{protocol:{select:{version:true}}}})
   const before=validateDefinition(e.revision.definition)
   const after=validateDefinition(target.definition)
   const visits=await db.protocolVisit.findMany({where:{collectionId,enrollmentId:e.id},orderBy:{ordinal:'asc'},
@@ -25,13 +25,20 @@ export async function reviewMigration(db:DB,actor:Actor,raw:unknown) {
     const to=after.stages.find(s=>s.key===key)
     return digest(from??null)===digest(to??null)?[]:[{key,from,to,visited:keys.has(key)}]
   })
-  const conflict=changes.some(c=>c.visited)||digest(before.parameters)!==digest(after.parameters)||
-    (e.treatmentPlanId!==null&&changes.length>0)
-  const references=await validateReferences(db,collectionId,after,parameters(after,e.parameters))
-  const referenceDrift=digest(references)!==digest((e.context as {references:unknown}).references)
+  const conflicts:string[]=[]
+  for(const change of changes) if(change.visited)
+    conflicts.push('A visited stage was '+(change.to?'changed':'removed')+' ('+change.key+').')
+  const parameterChange=digest(before.parameters)!==digest(after.parameters)
+  if(parameterChange) conflicts.push('The parameter definitions changed. Existing values cannot be carried over automatically.')
+  if(e.treatmentPlanId!==null&&changes.length) conflicts.push('The linked treatment plan requires its original stages.')
+  const references=parameterChange?null:await validateReferences(db,collectionId,after,parameters(after,e.parameters))
+  const referenceDrift=parameterChange?null:digest(references)!==digest((e.context as {references:unknown}).references)
+  if(referenceDrift) conflicts.push('Referenced records differ from the enrollment snapshot.')
+  const mappings=before.stages.map(stage=>({key:stage.key,from:stage.title,
+    to:after.stages.find(next=>next.key===stage.key)?.title??null,visited:keys.has(stage.key)}))
   const review={...p,original:e.revisionId,from:e.revision.number,to:target.number,visits,changes,
     oldParameters:before.parameters,newParameters:after.parameters,values:e.parameters,
-    compatible:!conflict&&!referenceDrift,referenceDrift}
+    templateVersion:target.protocol.version,mappings,conflicts,parameterChange,compatible:conflicts.length===0,referenceDrift}
   return {...review,hash:digest(review)}
 }
 

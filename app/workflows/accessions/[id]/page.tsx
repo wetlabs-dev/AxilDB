@@ -145,9 +145,20 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
           <input type="hidden" name="command" value={command}/><Field required name="reason" label={'Reason to '+command.toLowerCase()}/>
           <Button>{command[0]+command.slice(1).toLowerCase()} enrollment</Button></form>)}</details>}
     {target&&<details><summary>Review revision {target.number}</summary>
-      {migration&&<><p>Stage keys remain unchanged. Current timing and completed actions are retained.</p>
-        {migration.visits.map(v=><p key={v.id}>{v.stageKey} · {v.obligations.map(t=>t.actionKey+' '+t.status).join(', ')}</p>)}
-        <pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify(migration.changes,null,2)}</pre></>}
+      {migration&&<>
+        <p>Revision {migration.from} → {migration.to}. Moving preserves elapsed time, completed actions and existing deadlines.</p>
+        {migration.conflicts.map(reason=><p key={reason} role="alert">{reason}</p>)}
+        <h3>Stage mapping</h3>
+        <ul>{migration.mappings.map(m=><li key={m.key}>{m.from} → {m.to??'Removed'}{m.visited?' (visited)':''}</li>)}</ul>
+        <h3>Recorded visits and obligations</h3>
+        {migration.visits.map(v=><div key={v.id}><p>{v.stageKey} · entered {formatDateTime(v.enteredAt,e.timezone)}</p>
+          <ul>{v.obligations.map(t=><li key={t.id}>{t.actionKey} · {t.status.toLowerCase()}
+            {t.resolvedAt?' · resolved '+formatDateTime(t.resolvedAt,e.timezone):t.dueAt?' · due '+formatDateTime(t.dueAt,e.timezone):''}</li>)}</ul></div>)}
+        {migration.parameterChange&&<details><summary>Parameter changes and enrolled values</summary>
+          <pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify({current:migration.oldParameters,proposed:migration.newParameters,values:migration.values},null,2)}</pre></details>}
+        {migration.changes.map(c=><details key={c.key}><summary>{c.to?.title??c.from?.title} · {c.from?c.to?'changed':'removed':'added'}</summary>
+          <pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify({current:c.from,proposed:c.to},null,2)}</pre></details>)}
+      </>}
       {migration?.compatible?<form action={protocolAction}><Scope slug={slug} id={id} version={e.version} mode="migrate"/>
         <input type="hidden" name="hash" value={migration.hash}/><input type="hidden" name="revisionId" value={target.id}/>
         <Button>Move this accession to revision {target.number}</Button></form>:

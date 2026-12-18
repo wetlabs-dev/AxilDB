@@ -14,7 +14,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 6. Workflow types and classification | PARTIAL | definition.ts, starters.ts, simulate.ts | check-protocols.ts passed structure and projection cases |
 | ☐ | 7. Logical data architecture | PARTIAL | schema.prisma, longitudinal_protocols SQL | Disposable PostgreSQL 16 migration and relational regression passed |
 | ☐ | 8. Workflow template lifecycle | PARTIAL | store.ts | TypeScript passed |
-| ☐ | 9. Template revisions and active enrollment migration | PARTIAL | store.ts | TypeScript passed |
+| ☐ | 9. Template revisions and active enrollment migration | PARTIAL | migrate.ts, check-protocols-db.ts | Changed future timing, blocked conflicts and stale review tested. Browser comparison needs direct exercise. |
 | ☐ | 10. Parameterized protocols | PARTIAL | definition.ts, starters.ts, simulate.ts | check-protocols.ts passed structure and projection cases |
 | ☐ | 11. Contextual domain references | PARTIAL | store.ts | TypeScript passed |
 | ☐ | 12. Stage-based execution model | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
@@ -82,7 +82,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | C. Treatment campaign and shared preparation | PARTIAL | scripts/check-protocols-db.ts | 68 + 67 + 68 exact members, 203 records, shared volume and no invented allocations. Uncertain follow-up matched in both views. Omitted plant showed two of three applications. Full independent review pending |
 | ☐ | D. Routine care and overlapping obligations | PARTIAL | check-shared-inspections.ts, check-protocols-ui.mjs | Shared checks, snooze, cancellation, configuration restoration and Chrome passed. Manual deferral and stale review rejection passed in Chrome. |
 | ☐ | E. Canonical event interoperability | PARTIAL | events.ts | Explicit ambiguous match, stale choice and replay passed. Transport matrix pending |
-| ☐ | F. Versioning and migration | PARTIAL | migrate.ts | Prior visit pinned after compatible migration, more negative cases needed |
+| ☐ | F. Versioning and migration | PARTIAL | migrate.ts | Disposable database passed changed timing, visited-stage rejection, narrowed bounds, concurrent archive, historical readability, blocked enrollment and stale review after restore. |
 | ☐ | G. Recovery and concurrency | PARTIAL | worker.ts, enrollment.ts | Parallel ticks and duplicate activation tested, recovery rehearsal pending |
 | ☐ | H. Historical correction | PARTIAL | corrections.ts | Correction blocked one enrollment and retained evidence, resolution pending |
 | ☐ | I. Authorization and privacy | PARTIAL | scripts/check-protocols-api.ts | Membership downgrade and revoked grant tested, full privacy matrix pending |
@@ -209,3 +209,9 @@ Two concurrent submissions with the same receipt and a fresh same-day repeat pro
 ### Linux release checks at 56ad049
 
 [Native validation](https://github.com/wetlabs-dev/AxilDB/actions/runs/50410341218) passed the runtime and disposable database checks. Security assessment blocked release with 1,072 candidates and zero execution failures. Advisory identifiers, components, versions, severities and per-report counts matched run 50407161903. No waiver was applied.
+
+### Revision migration
+
+The upgrade fixture moved an active accession from revision 1 to 4 after reviewing a future rooting interval of 27 days. The original visit stayed pinned. Obligation identifiers, outcomes and deadlines matched before and after. Replaying the same receipt returned the same result. The earlier proposals changed a visited stage and excluded an enrolled value. Both were refused. Two requests from one manager raced to archive the same version and exactly one succeeded. The template remained readable through the enrolled revision. A new preview was refused during archive, and restoration invalidated the earlier migration review.
+
+The disposable upgrade, restricted role, database restore, API, typography, coverage, TypeScript and production build checks passed. The dedicated browser comparison and external migration approval path still need validation.

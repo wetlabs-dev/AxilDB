@@ -90,3 +90,5 @@ A combined Quick Care submission records health and pests separately. The extern
 One eligible inspection can satisfy matching obligations in distinct enrollments for the same accession and collection. The dimension, local due day, time zone, action title, action instructions and stage instructions must agree. Repeated obligations within one enrollment, differing requirements and previously ambiguous matches require review. An inspection never counts as the other dimension. Snoozing routine care does not defer a protocol deadline or create evidence.
 
 Manual schedule synchronization remains a browser-only review. It changes routine scheduling, preserves workflow deadlines and provides no evidence of physical care. No REST or MCP write is enabled for this review.
+
+Revision migration previews use the same stage mapping, visit history and parameter compatibility rules for browser and external approvals. Template version changes invalidate pending reviews. Incompatible proposals cannot proceed through REST or MCP.
