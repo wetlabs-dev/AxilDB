@@ -1,3 +1,5 @@
+import { PlantPhotoUploadForm } from '@/components/PlantPhotoUploadForm'
+import { PlantImage } from '@/components/PlantImage'
 import { reviewMigration } from '@/lib/protocols/migrate'
 import Link from 'next/link'
 import { workflowMember } from '@/lib/protocols/access'
@@ -39,6 +41,11 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     OR:links.map(({sourceType,sourceId})=>({sourceType,sourceId}))},select:{sourceType:true,sourceId:true}}):[]
   const scope=()=> <Scope slug={slug} mode="decision" id={id} version={e.version}/>
   const now=new Date()
+  const photoQuestion=edit&&e.status==='ACTIVE'&&stage?.evaluation&&stage.evaluation.photo!=='NONE'&&
+    visit?.obligations.some(t=>t.kind==='EVALUATE'&&t.eligibleAt<=now)
+  const photos=photoQuestion?await prisma.photo.findMany({where:{collectionId,entityType:'PLANT_INSTANCE',
+    entityId:e.plantInstanceId,createdAt:{gte:visit.enteredAt,lte:now},moderationStatus:'APPROVED',nsfwFlagged:false},
+    orderBy:[{createdAt:'desc'},{id:'desc'}],take:24,select:{id:true,path:true,caption:true,createdAt:true}}):[]
   const resume=edit&&e.status==='PAUSED'?await prisma.$transaction(db=>resumePreview(db,collectionId,id,now)):null
   const target=role==='MANAGER'&&edit&&e.status!=='BLOCKED'?await prisma.protocolRevision.findFirst({
     where:{collectionId,protocolId:e.protocolId,number:{gt:e.revision.number},protocol:{archivedAt:null}},orderBy:{number:'desc'}}):null
@@ -99,12 +106,28 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
               <p>{formatDateTime(new Date(l.occurredAt),e.timezone)} · {l.sourceId}</p>
               <Button>Link this record to this obligation</Button>
             </form>)}
+          {(t.kind==='PHOTO'||(t.kind==='EVALUATE'&&photoQuestion))&&<details>
+            <summary>Upload a photo of {e.plant.plantId}</summary>
+            <p>After moderation approves the photo, refresh this page to see the result.</p>
+            <PlantPhotoUploadForm collectionSlug={slug} plantInstanceId={e.plantInstanceId} back={collectionPath(slug,'/workflows/accessions/'+id)}/>
+          </details>}
           <form action={protocolAction} className="grid gap-3">{scope()}<input type="hidden" name="taskId" value={t.id}/>
             {report?<><label><input type="checkbox" name="confirmed" required/> I completed this action now for {e.plant.plantId}.</label>
               <input type="hidden" name="command" value="REPORT"/><Button>Record completed action</Button></>:
               t.kind==='EVALUATE'&&question?<><Select name="answer" required label="Observed result"><option value="">Choose a result</option>
                 {question.answers.map(a=><option key={a.label} value={a.label}>{prose(a.label)}</option>)}</Select>
-                <Field name="notes" label="Observation notes"/><input type="hidden" name="command" value="EVALUATE"/><Button>Record evaluation</Button></>:
+                {question.photo!=='NONE'&&<fieldset>
+                  <legend>Photo evidence · {question.photo==='REQUIRED'?'Required':'Optional'}</legend>
+                  <p>Only approved photos uploaded for this accession during this stage are eligible. Showing the latest 24.</p>
+                  {question.photo==='OPTIONAL'&&<label><input type="radio" name="photoId" value="" defaultChecked/> No photo</label>}
+                  {!photos.length&&<p>No eligible photos yet.</p>}
+                  <div className="grid gap-2 sm:grid-cols-2">{photos.map(photo=><label key={photo.id} className="flex items-center gap-2">
+                    <input type="radio" name="photoId" value={photo.id} required={question.photo==='REQUIRED'}/>
+                    <PlantImage src={photo.path} alt={photo.caption??'Accession photo'} className="h-16 w-16 rounded object-cover"/>
+                    {formatDateTime(photo.createdAt,e.timezone)}
+                  </label>)}</div>
+                </fieldset>}
+                <Field name="notes" label="Observation notes"/><input type="hidden" name="command" value="EVALUATE"/><Button disabled={question.photo==='REQUIRED'&&!photos.length}>Record evaluation</Button></>:
               ['MANUAL','ADVANCE'].includes(t.kind)?<><input type="hidden" name="command" value="ADVANCE"/><Button>Confirm administrative step</Button></>:
                 <Link className="underline" href={t.kind==='TREAT'&&e.treatmentPlanId?collectionPath(slug,'/treatments/plans/'+e.treatmentPlanId):plant}>Open the record to log the actual work</Link>}
           </form>

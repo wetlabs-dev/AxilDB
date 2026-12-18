@@ -1,3 +1,4 @@
+import { reconcileApprovedPhotos } from '../lib/protocols/events'
 import { tickProtocols } from '../lib/protocols/worker'
 import { syncUpgradeNotifications } from '../lib/server-upgrade-notifications'
 import { migrationOutboundHeld } from '../lib/migration-hold'
@@ -17,9 +18,11 @@ async function main() {
     // Agent absence must not block unrelated events or already ingested alerts.
     try { await syncUpgradeNotifications(prisma) } catch { console.warn('Deployment notification handoff unavailable; retrying on the next worker run.') }
     const result = await processDomainEventBatch(prisma)
+    const photos=await reconcileApprovedPhotos(prisma)
+    if(photos.failed) console.warn('Workflow photo matches require review',photos.failed)
     await recordServerWorkerRun(prisma, {
       workerName: 'domain-events', status: 'SUCCEEDED', startedAt,
-      summary: `Processed ${result.processed} of ${result.claimed} claimed events.`, metadata: { ...result, clock },
+      summary: `Processed ${result.processed} of ${result.claimed} claimed events.`, metadata: { ...result, clock, photos },
     })
     console.log(JSON.stringify(result))
   } catch (error) {

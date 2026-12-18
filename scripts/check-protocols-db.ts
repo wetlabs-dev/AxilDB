@@ -8,7 +8,7 @@ import { reviewCorrection, resolveCorrection } from '../lib/protocols/correction
 import { guardAccessions } from '../lib/protocols/retention'
 import { recordBatchTreatmentApplicationsService } from '../lib/catalog-service'
 import { inspectionCadence, inspectionInclude } from '../lib/inspections'
-import { reconcileProtocolEvent, resolveEvidence } from '../lib/protocols/events'
+import { reconcileApprovedPhotos, reconcileProtocolEvent, resolveEvidence } from '../lib/protocols/events'
 import { tickProtocols } from '../lib/protocols/worker'
 import assert from 'node:assert/strict'
 import { PrismaClient } from '@prisma/client'
@@ -250,6 +250,43 @@ async function main(){
     await transaction(client,db=>decide(db,actor,'cancel-delayed',{command:'CANCEL',version:retried.version,
       enrollmentId:retried.id,reason:'Cancel test'},at))
     assert.equal((await readDelayed()).treatmentPlan?.steps[0].status,'CANCELLED')
+    const photographed=await plant('PHOTO')
+    const photoDraft=await transaction(client,db=>editProtocol(db,actor,'photo-draft',{operation:'CREATE',kind:'BOTANICAL',
+      name:'Photo review',draft:{category:'Test',description:'Test',outcome:'Review',stages:[{key:'picture',title:'Picture',
+        actions:[{key:'image',title:'Photo',kind:'PHOTO'}],evaluation:{question:'Healthy?',photo:'REQUIRED',
+          answers:[{label:'Yes',to:'complete'},{label:'Uncertain',to:'complete'}]}}]}}))
+    await transaction(client,db=>editProtocol(db,actor,'photo-publish',{operation:'PUBLISH',...photoDraft}))
+    const photoRev=await client.protocolRevision.findFirstOrThrow({where:{protocolId:photoDraft.id}})
+    await transaction(client,db=>previewEnrollment(db,actor,'photo-preview',{revisionId:photoRev.id,title:'Photo review',
+      targets:{by:'ACCESSION',ids:[photographed.id]},values:{}},now))
+    const {enrollments:[picture]}=await transaction(client,db=>activate(db,actor,'photo-activate','photo-preview',now))
+    const makePhoto=(entityId:string,createdAt:Date)=>client.photo.create({data:{collectionId,entityId,entityType:'PLANT_INSTANCE',
+      uploadedByUserId:userId,createdAt,path:'/uploads/example.jpg',filename:'example.jpg'}})
+    const image=await makePhoto(photographed.id,now)
+    const wrong=await makePhoto(delayPlant.id,now)
+    const stale=await makePhoto(photographed.id,new Date(+now-1000))
+    const upload=await client.domainEvent.create({data:{collectionId,eventType:'plant.photo_added',aggregateType:'PlantInstance',
+      aggregateId:photographed.id,actorUserId:userId,occurredAt:now,visibility:'COLLECTION_MEMBER',payloadJson:{subjectId:image.id},
+      idempotencyKey:'photo:'+image.id+':added',processingStatus:'PROCESSED'}})
+    await reconcileProtocolEvent(clockClient,upload,now)
+    assert.equal((await reconcileApprovedPhotos(clockClient,now)).checked,0)
+    await client.photo.updateMany({where:{id:{in:[image.id,wrong.id,stale.id]}},data:{moderationStatus:'APPROVED'}})
+    await client.photo.update({where:{id:image.id},data:{nsfwFlagged:true}})
+    assert.equal((await reconcileApprovedPhotos(clockClient,now)).checked,0)
+    await client.photo.update({where:{id:image.id},data:{nsfwFlagged:false}})
+    assert.deepEqual(await reconcileApprovedPhotos(clockClient,now),{checked:1,failed:0})
+    assert.equal((await reconcileApprovedPhotos(clockClient,now)).checked,0)
+    assert.equal(await client.protocolEvidence.count({where:{sourceId:image.id}}),1)
+    const question=await client.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId:picture.id},kind:'EVALUATE'},
+      include:{visit:{include:{enrollment:true}}}})
+    const evaluateImage=(photoId?:string)=>transaction(client,db=>decide(db,actor,'photo-evaluate',{command:'EVALUATE',
+      enrollmentId:picture.id,version:question.visit.enrollment.version,taskId:question.id,photoId,observedAt:now.toISOString(),
+      answer:'Uncertain'},now))
+    await assert.rejects(evaluateImage())
+    await assert.rejects(evaluateImage(wrong.id))
+    await assert.rejects(evaluateImage(stale.id))
+    await evaluateImage(image.id)
+    console.log('Delayed photo approval, replay, required evidence, accession and stage boundaries passed')
     const ambiguous=await plant('AMBIGUOUS')
     const pair=await transaction(client,db=>editProtocol(db,actor,'pair-draft',{operation:'CREATE',kind:'BOTANICAL',
       name:'Two observations',draft:{category:'Test',description:'Test',outcome:'Review',stages:[{key:'observe',title:'Observe',

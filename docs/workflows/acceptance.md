@@ -154,3 +154,9 @@ Chrome on the standalone production build checked a public collection. Anonymous
 ## Scenario I · authority during asynchronous progression
 
 The restricted PostgreSQL event worker received a second watering after the campaign initiator became a viewer. The enrollment blocked with its remaining obligation pending and no evidence attached to that watering. A separate MFA-enabled manager could not retry a blocked treatment while the initiator was demoted. After restoration of authority the retry created the expected pending step. The database upgrade harness also passed its REST, MCP, controller and restored-copy checks.
+
+## Scenarios E and I · photographic evidence
+
+The event worker now rechecks up to 25 approved accession uploads per cycle when the original event finished before moderation. It uses the original upload identity, collection, accession, actor and timestamp. The restricted PostgreSQL fixture left pending and flagged uploads unmatched, processed the approved image once, then found no candidates on replay. A required evaluation rejected missing evidence, a different accession and an earlier stage timestamp. The accepted photo ID is retained in the evaluation snapshot. The database upgrade and restoration harness and production build passed.
+
+The web editor exposes photo requirements and the accession page offers upload and selection of the latest 24 eligible photos. Browser upload and moderation-provider validation, external photo permissions, removal after use and scale testing of the reconciliation query remain open.

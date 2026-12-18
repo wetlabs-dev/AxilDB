@@ -110,6 +110,7 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
             {label:'Yes',to:'complete'},{label:'No',to:'complete'},{label:'Uncertain',to:'complete'}]}:undefined
         }))}
         {s.evaluation?<>{text('Question',s.evaluation.question,v=>stage(i,t=>{t.evaluation!.question=v}))}
+          {choice('Photo evidence',s.evaluation.photo,['NONE','OPTIONAL','REQUIRED'],v=>stage(i,t=>{t.evaluation!.photo=v as 'NONE'|'OPTIONAL'|'REQUIRED'}))}
           {s.evaluation.answers.map((a,j)=><div className="grid gap-2 sm:grid-cols-2" key={j}>
             {text('Answer',a.label,v=>stage(i,t=>{t.evaluation!.answers[j].label=v}))}
             {destination(a.to,v=>stage(i,t=>{t.evaluation!.answers[j].to=v}))}</div>)}</>:destination(s.next??'complete',v=>stage(i,t=>{t.next=v}))}

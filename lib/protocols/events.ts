@@ -24,8 +24,9 @@ async function canonical(db:DB,event:DomainEvent,collectionId:string){
       kind:'MOVE',occurredAt:row.movedAt,createdAt:event.recordedAt,reference:row.toLocationId}
   }
   if(event.eventType==='plant.photo_added'){
+    if(!event.actorUserId||event.idempotencyKey!=='photo:'+id+':added') return
     const row=await db.photo.findFirst({where:{collectionId,id,entityType:'PLANT_INSTANCE',entityId:event.aggregateId,
-      moderationStatus:'APPROVED',nsfwFlagged:false},select:{createdAt:true}})
+      uploadedByUserId:event.actorUserId,createdAt:event.occurredAt,moderationStatus:'APPROVED',nsfwFlagged:false},select:{createdAt:true}})
     if(row) return {sourceType:'Photo',sourceId:id,plantInstanceId:event.aggregateId,
       kind:'PHOTO',occurredAt:row.createdAt,createdAt:row.createdAt,reference:null}
   }
@@ -120,4 +121,40 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
     }
     return satisfy(db,locked,stage,task,{sourceType,sourceId,occurredAt,recordedBy:actorUserId,
       snapshot:{eventId:event.id,kind,reference:fact.reference}},now)
+}
+
+// Moderation may finish after the upload event has already been processed.
+// Revisit only eligible, approved uploads without replaying other consumers.
+export async function reconcileApprovedPhotos(client:PrismaClient,now=new Date()){
+  const candidates=await client.$queryRaw<{id:string}[]>`
+    SELECT d.id FROM "DomainEvent" d
+    JOIN "Photo" p ON p.id = d."payloadJson"->>'subjectId'
+      AND p."collectionId"=d."collectionId" AND p."entityId"=d."aggregateId"
+      AND p."uploadedByUserId"=d."actorUserId" AND p."createdAt"=d."occurredAt"
+    WHERE d."eventType"='plant.photo_added' AND d."processingStatus"='PROCESSED'
+      AND d."idempotencyKey"='photo:'||p.id||':added'
+      AND NOT d.reconstructed AND d."redactedAt" IS NULL AND d."supersededByEventId" IS NULL
+      AND p."entityType"='PLANT_INSTANCE' AND p."moderationStatus"='APPROVED'
+      AND NOT p."nsfwFlagged" AND p."createdAt"<=${now}
+      AND EXISTS (
+        SELECT 1 FROM "ProtocolObligation" o
+        JOIN "ProtocolVisit" v ON v.id=o."visitId" AND v."collectionId"=o."collectionId"
+        JOIN "ProtocolEnrollment" e ON e.id=v."enrollmentId" AND e."collectionId"=v."collectionId"
+        WHERE o."collectionId"=p."collectionId" AND e."plantInstanceId"=p."entityId"
+          AND e.status='ACTIVE' AND v."exitedAt" IS NULL AND v."enteredAt"<=p."createdAt"
+          AND o.kind='PHOTO' AND o.status='PENDING' AND o."eligibleAt"<=p."createdAt"
+      )
+      AND NOT EXISTS (SELECT 1 FROM "ProtocolEvidence" x WHERE x."collectionId"=p."collectionId"
+        AND x."sourceType"='Photo' AND x."sourceId"=p.id)
+      AND NOT EXISTS (SELECT 1 FROM "ProtocolHistory" h WHERE h."collectionId"=p."collectionId"
+        AND h.kind='AMBIGUOUS' AND h.details->>'eventId'=d.id)
+    ORDER BY d."occurredAt",d.id LIMIT 25`
+  let failed=0
+  for(const {id} of candidates){
+    try {
+      const event=await client.domainEvent.findUniqueOrThrow({where:{id}})
+      await reconcileProtocolEvent(client,event,now)
+    } catch { failed++ }
+  }
+  return {checked:candidates.length,failed}
 }

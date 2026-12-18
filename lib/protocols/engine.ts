@@ -215,7 +215,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
         const q=stage.evaluation
         if(t.kind!=='EVALUATE'|| !q?.answers.some(a=>a.label===p.answer)) throw Error('Invalid evaluation')
         if((q.photo==='REQUIRED'&&!p.photoId)||(q.photo==='NONE'&&p.photoId)) throw Error('Check photo requirements')
-        if(p.photoId) await db.photo.findFirstOrThrow({where:{collectionId,id:p.photoId,entityType:'PLANT_INSTANCE',entityId:e.plantInstanceId,moderationStatus:'APPROVED',nsfwFlagged:false,createdAt:{lte:now}}})
+        if(p.photoId) await db.photo.findFirstOrThrow({where:{collectionId,id:p.photoId,entityType:'PLANT_INSTANCE',entityId:e.plantInstanceId,moderationStatus:'APPROVED',nsfwFlagged:false,createdAt:{gte:visit.enteredAt,lte:new Date(p.observedAt)}}})
         occurredAt=new Date(p.observedAt)
       } else if(p.command==='WAIVE') {
         if(!stage.actions.some(a=>a.key===t.actionKey&&a.waivable)) throw Error('This milestone cannot be waived.')
