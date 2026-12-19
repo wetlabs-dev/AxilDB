@@ -32,7 +32,7 @@ for (const key of [
   'AXILDB_INTEGRATION_CLIENT_RATE_LIMIT',
   'AXILDB_INTEGRATION_INCOMING_RATE_LIMIT',
 ])
-  process.env[key] = '1000'
+  process.env[key] = '3000' // Disposable fixture only, including paired REST and MCP denials
 const base = process.env.NEXT_PUBLIC_APP_URL
 const recoveryKey='cb02185d-f715-4309-8c00-69a10061d6b2'
 async function verifyRestoredReview(){
@@ -190,6 +190,7 @@ async function main() {
       assert.deepEqual(result.structuredContent,rest)
       assert.deepEqual(Object.keys(rest).sort(),['approvalUrl','expiresAt','operation','previewId','status'])
     }
+    const checkedWrites=new Set<string>()
     const run=async(action:string,params:object)=>{
       const preview=await check('protocols/'+action+'/preview',{...params,collectionId,idempotencyKey:randomUUID()})
       if(action==='enroll' && 'enrollProtocol' in params && (params.enrollProtocol as {title:string}).title==='Test')
@@ -198,6 +199,24 @@ async function main() {
       const route='protocols/'+action+'/commit'
       await check(route,commit,409)
       await prisma.integrationMutationPreview.update({where:{id:preview.previewId},data:{approvedAt:new Date()}})
+      if(!checkedWrites.has(action)){
+        const permissions=['plants.instances.read','plants.definitions.read','locations.read','recipes.read','products.read',
+          'protocols.templates.read','protocols.progress.read','treatments.history.read',
+          'protocols.'+action+'.preview','protocols.'+action+'.commit']
+        if(action==='observation') permissions.push('care.issues.read')
+        if(action==='evidence'||action==='observation') permissions.push('media.timeline.read','botany.blooms.read')
+        for(const permission of permissions){
+          await setGrants(withoutGrant(permission))
+          for(const phase of ['preview','commit']){
+            const path='protocols/'+action+'/'+phase
+            const input={...(phase==='preview'?params:commit),collectionId,idempotencyKey:randomUUID()}
+            await check(path,input,403)
+            assert((await sdk.callTool({name:path.replaceAll('/','_'),arguments:input})).isError,permission)
+          }
+        }
+        await setGrants(grants)
+        checkedWrites.add(action)
+      }
       const saved=await check(route,commit)
       assert.deepEqual(await check(route,commit),saved)
       return saved.id
@@ -510,12 +529,47 @@ async function main() {
     assert.deepEqual((await check('protocols/history/read',{...pageRequest,enrollmentId})).items,[])
     console.log('REST and MCP history matched across a single-entry boundary and excluded a foreign cursor')
     console.log('Scoped issue evidence, stale review, revoked read, historical mismatch and zero measurement passed')
+    const plain=await transaction(prisma,db=>editProtocol(db,actor,'plain-api-create',{operation:'CREATE',
+      kind:'BOTANICAL',name:'Plain evaluation',draft:{category:'Fixture',description:'Plain test',outcome:'Review',
+        stages:[{key:'inspect',title:'Inspect',evaluation:{question:'Roots?',reviewEvery:3,
+          answers:[{label:'Yes',to:'complete'},{label:'Uncertain',to:'complete'}]}}]}}))
+    await run('publish',{protocolPublish:{id:plain.id,version:1}})
+    const plainRevision=await prisma.protocolRevision.findFirstOrThrow({where:{protocolId:plain.id}})
+    const plainCampaign=await run('enroll',{enrollProtocol:{revisionId:plainRevision.id,title:'Plain evaluation',
+      values:[],plantInstanceIds:[plants[0].id]}})
+    const plainTarget=(await check('protocols/progress/read',{collectionId,campaignId:plainCampaign})).items[0]
+    await run('evaluate',{protocolEvaluation:{enrollmentId:plainTarget.enrollmentId,version:plainTarget.version,
+      taskId:plainTarget.pending[0].id,answer:'Yes',observedAt:new Date().toISOString()}})
+    assert.equal(checkedWrites.size,9)
+    console.log('All nine protocol write pairs denied missing grants through REST and MCP')
     const product=await prisma.treatmentProduct.create({data:{collectionId,name:'Fixture product'}})
     const safeguards={precautions:'Fixture precaution',incompatibilities:'Fixture conflict',disposalNotes:'Fixture disposal'}
     const recipe=await prisma.treatmentDefinition.create({data:{collectionId,name:'Fixture',slug:'mix',category:'OTHER',...safeguards,
       instructions:'Test only',applicationMethod:'OTHER',minimumIntervalDays:7,maximumApplications:3,
       defaultWaterVolumeMl:1000,
       products:{create:{collectionId,treatmentProductId:product.id,amount:1,unit:'ML'}}}})
+    const defaults=treatmentExample()
+    defaults.parameters.find(p=>p.key==='recipe')!.default=recipe.id
+    const defaultTemplate=await transaction(prisma,db=>editProtocol(db,actor,'defaults-api-create',{
+      operation:'CREATE',kind:'TREATMENT',name:'Default treatment',draft:defaults}))
+    const protocolPublish={id:defaultTemplate.id,version:1}
+    for(const change of ['product','recipe']){
+      const proposal=await sdk.callTool({name:'protocols_publish_preview',arguments:{collectionId,protocolPublish,idempotencyKey:randomUUID()}})
+      assert(!proposal.isError,JSON.stringify(proposal))
+      const {previewId,summary}=proposal.structuredContent as {previewId:string;summary:string[]}
+      assert.match(summary.join(' '),/Fixture product/)
+      assert.match(summary.join(' '),/Fixture precaution/)
+      await prisma.integrationMutationPreview.update({where:{id:previewId},data:{approvedAt:new Date()}})
+      if(change==='product') await prisma.treatmentProduct.update({where:{id:product.id},data:{name:'Fixture product reviewed'}})
+      else await prisma.treatmentDefinition.update({where:{id:recipe.id},data:{instructions:'Updated test only'}})
+      const commit={collectionId,previewId,idempotencyKey:randomUUID()}
+      assert.equal((await check('protocols/publish/commit',commit,409)).title,'preview_stale')
+      assert((await sdk.callTool({name:'protocols_publish_commit',arguments:commit})).isError)
+      assert.equal(await prisma.protocolRevision.count({where:{protocolId:defaultTemplate.id}}),0)
+    }
+    await run('publish',{protocolPublish})
+    assert.equal(await prisma.protocolRevision.count({where:{protocolId:defaultTemplate.id}}),1)
+    console.log('Publication bound the approved default recipe and product through REST and MCP')
     const rx=await transaction(prisma,db=>editProtocol(db,actor,'regimen-api',{operation:'STARTER',index:4}))
     await transaction(prisma,db=>editProtocol(db,actor,'regimen-publish',{operation:'PUBLISH',...rx}))
     const regimen=await prisma.protocolRevision.findFirstOrThrow({where:{protocolId:rx.id}})

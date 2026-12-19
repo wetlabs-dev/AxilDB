@@ -18,7 +18,7 @@ export async function validateRegimenDefaults(db:DB,collectionId:string,def:Defi
     const amount=interval.amount
     if(typeof amount!=='number') values[amount.parameter]??=Math.floor(def.parameters.find(p=>p.key===amount.parameter)!.max!)
   }
-  await regimenReview(db,collectionId,def,values,[],new Date())
+  return (await regimenReview(db,collectionId,def,values,[],new Date()))?.recipe
 }
 
 export async function regimenReview(db:DB,collectionId:string,def:Definition,values:Values,plantIds:string[],now:Date) {

@@ -566,3 +566,7 @@ The actor is the person or process that changed the setting. A care event may ha
 Review the recipe’s recorded precautions, incompatibilities and disposal instructions along with its dose, method and safety restrictions. The editor review, enrollment review and saved regimen use the same recipe snapshot. The saved application also captures the safety text at recording time. Later recipe changes do not rewrite either record. Older records that lack these fields remain unchanged. Missing text does not imply the absence of a hazard.
 
 A schedule cannot authorize a change in concentration. The current workflow supports the documented reference dose or a proportional preparation at the same concentration. A different formulation requires separate recipe review. The current recipe model provides a minimum interval and a maximum application count. It does not define a maximum interval. The system does not derive one from the planned cadence.
+
+### Publication approval
+
+A manager can save an incomplete draft. Publishing requires a valid definition and available defaults in the current collection. Connector review includes the resolved defaults and the default treatment’s composition and safety information. If the definition, reviewed recipe or product changes, request a new preview and approval. Publication establishes a revision only. Enrollment separately resolves the selected parameters and checks safety for the actual accessions.

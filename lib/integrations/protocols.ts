@@ -7,7 +7,7 @@ import { fail } from './contracts'
 import { findAssignee, responsibilityLabel } from '../protocols/responsibility'
 import { regimenTotal } from '../protocols/progress'
 import { reviewMigration,migrate } from '../protocols/migrate'
-import { authorize,editProtocol,enrollmentAuthorized,type DB,type Actor } from '../protocols/store'
+import { authorize,editProtocol,reviewPublication,enrollmentAuthorized,type DB,type Actor } from '../protocols/store'
 import { validateDefinition } from '../protocols/definition'
 import { resolve,selectionSchema,previewEnrollment,activate } from '../protocols/enrollment'
 import { decide,evaluationEvidence,recurrenceWindow,resumePreview } from '../protocols/engine'
@@ -122,6 +122,12 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
     const edit='protocolEdit' in p?p.protocolEdit:{operation:'PUBLISH' as const,...p.protocolPublish}
     if(edit.operation==='STARTER') return {state:starters[edit.index],summary:['Add draft · '+starters[edit.index].name],edit}
     const row=await db.protocol.findFirstOrThrow({where:{collectionId,id:edit.id,version:edit.version}})
+    if(edit.operation==='PUBLISH'){
+      const review=await reviewPublication(db,collectionId,row)
+      return {state:{row,review},edit,summary:['PUBLISH · '+row.name,JSON.stringify(review.definition),
+        ...Object.entries(review.references).map(([key,value])=>key+' · '+JSON.stringify(value)),
+        ...(review.recipe?['Treatment at review · '+JSON.stringify(review.recipe)]:[])]}
+    }
     return {state:row,summary:[edit.operation+' · '+row.name,JSON.stringify(edit),JSON.stringify(row.draft)],
       edit:edit.operation==='RENAME'?{...edit,operation:'SAVE',draft:row.draft}:edit}
   }

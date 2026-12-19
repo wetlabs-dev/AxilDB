@@ -105,6 +105,14 @@ export const editSchema = z.discriminatedUnion('operation',[
   z.strictObject({ operation: z.literal('STARTER'), index: z.number().int().min(0).max(starters.length-1) }),
   z.strictObject({ operation: z.enum(['PUBLISH','ARCHIVE','RESTORE','DELETE','DUPLICATE']), id, version }),
 ])
+export async function reviewPublication(db:DB,collectionId:string,row:{draft:unknown;kind:string;name:string;archivedAt:Date|null}) {
+  if (row.archivedAt) throw Error('Review the current archive status.')
+  const definition = validateDefinition({ ...row.draft as object, kind: row.kind, name: row.name })
+  const references = await validateReferences(db,collectionId,definition)
+  const recipe = await validateRegimenDefaults(db,collectionId,definition)
+  return {definition,references,recipe:recipe??null}
+}
+
 export async function editProtocol(db: DB, actor: Actor, requestKey: string, raw: unknown) {
   const input = editSchema.parse(raw)
   const { collectionId, userId } = actor
@@ -140,9 +148,7 @@ export async function editProtocol(db: DB, actor: Actor, requestKey: string, raw
         data.draft = json(input.draft)
         data.name = input.name
       } else if (input.operation === 'PUBLISH') {
-        const definition = validateDefinition({ ...row.draft as object, kind: row.kind, name: row.name })
-        await validateReferences(db,collectionId,definition)
-        await validateRegimenDefaults(db,collectionId,definition)
+        const {definition} = await reviewPublication(db,collectionId,row)
         const number = (row.published ?? 0) + 1
         await db.protocolRevision.create({data: { collectionId, protocolId: row.id, number,
           definition: json(definition), digest: digest(definition), publishedBy: userId }})
