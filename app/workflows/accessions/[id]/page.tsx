@@ -175,6 +175,30 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
         <Button>Move this accession to revision {target.number}</Button></form>:
         <p>Safe migration could not be verified. Continue this revision or cancel and enroll separately.</p>}
     </details>}
-    <Card><h2>Recent history</h2>{e.history.map(h=><p key={h.id}>{formatDateTime(h.createdAt,e.timezone)} · {h.kind.toLowerCase()}</p>)}</Card>
+    <Card><h2>Recent history</h2>{e.history.map(h=>{
+      const date=formatDateTime(h.createdAt,e.timezone)
+      if(h.kind==='CORRECTION_REVIEW'){
+        const review=h.details as {dependencies?:Array<{ordinal:number;stageKey:string;exitedAt:string|null}>}
+        return <details className="break-words" key={h.id}>
+          <summary className="cursor-pointer underline">{date} · Evidence flagged for review</summary>
+          <p>Affected visit and later visits at the time of correction</p>
+          <ol>{review.dependencies?.map(v=><li key={v.ordinal}>
+            Visit {v.ordinal} · {prose(v.stageKey)} · {v.exitedAt?'Exited '+formatDateTime(v.exitedAt,e.timezone):'Open at review'}
+          </li>)}</ol>
+        </details>
+      }
+      if(h.kind!=='CORRECTION_RESOLVED') return <p key={h.id}>{date} · {h.kind.toLowerCase()}</p>
+      const resolution=h.details as {decision:string;reason:string;performedAt?:string;timing?:{original:string;recalculated?:string}}
+      return <details className="break-words" key={h.id}>
+        <summary className="cursor-pointer underline">{date} · {resolution.decision==='RETIRE'?
+          'Retired after evidence review':'Accepted corrected watering date'}</summary>
+        {resolution.decision==='ACCEPT_DATE'&&<>
+          {resolution.timing&&<p>Original record · {formatDateTime(resolution.timing.original,e.timezone)}</p>}
+          {resolution.performedAt&&<p>Corrected watering · {formatDateTime(resolution.performedAt,e.timezone)}</p>}
+          {resolution.timing?.recalculated&&<p>Next watering at review · {formatDateTime(resolution.timing.recalculated,e.timezone)}</p>}
+        </>}
+        {role==='MANAGER'&&<p>Reason · {prose(resolution.reason)}</p>}
+      </details>
+    })}</Card>
   </section>
 }

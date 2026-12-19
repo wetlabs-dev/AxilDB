@@ -551,6 +551,10 @@ async function main(){
     await acceptDate(corrected)
     const pending=await client.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId:enrollment.id},status:'PENDING'}})
     assert.equal(+pending.eligibleAt,+corrected+24*hour)
+    const reviewLog=await client.protocolHistory.findFirstOrThrow({where:{collectionId,
+      enrollmentId:enrollment.id,kind:'CORRECTION_RESOLVED'}})
+    assert.deepEqual((reviewLog.details as {timing:unknown}).timing,
+      {original:original.toISOString(),recalculated:pending.eligibleAt.toISOString()})
     assert.equal(await client.protocolEvidence.count({where:{sourceId:water.id,occurredAt:original}}),1)
     console.log('Disputed treatment retirement and watering correction with recalculated eligibility passed')
     await sharedInspectionFixture(client,clockClient,actor,(await plant('SHARED')).id)

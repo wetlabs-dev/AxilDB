@@ -67,6 +67,7 @@ export async function resolveCorrection(db:DB,actor:Actor,key:string,raw:unknown
       include:{evidence:true,visit:true}})
     if(!tasks.length) throw Error('There is no corrected evidence pending review.')
     const where={collectionId,id:e.id,version:e.version}
+    let timing: {original:Date; recalculated?:Date}|undefined
     if(p.decision==='RETIRE'){
       // End the disputed progression. Never delete, replay or declare physical work undone.
       for(const task of tasks){
@@ -98,15 +99,17 @@ export async function resolveCorrection(db:DB,actor:Actor,key:string,raw:unknown
       const later=await db.protocolObligation.findMany({where:{collectionId,visitId:task.visitId,
         actionKey:task.actionKey,occurrence:{gt:task.occurrence}}})
       if(later.some(t=>t.status!=='PENDING')||later.length>1) throw Error('Dependent work has already occurred.')
+      timing={original:link.occurredAt}
       if(later.length&&action.repeat?.anchor==='COMPLETION'){
         const dueAt=after(fact.performedAt,action.repeat.interval,e.parameters as Values,e.timezone)
+        timing.recalculated=dueAt
         await db.protocolObligation.update({where:{id:later[0].id,status:'PENDING'},data:{dueAt,eligibleAt:dueAt}})
       }
       await db.protocolObligation.update({where:{id:task.id,status:'REVIEW'},data:{status:'DONE',resolvedAt:fact.performedAt}})
       await db.protocolEnrollment.update({where,data:{status:'ACTIVE',attention:null}})
       await advance(db,collectionId,e.id,userId,now,true)
     }
-    await history(db,e,userId,'CORRECTION_RESOLVED',{...p,at:now,taskIds:tasks.map(t=>t.id)})
+    await history(db,e,userId,'CORRECTION_RESOLVED',{...p,timing,at:now,taskIds:tasks.map(t=>t.id)})
     return {id:e.id}
   })
 }

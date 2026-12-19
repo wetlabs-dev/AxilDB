@@ -26,6 +26,8 @@ Application submission acquires the collection catalog lock and validates the ac
 
 When a linked record is corrected, historical evidence stays immutable. The affected obligation enters review, active progression stops and temporary care ends. The history records prior enrollment and plan states and the affected visits. A manager can accept a changed watering date in the current visit only when it still qualifies and no later occurrence in the series has been resolved. A completion-based recurrence is rescheduled from the corrected fact. Accepting a stale date fails. Retirement closes remaining work and marks contested steps disputed. It preserves both observed facts and their original associations. Retirement does not itself void a physical application.
 
+In Recent history, expand Evidence flagged for review to see which visits had occurred when the record changed. Open the resolution to check the accepted watering date or retirement decision. Managers can see the reason. New date reviews preserve the original time and any recalculated next watering alongside the corrected time. This is a snapshot of the schedule at review. Check the current obligation before performing work. Older resolutions without a timing snapshot show only the stored decision and available date.
+
 ## Regression reproduction
 
 Use Node 22.24.0 with the locked dependencies and generated Prisma client. Run from the repository root with Docker available and ports 55445 and 3105 free. Use a disposable build checkout for the browser run.

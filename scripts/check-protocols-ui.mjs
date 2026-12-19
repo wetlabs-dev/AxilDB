@@ -192,6 +192,26 @@ try {
   assert.equal(await db.protocolObligation.count({where:{visit:{enrollmentId:photographed.id},status:'REVIEW'}}),2)
   assert.equal(await db.protocolEvidence.count({where:{obligation:{visit:{enrollmentId:photographed.id}}}}),2)
   console.log('Photo removal retained both evidence links and opened correction review')
+  for(const [decision,summary,reason] of [
+    ['ACCEPT_DATE','Accepted corrected watering date','Verified watering log'],
+    ['RETIRE','Retired after evidence review','Insufficient evidence'],
+  ]){
+    const review=await db.protocolHistory.findFirstOrThrow({where:{collectionId:collection.id,
+      kind:'CORRECTION_RESOLVED',details:{path:['decision'],equals:decision}}})
+    await page.goto(path+'/accessions/'+review.enrollmentId)
+    await page.locator('summary').filter({hasText:'Evidence flagged for review'}).click()
+    await expect(page.getByText('Affected visit and later visits at the time of correction')).toBeVisible()
+    await expect(page.locator('details').filter({hasText:'Evidence flagged for review'}).locator('li').first()).toBeVisible()
+    await page.locator('summary').filter({hasText:summary}).click()
+    await expect(page.getByText('Reason · '+reason,{exact:true})).toBeVisible()
+    if(decision==='ACCEPT_DATE'){
+      for(const label of ['Original record','Corrected watering','Next watering at review'])
+        await expect(page.getByText(label+' ·')).toBeVisible()
+    }else{
+      await expect(page.getByText(/2 of 3 applications completed · Regimen retired/)).toBeVisible()
+    }
+  }
+  console.log('Resolved watering chronology and disputed application totals passed')
   for(const width of [390,1440]){
     await page.setViewportSize({width,height:950})
     await page.goto(path+'?tab=library')
