@@ -1,3 +1,4 @@
+import { enrollmentDetail } from '@/lib/protocols/history'
 import { conflictsWithExit } from '@/lib/protocols/corrections'
 import { routineContexts,type RoutineContext } from '@/lib/protocols/context'
 import { RoutineSettings } from '@/components/workflows/RoutineSettings'
@@ -27,10 +28,7 @@ import { Scope } from '../../fields'
 export default async function Enrollment({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{resume?:string;schedule?:string;older?:string;newer?:string}>}){
   const {collection:{id:collectionId,slug},role,user:viewer}=await workflowMember()
   const {id}=await params
-  const e=await prisma.protocolEnrollment.findFirstOrThrow({where:{id,collectionId},include:{
-    campaign:true,plant:{select:{plantId:true,plantDefinitionId:true}},revision:true,
-    visits:{orderBy:{ordinal:'desc'},take:1,include:{obligations:{where:{status:'PENDING'},orderBy:{dueAt:'asc'}},
-      contributions:{where:{endsAt:null}}}}}})
+  const e=await enrollmentDetail(prisma,collectionId,id)
   const query=await searchParams
   const anchor=query.older??query.newer
   const validAnchor=typeof anchor==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(anchor)&&!(query.older&&query.newer)

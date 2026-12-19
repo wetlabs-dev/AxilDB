@@ -1,3 +1,4 @@
+import { conflictPrefix, substrateHold } from './insights'
 import { reviewApplicationDate } from './application-review'
 import { evaluationMeasurement } from './evaluation'
 import { acceptsReport } from './requirements'
@@ -97,7 +98,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
     if (conflict) {
       await removeCare(db,visitId,now)
       await history(db,e,actorId,'CONFLICT',{visitId,stage:stage.key,conflict})
-      return save(null,'Conflicting temporary setting · '+conflict)
+      return save(null,conflictPrefix+conflict)
     }
     const recommendedKeys=stage.actions.filter(a=>a.recommendedSubstrate&&a.kind==='REPOT').map(a=>a.key)
     if(recommendedKeys.length&&await db.protocolObligation.count({where:{visitId,status:'PENDING',required:true,actionKey:{in:recommendedKeys}}})){
@@ -106,7 +107,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
           recipeVersion:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null}}},
         orderBy:[{rank:'asc'},{id:'asc'}],take:2,select:{rank:true,substrateRecipeVersionId:true}})
       if(!options.length||options[0].rank===options[1]?.rank)
-        return save(null,'Review the primary substrate recommendation and retry.')
+        return save(null,substrateHold)
       const substrate=options[0].substrateRecipeVersionId
       const pinned=(current.context as {substrate?:string}).substrate
       if(pinned&&pinned!==substrate) return save(null,'Recommended substrate changed. Review before repotting.')
@@ -389,7 +390,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
       if(!await enrollmentAuthorized(db,e)) throw Error('Enrollment authority requires review')
       await db.protocolEnrollment.update({where,data:{status:'ACTIVE',pausedAt:null,attention:null}})
       const updated=await advance(db,collectionId,e.id,userId,now)
-      if(p.command==='RETRY'&&e.attention?.startsWith('Conflicting temporary setting · ')&&updated.status!=='BLOCKED')
+      if(p.command==='RETRY'&&e.attention?.startsWith(conflictPrefix)&&updated.status!=='BLOCKED')
         await history(db,e,userId,'CONFLICT_RESOLVED',{visitId:visit.id})
     }
     return {id:e.id,version:e.version+1}

@@ -138,6 +138,12 @@ try {
     console.log('Waiver reason, manual confirmation, recurring review history and editor interval visible on mobile')
     const blocked=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,status:'BLOCKED',plant:{plantId:'REPOT-REVIEW'}},
       include:{plant:true}})
+    await page.goto(base+'/c/protocol-fixture/care/intelligence')
+    await page.getByText(/^Workflow review ·/).click()
+    await page.getByRole('link',{name:/Substrate recommendations to review/}).click()
+    await expect(page).toHaveURL(/attention=substrate/)
+    await expect(page.locator('a[href*="/accessions/'+blocked.id+'"]').first()).toBeVisible()
+    console.log('Collection intelligence linked substrate review to the blocked accession on mobile')
     const route=path+'/accessions/'+blocked.id
     await page.goto(route)
     await expect(page.getByText('No recipe selected for this stage.')).toBeVisible()

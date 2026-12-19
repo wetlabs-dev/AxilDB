@@ -1,3 +1,4 @@
+import { insightFilters, overdueColumns } from './insights'
 import { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { addCalendarDays, parseDateLocal } from '../time'
@@ -65,6 +66,9 @@ export async function dashboard(db:DB,collectionId:string,userId:string,q:Dashbo
     ${until?Prisma.sql`AND ${field}<${until}`:Prisma.empty}`
   const filters=[Prisma.sql`TRUE`]
   if(from||until) filters.push(Prisma.sql`next_at IS NOT NULL`)
+  for(const [key,condition] of Object.entries(insightFilters)){
+    if(q.attention===key) filters.push(condition)
+  }
   if(q.attention==='review') filters.push(Prisma.sql`needs_review`)
   if(q.attention==='overdue') filters.push(Prisma.sql`overdue>0`)
   if(q.attention==='evaluation') filters.push(Prisma.sql`evaluations>0`)
@@ -77,7 +81,7 @@ export async function dashboard(db:DB,collectionId:string,userId:string,q:Dashbo
         e.attention,e."assigneeId"=${userId} AS mine,right(m.id,10) member,
         (e."assigneeId" IS NOT NULL AND (m.id IS NULL OR u.id IS NULL)) unavailable,
         (e.context->'regimen'->>'count')::int planned,
-        tasks.overdue,tasks.evaluations,tasks.upcoming,least(tasks.due,gate.due) next_at,
+        tasks.late_evaluations,tasks.late_treatments,tasks.overdue,tasks.evaluations,tasks.upcoming,least(tasks.due,gate.due) next_at,
         gate.due AS transition_at
       FROM "ProtocolEnrollment" e
       JOIN "ProtocolCampaign" c ON c."collectionId"=e."collectionId" AND c.id=e."campaignId"
@@ -94,6 +98,7 @@ export async function dashboard(db:DB,collectionId:string,userId:string,q:Dashbo
       LEFT JOIN LATERAL (SELECT item->>'title' title FROM jsonb_array_elements(r.definition->'stages') item
         WHERE item->>'key'=v."stageKey" LIMIT 1) stage ON TRUE
       CROSS JOIN LATERAL (SELECT min(o."dueAt") due,
+        ${overdueColumns(now)},
         count(*) FILTER(WHERE o."dueAt"<${now}) overdue,
         count(*) FILTER(WHERE o.kind='EVALUATE' AND o."eligibleAt"<=${now}) evaluations,
         count(*) FILTER(WHERE o."dueAt">${now}) upcoming

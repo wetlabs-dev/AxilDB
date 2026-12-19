@@ -1,3 +1,5 @@
+import { enrollmentDetail,historyPage } from '../lib/protocols/history'
+import { workflowInsights } from '../lib/protocols/insights'
 import assert from 'node:assert/strict'
 import { PrismaClient } from '@prisma/client'
 import { getCareQueue } from '../lib/care-queue'
@@ -31,13 +33,19 @@ async function main(){
   async function template(key:string){
     const draft=await transaction(client,db=>editProtocol(db,actor,'scale-create-'+key,{operation:'CREATE',
       kind:'BOTANICAL',name:'Monitor '+key,draft:{category:'Scale',description:'Repeat review',outcome:'Observed',
-        stages:[{key:'observe',title:'Monitor',next:'complete',actions:[{key:'look',kind:'OBSERVE',title:'Observe',
+        stages:key==='past'?[{key:'review',title:'Review',evaluation:{question:'Ready?',answers:[
+          {label:'Yes',to:'complete'},{label:'Uncertain',to:'complete'}]}}]:[{key:'observe',title:'Monitor',next:'complete',actions:[{key:'look',kind:'OBSERVE',title:'Observe',
           repeat:{count:5,interval:{unit:'DAY',amount:7},anchor:'COMPLETION',missed:'OUTSTANDING'}}]}]}}))
     await transaction(client,db=>editProtocol(db,actor,'scale-publish-'+key,{operation:'PUBLISH',...draft}))
     const {id:revisionId}=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
     return {collectionId,protocolId:draft.id,revisionId}
   }
   const protocols=await Promise.all(['primary','additional','preview'].map(template))
+  const past=await template('past')
+  const archived=await client.protocol.findUniqueOrThrow({where:{id:past.protocolId}})
+  await transaction(client,db=>editProtocol(db,actor,'scale-archive-past',{operation:'ARCHIVE',
+    id:archived.id,version:archived.version}))
+  const enteredAt=new Date(+now-365*86400000),endedAt=new Date(+now-86400000)
   const ids:string[]=[]
   let expected=0
   for(const size of [150,500,1000,5000]){
@@ -49,6 +57,20 @@ async function main(){
       await client.plantCareEvent.createMany({data:plants.flatMap(plantInstanceId=>Array.from({length:10},(_,i)=>({
         plantInstanceId,collectionId,userId,eventType:'WATERED',performedAt:new Date(+now-(i+1)*86400000)
       })))})
+      // Historical records from an archived definition, separate from active work.
+      const previous=await client.protocolCampaign.create({data:{...past,initiatedBy:userId,
+        selection:plants,parameters:{},title:'Previous '+start}})
+      const old=plants.map(plantInstanceId=>({plantInstanceId,id:plantInstanceId+'-past'}))
+      await client.protocolEnrollment.createMany({data:old.map(row=>({...past,...row,campaignId:previous.id,
+        parameters:{},context:{initiatedBy:userId},timezone:'UTC',status:'COMPLETED',activatedAt:enteredAt,endedAt}))})
+      await client.protocolVisit.createMany({data:old.map(({id})=>({...past,id,enrollmentId:id,ordinal:1,
+        stageKey:'review',enteredAt,exitedAt:endedAt,context:{}}))})
+      await client.protocolObligation.createMany({data:old.map(({id})=>({id,collectionId,visitId:id,kind:'EVALUATE',
+        actionKey:'_EVALUATE',occurrence:1,required:true,eligibleAt:enteredAt,dueAt:enteredAt,status:'DONE',resolvedAt:endedAt}))})
+      await client.protocolEvidence.createMany({data:old.map(({id})=>({collectionId,obligationId:id,
+        sourceType:'EVALUATE',sourceId:id,occurredAt:endedAt,recordedAt:endedAt,recordedBy:userId,snapshot:{answer:'Yes'}}))})
+      await client.protocolHistory.createMany({data:old.map(({id})=>({collectionId,enrollmentId:id,
+        actorId:userId,kind:'EVALUATE',createdAt:endedAt,details:{taskId:id,sourceId:id}}))})
       for(const [index,protocol] of protocols.slice(0,2).entries()){
         const members=index?plants.filter((_,i)=>i%5===0):plants
         expected+=members.length
@@ -72,6 +94,21 @@ async function main(){
       metrics[name+'Queries']=queries
       return result
     }
+    const archive=await measure('archive',()=>dashboard(client,collectionId,userId,{tab:'history',sort:'accession'},'UTC',now))
+    assert.equal(archive.completed,size)
+    assert.equal(archive.rows.length,25)
+    const detail=await measure('detail',()=>enrollmentDetail(client,collectionId,ids[0]+'-0'))
+    assert.equal(detail.visits.length,1)
+    assert.equal(detail.visits[0].obligations.length,1)
+    assert.deepEqual(Object.keys(detail.campaign),['title'])
+    const previous=await measure('pastEvaluation',()=>historyPage(client,collectionId,archive.rows[0].id,{limit:50}))
+    assert.equal(previous.items[0].evaluation?.answer,'Yes')
+    assert.equal(previous.items[0].stageTitle,'Review')
+    const insights=await measure('insights',()=>workflowInsights(client,collectionId,now))
+    assert.equal(insights.open,expected)
+    assert.equal(insights.active,expected)
+    assert.equal(insights.lateEvaluation,0)
+    assert.equal(metrics.insightsQueries,1)
     const page=await measure('dashboard',()=>dashboard(client,collectionId,userId,{},'UTC',now))
     assert.equal(page.total,expected)
     assert.equal(page.accessions,size)
@@ -92,7 +129,7 @@ async function main(){
   const start=performance.now()
   assert.deepEqual(await tickProtocols(worker,new Date(+now+10*86400000)),{advanced:25,failed:0})
   assert.equal(await client.protocolHistory.count({where:{collectionId,kind:'MISSED_WINDOW'}}),25)
-  assert.equal(await client.protocolEvidence.count({where:{collectionId}}),0)
+  assert.equal(await client.protocolEvidence.count({where:{collectionId}}),ids.length)
   console.log('Delayed worker batch of 25 from',expected,'enrollments in ms',Math.round(performance.now()-start))
 }
 main().finally(async()=>{await Promise.all([client.$disconnect(),worker.$disconnect()])})

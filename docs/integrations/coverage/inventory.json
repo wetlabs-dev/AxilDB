@@ -1797,6 +1797,117 @@
       }
     },
     {
+      "id": "protocols.insights.read",
+      "permission": "protocols.insights.read",
+      "displayName": "Count open and blocked enrollments, care conflicts, substrate reviews and active enrollments with overdue evaluations or treatments",
+      "description": "Count open and blocked enrollments, care conflicts, substrate reviews and active enrollments with overdue evaluations or treatments. Requires active collection membership and collection scope.",
+      "category": "Workflows",
+      "method": "POST",
+      "path": "/api/v1/protocols/insights/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "protocols_insights_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "protocolRead",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "locations.read",
+        "recipes.read",
+        "products.read",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "treatments.history.read"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "open": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "blocked": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "conflict": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "substrate": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lateEvaluation": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lateTreatment": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "asOf",
+          "open",
+          "active",
+          "blocked",
+          "conflict",
+          "substrate",
+          "lateEvaluation",
+          "lateTreatment"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "protocols.history.read",
       "permission": "protocols.history.read",
       "displayName": "Read workflow history and evaluation answers",

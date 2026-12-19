@@ -63,12 +63,12 @@ The [implementation report](design.md) describes ownership, execution paths and 
 | ☐ | 55. Accession retirement and deletion integration | PARTIAL | retention.ts, transfers.ts, accession-deletion.ts, retirement.ts | Transfer and retirement checks, protected history and transactional deletion passed. Concurrent transfer with media and standalone treatment blockers passed. Mobile Chrome verified the authorized plan link and anonymous exclusion. Review all status-change entry points. |
 | ☐ | 56. Authorization model | PARTIAL | store.ts, engine.ts | Concurrent replay and downgraded membership tested |
 | ☐ | 57. External REST and MCP coverage | PARTIAL | lib/integrations/protocols.ts, protocol-contracts.ts | MCP SDK proposal through manager browser approval and HTTP migration replay passed. Broader transport review pending. |
-| ☐ | 58. MCP physical event integration | PARTIAL | protocols.ts, integration approval page | Attestation and stale decision tested, browser approval outstanding |
+| ☐ | 58. MCP physical event integration | PARTIAL | protocols.ts, integration approval page | Browser approval alone left evidence empty. Separate attestation and idempotent commit recorded the reported time and actor once. Broader domain matrix pending. |
 | ☐ | 59. Integration authorization and approvals | PARTIAL | registry.ts, configuration.ts | Revoked grant tested, expanded permission matrix pending |
 | ☐ | 60. Composite operation interoperability | PARTIAL | — | — |
-| ☐ | 61. AI Curator and collection intelligence | PARTIAL | — | — |
+| ☑ | 61. AI Curator and collection intelligence | COMPLETE | insights.ts, care/intelligence/page.tsx, registry.ts | Read-only Workflow counts, dashboard drill-down, mobile substrate review, REST and MCP parity and scope tests passed. No new AI decisions or execution authority. |
 | ☐ | 62. Security threat model | PARTIAL | Section 62 control review below | Fixture evidence and remaining review areas recorded by control. |
-| ☐ | 63. Performance and scalability | PARTIAL | scripts/check-protocol-scale.ts, lib/protocols/queue.ts, lib/protocols/history.ts | See scale results below. Large campaigns, archived records, detail and bulk reconciliation still need scale evidence. |
+| ☐ | 63. Performance and scalability | PARTIAL | scripts/check-protocol-scale.ts, lib/protocols/queue.ts, lib/protocols/history.ts | See expanded archive, detail, treatment and queue timings below. Large queue latency remains under review. |
 | ☐ | 64. Accessibility and responsive design | PARTIAL | ProtocolEditor.tsx, workflows/enroll | Dark 360-pixel touch and light 390/1,440-pixel editor checks passed, including keyboard moves, focus and long text. Installed PWA and assistive technology checks pending. |
 | ☑ | 65. Operational diagnostics | COMPLETE | Diagnostics.tsx, check-protocols-ui.mjs, check-protocols-db.ts | Manager filters, stale claims, corrected evidence, links and role exclusions verified. Five consecutive failures, backoff, gardener refusal and manager retry passed. |
 | ☐ | 66. Audit and provenance | PARTIAL | — | — |
@@ -483,3 +483,18 @@ On the editor and history changes, the local production build, type checks, Work
 - §29–30. The restricted PostgreSQL fixture moved one pending obligation and its plan step together. The enrollment version advanced once. Replay retained one history entry. A stale request and an earlier date failed. No application or evidence was created. Intervening applications, maximum count, formulation changes and expiry blocked invalid dates.
 - Chrome opened the active accession from a newly created treatment plan, saved a later date and verified the visible history and reason. The step stayed pending. Separate time tests rejected skipped and repeated local clock minutes.
 - TypeScript, production build, protocol checks, treatment checks, typography, integration inventory and coverage passed. The deployment controller passed 31 tests. The manual was regenerated and its approved file digest refreshed. These checks do not establish host readiness.
+
+### Collection intelligence and history at scale
+
+The read-only report counts enrollments once per category. A paused participant dropped out of the overdue application count. One omission remained outstanding after the mixed batch, disappeared inside the catch-up transaction and returned after fixture rollback. One explicit evaluation removed exactly one overdue evaluation. Filters matched the report. Chrome followed the substrate review link to the blocked accession. REST and MCP returned the same counts. Another collection and removal of each of the insights, progress and treatment history permissions were denied.
+
+The expanded scale fixture adds one completed enrollment, recorded evaluation and evidence link per accession under an archived protocol. Each plant also has ten care events and the active recurring enrollments described above. Local times below are milliseconds, measured once per size. Detail measures the core accession enrollment query and its relations, excluding browser rendering and supplemental panels.
+
+| Accessions | Active enrollments | Insights | Archived dashboard | Active detail | Past evaluation | Active dashboard | Care Queue |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 150 | 180 | 1 | 9 | 5 | 2 | 9 | 74 |
+| 500 | 600 | 1 | 32 | 6 | 1 | 57 | 152 |
+| 1,000 | 1,200 | 1 | 101 | 6 | 2 | 199 | 320 |
+| 5,000 | 6,000 | 3 | 36 | 6 | 1 | 49 | 12,722 |
+
+Insights, both dashboards and past evaluation history each used one query. Core enrollment detail used seven at every size and selected just the campaign title. The initial insights query took 2,462 ms at 5,000 accessions without the archived records. The revised query groups only relevant overdue tasks. The stress fixture has observation tasks, so these timings do not characterize thousands of overdue treatments. Queue queries ranged from 34 to 151. At 5,000 accessions the delayed worker handled 25 enrollments in 208 ms without adding evidence. A separate 68-plant third application batch took 1,513 ms including reconciliation. These are disposable fixture measurements, not production latency guarantees.

@@ -47,3 +47,11 @@ export async function historyPage(db:DB,collectionId:string,enrollmentId:string,
   return {items,older:(newer?!!anchor:rows.length>limit)?items.at(-1)?.id:undefined,
     newer:(newer?rows.length>limit:!!anchor||offset>0)?items[0]?.id:undefined}
 }
+
+// Keep a single accession read independent of campaign membership and past visits.
+export function enrollmentDetail(db:DB,collectionId:string,id:string){
+  return db.protocolEnrollment.findFirstOrThrow({where:{id,collectionId},include:{
+    campaign:{select:{title:true}},plant:{select:{plantId:true,plantDefinitionId:true}},revision:true,
+    visits:{orderBy:{ordinal:'desc'},take:1,include:{obligations:{where:{status:'PENDING'},orderBy:[{dueAt:'asc'},{id:'asc'}]},
+      contributions:{where:{endsAt:null}}}}}})
+}

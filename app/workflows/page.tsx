@@ -153,7 +153,7 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
               <Field key={name} name={name} label={label} defaultValue={q[name]}/>)}
             {options('owner','Assignee',{'':'Any',mine:'Assigned to me',none:'Unassigned'})}
             {!history&&<>
-              {options('attention','Attention',{'':'All',review:'Needs review',clear:'No review needed',overdue:'Overdue',evaluation:'Evaluation due',upcoming:'Upcoming'})}
+              {options('attention','Attention',{'':'All',review:'Needs review',clear:'No review needed',overdue:'Overdue',evaluation:'Evaluation due',lateEvaluation:'Overdue evaluation',lateTreatment:'Overdue treatment',conflict:'Temporary care conflict',substrate:'Substrate review',upcoming:'Upcoming'})}
               <Field type="date" label="Due from" name="from" defaultValue={q.from}/>
               <Field type="date" label="Due through" name="through" defaultValue={q.through}/>
             </>}

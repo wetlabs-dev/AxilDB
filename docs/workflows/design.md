@@ -315,3 +315,9 @@ The first stage is the entry point. Reordering preserves the existing destinatio
 From the Treatment Plan, open **Review regimen, timing and outcome**. A manager can select **Postpone this application** for a pending application on an active accession. Use the displayed enrollment time zone, choose a later time and give a reason. Avoid skipped or repeated clock times. Review any missed interval first. The same step stays open and cannot be recorded before the new time. History preserves the previous date, replacement date and manager attribution. Only managers see the reason in this view.
 
 The transaction checks the current enrollment version, authority, pinned recipe and products, expiry at the proposed time, recorded applications, interval and count. The Treatment Plan mirrors the obligation date and the worker recalculates its next review. Other participants keep their schedules. Actual recording still requires separate evidence and another safety check.
+
+### Collection intelligence
+
+Open **Care → Collection intelligence → Workflow review** to see counts for ongoing enrollments. Each link opens the matching Workflow filter. Counts can change between viewing the report and opening the list. Temporary care conflicts and missing or tied substrate recommendations are subsets of blocked enrollments. Overdue treatments and evaluations count only active enrollments, once per category. A pause removes the enrollment from overdue counts while preserving the original dates.
+
+The report reads current records without generating recommendations or changing AI Curator authority. No AI service, observation inference or background write is involved. The existing permission checks apply to the linked records. Connected clients need the separate Workflow insights permission.

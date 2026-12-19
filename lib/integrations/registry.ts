@@ -48,7 +48,7 @@ function protocolOps():Operation[]{
     if(key.startsWith('evidence.')) dependencies.push('media.timeline.read','botany.blooms.read')
     if(!key.startsWith('templates.')) dependencies.push('protocols.templates.read')
     if(key.startsWith('history.')||key.startsWith('progress.')) dependencies.push('treatments.history.read')
-    if(write||key.startsWith('history.')) dependencies.push('protocols.progress.read','treatments.history.read')
+    if(write||key.startsWith('history.')||key==='insights.read') dependencies.push('protocols.progress.read','treatments.history.read')
     const op=workflowOperation('protocols.'+key,label,label+'. Requires active collection membership and collection scope.'+
       (write?' Browser approval required. Physical reports require separate explicit attestation.':''),
       'protocols/'+key.replaceAll('.','/'),handler,input,output,{post:true,write,bulk:write,dependencies})
@@ -56,6 +56,7 @@ function protocolOps():Operation[]{
   }
   add('templates.read','Read published protocol revisions and parameters',protocols.templates,protocols.library)
   add('progress.read','Read accession stages, campaign membership and obligations',protocols.progress,protocols.enrollments)
+  add('insights.read','Count open and blocked enrollments, care conflicts, substrate reviews and active enrollments with overdue evaluations or treatments',protocols.insights,protocols.insightCounts)
   add('history.read','Read workflow history and evaluation answers',protocols.history,protocols.timeline)
   for(const [key,label,input] of [
     ['migrate','compatible protocol revision migration',protocols.migration],

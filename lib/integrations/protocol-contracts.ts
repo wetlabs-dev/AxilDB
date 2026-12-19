@@ -51,3 +51,8 @@ export const edit=base.extend({protocolEdit:z.discriminatedUnion('operation',[
 export const publish=base.extend({protocolPublish:z.strictObject({id,version:target.version})})
 
 export const migration=base.extend({protocolMigration:z.strictObject({...target,revisionId:id})})
+
+export const insights=scope
+const count=z.number().int().nonnegative()
+export const insightCounts=z.strictObject({asOf:z.iso.datetime(),open:count,active:count,blocked:count,
+  conflict:count,substrate:count,lateEvaluation:count,lateTreatment:count})

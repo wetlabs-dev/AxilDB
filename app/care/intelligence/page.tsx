@@ -1,3 +1,5 @@
+import { hasAuthority } from '@/lib/protocols/store'
+import { workflowInsights } from '@/lib/protocols/insights'
 import { configureWatch, savedWatch } from '@/lib/collection-watch'
 import { drill, missingSources } from '@/lib/collection-audit'
 import { drill as querySchema } from '@/lib/integrations/audit-contracts'
@@ -77,7 +79,7 @@ export default async function Intelligence({
     Math.max(0, Math.floor(Number(params.offset) || 0))
   )
   const path = collectionPath(slug, '/care/intelligence')
-  const [overview, audit, records, fit, wishlist, jobs, advice] =
+  const [overview, audit, records, fit, wishlist, jobs, advice, workflows] =
     await Promise.all([
       summary(prisma, id),
       attention(prisma, id),
@@ -86,6 +88,9 @@ export default async function Intelligence({
       acquisitions(prisma, id),
       curator(prisma, id),
       inbox(prisma, id, offset),
+      hasAuthority(prisma, {collectionId:id,userId:user.id}, 'GARDENER').then(allowed =>
+        allowed ? workflowInsights(prisma,id) : null),
+
     ])
   const load =
     overview.metrics[0].count <= 5000
@@ -165,6 +170,23 @@ export default async function Intelligence({
         {collection.name} · Each count includes its comparison group. A group of
         zero means there’s no evidence to assess.
       </p>
+      {workflows && workflows.open > 0 && <details>
+        <summary>Workflow review · {workflows.blocked} blocked</summary>
+        <p>Counts refer to enrollments. A plant can follow several workflows. Categories can overlap.</p>
+        <ul className="grid gap-2">
+          {([
+            ['Blocked enrollments', workflows.blocked, workflows.open, 'status=BLOCKED'],
+            ['Temporary care conflicts', workflows.conflict, workflows.blocked, 'attention=conflict'],
+            ['Substrate recommendations to review', workflows.substrate, workflows.blocked, 'attention=substrate'],
+            ['Overdue evaluations', workflows.lateEvaluation, workflows.active, 'attention=lateEvaluation'],
+            ['Overdue treatment applications', workflows.lateTreatment, workflows.active, 'attention=lateTreatment'],
+          ] as const).map(([label, count, total, filter]) =>
+            <li key={filter}>
+              <a href={collectionPath(slug, '/workflows')+'?'+filter}>{label} · {count} of {total}</a>
+            </li>)}
+        </ul>
+        <p>Overdue counts include only active enrollments. Check the accession history before recording any work.</p>
+      </details>}
       <details>
         <summary>Collection watch · {watch?.frequency ?? 'OFF'}</summary>
         <p>

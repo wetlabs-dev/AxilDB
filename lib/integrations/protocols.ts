@@ -1,3 +1,4 @@
+import { workflowInsights } from '../protocols/insights'
 import { historyPage } from '../protocols/history'
 import { fail } from './contracts'
 import { findAssignee, responsibilityLabel } from '../protocols/responsibility'
@@ -13,6 +14,10 @@ import * as contracts from './protocol-contracts'
 export async function protocolRead(db:DB,actor:Actor,id:string,raw:unknown){
   const {collectionId}=actor
   await authorize(db,actor,'GARDENER')
+  if(id==='protocols.insights.read'){
+    if(contracts.insights.parse(raw).collectionId!==collectionId) return fail(403,'scope_denied')
+    return workflowInsights(db,collectionId)
+  }
   if(id==='protocols.templates.read'){
     const {protocolId,revisionId,limit,offset}=contracts.templates.parse(raw)
     const rows=await db.protocolRevision.findMany({where:{id:revisionId,protocolId,collectionId,protocol:{archivedAt:null}},

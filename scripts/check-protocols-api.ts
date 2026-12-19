@@ -198,6 +198,24 @@ async function main() {
     assert.equal(progress.items.length,3)
     const tool=await sdk.callTool({name:'protocols_progress_read',arguments:{collectionId}})
     assert(!tool.isError,JSON.stringify(tool))
+    {
+      const endpoint='protocols/insights/read'
+      const {asOf,...snapshot}=await check(endpoint,{collectionId})
+      assert(Number.isFinite(Date.parse(asOf)))
+      assert.deepEqual(snapshot,{open:3,active:3,blocked:0,conflict:0,substrate:0,lateEvaluation:0,lateTreatment:0})
+      const summary=await sdk.callTool({name:'protocols_insights_read',arguments:{collectionId}})
+      assert(!summary.isError,JSON.stringify(summary))
+      const {asOf:stamp,...throughMcp}=summary.structuredContent as Record<string,unknown>
+      assert(stamp)
+      assert.deepEqual(throughMcp,snapshot)
+      await check(endpoint,{collectionId:other.id},403)
+      for(const permission of ['protocols.insights.read','protocols.progress.read','treatments.history.read']){
+        await setGrants({...grants,[permission]:[]})
+        await check(endpoint,{collectionId},403)
+      }
+      await setGrants(grants)
+      console.log('Workflow insights REST and MCP counts, scope, independent grants and dependencies passed')
+    }
     const {enrollmentId,version,pending}=progress.items[0]
     const taskId=pending.find((t:{kind:string})=>t.kind==='DEFLASK').id
     const report={enrollmentId,version,taskId,action:'DEFLASK',performedAt:new Date().toISOString(),physicallyCompleted:true}

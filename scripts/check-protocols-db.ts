@@ -1,3 +1,4 @@
+import { workflowInsights } from '../lib/protocols/insights'
 import { checkTreatmentSafety } from './check-protocol-safety'
 import { routineContexts } from '../lib/protocols/context'
 import { deleteAccessionRecords } from '../lib/accession-deletion'
@@ -414,6 +415,9 @@ async function main(){
       enrollmentId:enrolled.id,version:enrolled.version},start))
     const status=async()=>(await client.treatmentPlan.findUniqueOrThrow({where:{id:planId}})).status
     assert.equal(await status(),'PAUSED')
+    assert.equal((await workflowInsights(client,collectionId,now)).lateTreatment,67)
+    assert.equal((await view({attention:'lateTreatment'})).total,67)
+    assert.equal((await workflowInsights(client,'outside',now)).open,0)
     const preview=await transaction(client,db=>resumePreview(db,collectionId,enrolled.id,now))
     assert(preview.pending.some(t=>t.kind==='TREAT'&&t.overdue&&+t.due===+original[0].scheduledAt))
     await transaction(client,db=>decide(db,actor,'rx-resume',{command:'RESUME',enrollmentId:enrolled.id,
@@ -463,6 +467,7 @@ async function main(){
       await submit(db)
       const group=await campaignSummary(db,collectionId,allRows[0].campaignId,'UTC')
       assert.equal(group?.summary.applications,204)
+      assert.equal((await workflowInsights(db,collectionId,now)).lateTreatment,0)
       const plans=await db.treatmentPlan.findMany({where:{collectionId,protocolEnrollment:{revisionId:rx.id}},
         select:{finalOutcome:true,plantInstanceId:true,steps:{where:{status:'COMPLETED'},select:{id:true}}}})
       assert.equal(plans.length,68)
@@ -524,7 +529,9 @@ async function main(){
   assert(+nextDose.scheduledAt>=+delayed.appliedAt+7*86400000)
   await assert.rejects(batch(12),/timing|interval|eligible|P2025|found/i)
   assert.equal(await client.treatmentApplication.count(),135)
+  const batchStart=performance.now()
   await batch(18)
+  const batchElapsed=Math.round(performance.now()-batchStart)
   const batches=await client.treatmentApplicationBatch.findMany({orderBy:{appliedAt:'asc'},include:{items:true}})
   assert.deepEqual(batches.map(b=>b.items.length),[68,67,68])
   for(const [index,b] of batches.entries()){
@@ -535,7 +542,15 @@ async function main(){
   assert.equal(await client.protocolEvidence.count({where:{sourceType:'TreatmentApplication'}}),203)
   assert.equal(await client.protocolEnrollment.count({where:{revisionId:rx.id,status:'ACTIVE'}}),68)
   assert.equal(await client.treatmentPlanStep.count({where:{status:'PENDING'}}),1)
+  const counts=await workflowInsights(client,collectionId,now)
+  console.log('Third application batch including enrollment reconciliation for 68 plants in ms',batchElapsed)
+  assert.equal(counts.lateTreatment,1)
+  assert.equal((await view({attention:'lateTreatment'})).total,1)
+  for(const attention of ['conflict','lateEvaluation','substrate'] as const)
+    assert.equal((await view({attention})).total,counts[attention])
   await batch(26)
+  assert.equal((await workflowInsights(client,collectionId,now)).lateTreatment,1)
+  console.log('Workflow insights matched dashboard filters and excluded paused, completed and out-of-scope applications')
   console.log('Separate catch-up completed 204 applications without assuming an outcome. Restored omission for dispute checks.')
   const second=await client.treatmentApplication.findFirstOrThrow({where:{plantInstanceId:review.members[0].id},orderBy:{appliedAt:'asc'},skip:1})
   const initial=await client.protocolEnrollment.findUniqueOrThrow({where:{treatmentPlanId:second.treatmentPlanId!}})
@@ -586,6 +601,10 @@ async function main(){
       visit:{enrollment:{revisionId:rx.id}}},include:{visit:{include:{enrollment:true}}}})
     const respondent=response.visit.enrollment
     const observedAt=new Date(+now+3*86400000)
+    const later=new Date(+observedAt+1)
+    const beforeResponse=await workflowInsights(client,collectionId,later)
+    assert(beforeResponse.lateEvaluation>=66)
+    assert.equal((await dashboard(client,collectionId,userId,{attention:'lateEvaluation'},'UTC',later)).total,beforeResponse.lateEvaluation)
     await transaction(client,db=>decide(db,actor,'regimen-response',{command:'EVALUATE',enrollmentId:respondent.id,
       taskId:response.id,version:respondent.version,observedAt:observedAt.toISOString(),answer:'Uncertain'},observedAt))
     const assessed=await client.treatmentPlan.findUniqueOrThrow({where:{id:respondent.treatmentPlanId!}})
@@ -593,6 +612,7 @@ async function main(){
     assert.equal(assessed.finalOutcome,null)
     assert.equal(await client.treatmentApplicationOutcome.count(),0)
     assert.equal(await client.protocolObligation.count({where:{kind:'EVALUATE',status:'PENDING',visit:{enrollment:{revisionId:rx.id}}}}),65)
+    assert.equal((await workflowInsights(client,collectionId,later)).lateEvaluation,beforeResponse.lateEvaluation-1)
     const delayed=treatmentExample(false)
     const {name,kind,...config}=delayed
     const staged=await transaction(client,db=>editProtocol(db,actor,'delayed-treatment',{operation:'CREATE',
