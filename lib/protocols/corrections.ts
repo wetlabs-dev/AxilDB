@@ -45,9 +45,10 @@ export async function reviewCorrection(db:DB,collectionId:string,actorId:string,
 }
 
 import { z } from 'zod'
-import { advance, closeVisit } from './engine'
-import { after, validateDefinition, type Values } from './definition'
-import { once, type Actor } from './store'
+import { advance, closeVisit, nextOccurrenceDate } from './engine'
+import type { ProtocolEnrollment, ProtocolObligation } from '@prisma/client'
+import { after, quantityOf, validateDefinition, type Stage, type Values } from './definition'
+import { once, json, enrollmentAuthorized, type Actor } from './store'
 
 const resolution=z.strictObject({
   enrollmentId:z.string().min(1),version:z.number().int().positive(),
@@ -57,7 +58,7 @@ const resolution=z.strictObject({
 })
 
 export async function conflictsWithExit(db:DB,collectionId:string,enrollmentId:string,visitId:string,
-  stage:import('./definition').Stage,actionKey:string,performedAt:Date,values:Values,zone:string){
+  stage:Stage,actionKey:string,performedAt:Date,values:Values,zone:string){
   const action=stage.actions.find(a=>a.key===actionKey)
   if(!action?.required||action.phase==='EXIT'||!stage.actions.some(a=>a.phase==='EXIT')) return false
   const opened=await db.protocolHistory.findFirst({where:{collectionId,enrollmentId,kind:'EXIT_ACTIONS_OPENED',
@@ -68,13 +69,26 @@ export async function conflictsWithExit(db:DB,collectionId:string,enrollmentId:s
   return !Number.isFinite(+at)||earliest>at
 }
 
+export async function wateringSuccessor(db:DB,e:ProtocolEnrollment,
+  task:ProtocolObligation,stage:Stage,performedAt:Date){
+  const later=await db.protocolObligation.findMany({where:{collectionId:e.collectionId,visitId:task.visitId,
+    actionKey:task.actionKey,occurrence:{gt:task.occurrence}},take:2})
+  const repeat=stage.actions.find(a=>a.key===task.actionKey&&a.kind==='WATER')?.repeat
+  const pending=later[0]
+  const count=repeat?quantityOf(repeat.count,e.parameters as Values):1
+  if(!pending&&task.occurrence===count) return {blocked:false} as const
+  if(!repeat||task.occurrence>=count||later.length!==1||pending.status!=='PENDING'||pending.occurrence!==task.occurrence+1)
+    return {blocked:true} as const
+  return {blocked:false,pending,dueAt:await nextOccurrenceDate(db,e,task,repeat,performedAt)} as const
+}
+
 export async function resolveCorrection(db:DB,actor:Actor,key:string,raw:unknown,now:Date){
   const p=resolution.parse(raw)
   const {collectionId,userId}=actor
   return once(db,actor,key,p,'MANAGER',async()=>{
     const e=await db.protocolEnrollment.findFirstOrThrow({
       where:{id:p.enrollmentId,collectionId,version:p.version},
-      include:{revision:true,visits:{where:{exitedAt:null}}}})
+      include:{campaign:{select:{initiatedBy:true}},revision:true,visits:{where:{exitedAt:null}}}})
     const tasks=await db.protocolObligation.findMany({where:{collectionId,status:'REVIEW',visit:{enrollmentId:e.id}},
       include:{evidence:true,visit:true}})
     if(!tasks.length) throw Error('There is no corrected evidence pending review.')
@@ -101,6 +115,7 @@ export async function resolveCorrection(db:DB,actor:Actor,key:string,raw:unknown
       if(tasks.length!==1||task.evidence.length!==1||link.id!==p.evidenceId||link.sourceType!=='PlantCareEvent'||
         task.kind!=='WATER'||task.visit.exitedAt||e.endedAt||e.status!=='BLOCKED'||e.pausedAt||e.treatmentPlanId)
         throw Error('Review downstream work before changing progression.')
+      if(!await enrollmentAuthorized(db,e)) throw Error('Enrollment authority requires review')
       const fact=await db.plantCareEvent.findFirstOrThrow({where:{collectionId,plantInstanceId:e.plantInstanceId,
         id:link.sourceId,eventType:'WATERED'}})
       if(fact.performedAt.toISOString()!==p.performedAt||fact.performedAt<task.eligibleAt||fact.performedAt>now)
@@ -110,14 +125,21 @@ export async function resolveCorrection(db:DB,actor:Actor,key:string,raw:unknown
       if(!action) throw Error('The corrected milestone is no longer mapped.')
       if(await conflictsWithExit(db,collectionId,e.id,task.visitId,stage,task.actionKey,fact.performedAt,e.parameters as Values,e.timezone))
         throw Error('The corrected date conflicts with exit work already opened. Review dependent work before retiring this enrollment.')
-      const later=await db.protocolObligation.findMany({where:{collectionId,visitId:task.visitId,
-        actionKey:task.actionKey,occurrence:{gt:task.occurrence}}})
-      if(later.some(t=>t.status!=='PENDING')||later.length>1) throw Error('Dependent work has already occurred.')
+      const next=await wateringSuccessor(db,e,task,stage,fact.performedAt)
+      if(next.blocked) throw Error('Dependent work has already occurred.')
       timing={original:link.occurredAt}
-      if(later.length&&action.repeat?.anchor==='COMPLETION'){
-        const dueAt=after(fact.performedAt,action.repeat.interval,e.parameters as Values,e.timezone)
+      if(next.pending){
+        const {pending,dueAt}=next
         timing.recalculated=dueAt
-        await db.protocolObligation.update({where:{id:later[0].id,status:'PENDING'},data:{dueAt,eligibleAt:dueAt}})
+        await db.protocolObligation.update({where:{collectionId,id:pending.id,status:'PENDING'},data:{dueAt,eligibleAt:dueAt}})
+        const context=task.visit.context as {missedWindows?:Record<string,string>}
+        if(+pending.dueAt!==+dueAt&&context.missedWindows?.[task.actionKey]===pending.id){
+          // The old acknowledgement applies only to the prior deadline.
+          const missedWindows={...context.missedWindows}
+          delete missedWindows[task.actionKey]
+          await db.protocolVisit.update({where:{collectionId,id:task.visitId,exitedAt:null},
+            data:{context:json({...context,missedWindows})}})
+        }
       }
       await db.protocolObligation.update({where:{id:task.id,status:'REVIEW'},data:{status:'DONE',resolvedAt:fact.performedAt}})
       await db.protocolEnrollment.update({where,data:{status:'ACTIVE',attention:null}})

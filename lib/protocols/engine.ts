@@ -220,6 +220,18 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
   return save(now)
 }
 
+// Corrections and first-time reports must preserve the same calendar series.
+// Even a late occurrence needs a separate, strictly later record for its successor.
+export async function nextOccurrenceDate(db:DB,e:ProtocolEnrollment,task:ProtocolObligation,
+  repeat:NonNullable<Action['repeat']>,performedAt:Date){
+  const values=e.parameters as Values
+  if(repeat.anchor==='COMPLETION') return after(performedAt,repeat.interval,values,e.timezone)
+  const first=await db.protocolObligation.findFirstOrThrow({where:{
+    collectionId:e.collectionId,visitId:task.visitId,actionKey:task.actionKey,occurrence:1},select:{dueAt:true}})
+  const nominal=scheduledOccurrence(first.dueAt,task.occurrence+1,repeat.interval,values,e.timezone)
+  return new Date(Math.max(+nominal,+performedAt+1))
+}
+
 export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:ProtocolObligation,
   record:{ sourceType:string;sourceId:string;occurredAt:Date;recordedBy:string;snapshot:object }, now:Date,
   provenance:{approval?:Actor['approval'];executor?:string;performedBy?:string}={}) {
@@ -244,15 +256,7 @@ export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:Prot
   const repeat=action?.repeat
   const values=e.parameters as Values
   if (repeat && task.occurrence<quantityOf(repeat.count,values)) {
-    let projected = after(record.occurredAt,repeat.interval,values,e.timezone)
-    if(repeat.anchor==='SCHEDULE'){
-      // Reconstruct the original calendar series. A late report can delay the
-      // actionable time but must never shift all subsequent scheduled dates.
-      const first=await db.protocolObligation.findFirstOrThrow({where:{
-        collectionId,visitId:task.visitId,actionKey:task.actionKey,occurrence:1},select:{dueAt:true}})
-      const nominal=scheduledOccurrence(first.dueAt,task.occurrence+1,repeat.interval,values,e.timezone)
-      projected=new Date(Math.max(+nominal,+record.occurredAt+1))
-    }
+    const projected=await nextOccurrenceDate(db,e,task,repeat,record.occurredAt)
     const at = task.kind==='TREAT' ? applicationEligibility(projected,record.occurredAt,
       (e.context as {regimen:{recipe:{safety:{minimumIntervalDays:number}}}}).regimen.recipe.safety.minimumIntervalDays) : projected
     await db.protocolObligation.create({data:{collectionId,visitId:task.visitId,actionKey:task.actionKey,

@@ -525,3 +525,71 @@ export async function inspectionChecks(db:PrismaClient,worker:PrismaClient,actor
   assert.equal(await db.plantCareEvent.count({where:{collectionId,plantInstanceId}}),2)
   console.log('Bloom and propagation checks retained separate evidence through replays and refused mismatches')
 }
+
+export async function correctionChecks(db:PrismaClient,worker:PrismaClient){
+  const {id:collectionId}=await db.collection.create({data:{slug:'retime-fixture',name:'Schedule review'}})
+  const member=async(name:string)=>{
+    const {id:userId}=await db.user.create({data:{email:name+'@retime.invalid',passwordHash:'disabled'}})
+    await db.userTwoFactor.create({data:{userId,enabledAt:new Date(),secretCiphertext:'fixture'}})
+    await db.collectionMembership.create({data:{collectionId,userId,status:'ACTIVE',role:'MANAGER'}})
+    return {collectionId,userId}
+  }
+  const actor=await member('initiator'),reviewer=await member('reviewer')
+  const {id:plantDefinitionId}=await db.plantDefinition.create({data:{collectionId,genus:'Timing'}})
+  const {id:plantInstanceId}=await db.plantInstance.create({data:{collectionId,plantDefinitionId,plantId:'TIMING',instanceType:'ACQUIRED'}})
+  const start=new Date('2025-06-01T13:00:00Z')
+  const hour=(n:number)=>new Date(+start+n*3600000)
+  const draft=await transaction(db,tx=>editProtocol(tx,actor,'schedule-create',{operation:'CREATE',
+    name:'Fixed watering',kind:'BOTANICAL',draft:{category:'Test',description:'Check timing',outcome:'Review',
+      stages:[{key:'water',title:'Water',actions:[{key:'water',title:'Water',kind:'WATER',
+        repeat:{count:3,anchor:'SCHEDULE',missed:'OUTSTANDING',interval:{unit:'HOUR',amount:24}}}],next:'complete'}]}}))
+  await transaction(db,tx=>editProtocol(tx,actor,'schedule-publish',{operation:'PUBLISH',...draft}))
+  const {id:revisionId}=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+  await transaction(db,tx=>previewEnrollment(tx,actor,'schedule-preview',{revisionId,title:'Check timing',
+    targets:{by:'ACCESSION',ids:[plantInstanceId]},values:{}},start))
+  const {campaignId}=await transaction(db,tx=>activate(tx,actor,'schedule-start','schedule-preview',start))
+  const read=()=>db.protocolEnrollment.findFirstOrThrow({where:{collectionId,campaignId}})
+  const enrollmentId=(await read()).id
+  const pending=()=>db.protocolObligation.findFirstOrThrow({where:{collectionId,visit:{enrollmentId},status:'PENDING'}})
+  const record=async(n:number)=>{
+    const performedAt=hour(n)
+    const fact=await db.plantCareEvent.create({data:{collectionId,plantInstanceId,userId:actor.userId,eventType:'WATERED',performedAt}})
+    const event=await db.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',
+      aggregateId:fact.id,actorUserId:actor.userId,occurredAt:performedAt,visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'water-'+fact.id}})
+    await reconcileProtocolEvent(worker,event,hour(36))
+    return fact.id
+  }
+  const id=await record(1)
+  const evidence=await db.protocolEvidence.findFirstOrThrow({where:{collectionId,sourceId:id}})
+  const correct=async(n:number)=>{
+    await transaction(db,async tx=>{
+      await tx.plantCareEvent.update({where:{collectionId,id},data:{performedAt:hour(n)}})
+      await reviewCorrection(tx,collectionId,reviewer.userId,'PlantCareEvent',id,'Log corrected',hour(36))
+    })
+    const {version}=await read()
+    return ()=>transaction(db,tx=>resolveCorrection(tx,reviewer,'schedule-accept-'+version,{
+      enrollmentId,version,decision:'ACCEPT_DATE',reason:'Reviewed log',evidenceId:evidence.id,
+      performedAt:hour(n).toISOString()},hour(36)))
+  }
+  const late=await correct(32)
+  await db.collectionMembership.updateMany({where:actor,data:{role:'VIEWER'}})
+  await assert.rejects(late(),/authority/)
+  assert.equal((await read()).status,'BLOCKED')
+  await db.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
+  await late()
+  await late()
+  assert.equal(+(await pending()).eligibleAt,+hour(32)+1)
+  for(const n of [28,32]){
+    const sourceId=await record(n)
+    assert.equal(await db.protocolEvidence.count({where:{collectionId,sourceId}}),0)
+  }
+  await (await correct(8))()
+  assert.equal(+(await pending()).eligibleAt,+hour(24))
+  await record(34)
+  assert.equal(+(await pending()).eligibleAt,+hour(48))
+  await assert.rejects(await correct(9),/Dependent work/)
+  assert.equal((await read()).status,'BLOCKED')
+  assert.equal(await db.protocolEvidence.count({where:{collectionId}}),2)
+  assert.equal((await db.protocolEvidence.findUniqueOrThrow({where:{id:evidence.id}})).occurredAt.toISOString(),hour(1).toISOString())
+  console.log('Corrected schedule preserved nominal dates, separate evidence, authority and downstream review')
+}

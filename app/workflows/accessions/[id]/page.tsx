@@ -1,6 +1,7 @@
 import { VisitProgress } from '@/components/workflows/VisitProgress'
 import { enrollmentDetail } from '@/lib/protocols/history'
-import { conflictsWithExit } from '@/lib/protocols/corrections'
+import { enrollmentAuthorized } from '@/lib/protocols/store'
+import { conflictsWithExit, wateringSuccessor } from '@/lib/protocols/corrections'
 import { routineContexts,type RoutineContext } from '@/lib/protocols/context'
 import { RoutineSettings } from '@/components/workflows/RoutineSettings'
 import { acceptsReport } from '@/lib/protocols/requirements'
@@ -83,6 +84,9 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
       eventType:'WATERED',plantInstanceId:e.plantInstanceId,performedAt:{gte:issue.eligibleAt,lte:new Date()}}}):null
   const exitConflict=corrected&&stage&&await conflictsWithExit(prisma,collectionId,e.id,issue.visitId,stage,issue.actionKey,
     corrected.performedAt,e.parameters as Values,e.timezone)
+  const successor=corrected&&stage&&!exitConflict&&role==='MANAGER'
+    ?await wateringSuccessor(prisma,e,issue,stage,corrected.performedAt):null
+  const canResumeCorrection=successor&&!successor.blocked&&await enrollmentAuthorized(prisma,e)
   const edit=!disputed.length&&collectionRoleAtLeast(role,'GARDENER')&&!e.endedAt
   const candidates=role==='MANAGER'&&edit&&visit?await prisma.protocolHistory.findMany({
     where:{collectionId,enrollmentId:id,kind:'AMBIGUOUS',OR:visit.obligations.map(t=>({details:{path:['taskId'],equals:t.id}}))},
@@ -162,12 +166,15 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
       {e.treatmentPlanId&&<Link className="underline" href={collectionPath(slug,'/treatments/plans/'+e.treatmentPlanId)}>Review treatment applications</Link>}
       {role==='MANAGER'&&<>
         {exitConflict&&<p role="alert">The corrected date would have delayed exit work already opened. Review dependent work before retiring this enrollment.</p>}
-        {corrected&&!exitConflict&&<form action={protocolAction}>
+        {successor?.blocked&&<p role="alert">Later work depends on this record. Review the history before retiring this enrollment.</p>}
+        {successor&&!successor.blocked&&!canResumeCorrection&&<p role="alert">Check the initiating member’s access before resuming this enrollment.</p>}
+        {corrected&&canResumeCorrection&&<form action={protocolAction}>
           <Scope slug={slug} mode="reconcile" id={id} version={e.version}/>
           <input type="hidden" name="decision" value="ACCEPT_DATE"/>
           <input type="hidden" name="evidenceId" value={link.id}/>
           <input type="hidden" name="performedAt" value={corrected.performedAt.toISOString()}/>
           <p>Corrected watering · {formatDateTime(corrected.performedAt,e.timezone)}</p>
+          {successor?.pending&&<p>Next watering after review · {formatDateTime(successor.dueAt,e.timezone)}</p>}
           <Field required name="reason" label="Why the corrected date qualifies"/>
           <Button>Accept date and recalculate timing</Button>
         </form>}
