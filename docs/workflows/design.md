@@ -475,3 +475,9 @@ On the first upgrade to protocols, **Historical checklists** in Application Upda
 Current values default to the survivor. Choose another selected specimen to supply a particular field. A source outside the selection stops the merge. For substrate and local husbandry, only specimens with recorded settings can supply a replacement. Confirm again after reviewing changed choices. Historical care stays on the original accession. The original accession link opens its read-only record and links to the survivor.
 
 Transfers exclude receipt-linked checklist notes from the receiving collection. The source retains the originals. Deletion checks inspect actual effects as well as enrollment and participant lists because earlier checklists could target plants outside those lists. An interrupted care write can retain its origin even if no step receipt was saved.
+
+### Recording a treatment from the web
+
+Choose the product actually used. A regimen with a linked product requires a matching selection. Leave the strength label blank unless it matches the recipe. Enter the total dose and prepared volume once per batch. Corrections to an individual batch application can document notes and reactions while preserving the original measurements and method.
+
+A blank application time means now. A supplied local minute must identify one real instant in the user’s time zone. Skipped, repeated and malformed local times are rejected. The external preparation contract continues to use a timestamp with an explicit offset.

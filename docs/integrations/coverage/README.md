@@ -202,3 +202,7 @@ The signed-in Care Queue and weekly checklist display Workflow eligibility times
 Archive reads and manager decisions stay in the signed-in application. REST and MCP grant no operation to run an old step, retire a historical run, acknowledge an interruption or read a manager’s review note. The protocol history operation covers longitudinal enrollments only. Publishing an exhibit does not grant access to checklist notes copied into botanical records. Existing collection membership, MFA and review requirements apply even when a user follows an old link. These safeguards add no external permission.
 
 The existing `care.history.read` operation returns the event type, time and identity within its approved plant scope. Both REST and MCP return `notes: null` for records identified as legacy checklist outputs. Independent care notes and pagination keep their existing behavior. An absent note does not imply that no observation was recorded.
+
+### Factual application details
+
+The shared treatment service records only a supplied product ID. An unlinked application without one leaves the product unknown. A regimen with a reviewed product requires that exact product. The REST and MCP shared preparation path supplies the product from the approved mix. A free-text strength label cannot override the reviewed dose or concentration. Corrections to one member of a batch cannot rewrite the shared measurements or method. These checks add no permissions or operations.

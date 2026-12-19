@@ -8,7 +8,8 @@ const val = (fd: FormData, key: string) => String(fd.get(key) || '').trim() || u
 const clearableDec = (fd: FormData, key: string) => fd.has(key) ? val(fd, key) || null : undefined
 export type CatalogContext = { user: AuthUser; collection: { id: string; slug: string } }
 const withinTransaction = <T>(db: Prisma.TransactionClient, work: (tx: Prisma.TransactionClient) => Promise<T>) => work(db)
-import { parseDateTimeLocal, timeZoneForPreference } from '@/lib/time'
+import { postponedTime } from './protocols/treatment-timing'
+import { timeZoneForPreference } from '@/lib/time'
 import { treatmentSlug, treatmentCategories, treatmentConditionTypes, treatmentTargetAreas, treatmentDoseUnits, treatmentApplicationMethods, treatmentPetSafety, treatmentSuitability, treatmentSafetyWarnings, treatmentSnapshot } from '@/lib/treatments'
 const checkedValue = (fd: FormData, k: string, defaultValue = false) => {
   const values = fd.getAll(k)
@@ -326,12 +327,13 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
   })
   if (plants.length !== plantIds.length) throw new Error('One or more selected plants are unavailable in this collection.')
   const timezone = timeZoneForPreference(await db.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } }))
-  const appliedAt = external ? new Date(value(fd, 'appliedAt')) : parseDateTimeLocal(value(fd, 'appliedAt'), timezone) || new Date()
+  const appliedAt = external ? new Date(value(fd, 'appliedAt')) : value(fd,'appliedAt') ? postponedTime(value(fd,'appliedAt'),timezone) : new Date()
   if(!Number.isFinite(+appliedAt)||appliedAt>new Date()) throw Error('Review the actual application date.')
   const productId=value(fd,'treatmentProductId')
-  const product=productId?treatment.products.find(item=>item.product.id===productId)?.product:treatment.products[0]?.product
+  const product=productId?treatment.products.find(item=>item.product.id===productId)?.product:undefined
   if((productId&&!product)||(product&&(!product.active||product.archivedAt||product.collectionId!==collection.id||
     (product.expirationDate&&product.expirationDate<=appliedAt)))) throw Error('Review the selected treatment product.')
+  if(value(fd,'strength').length>160) throw Error('Review the strength label.')
   const shared = { doseAmount: number(fd, 'doseAmount'), doseUnit: allowed(value(fd, 'doseUnit'), treatmentDoseUnits), waterVolumeMl: number(fd, 'waterVolumeMl'), strength: optional(fd, 'strength', 160), applicationMethod: allowed(value(fd, 'applicationMethod'), treatmentApplicationMethods), targetArea: allowed(value(fd, 'targetArea'), treatmentTargetAreas), notes: optional(fd, 'notes') }
   const {volumes,doses}=checkBatchMeasurements(fd,plantIds,shared)
   const selectedSteps = new Map(plantIds.map(id => [id, external ? reviewedSteps?.get(id) : value(fd,'planStep:'+id)]))

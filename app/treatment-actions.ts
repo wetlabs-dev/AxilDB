@@ -15,7 +15,8 @@ import { audit } from '@/lib/auth'
 import { collectionPath, requireCollectionGardener, requireCollectionLogger } from '@/lib/collections'
 import { emitDomainEvent } from '@/lib/events/emit'
 import { prisma } from '@/lib/prisma'
-import { parseDateLocal, parseDateTimeLocal, timeZoneForPreference } from '@/lib/time'
+import { postponedTime } from '@/lib/protocols/treatment-timing'
+import { parseDateLocal, timeZoneForPreference } from '@/lib/time'
 import {
   treatmentApplicationMethods,
   treatmentApplicationOutcomes,
@@ -115,14 +116,15 @@ export async function recordTreatmentApplication(fd: FormData) {
     plantInstanceId = step.plan.plantInstanceId; conditionId = step.plan.plantConditionId; treatmentDefinitionId = step.treatmentDefinitionId; planId = step.treatmentPlanId
   }
   const timezone = timeZoneForPreference(await prisma.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } }))
-  const appliedAt = value(fd,'appliedAt') ? parseDateTimeLocal(value(fd, 'appliedAt'), timezone) : new Date()
+  const appliedAt = value(fd,'appliedAt') ? postponedTime(value(fd, 'appliedAt'), timezone) : new Date()
   if(!appliedAt||appliedAt>new Date()) throw Error('Review the actual application date.')
   const context = await applicationContext(collection.id, plantInstanceId, treatmentDefinitionId, appliedAt, conditionId)
   const blocking = context.warnings.some((warning) => warning.severity === 'BLOCKING')
   if ((context.warnings.length || blocking) && !checked(fd, 'acknowledgeWarnings')) throw new Error('Review and acknowledge the treatment safety warnings before recording this application.')
   const intervalOverrideNote = optional(fd, 'intervalOverrideNote', 1000)
   if (blocking && !intervalOverrideNote) throw new Error('Explain the early-interval override before recording this application.')
-  const productId = value(fd, 'treatmentProductId') || context.treatment.products[0]?.product.id || null
+  if(value(fd,'strength').length>160) throw Error('Review the strength label.')
+  const productId = value(fd, 'treatmentProductId') || null
   const product = productId ? context.treatment.products.find((item) => item.product.id === productId)?.product : null
   if (productId && !product) throw new Error('The selected product is not linked to this treatment.')
   const followUpDueAt = parseDateLocal(value(fd, 'followUpDueAt'), timezone) || (context.treatment.defaultFollowUpDays ? addTreatmentDays(appliedAt, context.treatment.defaultFollowUpDays, timezone) : null)
@@ -251,11 +253,17 @@ export async function correctTreatmentApplication(fd: FormData) {
   const correctionReason = optional(fd, 'correctionReason', 1000)
   if (!correctionReason) throw new Error('Explain why this historical application record is being corrected.')
   const existing = await prisma.treatmentApplication.findFirstOrThrow({ where: { voidedAt: null, id, collectionId: collection.id }, include: { plantInstance: { select: { plantId: true } } } })
+  const batch=!!existing.treatmentApplicationBatchItemId
+  if(batch && ['doseAmount','doseUnit','waterVolumeMl','strength','applicationMethod'].some(key=>fd.has(key)))
+    throw Error('Shared preparation details cannot be changed on an individual application.')
   const saved = await prisma.$transaction(async (tx) => {
     const updated = await tx.treatmentApplication.update({ where: { id, collectionId:collection.id, voidedAt:null,updatedAt:existing.updatedAt }, data: {
-      doseAmount: number(fd, 'doseAmount'), doseUnit: allowed(value(fd, 'doseUnit'), treatmentDoseUnits),
-      waterVolumeMl: number(fd, 'waterVolumeMl'), strength: optional(fd, 'strength', 160),
-      applicationMethod: allowed(value(fd, 'applicationMethod'), treatmentApplicationMethods), notes: optional(fd, 'notes'),
+      ...(!batch ? {
+        doseAmount: number(fd, 'doseAmount'), doseUnit: allowed(value(fd, 'doseUnit'), treatmentDoseUnits),
+        waterVolumeMl: number(fd, 'waterVolumeMl'), strength: optional(fd, 'strength', 160),
+        applicationMethod: allowed(value(fd, 'applicationMethod'), treatmentApplicationMethods),
+      } : {}),
+      notes: optional(fd, 'notes'),
       adverseReaction: checked(fd, 'adverseReaction'), adverseReactionNotes: optional(fd, 'adverseReactionNotes'), correctedAt: new Date(), correctedByUserId: user.id, correctionReason,
     } })
     await reviewCorrection(tx,collection.id,user.id,'TreatmentApplication',id,correctionReason,new Date())

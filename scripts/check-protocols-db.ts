@@ -678,7 +678,7 @@ async function main(){
     console.log('Paused treatment kept the original overdue step and resumed without application or timing changes')
   }
   const plans=new Map<number,Map<string,string>>()
-  const batch=async(day:number,dose=1,confirm=true,timing=true,interruptAt?:'before'|'after')=>{
+  const batch=async(day:number,dose=1,confirm=true,timing=true,interruptAt?:'before'|'after',override?:{strength?:string;appliedAt?:string})=>{
     if(!plans.has(day)){
       const steps=await client.treatmentPlanStep.findMany({where:{collectionId,status:'PENDING',treatmentDefinitionId:recipe.id},
         include:{plan:true}})
@@ -701,6 +701,7 @@ async function main(){
     fd.set('idempotencyKey','fixture-'+day)
     const date=new Date(+start+day*86400000)
     fd.set('appliedAt',date.toISOString().slice(0,10)+'T12:00')
+    for(const [key,value] of Object.entries(override??{})) fd.set(key,value)
     if(interruptAt){
       assert.equal(day,10)
       const child=spawnSync(process.execPath,['--import','tsx','scripts/check-protocol-interruption.ts',
@@ -733,6 +734,10 @@ async function main(){
   await assert.rejects(batch(1),/membership/)
   await client.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
   await assert.rejects(batch(1,2),/concentration/)
+  await assert.rejects(batch(1,1,true,true,undefined,{strength:'double'}),/strength label/)
+  await assert.rejects(batch(1,1,true,true,undefined,{appliedAt:'invalid'}),/local treatment time/)
+  assert.equal(await client.treatmentApplication.count(),0)
+  console.log('Invalid application time and conflicting strength rejected without recording the batch')
   assert.equal(await client.treatmentApplicationBatch.count(),0)
   await Promise.all([batch(1),batch(1)])
   await batch(1)
@@ -1497,5 +1502,73 @@ async function overflowFixture(){
     await transaction(client,db=>activate(db,actor,key+'-start',key+'-preview',now))
   }
 }
-const run=process.argv[2]==='overflow'?overflowFixture:main
+async function browserCareFixture(){
+  const {id:collectionId}=await client.collection.findUniqueOrThrow({where:{slug:'protocol-fixture'}})
+  const {id:userId}=await client.user.findUniqueOrThrow({where:{email:'protocol@example.invalid'}})
+  const actor={collectionId,userId}
+  const plantId='CARE-TRANSPORT'
+  if(process.argv[3]==='seed'){
+    const now=new Date(Date.now()-120000)
+    const definition=await client.plantDefinition.create({data:{collectionId,genus:'Transport'}})
+    const profile=await client.inspectionProfile.create({data:{collectionId,name:'Browser checks',health:7,pest:7}})
+    const plant=await client.plantInstance.create({data:{collectionId,plantId,plantDefinitionId:definition.id,
+      instanceType:'ACQUIRED',inspectionProfileId:profile.id,inspectionAssignedAt:now}})
+    for(const taskType of ['HEALTH_CHECK','PEST_CHECK'])
+      await client.plantCareAdjustment.create({data:{collectionId,plantInstanceId:plant.id,taskType,nextDueAt:now}})
+    const draft=await transaction(client,db=>editProtocol(db,actor,'browser-care-create',{operation:'CREATE',
+      name:'Two browser checks',kind:'BOTANICAL',draft:{category:'Inspection',description:'Test',outcome:'Checked',
+        stages:[{key:'inspect',title:'Inspect',actions:[{key:'health',kind:'HEALTH_CHECK',title:'Check health'},
+          {key:'pest',kind:'PEST_CHECK',title:'Check pests'}],next:'complete'}]}}))
+    await transaction(client,db=>editProtocol(db,actor,'browser-care-publish',{operation:'PUBLISH',...draft}))
+    const revision=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+    await transaction(client,db=>previewEnrollment(db,actor,'browser-care-preview',{revisionId:revision.id,title:'Browser checks',
+      targets:{by:'ACCESSION',ids:[plant.id]},values:{}},now))
+    await transaction(client,db=>activate(db,actor,'browser-care-start','browser-care-preview',now))
+    return
+  }
+  const plant=await client.plantInstance.findFirstOrThrow({where:{collectionId,plantId}})
+  const enrollment=await client.protocolEnrollment.findFirstOrThrow({where:{collectionId,plantInstanceId:plant.id}})
+  const second=process.argv[3]==='queue'
+  const facts=await client.plantCareEvent.findMany({where:{collectionId,plantInstanceId:plant.id},orderBy:{eventType:'asc'}})
+  assert.deepEqual(facts.map(f=>f.eventType),second?['HEALTH_CHECK','PEST_CHECK']:['HEALTH_CHECK'])
+  const workerUrl=new URL(url)
+  workerUrl.username='axil_worker'
+  const worker=new PrismaClient({datasourceUrl:workerUrl.href})
+  try{
+    if(second){
+      const repot=await client.protocolEnrollment.findFirstOrThrow({where:{collectionId,status:'ACTIVE',plant:{plantId:'REPOT-REVIEW'}}})
+      const task=await client.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId:repot.id},kind:'REPOT',status:'PENDING'}})
+      const recipe=await client.substrateRecipe.findFirstOrThrow({where:{collectionId,slug:'fixture'}})
+      assert(recipe.activeVersionId)
+      const other=await client.substrateRecipeVersion.create({data:{collectionId,substrateRecipeId:recipe.id,versionNumber:99}})
+      for(const variant of ['wrong-version','wrong-plant','too-early','eligible']){
+        const performedAt=variant==='too-early'?new Date(+task.eligibleAt-1000):new Date()
+        const row:{id:string}=await client.plantCareEvent.create({data:{collectionId,userId,eventType:'REPOTTED',performedAt,
+          plantInstanceId:variant==='wrong-plant'?plant.id:repot.plantInstanceId,
+          substrateRecipeVersionId:variant==='wrong-version'?other.id:recipe.activeVersionId}})
+        const event=await client.domainEvent.create({data:{collectionId,eventType:'care.repotting_completed',
+          aggregateType:'PlantCareEvent',aggregateId:row.id,actorUserId:userId,occurredAt:performedAt,
+          visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'browser-repot-'+variant}})
+        for(let n=0;n<2;n++) await reconcileProtocolEvent(worker,event,new Date())
+        const links=await client.protocolEvidence.findMany({where:{obligationId:task.id}})
+        assert.deepEqual(links.map(link=>link.sourceId),variant==='eligible'?[row.id]:[],variant)
+      }
+      console.log('Pinned repotting excluded wrong version, wrong accession and early event, then accepted one eligible event')
+    }
+    for(const fact of facts){
+      const events=await client.domainEvent.findMany({where:{collectionId,aggregateId:fact.id}})
+      assert.equal(events.length,1)
+      for(let n=0;n<2;n++) await reconcileProtocolEvent(worker,events[0],new Date())
+      const evidence=await client.protocolEvidence.findMany({where:{collectionId,sourceType:'PlantCareEvent',sourceId:fact.id},
+        include:{obligation:{include:{visit:true}}}})
+      assert.equal(evidence.length,1)
+      assert.equal(evidence[0].obligation.visit.enrollmentId,enrollment.id)
+      assert.equal(evidence[0].obligation.kind,fact.eventType)
+      assert.equal(evidence[0].obligation.status,'DONE')
+    }
+    const latest=await client.protocolEnrollment.findUniqueOrThrow({where:{id:enrollment.id}})
+    assert.equal(latest.status,second?'COMPLETED':'ACTIVE')
+  }finally{await worker.$disconnect()}
+}
+const run=process.argv[2]==='browser-care'?browserCareFixture:process.argv[2]==='overflow'?overflowFixture:main
 run().finally(()=>client.$disconnect())

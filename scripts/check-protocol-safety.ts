@@ -11,7 +11,7 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
   const {collectionId,userId}=actor
   const origin=new Date('2025-02-01T12:00:00Z')
   const day=(n:number)=>new Date(+origin+86400000*n)
-  for(const scenario of ['interval','limit','expiry','changed','tag','dose','valid','postpone'] as const){
+  for(const scenario of ['interval','limit','expiry','changed','tag','dose','missingProduct','valid','postpone'] as const){
     const done=new Error('Rollback verified treatment fixture')
     await assert.rejects(transaction(client,async db=>{
       const user=await db.user.findUniqueOrThrow({where:{id:userId}})
@@ -34,6 +34,7 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
           treatmentProductId:product.id,doseAmount:'1',doseUnit:'ML',waterVolumeMl:'1000',applicationMethod:'OTHER',
           physicallyApplied:'on',timingReviewed:'on',acknowledgeWarnings:'on',intervalOverrideNote:'Fixture only',
           appliedAt:day(n).toISOString().slice(0,16),idempotencyKey:'safety-'+n})) form.set(key,value)
+        if(scenario==='missingProduct') form.delete('treatmentProductId')
         if(linked) form.set('planStep:'+plantInstanceId,task.id)
         form.set('individualVolumeMl:'+plantInstanceId,'125')
         form.set('doseAmount:'+plantInstanceId,scenario==='dose'?'0.25':'0.125')
@@ -86,7 +87,7 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
         assert.equal(await db.protocolEvidence.count({where:{obligationId:task.id,sourceId:record.id}}),1)
       }else{
         const expected={interval:/conflicts with recorded treatment timing/,limit:/maximum application count/,
-          expiry:/selected treatment product/,changed:/product and application method/,tag:/blocking plant tag/,dose:/shared concentration/}
+          expiry:/selected treatment product/,changed:/product and application method/,tag:/blocking plant tag/,dose:/shared concentration/,missingProduct:/product and application method/}
         await assert.rejects(submit(dayOfApplication,true),expected[scenario])
       }
       throw done

@@ -30,6 +30,8 @@ export async function recordRegimenApplication(db:DB,app:TreatmentApplication,no
   const {recipe,current}=await reviewApplicationDate(db,e,appliedAt,app.id)
   if(recipe.id!==app.treatmentDefinitionId) throw Error('Recipe mismatch.')
   checkPreparation(current,preparation)
+  if(app.strength && app.strength!==current.defaultStrength?.trim())
+    throw Error('The strength label must match the reviewed treatment.')
   if((recipe.products.length&&!recipe.products.some(r=>r.id===app.treatmentProductId))||
     current.applicationMethod!==app.applicationMethod) throw Error('Review the product and application method.')
   const delayDays=applicationDelay(task.dueAt,appliedAt,e.timezone)
