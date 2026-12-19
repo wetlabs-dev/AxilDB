@@ -1070,3 +1070,9 @@ The owner reported a successful controller exchange. Authenticated discovery ret
 The active release handler, bridge, Phase II module, Workflow module and cadence SQL matched the reviewed hashes. The original handler remained in the root-owned rollback directory with its pre-exchange digest. The exchange checks the protected SQL files against its manifest. A separate unprivileged repeat of the role-template checksum required interactive sudo and did not run. No application update, schema change or role change was performed.
 
 The earlier controller blocker is resolved. Keep the broader security hold. After a separate decision on the findings and authorization to publish, check the exact approved revision in Application Updates, review the migration and repeat preflight. Do not start deployment without separate approval.
+
+### Targeted security branch, December 19
+
+[Native evidence and image inventory](../security/workflow-candidates.md#native-validation-and-decision) cover the separate security candidate at `8fd55c3`. Both PostgreSQL rehearsals and application builds passed. All eight candidate images had zero critical or high package matches. Raw security checks remain red. The operator requested that the release remain on hold. The changed build inputs are outside the installed web controller’s approval. A paired rehearsal using an approved security build procedure remains necessary before publishing those inputs. The installed database, proxy, tunnel and application were unchanged by this work.
+
+A clean snapshot of the feature at `5ed32da` passed the repository lint command for 169 changed TypeScript files using the temporary Next configuration described above, with two image-performance warnings. Integration lint, security unit tests, type checks and typography checks also passed during security preparation. No lint configuration was added to the application.
