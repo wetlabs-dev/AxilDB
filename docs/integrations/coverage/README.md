@@ -166,3 +166,5 @@ Protocol parameter bounds are checked in the shared definition validator. The sa
 Enrollment review now binds the normal care snapshot to the same approval as the exact accession list. The native comparison view requires gardener or manager access. Connector summaries do not expose the additional profile, location and substrate details. The registry and permissions are unchanged.
 
 The enrollment approval comparison includes assigned inspection profile identifiers, revision numbers and archive status. A changed revision requires fresh review even when the cadence is unchanged. A tied first-ranked substrate recommendation resolves to no selected version. The workflow does not authorize editing recommendations or substitute one recipe for another.
+
+Recurring protocol obligations use the same server-side timing and evidence checks for native and connected reports. A new request key does not make a previous timestamp eligible for the next occurrence. A missed-window review leaves the task outstanding. Manager review does not attest to physical work. No connector grants were added.

@@ -127,10 +127,23 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
           })}><option value="">{a.kind==='REPOT'?'Recommended substrate':'Choose a parameter'}</option>
             {d.parameters.filter(p=>p.type===(a.kind==='MOVE'?'LOCATION':a.kind==='TREAT'?'TREATMENT':'SUBSTRATE')).map(p=>
               <option key={p.key} value={p.key}>{p.label}</option>)}<option value="new">Add a parameter</option></select></label>}
-          <label><input type="checkbox" checked={a.required} onChange={e=>action(i,j,b=>{b.required=e.target.checked})}/> Required</label>
+          <label><input type="checkbox" checked={a.required} onChange={e=>action(i,j,b=>{b.required=e.target.checked;if(!b.required&&b.repeat)b.repeat.missed="OUTSTANDING"})}/> Required</label>
           <label><input type="checkbox" checked={!!a.repeat} onChange={e=>action(i,j,b=>{b.repeat=e.target.checked?
-            {count:2,interval:{amount:7,unit:'DAY'},anchor:'COMPLETION',missed:'OUTSTANDING'}:undefined})}/> Repeat after completion</label>
+            {count:2,interval:{amount:7,unit:'DAY'},anchor:'COMPLETION',missed:'OUTSTANDING'}:undefined})}/> Repeat this action</label>
           {a.repeat&&quantity('Occurrences',a.repeat.count,undefined,v=>action(i,j,b=>{b.repeat!.count=v}))}
+          {a.repeat&&<>
+            <label>Repeat from<select className={control} value={a.repeat.anchor}
+              onChange={e=>action(i,j,b=>{b.repeat!.anchor=e.target.value==='SCHEDULE'?'SCHEDULE':'COMPLETION'})}>
+              <option value="COMPLETION">Actual completion</option>
+              {a.kind!=='TREAT'&&<option value="SCHEDULE">Previous scheduled date</option>}
+            </select></label>
+            <label>After a full interval without a record<select className={control} value={a.repeat.missed}
+              onChange={e=>action(i,j,b=>{b.repeat!.missed=e.target.value==='REVIEW'?'REVIEW':'OUTSTANDING'})}>
+              <option value="OUTSTANDING">Leave the occurrence outstanding</option>
+              {a.required&&<option value="REVIEW">Hold for manager review</option>}
+            </select></label>
+            <p>{a.required?'All required occurrences must be resolved before leaving this stage.':'Any unfinished optional occurrence is superseded when the stage ends.'}</p>
+          </>}
           {a.repeat&&delay('Interval',a.repeat.interval,v=>action(i,j,b=>{b.repeat!.interval=v}))}
           <label><input type="checkbox" checked={!!a.initial} onChange={e=>action(i,j,b=>{
             b.initial=e.target.checked?{amount:1,unit:'DAY'}:undefined})}/> Delay first action</label>

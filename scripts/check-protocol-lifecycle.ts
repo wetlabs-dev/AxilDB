@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { applyCareQueueMutation } from '../lib/care-queue-mutations'
 import { addCalendarDays, dateInputValue } from '../lib/time'
-import { transaction, type Actor } from '../lib/protocols/store'
+import { transaction, editProtocol, type Actor } from '../lib/protocols/store'
 import { activate, previewEnrollment } from '../lib/protocols/enrollment'
 import { decide } from '../lib/protocols/engine'
 import { reconcileProtocolEvent } from '../lib/protocols/events'
@@ -127,4 +127,45 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
   assert.equal(await db.protocolContribution.count({where:{visit:{enrollmentId:id},endsAt:null}}),0)
   assert.equal(await db.plantCareEvent.count({where:{plantInstanceId}}),2)
   console.log('Tissue culture through day 133, late ventilation, negative and uncertain reviews, blocked and resolved repotting passed')
+
+  for(const anchor of ['COMPLETION','SCHEDULE']){
+    const key='repeat-'+anchor
+    const draft=await transaction(db,tx=>editProtocol(tx,actor,key+'-create',{operation:'CREATE',kind:'BOTANICAL',name:'ZZ '+key,
+      draft:{description:'Timing test',category:'Review',outcome:'Two observations',stages:[{key:'observe',title:'Observe',next:'complete',
+        actions:[{kind:'OBSERVE',title:'Observe',key:'inspect',initial:{unit:'DAY',amount:1},
+          repeat:{interval:{unit:'DAY',amount:2},count:2,anchor,missed:anchor==='COMPLETION'?'REVIEW':'OUTSTANDING'}}]}]}}))
+    await transaction(db,tx=>editProtocol(tx,actor,key+'-publish',{operation:'PUBLISH',...draft}))
+    const revision=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+    await transaction(db,tx=>previewEnrollment(tx,actor,key+'-preview',{...selection,revisionId:revision.id},day(140)))
+    const result=await transaction(db,tx=>activate(tx,actor,key+'-activate',key+'-preview',day(140)))
+    const enrollmentId=result.enrollments[0].id
+    const load=()=>db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})
+    const pending=()=>db.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId},status:'PENDING'}})
+    assert.equal(+(await pending()).dueAt,+day(141))
+    await tickProtocols(worker,day(143))
+    await tickProtocols(worker,day(143))
+    assert.equal(await db.protocolHistory.count({where:{enrollmentId,kind:'MISSED_WINDOW'}}),1)
+    assert.equal(await db.protocolEvidence.count({where:{obligation:{visit:{enrollmentId}}}}),0)
+    if(anchor==='COMPLETION'){
+      const held=await load()
+      assert.equal(held.status,'BLOCKED')
+      await transaction(db,tx=>decide(tx,actor,key+'-retry',{enrollmentId,version:held.version,command:'RETRY',reason:'Reviewed'},day(143)))
+    }
+    const active=await load()
+    assert.equal(active.status,'ACTIVE')
+    const taskId=(await pending()).id
+    const observed={command:'REPORT',enrollmentId,version:active.version,taskId,physicallyCompleted:true,performedAt:day(143).toISOString()}
+    for(let i=0;i<2;i++) await transaction(db,tx=>decide(tx,actor,key+'-observe',observed,day(143)))
+    const second=await pending()
+    assert.equal(second.occurrence,2)
+    assert.equal(+second.dueAt,anchor==='COMPLETION'?+day(145):+day(143)+1)
+    const updated=await load()
+    await assert.rejects(transaction(db,tx=>decide(tx,actor,key+'-same-time',
+      {...observed,version:updated.version,taskId:second.id},day(143))),/not eligible/)
+    assert.equal(await db.protocolEvidence.count({where:{obligation:{visit:{enrollmentId}}}}),1)
+    const cancel={command:'CANCEL',enrollmentId,version:(await load()).version,reason:'Fixture complete'}
+    await transaction(db,tx=>decide(tx,actor,key+'-cancel',cancel,day(143)))
+    assert.equal((await db.protocolObligation.findUniqueOrThrow({where:{id:second.id}})).status,'CANCELLED')
+  }
+  console.log('Missed windows, manager review, retry, distinct recurrence anchors, report replay and cancellation passed')
 }

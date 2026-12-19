@@ -185,3 +185,11 @@ A recommended substrate in this comparison is informational. A repotting stage r
 Enrollment records the identifiers and revisions of assigned accession and definition inspection profiles. An assignment can coexist with an overriding interval or monitoring watch. Use the health and pest frequency lines to see which settings actually apply.
 
 For a stage that uses the primary substrate recommendation, the accession workflow shows the selected recipe and version separately from current recommendations. Managers can open **Review substrate recommendations** to resolve missing or tied priorities, then retry the blocked enrollment. Changing a recommendation does not replace a version already selected by the stage. If that version is no longer appropriate, cancel and explicitly review a new enrollment. Record the substrate actually used even when it differs from the recommendation.
+
+### Recurring work
+
+In the advanced stage editor, select **Repeat this action**, set a total count and interval, then choose the timing anchor. The first occurrence starts at stage entry unless you set a first-action delay. Actual completion starts the interval when work happens. Previous scheduled date keeps the original calendar series. If an observation arrives late, the next occurrence still requires a distinct later record. Treatments always use actual application time and the recipe’s minimum interval.
+
+The missed window begins one full repeat interval after the actionable due time. When the worker finds an occurrence still pending then, it records the missed window once. By default the work stays outstanding. For required actions, **Hold for manager review** pauses progression and removes temporary settings until a manager reviews the schedule and retries. Retry leaves the original task pending. The missed-window history remains after resolution. A delayed worker cannot infer a missing physical action from elapsed time.
+
+Required occurrences gate stage exit. Unfinished optional work is superseded on normal exit. Cancellation retains outstanding occurrences as cancelled. A waiver records a decision separately from physical completion. Do not add doses to compensate for missed treatment.

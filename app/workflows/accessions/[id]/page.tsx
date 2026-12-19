@@ -14,7 +14,7 @@ import { collectionRoleAtLeast } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatTypography as prose } from '@/lib/typography'
 import { formatDateTime } from '@/lib/time'
-import { validateDefinition } from '@/lib/protocols/definition'
+import { validateDefinition,quantityOf,type Values } from '@/lib/protocols/definition'
 import { resumePreview } from '@/lib/protocols/engine'
 import { Card,Button,Field,Select } from '@/components/ui'
 import { protocolAction } from '@/app/workflow-actions'
@@ -131,7 +131,8 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
       const report=acceptsReport(t.kind)
       return <Card key={t.id} className="space-y-2">
         <h2 className="text-lg font-semibold">{prose(action?.title??(t.kind==='EVALUATE'?question?.question??'Evaluate':'Review stage'))}</h2>
-        <p>Due {formatDateTime(t.dueAt,e.timezone)} · {t.required?'Required':'Optional'} · Occurrence {t.occurrence}</p>
+        <p>Due {formatDateTime(t.dueAt,e.timezone)} · {t.required?'Required':'Optional'} · Occurrence {t.occurrence}{action?.repeat&&' of '+quantityOf(action.repeat.count,e.parameters as Values)}</p>
+        {action?.repeat&&<p>{action.repeat.anchor==='SCHEDULE'?'Repeats from the scheduled date.':'Repeats from actual completion.'} {action.repeat.missed==='REVIEW'?'A missed interval requires manager review.':'Missed work stays outstanding.'}</p>}
         {action?.instructions&&<p>{prose(action.instructions)}</p>}
         {edit&&e.status==='ACTIVE'&&t.eligibleAt<=now&&<>
           {links.filter(l=>l.taskId===t.id&&!used.some(u=>u.sourceType===l.sourceType&&u.sourceId===l.sourceId)).map(l=>
@@ -201,6 +202,10 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     </details>}
     <Card><h2>Recent history</h2>{e.history.map(h=>{
       const date=formatDateTime(h.createdAt,e.timezone)
+      if(h.kind==='MISSED_WINDOW'){
+        const missed=h.details as {title:string;occurrence:number;dueAt:string}
+        return <p key={h.id}>{date} · Missed window · {prose(missed.title)} · occurrence {missed.occurrence} · due {formatDateTime(missed.dueAt,e.timezone)}</p>
+      }
       if(h.kind==='CORRECTION_REVIEW'){
         const review=h.details as {dependencies?:Array<{ordinal:number;stageKey:string;exitedAt:string|null}>}
         return <details className="break-words" key={h.id}>

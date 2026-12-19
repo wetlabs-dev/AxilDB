@@ -107,7 +107,36 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
         await history(db,e,actorId,'SUBSTRATE_SELECTED',{visitId,substrate})
       }
     }
-    if (open) return save(null)
+    // A full recurrence interval without a record is a missed window.
+    // Keep one live occurrence and remember which windows were already flagged.
+    let wake:Date|null=null
+    if(stage.actions.some(a=>a.repeat)){
+      const pending=await db.protocolObligation.findMany({where:{visitId,status:'PENDING'},orderBy:{id:'asc'}})
+      const context=(await db.protocolVisit.findUniqueOrThrow({where:{id:visitId},select:{context:true}})).context as
+        {missedWindows?:Record<string,string>}
+      const flagged={...context.missedWindows}
+      let changed=false,review=false
+      for(const task of pending){
+        const action=stage.actions.find(a=>a.key===task.actionKey)
+        if(!action?.repeat||flagged[action.key]===task.id) continue
+        const deadline=after(task.dueAt,action.repeat.interval,values,e.timezone)
+        if(deadline>now){
+          if(!wake||deadline<wake) wake=deadline
+          continue
+        }
+        flagged[action.key]=task.id
+        changed=true
+        review ||= action.repeat.missed==='REVIEW'&&task.required
+        await history(db,e,actorId,'MISSED_WINDOW',{visitId,taskId:task.id,title:action.title,
+          occurrence:task.occurrence,dueAt:task.dueAt,deadline,policy:action.repeat.missed})
+      }
+      if(changed) await db.protocolVisit.update({where:{id:visitId},data:{context:json({...context,missedWindows:flagged})}})
+      if(review){
+        await removeCare(db,visitId,now)
+        return save(null,'Missed recurring work. A manager must review the schedule and retry. The occurrence remains pending.')
+      }
+    }
+    if (open) return save(wake)
     const latest = await db.protocolObligation.findFirst({where:{visitId,required:true,status:{in:['DONE','WAIVED']},
       kind:{notIn:['EVALUATE','ADVANCE']}},orderBy:{resolvedAt:'desc'}})
     const anchorAt = anchorDate(stage,current.enteredAt,e.activatedAt,latest?.resolvedAt ?? current.enteredAt,values,e.timezone)
@@ -117,7 +146,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
     if(retimeGate&&(stage.evaluation||stage.manual)) await db.protocolObligation.updateMany({
       where:{visitId,status:'PENDING',kind:{in:['EVALUATE','ADVANCE']}},
       data:{eligibleAt,dueAt:eligibleAt}})
-    if (eligibleAt>now) return save(eligibleAt)
+    if (eligibleAt>now) return save(wake&&wake<eligibleAt?wake:eligibleAt)
     let next = stage.next
     if (stage.evaluation || stage.manual) {
       const kind = stage.evaluation ? 'EVALUATE':'ADVANCE'
@@ -125,9 +154,9 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
       if (!gate) {
         await db.protocolObligation.create({data:{collectionId,visitId,kind,required:true,actionKey:'_'+kind,
           occurrence:1,eligibleAt,dueAt:eligibleAt}})
-        return save(null)
+        return save(wake)
       }
-      if (gate.status!=='DONE') return save(null)
+      if (gate.status!=='DONE') return save(wake)
       if (stage.evaluation) {
         const answer = (gate.evidence[0].snapshot as {answer:string}).answer
         next = stage.evaluation.answers.find(a=>a.label===answer)?.to
@@ -155,10 +184,20 @@ export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:Prot
     data:{status:record.sourceType==='WAIVER'?'WAIVED':'DONE',resolvedAt:record.occurredAt}})
   if (result.count!==1) throw Error('The obligation has changed.')
   await db.protocolEvidence.create({ data: { ...record,collectionId,obligationId:task.id,snapshot:json(record.snapshot) } })
-  const repeat=stage.actions.find(a=>a.key===task.actionKey)?.repeat
+  const action=stage.actions.find(a=>a.key===task.actionKey)
+  const repeat=action?.repeat
   const values=e.parameters as Values
   if (repeat && task.occurrence<quantityOf(repeat.count,values)) {
-    const projected = after(repeat.anchor==='SCHEDULE'?task.dueAt:record.occurredAt,repeat.interval,values,e.timezone)
+    let projected = after(record.occurredAt,repeat.interval,values,e.timezone)
+    if(repeat.anchor==='SCHEDULE'){
+      // Reconstruct the original calendar series. A late report can delay the
+      // actionable time but must never shift all subsequent scheduled dates.
+      const first=await db.protocolObligation.findFirstOrThrow({where:{
+        collectionId,visitId:task.visitId,actionKey:task.actionKey,occurrence:1},select:{dueAt:true}})
+      let nominal=first.dueAt
+      for(let i=0;i<task.occurrence;i++) nominal=after(nominal,repeat.interval,values,e.timezone)
+      projected=new Date(Math.max(+nominal,+record.occurredAt+1))
+    }
     const at = task.kind==='TREAT' ? applicationEligibility(projected,record.occurredAt,
       (e.context as {regimen:{recipe:{safety:{minimumIntervalDays:number}}}}).regimen.recipe.safety.minimumIntervalDays) : projected
     await db.protocolObligation.create({data:{collectionId,visitId:task.visitId,actionKey:task.actionKey,

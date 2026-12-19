@@ -188,6 +188,7 @@ export function validateDefinition(raw: unknown): Definition {
       if (a.kind === 'REPOT' && !a.recommendedSubstrate) reference(a.reference, 'SUBSTRATE')
       check(a.initial?.amount, a.initial?.unit)
       if (a.repeat) {
+        if(!a.required&&a.repeat.missed==='REVIEW') throw Error('Only required recurring actions can hold a stage for review.')
         check(a.repeat.count)
         check(a.repeat.interval.amount, a.repeat.interval.unit)
         const max = typeof a.repeat.count === 'number' ? a.repeat.count : reference(a.repeat.count.parameter,'INTEGER').max
