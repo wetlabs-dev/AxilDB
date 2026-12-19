@@ -15,6 +15,9 @@ BLOBS = {
 
 
 def legacy_inventory(db):
+    # The inspection and Workflow tables may not yet exist at preflight.
+    # Check protected records already present before offering downtime.
+    require(query(db, BASELINE_WRITE_DRIFT) == 'f', 'Workflow write privilege drift')
     # Only fixed aggregate columns reach the owner. Never interpolate record contents.
     result = query(db, """BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SET LOCAL search_path = pg_catalog, public;
@@ -74,7 +77,62 @@ def review_file(git, target):
     return dict(path=SQL, blob=BLOBS[SQL], sql=migration(), requiresApproval=True)
 
 
+# Check effective privileges, including inherited and column-only grants. The
+# projection triggers own plan writes. A worker may never write those directly.
+def write_drift_sql(*, preflight=False):
+    # In the migration and after restore, every relation must resolve.
+    relation = "format('public.%I', name)::regclass"
+    if preflight:
+        relation = "to_regclass(format('public.%I', name))"
+    return f"""
+WITH policy(name, may_insert, writable) AS (VALUES
+    ('ProtocolEnrollment', false, ARRAY['status','attention','nextWakeAt','attempts','version','endedAt','updatedAt']),
+    ('ProtocolVisit', true, ARRAY['context','anchorAt','eligibleAt','exitedAt','exitReason']),
+    ('ProtocolObligation', true, ARRAY['status','resolvedAt']),
+    ('ProtocolContribution', true, ARRAY['endsAt']),
+    ('ProtocolEvidence', true, ARRAY[]::text[]),
+    ('ProtocolHistory', true, ARRAY[]::text[])
+    UNION ALL
+    SELECT unnest(ARRAY['Protocol','ProtocolRevision','ProtocolCampaign','ProtocolReceipt',
+        'TreatmentPlan','TreatmentPlanStep','TreatmentApplication','TreatmentApplicationBatch',
+        'TreatmentApplicationBatchItem','TreatmentApplicationOutcome','TreatmentDefinition',
+        'TreatmentDefinitionProduct','TreatmentProduct','TreatmentTagCaution','PlantCareEvent',
+        'PlantLocationMove','PlantIssue','IssueObservation','RepottingQueueItem','UserTwoFactor']),
+        false, ARRAY[]::text[]
+), checked AS (
+    SELECT *, {relation} AS relation FROM policy
+)
+SELECT EXISTS (
+    SELECT FROM checked
+    WHERE relation IS NOT NULL AND (
+          has_table_privilege('axil_worker',relation,'DELETE,TRUNCATE,TRIGGER')
+       OR has_table_privilege('axil_backup',relation,'DELETE,TRUNCATE,TRIGGER')
+       OR has_any_column_privilege('axil_backup',relation,'INSERT,UPDATE')
+       OR has_any_column_privilege('axil_worker',relation,'INSERT') <> may_insert
+       OR has_table_privilege('axil_worker',relation,'INSERT') <> may_insert
+       OR has_table_privilege('axil_worker',relation,'UPDATE')
+       OR EXISTS (
+           SELECT FROM pg_attribute a
+           WHERE a.attrelid=relation AND a.attnum>0 AND NOT a.attisdropped
+             AND has_column_privilege('axil_worker',relation,a.attnum,'UPDATE')
+                 <> (a.attname::text = ANY(writable))
+       )
+       OR EXISTS (
+           SELECT FROM unnest(writable) col
+           WHERE NOT EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid=relation
+               AND a.attnum>0 AND NOT a.attisdropped AND a.attname=col)
+       )
+    )
+)
+"""
+
+
+BASELINE_WRITE_DRIFT = write_drift_sql(preflight=True)
+WRITE_DRIFT = write_drift_sql()
+
+
 def verify(db):
+    require(query(db, WRITE_DRIFT) == 'f', 'Workflow write privilege drift')
     require(query(db, TABLES) == 'axil_migrate|163', 'Unexpected workflow table ownership')
     require(query(db, """SET ROLE axil_app;
       SELECT count(*) FROM public.protocol_review_epoch WHERE generation IS NOT NULL""") == '1',
@@ -93,11 +151,7 @@ def verify(db):
           ('ProtocolReceipt','protocol_receipt_immutable'),('ProtocolCampaign','protocol_campaign_immutable'),
           ('TreatmentApplication','protect_voided_application'))""") == '8',
         'Workflow evidence or projection triggers unavailable')
-    require(query(db, """SELECT has_table_privilege('axil_worker','"TreatmentPlan"','UPDATE')
-      OR has_table_privilege('axil_worker','"TreatmentPlanStep"','INSERT')
-      OR has_table_privilege('axil_worker','"TreatmentApplication"','INSERT')
-      OR has_column_privilege('axil_worker','"UserTwoFactor"','secretCiphertext','SELECT')
-      OR has_table_privilege('axil_worker','"RepottingQueueItem"','UPDATE')
+    require(query(db, """SELECT has_column_privilege('axil_worker','"UserTwoFactor"','secretCiphertext','SELECT')
       OR NOT has_table_privilege('axil_app','"ProtocolEnrollment"','INSERT')
       OR NOT has_column_privilege('axil_worker','"ProtocolEnrollment"','status','UPDATE')
       OR NOT has_table_privilege('axil_backup','"ProtocolEvidence"','SELECT')""") == 'f',
@@ -120,6 +174,13 @@ SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 SET LOCAL ROLE axil_migrate;
 {migration()}
+DO $verify_writes$
+BEGIN
+    IF ({WRITE_DRIFT}) IS DISTINCT FROM false THEN
+        RAISE EXCEPTION 'Workflow write privilege drift';
+    END IF;
+END
+$verify_writes$;
 INSERT INTO "_prisma_migrations" (id, checksum, migration_name, started_at, finished_at, applied_steps_count)
 VALUES (gen_random_uuid()::text,'{CHECKSUM}','{NAME}',now(),clock_timestamp(),1);
 COMMIT;""")

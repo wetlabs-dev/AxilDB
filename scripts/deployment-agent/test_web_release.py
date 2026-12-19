@@ -122,7 +122,7 @@ class WebTests(unittest.TestCase):
         with patch.multiple(web,ACTIVE=self.root,STATE=self.root,FILE=manifest,
                 check_images=Mock(),permissions=Mock(),inspect=Mock(return_value=dict(Id='db')),git=tree), \
                 patch.object(web.shutil,'disk_usage',return_value=Mock(free=100*2**30)), \
-                patch.object(web.workflow,'query',side_effect=[empty,active,active]) as read:
+                patch.object(web.workflow,'query',side_effect=['f',empty,'f',active,'f',active,'t']) as read:
             def review():
                 return web.review(dict(revision=web.REV,ids={}),web.BASE,'owner',153)
             first=review()
@@ -132,11 +132,13 @@ class WebTests(unittest.TestCase):
             self.assertNotEqual(first['migrationReview']['digest'],second['migrationReview']['digest'])
             self.assertEqual(second,review())
             self.assertIn('READ ONLY',read.call_args.args[1])
+            with self.assertRaisesRegex(RuntimeError,'write privilege drift'):
+                review()
 
     def test_legacy_inventory_rejects_unexpected_output(self):
         for result in ['', '0|0|0|0\n0|0|0|0|0|0\n0|0|0|private',
                        '0|0|0|0\n0|1|0|0|0|0\n0|0|0|0']:
-            with patch.object(web.workflow,'query',return_value=result), self.assertRaises(RuntimeError) as error:
+            with patch.object(web.workflow,'query',side_effect=['f',result]), self.assertRaises(RuntimeError) as error:
                 web.workflow.legacy_inventory('fixture')
             self.assertNotIn('private',str(error.exception))
 

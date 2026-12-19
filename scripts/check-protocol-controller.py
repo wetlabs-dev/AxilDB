@@ -27,7 +27,42 @@ def run(container,database):
         if database=='before_protocols' and not all(item in original for item in (
                 'Templates 2 (custom 1', 'Runs 2 (active 1, completed 1', 'Steps 2 (interrupted 1, affected runs 1')):
             raise ValueError('Historical inventory did not match the pre-upgrade fixture')
+        if database=='before_protocols':
+            # Drift on a baseline table must abort the same transaction as the
+            # new schema, before the successful migration marker is recorded.
+            query(container, 'GRANT UPDATE(status) ON "TreatmentPlan" TO axil_worker')
+            try:
+                try:
+                    workflow.legacy_inventory(container)
+                except RuntimeError as error:
+                    if str(error)!='Workflow write privilege drift':
+                        raise
+                else:
+                    raise AssertionError('Preflight allowed a direct plan write')
+                web.migrate_target(container,count,True)
+            except subprocess.CalledProcessError as error:
+                if 'Workflow write privilege drift' not in error.stderr:
+                    raise
+            else:
+                raise AssertionError('Migration allowed a direct plan write')
+            finally:
+                query(container, 'REVOKE UPDATE(status) ON "TreatmentPlan" FROM axil_worker')
+            if web.schema(container)!=count or workflow.legacy_inventory(container)!=original:
+                raise AssertionError('Rejected migration changed the database')
         web.migrate_target(container,count,True)
+        # Each test grant is local to one rolled-back fixture transaction.
+        for change in (
+            'GRANT UPDATE(status) ON "TreatmentPlan" TO axil_worker',
+            'GRANT INSERT(id) ON "TreatmentApplication" TO axil_worker',
+            'GRANT UPDATE(parameters) ON "ProtocolEnrollment" TO axil_worker',
+            'GRANT DELETE ON "ProtocolHistory" TO axil_worker',
+            'GRANT UPDATE(status) ON "ProtocolEnrollment" TO axil_backup',
+            'REVOKE UPDATE(status) ON "ProtocolEnrollment" FROM axil_worker',
+            'REVOKE INSERT ON "ProtocolEvidence" FROM axil_worker',
+        ):
+            if query(container, f'BEGIN; {change}; {workflow.WRITE_DRIFT}; ROLLBACK;')!='t':
+                raise AssertionError('Privilege drift missed in '+database+': '+change)
+        workflow.verify(container)
         if workflow.legacy_inventory(container)!=original:
             raise ValueError('Historical inventory changed during migration')
         if web.schema(container)!=163:
