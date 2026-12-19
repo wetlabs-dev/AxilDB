@@ -1,3 +1,4 @@
+import { forecast } from '../lib/protocols/forecast'
 import { inspectionCadence, inspectionInclude } from '../lib/inspections'
 import { reviewCorrection, resolveCorrection } from '../lib/protocols/corrections'
 import { PrismaClient } from '@prisma/client'
@@ -116,6 +117,15 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
   const blocked=await read()
   assert.equal(blocked.status,'BLOCKED')
   assert.equal(await db.plantCareEvent.count({where:{plantInstanceId}}),1)
+  const culture=await db.protocolRevision.findUniqueOrThrow({where:{id:revisionId}})
+  const predict=(accession:string)=>db.$transaction(async tx=>{
+    await tx.$executeRaw`SET TRANSACTION READ ONLY`
+    return forecast(tx,actor,culture.protocolId,accession,culture.definition,{},day(132))
+  })
+  assert((await predict('')).warnings.some(w=>w.includes('Select an accession')))
+  const missing=await predict('CULTURE')
+  assert(missing.warnings.some(w=>w.includes('primary substrate')))
+  assert(missing.warnings.some(w=>w.includes('already enrolled')))
   const recipe=await db.substrateRecipe.create({data:{collectionId,name:'Fixture',slug:'fixture'}})
   const version=await db.substrateRecipeVersion.create({data:{collectionId,substrateRecipeId:recipe.id,versionNumber:1,status:'ACTIVE'}})
   await db.substrateRecipe.update({where:{id:recipe.id},data:{activeVersionId:version.id}})
@@ -127,8 +137,13 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
   const additional={...selection,targets:{by:'ACCESSION',ids:[second.id]}}
   const first=await transaction(db,tx=>previewEnrollment(tx,actor,'before-tie',additional,day(132)))
   assert.equal(first.members[0].routine.recommended?.id,version.id)
+  assert((await predict(second.plantId)).resolved.includes('Recommended substrate · Fixture v1'))
   const tie=await db.plantDefinitionSubstrateRecommendation.create({data:{collectionId,plantDefinitionId,substrateRecipeVersionId:alternate.id}})
   await assert.rejects(transaction(db,tx=>activate(tx,actor,'after-tie','before-tie',day(132))),/changed/)
+  const uncertain=await predict(second.plantId)
+  assert(uncertain.warnings.some(w=>w.includes('primary substrate')))
+  assert(!uncertain.resolved.some(r=>r.startsWith('Recommended substrate')))
+  console.log('Read-only simulation distinguished absent, selected and tied substrate versions')
   const tied=await transaction(db,tx=>previewEnrollment(tx,actor,'while-tied',additional,day(132)))
   assert.equal(tied.members[0].routine.recommended,null)
   assert.equal(tied.members[0].routine.recommendationAmbiguous,true)

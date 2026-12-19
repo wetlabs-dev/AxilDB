@@ -1,3 +1,4 @@
+import { sendCareQueueDigestAlerts } from '../lib/email-alerts'
 import { forecast } from '../lib/protocols/forecast'
 import { collectPlantTimelineEvents } from '../lib/timeline/plantTimeline'
 import { workflowTimeline } from '../lib/protocols/timeline'
@@ -94,6 +95,67 @@ export async function sharedInspectionFixture(db:PrismaClient,worker:PrismaClien
     assert.deepEqual(notifications[0].workflows,matches[0].workflows)
   }
   console.log('Restricted digest merged assigned and unassigned inspections with routine care once per dimension')
+  // Model a morning digest with afternoon milestones. The interactive
+  // queue must still respect the precise release time for physical work.
+  const timezone=now.getUTCHours()>=20?'Pacific/Honolulu':'UTC'
+  const afternoon=new Date(+now+3600000)
+  const milestones={collectionId,visit:{enrollmentId:{in:ids}},status:'PENDING'}
+  const moved=await db.protocolObligation.updateMany({where:milestones,data:{dueAt:afternoon,eligibleAt:afternoon}})
+  assert.equal(moved.count,4)
+  const morning=(await getCareQueue(worker,{...actor,timezone,now,
+    collectionSlug:collection.slug,internalWorkflows:true,digestOnly:true,persistQuietPlan:false}))
+    .filter(i=>i.plantInstanceId===plantInstanceId)
+  for(const kind of ['HEALTH_CHECK','PEST_CHECK']){
+    assert.equal(morning.filter(i=>i.taskType===kind).length,1)
+    assert.equal(morning.find(i=>i.taskType===kind)?.workflows?.length,2)
+  }
+  assert.equal(morning.filter(i=>i.source==='protocol').length,0)
+  assert.equal((await queue()).filter(i=>i.source==='protocol').length,4)
+  await db.protocolObligation.updateMany({where:milestones,data:{dueAt:now,eligibleAt:now}})
+  console.log('Morning digest combined compatible afternoon checks without granting early execution')
+  // Coordination never transfers the previous assignee’s notification consent
+  // or resets another member’s daily reservation. All delivery is in memory.
+  const recipient=await db.user.create({data:{email:'digest-member@example.invalid',emailVerifiedAt:now,passwordHash:'disabled'}})
+  const recipientId=recipient.id
+  const member=await db.collectionMembership.create({data:{collectionId,userId:recipientId,role:'GARDENER',status:'ACTIVE'}})
+  const preference=await db.emailPreference.create({data:{userId:recipientId,timezone:'UTC',careQueueDigestSendTime:'00:00',
+    careQueueDigestEmailEnabled:false,careQueueDigestPushEnabled:false}})
+  const originalPreference=await db.emailPreference.findUniqueOrThrow({where:{userId}})
+  const recipients:string[]=[]
+  const send=(when:Date)=>sendCareQueueDigestAlerts(worker,when,{
+    email:async (to,body)=>{
+      recipients.push(to.id)
+      assert.deepEqual(body.collections.map(c=>c.id),[collectionId])
+      assert(!JSON.stringify(body).includes('@example.invalid'))
+      return {mode:'log',messageId:'fixture'}
+    },
+    push:async ()=>{throw Error('Unexpected push')},
+  })
+  const assign=async(assigneeId:string,key:string)=>{
+    const current=await db.protocolEnrollment.findUniqueOrThrow({where:{id:ids[0]}})
+    const request={command:'ASSIGN',enrollmentId:current.id,version:current.version,assigneeId}
+    for(let i=0;i<2;i++) await transaction(db,tx=>decide(tx,actor,key,request,now))
+  }
+  await assign(recipientId,'assign-new-gardener')
+  assert.deepEqual(await db.emailPreference.findUniqueOrThrow({where:{userId:recipientId}}),preference)
+  assert.equal((await send(now)).failed,0)
+  assert.deepEqual(recipients,[])
+  await db.emailPreference.update({where:{userId:recipientId},data:{careQueueDigestEmailEnabled:true}})
+  assert.equal((await send(now)).failed,0)
+  assert.deepEqual(recipients,[recipientId])
+  await assign(userId,'assign-back-to-manager')
+  assert.equal((await send(now)).failed,0)
+  assert.deepEqual(recipients,[recipientId])
+  assert.deepEqual(await db.emailPreference.findUniqueOrThrow({where:{userId}}),originalPreference)
+  assert.equal(await db.protocolHistory.count({where:{enrollmentId:ids[0],kind:'ASSIGN'}}),2)
+  assert.equal((await db.collectionMembership.findUniqueOrThrow({where:{id:member.id}})).role,'GARDENER')
+  const tomorrow=new Date(+now+86400000)
+  assert.equal((await send(tomorrow)).failed,0)
+  assert.deepEqual(recipients,[recipientId,recipientId])
+  await db.collectionMembership.update({where:{id:member.id},data:{status:'PENDING'}})
+  assert.equal((await send(new Date(+tomorrow+86400000))).failed,0)
+  assert.deepEqual(recipients,[recipientId,recipientId])
+  console.log('Reassignment preserved consent, daily claims and individual roles. Loss of active membership stopped delivery.')
   const defer=new FormData()
   defer.set('plantInstanceId',plantInstanceId)
   defer.set('taskType','HEALTH_CHECK')

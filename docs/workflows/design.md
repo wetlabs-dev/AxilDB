@@ -435,3 +435,17 @@ Before a separately authorized update, verify the running revision and a fresh r
 Image rollback reactivates the previous application against the current database. It retains the additive schema and is distinct from restoring the backup. An older release may lack Workflow controls. Keep affected work on hold until an authorized manager can verify progression. After a database restore, follow [Reviewing care after a restore](#reviewing-care-after-a-restore).
 
 Before returning to routine operation, verify the expected revision, worker progress, active and paused enrollments, retained historical checklists, pending treatment steps, temporary care and authorization. Compare a previously completed application against its source record and confirm its count did not increase. Check that revoked access remains denied and that old pending approvals cannot be reused after logical restore. Confirm a new backup can be read in isolation.
+
+### Workflow notifications and responsibility
+
+The existing Care Queue digest includes due milestones, evaluations, treatment steps and review items such as blocked enrollments and conflicts. It counts work through the end of the recipient’s local calendar day. Matching routine care and compatible Workflow inspections share a digest item even when the inspection becomes actionable later that day. The interactive queue and evidence checks retain the exact eligibility time. Opening a digest never records work.
+
+Assignment identifies who is responsible. It does not subscribe or unsubscribe anyone, confer access, or create a second personal reminder. Each active member controls their own email and push preferences, timing and push quiet hours. A change of assignee appears in enrollment history. The next digest reflects the member’s current collections. There is no separate immediate assignment alert.
+
+The worker reserves each channel on the member’s preference row before delivery. It checks active membership and the relevant preferences again when claiming. An ambiguous provider response keeps the claim for that day to avoid duplicate messages. A confirmed push skip can release it. The restricted worker tests use in-memory deliveries and verify reassignment, retries and membership changes without contacting a provider.
+
+### Reviewing a simulation
+
+In the editor, review the test values and select **Check references and conflicts**. Leave the accession blank to try a hypothetical enrollment. Supply the exact accession identifier to check current treatment plans, existing enrollment, temporary care conflicts and the preferred substrate. A tie for the primary substrate requires review. The simulation never selects one arbitrarily.
+
+Expand a projected stage to review the earliest dates, temporary settings, repeated obligations and possible branches. The minimum duration assumes immediate responses and the earliest available path. An uncertain evaluation may extend the process. A treatment projection uses the recipe’s minimum interval and never proves that any application took place. Publication and enrollment recheck the relevant constraints.

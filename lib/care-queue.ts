@@ -641,6 +641,9 @@ export async function getCareQueue(
 
   const plan = await resolveCalendarPlan(prisma, collectionId, [...new Map(items.map(item => [item.key, item])).values()], { quietDays: quietDayOverride || quietDays, rules: quietRuleOverride || quietRules, timezone }, now, persistQuietPlan)
   if(staff){
+    // The daily digest counts the whole local day. Group the same occurrences
+    // it counts, while keeping interactive evidence links gated to this instant.
+    const through=digestOnly?endOfDayInTimeZone(now,timezone):now
     const plants=new Map(instances.map(i=>[i.id,i]))
     const routine=new Map(plan.filter(i=>i.source==='derived'&&!i.conditionId&&!i.completedAt&&i.key===i.taskType+':'+i.plantInstanceId)
       .map(i=>[i.key,i]))
@@ -648,7 +651,7 @@ export async function getCareQueue(
       const groups=new Map<string,Parameters<typeof sharedInspection>[0]>()
       for(const {e,visit,stage} of prepared){
         for(const task of visit?.obligations??[]){
-          if(task.eligibleAt>now) continue
+          if(task.eligibleAt>through) continue
           const key=task.kind+':'+e.plantInstanceId
           const group=groups.get(key)??[]
           const action=stage?.actions.find(a=>a.key===task.actionKey)
@@ -668,7 +671,7 @@ export async function getCareQueue(
             (task.kind==='EVALUATE'?stage?.evaluation?.question:'Review stage')??'Review workflow'
           const key=task.kind+':'+instance.id
           const group=groups.get(key)??[]
-          const compatible=task.dueAt<=now && (group.length===1 || sharedInspection(group))
+          const compatible=task.dueAt<=through && (group.length===1 || sharedInspection(group))
           const candidate=routine.get(key)
           const routineMatch=compatible && candidate && ['WATER','FERTILIZE','HEALTH_CHECK','PEST_CHECK'].includes(task.kind) &&
             dateInputValue(candidate.dueAt,timezone)===dateInputValue(dueAt,timezone) ? candidate : undefined

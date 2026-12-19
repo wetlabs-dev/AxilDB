@@ -1,3 +1,4 @@
+import { forecast } from '../lib/protocols/forecast'
 import { readinessStages } from '../lib/protocols/regimen-editor'
 import { recipeDraft } from '../lib/protocols/recipe-draft'
 import { checkQueuePages } from './check-protocol-queue'
@@ -614,8 +615,23 @@ async function main(){
   await assert.rejects(transaction(client,db=>previewEnrollment(db,actor,'unsafe-preview',{...selection,
     values:{...selection.values,interval:5}},now)),/minimum/)
   const start=new Date(+now-28*86400000)
+  const trial=(accession:string,values:unknown=selection.values)=>client.$transaction(async tx=>{
+    await tx.$executeRaw`SET TRANSACTION READ ONLY`
+    return forecast(tx,actor,rx.protocolId,accession,rx.definition,values,start)
+  })
+  const hypothetical=await trial('')
+  assert(hypothetical.warnings.some(w=>w.includes('Select an accession')))
+  assert.equal(hypothetical.minimumDays,7)
+  assert(hypothetical.resolved.includes(recipe.name+' · 3 projected applications'))
+  const actualTrial=await trial('BATCH-0')
+  assert.equal(actualTrial.recipe?.id,recipe.id)
+  assert(!actualTrial.warnings.some(w=>w.includes('Select an accession')))
+  await assert.rejects(trial('BATCH-0',{recipe:recipe.id,interval:5}),/minimum/)
+  await assert.rejects(trial('BATCH-0',{recipe:'missing-recipe'}))
   const review=await transaction(client,db=>previewEnrollment(db,actor,'preview-regimen',selection,start))
   await transaction(client,db=>activate(db,actor,'activate-regimen','preview-regimen',start))
+  await assert.rejects(trial('BATCH-0'),/existing treatment plans/)
+  console.log('Read-only treatment simulation resolved recipe, count, minimum interval, missing reference and existing plan')
   {
     const enrolled=await client.protocolEnrollment.findFirstOrThrow({where:{revisionId:rx.id,plantInstanceId:review.members[0].id}})
     const planId=enrolled.treatmentPlanId!
