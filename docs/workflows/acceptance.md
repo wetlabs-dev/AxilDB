@@ -327,3 +327,9 @@ At ffd487d the independent Start a plan form still generated standalone treatmen
 Restricted PostgreSQL rejected a target mismatch, multiple targets, a severity change and a resolved condition with no plan created. The production browser test started a plan through Treatment Management, confirmed no plan at preview, and verified one linked enrollment, one pending step, zero applications, one plan-start event and one condition-link event. Attempting to preview another plan for that condition preserved the original. Build, treatment, workflow, typography, integration inventory, restricted migration, restore and Chrome checks passed.
 
 The form now requires a published treatment schedule. Free-form step lines, arbitrary start dates and implicit replacement are no longer offered. Review schedule coverage for legacy custom sequences, external plan creation and duplication before release. The schedule selector currently lists the first 100 published treatment protocols.
+
+### Follow-up planning and Linux validation
+
+[Run 50423239831](https://github.com/wetlabs-dev/AxilDB/actions/runs/50423239831) on 8d08467 passed the native runtime and disposable database checks. The assessment failed with 1,072 findings and zero execution errors. The multiset of advisory, component, version and severity matched run 50420953715. The artifacts were retained. Security review and validation of subsequent changes remain open.
+
+The closed-plan shortcut now selects only the accession in the reviewed form. Chrome verified unchanged historical data, empty schedule and condition selections, no new plan before confirmation and the new enrollment by its actual plan URL when two plans shared a condition. The disposable upgrade, restore, REST, MCP, production browser, treatment, workflow, integration coverage, typography, TypeScript and production build checks passed. External creation remains separate.

@@ -90,3 +90,5 @@ The ordinary schedule editor keeps the first delay, interval from actual applica
 In Treatment Management, choose **Start a plan**, select a published treatment schedule and choose the plant, its open condition, or both. The two selections must agree. Configure the plan, review the projected dates and recipe, then confirm activation. The resulting Treatment Plan links to its workflow enrollment. An application is recorded only after a separate physical action report.
 
 A condition with an active, paused or blocked plan cannot silently receive a replacement through this form. Review the existing plan before proceeding. If the condition changes after preview, repeat the review. The web form no longer accepts free-form step lines or a separate start date. Timing and any first delay are controlled by the selected protocol.
+
+For a completed or cancelled plan, choose **Configure follow-up plan**. Check the plant selection and choose a current schedule. Select an open condition if appropriate. The original plan remains in history. Its condition, recipe, instructions, timing and application records do not carry forward automatically.

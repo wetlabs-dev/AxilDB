@@ -136,3 +136,5 @@ The contextual draft action uses manager authorization and the existing protocol
 ### Starting a linked treatment plan
 
 The Treatment Management form enrolls one plant using a published treatment revision. An optional condition is checked at preview and activation. Plan creation and condition linkage emit the corresponding domain events within activation. External standalone plan creation still uses the separate planning contract. It needs migration and authorization review before parity can be claimed.
+
+The follow-up link on a closed plan opens the same single-accession form with the plant selected. This navigation needs no extra REST or MCP operation. No ability to clone historical steps or record applications is granted.

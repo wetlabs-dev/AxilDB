@@ -324,16 +324,6 @@ export async function skipTreatmentPlanStep(fd: FormData) {
   redirect(collectionPath(collection.slug, `/treatments/plans/${step.treatmentPlanId}`))
 }
 
-export async function duplicateTreatmentPlan(fd: FormData) {
-  const { user, collection } = await requireCollectionGardener(value(fd, 'collectionSlug'))
-  const id = value(fd, 'treatmentPlanId')
-  const source = await prisma.treatmentPlan.findFirstOrThrow({ where: { id, collectionId: collection.id, protocolEnrollment:null }, include: { steps: { orderBy: { sortOrder: 'asc' } }, plantInstance: { select: { plantId: true } } } })
-  const startAt = new Date(); const firstAt = source.steps[0]?.scheduledAt || source.startedAt
-  const created = await prisma.treatmentPlan.create({ data: { collectionId: collection.id, plantInstanceId: source.plantInstanceId, plantConditionId: source.plantConditionId, title: `${source.title} follow-up`, description: source.description, createdByUserId: user.id, updatedByUserId: user.id, steps: { create: source.steps.map((step, sortOrder) => ({ collectionId: collection.id, treatmentDefinitionId: step.treatmentDefinitionId, stepType: step.stepType, title: step.title, instructions: step.instructions, scheduledAt: new Date(startAt.getTime() + Math.max(0, step.scheduledAt.getTime() - firstAt.getTime())), sortOrder, required: step.required, treatmentSnapshotJson: step.treatmentSnapshotJson || undefined })) } } })
-  await audit(user, 'CREATE', 'TREATMENT_PLAN', created.id, `Duplicated ${source.title}`, { sourcePlanId: id }, collection.id)
-  redirect(collectionPath(collection.slug, `/treatments/plans/${created.id}`))
-}
-
 export async function amendTreatmentPlanOutcome(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(value(fd, 'collectionSlug'))
   const id = value(fd, 'treatmentPlanId'); const reason = optional(fd, 'amendmentReason', 1000)

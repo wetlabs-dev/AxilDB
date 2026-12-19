@@ -222,6 +222,15 @@ try {
   assert.equal(await db.treatmentPlan.count(),planCount)
   console.log('Recipe draft, repeat conversion, minimum interval review and enrollment schedule passed')
   const linkedCondition=await db.plantCondition.create({data:{collectionId:collection.id,plantInstanceId:ended.id,category:'OTHER'}})
+  const historical=await db.treatmentPlan.create({data:{collectionId:collection.id,plantInstanceId:ended.id,
+    title:'Historical treatment',status:'COMPLETED',completedAt:new Date(),plantConditionId:linkedCondition.id}})
+  const beforeFollowUp=await db.treatmentPlan.count()
+  await page.goto(base+'/c/protocol-fixture/treatments/plans/'+historical.id)
+  await page.getByRole('link',{name:'Configure follow-up plan'}).click()
+  await expect(page.locator('#start-plan select[name=plant]')).toHaveValue(ended.id)
+  for(const field of ['revision','condition']) await expect(page.locator('#start-plan select[name='+field+']')).toHaveValue('')
+  assert.equal(await db.treatmentPlan.count(),beforeFollowUp)
+  assert.deepEqual(await db.treatmentPlan.findUnique({where:{id:historical.id}}),historical)
   const revisionChoice=await db.protocolRevision.findFirstOrThrow({where:{collectionId:collection.id,protocol:{name:'Schedule fixture treatment'}}})
   const planUrl=base+'/c/protocol-fixture/treatments?condition='+linkedCondition.id
   const configure=async()=>{
@@ -234,11 +243,11 @@ try {
   }
   await configure()
   await expect(page.getByRole('heading',{name:'Treatment plan review'})).toBeVisible()
-  assert.equal(await db.treatmentPlan.count(),planCount)
+  assert.equal(await db.treatmentPlan.count(),beforeFollowUp)
   await page.locator('input[name=confirm]').check()
   await page.getByRole('button',{name:'Activate 1 enrollment'}).click()
   await page.waitForURL(/treatments\/plans\//)
-  const savedPlan=await db.treatmentPlan.findFirstOrThrow({where:{plantConditionId:linkedCondition.id},
+  const savedPlan=await db.treatmentPlan.findFirstOrThrow({where:{id:new URL(page.url()).pathname.split('/').at(-1),plantConditionId:linkedCondition.id},
     include:{protocolEnrollment:true,steps:true,applications:true}})
   assert.equal(savedPlan.protocolEnrollment.revisionId,revisionChoice.id)
   assert.equal(savedPlan.description,'Linked fixture')
