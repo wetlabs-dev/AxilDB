@@ -30,6 +30,8 @@ export function Parameters({definition:d,change,options}:{
           <label>Value type<select disabled={used} className={control} value={p.type}
             onChange={e=>change(c=>{c.parameters[i]=fresh(e.target.value as Parameter['type'],p.key,p.label)})}>
             {types.map(t=><option key={t} value={t}>{t.toLowerCase()}</option>)}</select></label>
+          {['INTEGER','DECIMAL'].includes(p.type)&&<label>Measurement unit (optional)<input className={control} maxLength={160}
+            value={p.unit??''} onChange={e=>edit({unit:e.target.value||undefined})}/></label>}
           {p.type==='DURATION'&&<label>Unit<select className={control} disabled={used} value={p.unit} onChange={e=>edit({unit:e.target.value})}>
             <option value="DAY">Days</option><option value="HOUR">Hours</option></select></label>}
           {['INTEGER','DURATION','DECIMAL'].includes(p.type)&&(['min','max'] as const).map(k=>

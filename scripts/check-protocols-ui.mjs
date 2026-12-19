@@ -503,6 +503,7 @@ try {
   await page.getByLabel('Responsible member').selectOption(user.id)
   await page.getByRole('button',{name:'Preview enrollment'}).click()
   await expect(page.getByText(/Responsible member · You · manager/)).toBeVisible()
+  await expect(page.getByText('Sheltered position · No',{exact:true})).toBeVisible()
   await page.locator('input[name="confirm"]').check()
   await page.getByRole('button',{name:'Activate 1 enrollment'}).click()
   await expect(page.getByRole('heading',{name:'Bare-Root Establishment'})).toBeVisible()

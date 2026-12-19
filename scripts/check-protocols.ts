@@ -4,7 +4,9 @@ import { checkVolumes, measuredVolume } from '../lib/protocols/volumes'
 import { followsApplication } from '../lib/protocols/progress'
 import assert from 'node:assert/strict'
 import { starters, treatmentExample } from '../lib/protocols/starters'
-import { after, editorDraftSchema, validateDefinition } from '../lib/protocols/definition'
+import { cadenceActivities } from '../lib/care-cadences'
+import { treatmentApplicationMethods } from '../lib/treatments'
+import { parameters, after, editorDraftSchema, validateDefinition } from '../lib/protocols/definition'
 import { simulate } from '../lib/protocols/simulate'
 
 const start = new Date('2026-02-01T15:00:00Z')
@@ -115,3 +117,27 @@ assert.equal(acrossDST.stages[0].milestones[0].dates[1],'2026-03-11T15:00:00.000
 assert.equal(applicationDelay(beforeDST,new Date('2026-03-05T04:59:00Z'),zone),0)
 assert.equal(applicationDelay(beforeDST,new Date('2026-03-05T05:00:00Z'),zone),1)
 console.log('Local date review and minimum elapsed treatment interval across daylight saving passed')
+
+// Reference existence and collection boundaries are checked separately in the database.
+const parameterCases = [
+  ['INTEGER',0,1.2,{min:0,max:5}],['DECIMAL',0.125,-1,{min:0,unit:'mL'}],
+  ['DURATION',2,0,{unit:'HOUR'}],['BOOLEAN',false,'false',{}],
+  ['DATE','2028-02-29','2027-02-29',{}],['DATETIME','2027-02-01T12:30:00-05:00','2027-02-01T12:30:00',{}],
+  ['CHOICE','East','North',{choices:['East','West']}],['TEXT','A',' ',{}],
+  ['INSTRUCTIONS','Inspect the roots.','',{}],['ACTIVITY',cadenceActivities[0].activity,'unsupported',{}],
+  ['METHOD',treatmentApplicationMethods[0],'unsupported',{}],
+  ...['SUBSTRATE','TREATMENT','LOCATION','PROFILE'].map(type=>[type,'fixture_1','https://invalid.example',{}] as const),
+] as const
+const sample=(spec:object)=>validateDefinition({name:'Test',kind:'BOTANICAL',description:'Test',category:'Test',outcome:'Test',
+  stages:[{key:'one',title:'Review',manual:true,next:'complete'}],parameters:[{key:'input',label:'Input',...spec}]})
+for(const [type,valid,invalid,options] of parameterCases){
+  const def=sample({type,...options})
+  assert.throws(()=>parameters(def,{}),/Missing/)
+  assert.throws(()=>parameters(def,{input:invalid}),/Invalid/)
+  assert.deepEqual(parameters(def,{input:valid}),{input:valid})
+  assert.deepEqual(parameters(sample({type,...options,required:false}),{}),{})
+  assert.deepEqual(parameters(sample({type,...options,default:valid}),{}),{input:valid})
+}
+for(const spec of [{type:'INTEGER',min:1.1,max:1.9},{type:'DURATION',unit:'DAY',max:0},
+  {type:'TEXT',max:4},{type:'BOOLEAN',choices:['Yes']}]) assert.throws(()=>sample(spec))
+console.log('All 15 parameter types, defaults, omissions and impossible bounds passed')

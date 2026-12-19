@@ -20,9 +20,9 @@ export function ParameterValue({parameter:p,options,change,preview}:{
     const raw=event.target.value
     change(raw===''?undefined:numeric?Number(raw):p.type==='BOOLEAN'?raw==='true':raw)
   }}:{defaultValue:value,required:p.required,name:'param.'+p.key})}
-  return <label className="block min-w-0 break-words">{preview?'Test · ':change?'Default · ':''}{prose(p.label)}{p.unit?' · '+p.unit.toLowerCase():''}
+  return <label className="block min-w-0 break-words">{preview?'Test · ':change?'Default · ':''}{prose(p.label)}{p.unit?' · '+(p.type==='DURATION'?p.unit.toLowerCase():p.unit):''}
     {items?<select {...props}>
-      <option value="">{change?'Choose at enrollment':p.required?'Choose a value':'Unset'}</option>
+      <option value="">{preview?'Use draft setting':change?'Choose at enrollment':p.required?'Choose a value':p.default!==undefined?'Use default':'Unset'}</option>
       {value&&!items.some(item=>item.id===value)&&<option disabled value={value}>Unavailable · choose another</option>}
       {items.map((item,i)=><option key={i} value={item.id}>{prose(item.name)}</option>)}
     </select>:p.type==='INSTRUCTIONS'?<textarea {...props} maxLength={2000}/>:

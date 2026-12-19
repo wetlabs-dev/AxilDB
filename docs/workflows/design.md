@@ -165,3 +165,11 @@ Adding the same example twice returns the existing protocol. Adding it after del
 Open **Permissions and required records** in the editor or before enrollment to see the actions that may occur across branches. A manual decision cannot substitute for a care record. Report deflasking, rinsing, planting, venting, uncovering and observation only after they happen. Movement, care, photos and treatment applications use their own records.
 
 When a draft selects a treatment recipe by default, publication checks the recipe, dose, product availability, application count and minimum interval. For an unset count or interval, the check uses the lowest allowed count and longest allowed interval to detect an impossible schedule. A draft without a selected recipe must be checked against the actual selection at enrollment. Enrollment repeats the checks with the supplied values and accession history.
+
+### Resolving parameters
+
+Use a stable parameter key to connect a value to more than one stage. Renaming its label preserves those connections. A supplied value takes precedence over the revision default, including zero and an explicit No. An omitted optional value without a default remains unset. Missing required values without defaults prevent enrollment. Adding an accession to a campaign reuses the campaign’s settings.
+
+Integer bounds must be safe whole numbers. Durations use positive whole days or hours. Decimal measurements retain the unit’s capitalization. A measurement unit describes the value and does not convert it. Date and time values require an explicit offset. Before activation, check **Enrollment settings** for the resolved values. Changing a simulation value does not change a draft or enrollment.
+
+The reference types accept identifiers, then check availability within the collection. An identifier alone does not establish that a location, treatment, substrate version or inspection profile is available.

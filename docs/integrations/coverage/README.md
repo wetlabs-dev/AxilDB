@@ -160,3 +160,5 @@ The manager library’s unfinished draft form and revision comparison are native
 Deleting an unused workflow draft requires confirmation in the manager library. REST and MCP keep the existing limited edit operations (add example, rename, duplicate, archive and restore). They cannot delete a draft. Repeated requests retain their original receipts even if the draft has since been removed.
 
 The browser and connector report contract share the six directly reportable milestone kinds with the execution service. This does not expand any connector grant. Treatment defaults are validated in the shared publication transaction for browser and connector requests. Actual dose, safety and accession checks still apply at enrollment.
+
+Protocol parameter bounds are checked in the shared definition validator. The same enrollment resolver handles explicit false, zero, omitted optional values and revision defaults. The browser’s labeled enrollment review adds no API permission. Machine keys and values remain unchanged in the connector contracts.

@@ -27,6 +27,8 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
     const receipt=await prisma.protocolReceipt.findFirstOrThrow({where:{collectionId,actorId:user.id,requestKey:q.preview}})
     const p=receipt.result as unknown as Awaited<ReturnType<typeof previewEnrollment>>
     if(p.type!=='ENROLL'||p.expiresAt<=Date.now()) return <section>{back}<p>Preview expired. Select accessions again.</p></section>
+    const pinned=await prisma.protocolRevision.findFirstOrThrow({where:{collectionId,id:p.input.revisionId},select:{definition:true}})
+    const settings=validateDefinition(pinned.definition).parameters
     return <section className="space-y-4">{back}<h1 className="font-serif text-3xl">Review {prose(p.input.title)}</h1>
       <Card>{p.input.campaignId&&<p>Adding to the existing campaign · {prose(p.input.title)}</p>}<h2>{p.count} selected · revision {p.revision}</h2>
         <p>Responsible member · {p.assignee?responsibilityLabel(p.assignee,user.id):'Unassigned'}</p>
@@ -48,7 +50,17 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
       <Card><h2>Earliest projected dates · {p.timezone}</h2>
         <p>These dates assume immediate responses. A repeated stage may extend the schedule.</p>
         {p.projection.stages.map(s=><p key={s.key}>{prose(s.title)} · {formatDateTime(s.entry,p.timezone)} · {s.milestones.reduce((n,m)=>n+m.dates.length,0)} actions per accession</p>)}
-        {Object.entries(p.projection.values).map(([k,v])=><p key={k}>{k} · {String(v)}</p>)}</Card>
+      </Card>
+      {settings.length>0&&<Card><h2>Enrollment settings</h2>
+        {settings.map(setting=>{
+          const value=p.projection.values[setting.key]
+          const ref=p.references[setting.key] as {name?:string,versionNumber?:number}|undefined
+          const unit=setting.type==='DURATION'?(setting.unit==='DAY'?(value===1?'day':'days'):(value===1?'hour':'hours')):setting.unit
+          const display=value===undefined?'Unset':typeof value==='boolean'?(value?'Yes':'No'):
+            typeof value==='number'?String(value)+(unit?' '+unit:''):ref?.name?prose(ref.name)+' ('+value+')':
+              ref?.versionNumber!=null?'Version '+ref.versionNumber+' ('+value+')':String(value)
+          return <p key={setting.key} className="whitespace-pre-wrap break-words">{prose(setting.label)} · {display}</p>
+        })}</Card>}
       <form id="activate-plan" action={protocolAction} className="grid gap-3"><Scope slug={slug} mode="activate"/>
         <input type="hidden" name="preview" value={q.preview}/>
         <label><input required type="checkbox" name="confirm"/> I reviewed this exact selection and its temporary settings.</label>
@@ -103,7 +115,9 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
         <Select label="Location" name="LOCATION"><option value="">Choose a location</option>{locations.map(l=><option key={l.id} value={l.id}>{prose(l.name)}</option>)}</Select>
         <label><input type="checkbox" name="descendants"/> Include child locations</label>
         <Select label="Tag" name="TAG"><option value="">Choose a tag</option>{tags.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select></>}</Card>}
-      {!campaign&&<Card className="grid gap-3 sm:grid-cols-2">{def.parameters.map(p=>{
+      {!campaign&&<Card className="grid gap-3 sm:grid-cols-2">
+        {def.parameters.length>0&&<p className="sm:col-span-2">Blank optional fields use the revision’s default when available. Review the resolved settings before activation.</p>}
+        {def.parameters.map(p=>{
         return <ParameterValue key={p.key} parameter={p} options={options}/>})}</Card>}
       <Button>Preview enrollment</Button></form></section>
 }

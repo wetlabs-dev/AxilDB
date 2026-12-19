@@ -129,6 +129,15 @@ export function validateDefinition(raw: unknown): Definition {
   if (stages.has('complete')) throw Error('The completion key is reserved.')
   for (const p of def.parameters) {
     if ((p.min ?? -Infinity) > (p.max ?? Infinity)) throw Error('Invalid parameter bounds')
+    if (p.type === 'INTEGER' || p.type === 'DURATION') {
+      for(const bound of [p.min,p.max]){
+        if(bound!==undefined&&(!Number.isSafeInteger(bound)||(p.type==='DURATION'&&bound<1)))
+          throw Error('Use whole-number limits and positive durations for '+p.label)
+      }
+    } else if(p.type!=='DECIMAL'&&(p.min!==undefined||p.max!==undefined)){
+      throw Error('Only numeric parameters accept bounds.')
+    }
+    if(p.type!=='CHOICE'&&p.choices) throw Error('Only choice parameters accept a list of choices.')
     if (p.type === 'DURATION' && !['DAY','HOUR'].includes(p.unit ?? '')) throw Error('Duration requires a unit')
     if (p.type === 'CHOICE' && !p.choices) throw Error('Supply answer choices')
     if (p.choices) unique(p.choices, 'choice')
