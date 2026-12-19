@@ -3,6 +3,23 @@ import { treatmentSafetyWarnings, treatmentSnapshot } from '../treatments'
 import { quantityOf, type Definition, type Values } from './definition'
 import { type DB } from './store'
 
+// If a schedule parameter has no default, reject only an impossible range.
+// Enrollment always validates the actual values again against the current recipe.
+export async function validateRegimenDefaults(db:DB,collectionId:string,def:Definition){
+  if(def.kind!=='TREATMENT') return
+  const action=def.stages.flatMap(s=>s.actions).find(a=>a.kind==='TREAT')!
+  const values:Values={}
+  for(const p of def.parameters) if(p.default!==undefined) values[p.key]=p.default
+  if(!values[action.reference!]) return
+  if(action.repeat){
+    const {count,interval}=action.repeat
+    if(typeof count!=='number') values[count.parameter]??=Math.ceil(def.parameters.find(p=>p.key===count.parameter)!.min!)
+    const amount=interval.amount
+    if(typeof amount!=='number') values[amount.parameter]??=Math.floor(def.parameters.find(p=>p.key===amount.parameter)!.max!)
+  }
+  await regimenReview(db,collectionId,def,values,[],new Date())
+}
+
 export async function regimenReview(db:DB,collectionId:string,def:Definition,values:Values,plantIds:string[],now:Date) {
   if(def.kind!=='TREATMENT') return null
   const actions=def.stages.flatMap(s=>s.actions.filter(a=>a.kind==='TREAT'))

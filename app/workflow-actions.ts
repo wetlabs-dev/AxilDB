@@ -98,8 +98,15 @@ export async function protocolAction(form:FormData) {
       const input=operation==='STARTER'?{operation,index:Number(field('index'))}:
         {operation,id:field('id'),version:Number(field('version')),...(operation==='SAVE'?
           {name:field('name'),draft:editorDraftSchema.parse(JSON.parse(field('definition')))}:{})}
-      await transaction(prisma,db=>editProtocol(db,actor,key,input))
       destination=root+'?tab=library'
+      try{
+        await transaction(prisma,db=>editProtocol(db,actor,key,input))
+      }catch(error){
+        if(operation!=='PUBLISH'||!(error instanceof Error)) throw error
+        if(error.message==='This regimen exceeds the configured application limit.') destination+='&publication=count'
+        else if(error.message==='Check the documented minimum application interval.') destination+='&publication=interval'
+        else throw error
+      }
       break
     }
     case 'preview':

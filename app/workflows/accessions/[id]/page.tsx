@@ -1,3 +1,4 @@
+import { acceptsReport } from '@/lib/protocols/requirements'
 import { Responsibility } from '../../Responsibility'
 import { responsibilityLabel, responsibleMembers } from '@/lib/protocols/responsibility'
 import { RegimenProgress } from '@/components/RegimenProgress'
@@ -104,7 +105,7 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     {visit?.obligations.map(t=>{
       const action=stage?.actions.find(a=>a.key===t.actionKey)
       const question=stage?.evaluation
-      const report=['DEFLASK','RINSE','PLANT','VENT','UNCOVER','OBSERVE'].includes(t.kind)
+      const report=acceptsReport(t.kind)
       return <Card key={t.id} className="space-y-2">
         <h2 className="text-lg font-semibold">{prose(action?.title??(t.kind==='EVALUATE'?question?.question??'Evaluate':'Review stage'))}</h2>
         <p>Due {formatDateTime(t.dueAt,e.timezone)} · {t.required?'Required':'Optional'} · Occurrence {t.occurrence}</p>

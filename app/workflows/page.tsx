@@ -61,6 +61,8 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
     const rows=await prisma.protocol.findMany({where:{collectionId,...(manager?{}:{published:{not:null}})},orderBy:[{name:'asc'},{id:'asc'}],...paginate,
       include:{revisions:{orderBy:{number:'desc'},take:1}}})
     return <section className="space-y-4">{header}
+      {manager&&q.publication==='count'&&<p role="alert">Publication stopped. Reduce the number of applications to meet the selected recipe’s limit.</p>}
+      {manager&&q.publication==='interval'&&<p role="alert">Publication stopped. Check the recipe’s minimum interval and set the repeat interval in days.</p>}
       <p>Managers edit and publish workflows. Gardeners and managers can enroll accessions.
         Both operations require two-factor authentication. Each care action still requires its own permissions.</p>
       {manager&&<Card><h2 className="text-xl font-semibold">New workflow</h2>

@@ -1,3 +1,4 @@
+import { reportKinds } from '../protocols/requirements'
 import { z } from 'zod'
 import { scope } from './intelligence-contracts'
 import { writeIdentity } from './workflow-contracts'
@@ -38,7 +39,7 @@ export const evaluate=base.extend({protocolEvaluation:z.strictObject({...target,
   observedAt:z.iso.datetime(),notes:reason.optional()})})
 export const evidence=base.extend({protocolEvidence:evaluate.shape.protocolEvaluation.extend({photoId:id})})
 export const report=base.extend({protocolReport:z.strictObject({...target,taskId:id,performedAt:z.iso.datetime(),
-  action:z.enum(['DEFLASK','RINSE','PLANT','VENT','UNCOVER','OBSERVE']),physicallyCompleted:z.literal(true),notes:reason.optional()})})
+  action:z.enum(reportKinds),physicallyCompleted:z.literal(true),notes:reason.optional()})})
 export const edit=base.extend({protocolEdit:z.discriminatedUnion('operation',[
   z.strictObject({operation:z.literal('STARTER'),index:z.number().int().min(0).max(4)}),
   z.strictObject({operation:z.literal('RENAME'),id,version:target.version,name:z.string().trim().min(1).max(160)}),

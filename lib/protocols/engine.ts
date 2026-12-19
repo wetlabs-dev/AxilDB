@@ -1,3 +1,4 @@
+import { acceptsReport } from './requirements'
 import { applicationEligibility } from './treatment-timing'
 import { compareSetting } from './care-conflict'
 import { eligibleAssignee } from './responsibility'
@@ -222,7 +223,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
       const t=await db.protocolObligation.findFirstOrThrow({where:{id:p.taskId,collectionId,visitId:visit.id,status:'PENDING'}})
       let occurredAt=now
       if(p.command==='REPORT') {
-        if(!['DEFLASK','RINSE','PLANT','VENT','UNCOVER','OBSERVE'].includes(t.kind)) throw Error('Use the corresponding domain record.')
+        if(!acceptsReport(t.kind)) throw Error('Use the corresponding domain record.')
         occurredAt=new Date(p.performedAt)
       } else if(p.command==='EVALUATE') {
         if(t.kind!=='EVALUATE') throw Error('Invalid evaluation')

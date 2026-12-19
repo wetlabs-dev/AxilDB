@@ -1,6 +1,7 @@
 'use client'
 
 import { ordinary,RegimenEditor } from './RegimenEditor'
+import { ProtocolRequirements } from '@/components/workflows/ProtocolRequirements'
 import { ParameterValue } from './ParameterValue'
 import { checkDraft } from '@/app/workflows/editor/forecast'
 import { Parameters } from './Parameters'
@@ -96,6 +97,7 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
       <label>Estimated duration in days (optional)<input className={control} type="number" min={1} max={36500}
         value={d.estimatedDays??''} onChange={e=>set({...d,estimatedDays:e.target.value?Number(e.target.value):undefined})}/></label>
       <p>You can save an unfinished draft. Publishing requires a complete definition.</p></Card>
+    <ProtocolRequirements definition={d}/>
     {simple&&<Button type="button" onClick={()=>setAdvanced(!advanced)}>{advanced?'Use schedule editor':'Edit advanced stages'}</Button>}
     {simple&&!advanced?<RegimenEditor d={d} change={change} options={options} zone={zone}
       dates={Object.keys(test).length?[]:projection?.stages[0]?.milestones[0]?.dates??[]}/>:<>

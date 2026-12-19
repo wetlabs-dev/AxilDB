@@ -159,3 +159,9 @@ Saving changes the draft. Publishing checks the full definition and collection r
 Archive a published workflow to prevent new enrollments. Restore it to make it available again. Existing enrollments keep their revision in either case. To discard an unpublished draft, open **Delete unused draft**, check the confirmation beside the draft name and select **Delete draft**. The server checks manager access, the current version, archive status and revision history. A stale edit requires a fresh review. The audit entry and retry receipt survive deletion.
 
 Adding the same example twice returns the existing protocol. Adding it after deletion creates a distinct record, so an old tab cannot save over the replacement. Duplicate makes an independent draft from the current draft content.
+
+### Required records and treatment defaults
+
+Open **Permissions and required records** in the editor or before enrollment to see the actions that may occur across branches. A manual decision cannot substitute for a care record. Report deflasking, rinsing, planting, venting, uncovering and observation only after they happen. Movement, care, photos and treatment applications use their own records.
+
+When a draft selects a treatment recipe by default, publication checks the recipe, dose, product availability, application count and minimum interval. For an unset count or interval, the check uses the lowest allowed count and longest allowed interval to detect an impossible schedule. A draft without a selected recipe must be checked against the actual selection at enrollment. Enrollment repeats the checks with the supplied values and accession history.

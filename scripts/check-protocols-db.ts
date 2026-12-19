@@ -276,6 +276,18 @@ async function main(){
   const regimen=await transaction(client,db=>editProtocol(db,actor,'fixture-regimen',{operation:'STARTER',index:4}))
   await transaction(client,db=>editProtocol(db,actor,'fixture-publish-regimen',{operation:'PUBLISH',...regimen}))
   const rx=await client.protocolRevision.findFirstOrThrow({where:{protocolId:regimen.id}})
+  for(const [field,value,error] of [['interval',5,/minimum/],['count',4,/application limit/]] as const){
+    const unsafe=migrationDefinition(rx.definition)
+    unsafe.parameters.find(p=>p.key==='recipe')!.default=recipe.id
+    unsafe.parameters.find(p=>p.key===field)!.default=value
+    const create=await transaction(client,db=>editProtocol(db,actor,'unsafe-create-'+field,
+      {operation:'CREATE',name:'Unsafe defaults',kind:'TREATMENT',draft:unsafe}))
+    await assert.rejects(transaction(client,db=>editProtocol(db,actor,'unsafe-publish-'+field,
+      {operation:'PUBLISH',...create})),error)
+    assert.equal(await client.protocolRevision.count({where:{protocolId:create.id}}),0)
+    await transaction(client,db=>editProtocol(db,actor,'unsafe-delete-'+field,{operation:'DELETE',...create}))
+  }
+  console.log('Unsafe default count and interval rejected before publication without creating revisions')
   for(let i=0;i<66;i++) await plant('BATCH-'+i)
   const selection={...input,revisionId:rx.id,values:{recipe:recipe.id}}
   await assert.rejects(transaction(client,db=>previewEnrollment(db,actor,'unsafe-preview',{...selection,

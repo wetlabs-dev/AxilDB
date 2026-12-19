@@ -1,3 +1,4 @@
+import { validateRegimenDefaults } from './regimen'
 import { createHash, randomBytes } from 'node:crypto'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { z } from 'zod'
@@ -140,6 +141,7 @@ export async function editProtocol(db: DB, actor: Actor, requestKey: string, raw
       } else if (input.operation === 'PUBLISH') {
         const definition = validateDefinition({ ...row.draft as object, kind: row.kind, name: row.name })
         await validateReferences(db,collectionId,definition)
+        await validateRegimenDefaults(db,collectionId,definition)
         const number = (row.published ?? 0) + 1
         await db.protocolRevision.create({data: { collectionId, protocolId: row.id, number,
           definition: json(definition), digest: digest(definition), publishedBy: userId }})

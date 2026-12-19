@@ -158,3 +158,5 @@ The collection manager view summarizes event processing and links to existing en
 The manager library’s unfinished draft form and revision comparison are native views. They add no connector permissions or new REST or MCP operations. Browser form validation accepts incomplete descriptive fields only for drafting. Publication still uses the shared definition and domain checks.
 
 Deleting an unused workflow draft requires confirmation in the manager library. REST and MCP keep the existing limited edit operations (add example, rename, duplicate, archive and restore). They cannot delete a draft. Repeated requests retain their original receipts even if the draft has since been removed.
+
+The browser and connector report contract share the six directly reportable milestone kinds with the execution service. This does not expand any connector grant. Treatment defaults are validated in the shared publication transaction for browser and connector requests. Actual dose, safety and accession checks still apply at enrollment.

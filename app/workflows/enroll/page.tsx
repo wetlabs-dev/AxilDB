@@ -1,3 +1,4 @@
+import { ProtocolRequirements } from '@/components/workflows/ProtocolRequirements'
 import { ParameterValue } from '@/components/workflows/ParameterValue'
 import { Responsibility } from '../Responsibility'
 import { responsibilityLabel } from '@/lib/protocols/responsibility'
@@ -77,6 +78,9 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
   const options={LOCATION:locations,TREATMENT:treatments,PROFILE:profiles,
     SUBSTRATE:recipes.map(r=>({id:r.id,name:r.recipe.name+' v'+r.versionNumber}))}
   return <section className="space-y-4">{back}<h1 className="font-serif text-3xl">Enroll in {prose(def.name)}</h1>
+    {def.applicability&&<p>Applicability · {prose(def.applicability)}</p>}
+    {def.estimatedDays&&<p>Estimated duration · {def.estimatedDays} {def.estimatedDays===1?'day':'days'}</p>}
+    <ProtocolRequirements definition={def}/>
     {!single&&<form>{campaign&&<input type="hidden" name="campaign" value={campaign.id}/>}<input type="hidden" name="revision"  value={revision.id}/><Field name="search" label="Find accessions" defaultValue={q.search}/><Button>Search</Button></form>}
     <form action={protocolAction} className="grid gap-4"><Scope slug={slug} mode="preview"/>
       <input type="hidden" name="revisionId" value={revision.id}/>

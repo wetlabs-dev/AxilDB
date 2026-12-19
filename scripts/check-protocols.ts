@@ -1,3 +1,4 @@
+import { requirements, acceptsReport } from '../lib/protocols/requirements'
 import { applicationDelay } from '../lib/protocols/treatment-timing'
 import { checkVolumes, measuredVolume } from '../lib/protocols/volumes'
 import { followsApplication } from '../lib/protocols/progress'
@@ -10,6 +11,11 @@ const start = new Date('2026-02-01T15:00:00Z')
 const zone = 'America/New_York'
 const [culture] = starters
 assert.equal(starters.length,5)
+assert.equal(acceptsReport('VENT'),true)
+for(const kind of ['TREAT','MOVE','WATER','PHOTO','MANUAL','unknown']) assert.equal(acceptsReport(kind),false)
+assert(requirements(culture).some(line=>line.includes('physical milestones')))
+assert(requirements(treatmentExample()).some(line=>line.includes('actual treatment application')))
+assert(!requirements(treatmentExample()).includes('Record watering.'))
 const unfinished = editorDraftSchema.parse({...culture,category:'',description:'',outcome:''})
 assert.throws(()=>validateDefinition(unfinished))
 assert.equal(validateDefinition({...culture,applicability:'Young plants',estimatedDays:120}).estimatedDays,120)
