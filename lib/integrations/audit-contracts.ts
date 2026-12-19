@@ -361,6 +361,7 @@ export const planControl = scope.extend({
   effectiveness: z.enum(treatmentEffectiveness).optional(),
 })
 export const planDraft = scope.extend({
+  revisionId: id,
   ...writeIdentity,
   plantInstanceId: id,
   treatmentDefinitionId: id,

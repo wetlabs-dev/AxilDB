@@ -339,6 +339,7 @@ async function main() {
     const draft = {
       plantInstanceId: plants[1].id,
       treatmentDefinitionId: treatment.id,
+      revisionId: randomUUID(),
       startDate: dueAt.slice(0, 10),
       repeatCount: 2,
       repeatIntervalDays: 7,
@@ -354,7 +355,13 @@ async function main() {
       },
       400
     )
-    const planId = await change('plans', draft)
+    // Exercise controls for records that predate protocol enrollment.
+    // New plan creation is covered by check-protocols-api against a published revision.
+    const {id:planId}=await prisma.treatmentPlan.create({data:{collectionId,plantInstanceId:draft.plantInstanceId,
+      title:'Historical fixture',steps:{create:Array.from({length:4},(_,sortOrder)=>({
+        collectionId,sortOrder,treatmentDefinitionId:treatment.id,scheduledAt:new Date(dueAt),
+        title:'Legacy step',stepType:sortOrder===3?'FOLLOW_UP':'APPLICATION'
+      }))}}})
     const plan = await check('care/plans/read', { collectionId, planId })
     assert.equal(plan.steps.length, 4)
     assert.equal(

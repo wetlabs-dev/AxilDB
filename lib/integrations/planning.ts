@@ -1,5 +1,8 @@
 import type { Prisma } from '@prisma/client'
-import { buildTreatmentPlanSteps, treatmentSafetyWarnings } from '../treatments'
+import { activate, previewEnrollment, resolve, selectionSchema } from '../protocols/enrollment'
+import { authorize, digest } from '../protocols/store'
+import { treatmentExample } from '../protocols/starters'
+import { simulate } from '../protocols/simulate'
 import { dateInputValue, parseDateLocal, timeZoneForPreference } from '../time'
 import { emitDomainEvent } from '../events/emit'
 import { queue } from './workflows'
@@ -94,148 +97,74 @@ export async function readPlan(db: DB, collectionId: string, id: string) {
   }
 }
 export async function preparePlan(db: DB, ctx: IntegrationContext, p: Plan) {
-  const {
-    collectionId,
-    plantInstanceId,
-    treatmentDefinitionId,
-    startDate,
-    repeatCount,
-    repeatIntervalDays,
-    followUpDays,
-  } = p
+  const actor = { collectionId: p.collectionId, userId: ctx.user.id }
+  await authorize(db, actor, 'GARDENER')
+  const now = new Date()
   const timezone = timeZoneForPreference(
     await db.emailPreference.findUnique({ where: { userId: ctx.user.id } })
   )
-  const startAt = parseDateLocal(startDate, timezone)
-  if (
-    !startAt ||
-    dateInputValue(startAt, timezone) !== startDate ||
-    startDate < dateInputValue(new Date(), timezone)
-  )
-    return fail(400, 'invalid_plan_date')
-  const plant = await db.plantInstance.findFirstOrThrow({
-    where: {
-      id: plantInstanceId,
-      collectionId,
-      status: 'ACTIVE',
-      plantDefinition: { collectionId },
-    },
-    select: {
-      plantId: true,
-      plantDefinition: { select: { tags: { select: { plantTagId: true } } } },
-    },
+  const start = parseDateLocal(p.startDate, timezone)
+  if (!start || dateInputValue(start, timezone) !== p.startDate ||
+      p.startDate < dateInputValue(now, timezone)) return fail(400, 'invalid_plan_date')
+  const recipe = await db.treatmentDefinition.findFirstOrThrow({
+    where: { id: p.treatmentDefinitionId, collectionId: p.collectionId, active: true, archivedAt: null },
+    select: { name: true, minimumIntervalDays: true, maximumApplications: true },
   })
-  const treatment = await db.treatmentDefinition.findFirstOrThrow({
-    where: {
-      id: treatmentDefinitionId,
-      collectionId,
-      active: true,
-      archivedAt: null,
-    },
-    include: { cautionTags: true },
-  })
-  if (
-    (repeatCount &&
-      repeatIntervalDays < (treatment.minimumIntervalDays ?? 1)) ||
-    (treatment.maximumApplications != null &&
-      repeatCount + 1 > treatment.maximumApplications)
-  )
+  const count = p.repeatCount + 1
+  if ((p.repeatCount && p.repeatIntervalDays < (recipe.minimumIntervalDays ?? 1)) ||
+      (recipe.maximumApplications != null && count > recipe.maximumApplications))
     return fail(400, 'outside_treatment_limits')
-  const active = await db.treatmentPlan.findFirst({
-    where: {
-      collectionId,
-      plantInstanceId,
-      status: 'ACTIVE',
-      steps: { some: { collectionId, treatmentDefinitionId } },
-    },
+  const plant = await db.plantInstance.findFirstOrThrow({
+    where: { id: p.plantInstanceId, collectionId: p.collectionId, status: 'ACTIVE',
+      plantDefinition: { collectionId: p.collectionId } },
+    select: { plantId: true },
   })
-  if (active) return fail(409, 'active_plan_exists')
-  const last = await db.treatmentApplication.findFirst({
-    where: { voidedAt: null, collectionId, plantInstanceId, treatmentDefinitionId },
-    orderBy: { appliedAt: 'desc' },
-    select: { appliedAt: true },
+  const title = recipe.name + ' for ' + plant.plantId
+  const input = selectionSchema.parse({
+    revisionId: p.revisionId, title, singlePlan: {},
+    targets: { by: 'ACCESSION', ids: [p.plantInstanceId] },
+    values: { recipe: p.treatmentDefinitionId, count, interval: p.repeatIntervalDays, follow_up: p.followUpDays },
   })
-  const warnings = treatmentSafetyWarnings({
-    treatment,
-    now: startAt,
-    lastAppliedAt: last?.appliedAt,
-    activeBloom: !!(await db.bloomEvent.count({
-      where: { collectionId, plantInstanceId, bloomEndDate: null },
-    })),
-    activeQuarantine: !!(await db.plantQuarantine.count({
-      where: { collectionId, plantInstanceId, status: 'ACTIVE' },
-    })),
-    tagCautions: treatment.cautionTags.filter((t) =>
-      plant.plantDefinition.tags.some((row) => row.plantTagId === t.plantTagId)
-    ),
-  })
-  if (warnings.some((w) => w.severity === 'BLOCKING'))
-    return fail(409, 'blocked_treatment')
-  const steps = buildTreatmentPlanSteps({
-    treatment,
-    startAt,
-    timezone,
-    repeatCount,
-    repeatIntervalDays,
-    followUpDays,
-  })
-  const title = treatment.name + ' for ' + plant.plantId
+  const plan = await resolve(db, actor, input, now).catch(() => fail(409, 'review_treatment_schedule'))
+  // This contract approves exactly one series and a follow-up, with no additional effects.
+  const standard = treatmentExample()
+  const initial = plan.def.stages[0].actions[0]?.initial
+  if (initial?.unit === 'DAY' && typeof initial.amount === 'number')
+    standard.stages[0].actions[0].initial = initial
+  if (!plan.regimen || plan.count !== 1 || plan.regimen.recipe.id !== p.treatmentDefinitionId ||
+      plan.regimen.count !== count || digest(plan.def.stages) !== digest(standard.stages) ||
+      plan.def.parameters.length !== standard.parameters.length)
+    return fail(409, 'incompatible_treatment_schedule')
+  const projection = simulate(plan.def, plan.values, now, plan.timezone)
+  const dates = projection.stages[0].milestones[0].dates.map(d => dateInputValue(new Date(d), plan.timezone))
+  if (dates[0] !== p.startDate) return fail(409, 'schedule_start_mismatch')
+  const followUp = dateInputValue(new Date(projection.stages[1].entry), plan.timezone)
+  const snapshot = plan.regimen.recipe
   return {
-    steps,
-    title,
-    plantId: plant.plantId,
-    state: [treatment.updatedAt, steps, warnings, timezone, last, title],
+    actor, input, now,
+    state: [plan, dates, followUp],
     summary: [
-      title,
-      ...steps.map(
-        (step) =>
-          dateInputValue(step.scheduledAt, timezone) + ' · ' + step.title
-      ),
-    ],
+      title, plan.def.name + ' · revision ' + plan.revision, plan.timezone,
+      'Projected applications · ' + dates.join(', '), 'Projected assessment · ' + followUp,
+      'Interval after each application · ' + p.repeatIntervalDays + ' days',
+      'Assessment after final application · ' + p.followUpDays + ' days',
+      snapshot.instructions || '', snapshot.manufacturerDoseText || '',
+      JSON.stringify(snapshot.defaults), JSON.stringify(snapshot.products), JSON.stringify(snapshot.safety),
+    ].filter(Boolean),
     warnings: [
-      'Planned tasks only. Check the product label before use. No infestation or application is recorded.',
-      ...warnings.map((w) => w.message),
+      'Confirm the product label. Activation records no application. Dates depend on actual completion.',
+      ...plan.regimen.reviews.flatMap(r => r.warnings.map(w => w.message)),
     ],
   }
 }
-export async function startPlan(db: DB, ctx: IntegrationContext, p: Plan) {
-  const { steps, title, plantId } = await preparePlan(db, ctx, p)
-  const { collectionId, plantInstanceId, treatmentDefinitionId } = p
-  const user = ctx.user
-  const created = await db.treatmentPlan.create({
-    data: {
-      collectionId,
-      plantInstanceId,
-      title,
-      createdByUserId: user.id,
-      updatedByUserId: user.id,
-      targetCompletionAt: steps.at(-1)?.scheduledAt,
-      steps: {
-        create: steps.map((s) => ({
-          ...s,
-          collectionId,
-          treatmentSnapshotJson: JSON.parse(
-            JSON.stringify(s.treatmentSnapshotJson)
-          ),
-        })),
-      },
-    },
-  })
-  await emitDomainEvent(db, {
-    eventType: 'treatment.plan_started',
-    collectionId,
-    aggregateId: created.id,
-    actor: { id: user.id, role: user.role },
-    idempotencyKey: 'treatment-plan-started:' + created.id,
-    payload: {
-      subjectId: created.id,
-      plantInstanceId,
-      plantId,
-      displayName: title,
-      treatmentDefinitionId,
-    },
-  })
-  return created
+
+export async function startPlan(db: DB, ctx: IntegrationContext, p: Plan, previewId: string) {
+  const { actor, input, now } = await preparePlan(db, ctx, p)
+  const key = 'integration.' + previewId
+  await previewEnrollment(db, actor, key + '.preview', input, now)
+  const result = await activate(db, actor, key, key + '.preview', now)
+  if (!result.planId) throw Error('Missing treatment plan')
+  return { id: result.planId }
 }
 
 type PlanControl = ReturnType<typeof planControl.parse>

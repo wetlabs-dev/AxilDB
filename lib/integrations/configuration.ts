@@ -436,7 +436,7 @@ async function apply(
     return applyAdmin(db, ctx, p)
   if ('wateringEventId' in p) return correctWatering(db, ctx, p, previewId)
   if ('planAction' in p) return applyPlanControl(db, ctx, p)
-  if ('startDate' in p) return startPlan(db, ctx, p)
+  if ('startDate' in p) return startPlan(db, ctx, p, previewId)
   if ('physicallyCompleted' in p) return recordRepot(db, ctx, p)
   if ('control' in p) {
     const where = { id: p.reminderId, collectionId: p.collectionId, userId, completedAt: null }

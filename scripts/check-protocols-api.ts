@@ -1,3 +1,4 @@
+import { dateInputValue } from '../lib/time'
 import { voidRegimenApplication } from '../lib/protocols/void-application'
 import { activate, previewEnrollment } from '../lib/protocols/enrollment'
 import { editProtocol,transaction } from '../lib/protocols/store'
@@ -287,6 +288,39 @@ async function main() {
     const rx=await transaction(prisma,db=>editProtocol(db,actor,'regimen-api',{operation:'STARTER',index:4}))
     await transaction(prisma,db=>editProtocol(db,actor,'regimen-publish',{operation:'PUBLISH',...rx}))
     const regimen=await prisma.protocolRevision.findFirstOrThrow({where:{protocolId:rx.id}})
+    const single=await prisma.plantInstance.create({data:{collectionId,plantId:'PLAN-1',
+      plantDefinitionId:definition.id,currentLocationId:source.id,instanceType:'ACQUIRED',status:'ACTIVE'}})
+    const draft={collectionId,plantInstanceId:single.id,treatmentDefinitionId:recipe.id,revisionId:regimen.id,
+      startDate:dateInputValue(new Date(),'America/New_York'),repeatCount:2,repeatIntervalDays:7,followUpDays:3}
+    const propose=()=>sdk.callTool({name:'care_plans_preview',arguments:{...draft,idempotencyKey:randomUUID()}})
+    await check('care/plans/preview',{...draft,repeatIntervalDays:2,idempotencyKey:randomUUID()},400)
+    await check('care/plans/preview',{...draft,startDate:'2099-01-01',idempotencyKey:randomUUID()},409)
+    const old=await propose()
+    assert(!old.isError,JSON.stringify(old))
+    const oldId=(old.structuredContent as {previewId:string}).previewId
+    await prisma.integrationMutationPreview.update({where:{id:oldId},data:{approvedAt:new Date()}})
+    await prisma.treatmentDefinition.update({where:{id:recipe.id},data:{instructions:'Reviewed fixture instructions'}})
+    await check('care/plans/commit',{collectionId,previewId:oldId,idempotencyKey:randomUUID()},409)
+    const offered=await propose()
+    assert(!offered.isError,JSON.stringify(offered))
+    const review=offered.structuredContent as {previewId:string,summary:string[]}
+    assert(review.summary.includes('Reviewed fixture instructions'))
+    const planRequest={collectionId,previewId:review.previewId,idempotencyKey:randomUUID()}
+    await check('care/plans/commit',planRequest,409)
+    await prisma.integrationMutationPreview.update({where:{id:planRequest.previewId},data:{approvedAt:new Date()}})
+    await setGrants({...grants,'protocols.enroll.commit':[]})
+    assert((await call('care/plans/commit',planRequest)).status>=400)
+    await setGrants(grants)
+    assert.equal(await prisma.treatmentPlan.count({where:{plantInstanceId:single.id}}),0)
+    const saved=await check('care/plans/commit',planRequest)
+    assert.deepEqual(await check('care/plans/commit',planRequest),saved)
+    const linked=await prisma.treatmentPlan.findUniqueOrThrow({where:{id:saved.id},include:{protocolEnrollment:true,steps:true}})
+    assert.equal(linked.protocolEnrollment?.revisionId,regimen.id)
+    assert.equal(linked.steps.length,1)
+    assert.equal(await prisma.domainEvent.count({where:{eventType:'treatment.plan_started',aggregateId:saved.id}}),1)
+    await check('care/plans/control/preview',{collectionId,planId:saved.id,reason:'Wrong engine',
+      planAction:'CANCEL',idempotencyKey:randomUUID()},404)
+    console.log('MCP treatment preview, stale recipe, revoked enrollment, REST activation and legacy control exclusion passed')
     const started=new Date(Date.now()-86400000)
     await transaction(prisma,db=>previewEnrollment(db,actor,'rx-preview',{revisionId:regimen.id,title:'Regimen',
       targets:{by:'ACCESSION',ids:plants.map(p=>p.id)},values:{recipe:recipe.id}},started))

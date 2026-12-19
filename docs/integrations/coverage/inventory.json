@@ -6443,7 +6443,7 @@
       "id": "care.plans.commit",
       "permission": "care.plans.commit",
       "displayName": "Start an approved treatment plan without recording applications",
-      "description": "Collection-wide access required. Review physical outcomes separately.",
+      "description": "Use a published standard treatment revision with follow-up. Start date must match its first application. Requires collection-wide enrollment access. Review physical outcomes separately.",
       "category": "Care",
       "method": "POST",
       "path": "/api/v1/care/plans/commit",
@@ -6468,6 +6468,10 @@
       },
       "handler": "planDraft",
       "dependencies": [
+        "protocols.enroll.commit",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "locations.read",
         "plants.instances.read",
         "plants.definitions.read",
         "treatments.history.read",
@@ -6536,7 +6540,7 @@
       "id": "care.plans.preview",
       "permission": "care.plans.preview",
       "displayName": "Preview planned treatment steps without recording applications",
-      "description": "Collection-wide access required. Review physical outcomes separately.",
+      "description": "Use a published standard treatment revision with follow-up. Start date must match its first application. Requires collection-wide enrollment access. Review physical outcomes separately.",
       "category": "Care",
       "method": "POST",
       "path": "/api/v1/care/plans/preview",
@@ -6561,6 +6565,10 @@
       },
       "handler": "planDraft",
       "dependencies": [
+        "protocols.enroll.preview",
+        "protocols.templates.read",
+        "protocols.progress.read",
+        "locations.read",
         "plants.instances.read",
         "plants.definitions.read",
         "treatments.history.read",
@@ -6575,6 +6583,11 @@
         "type": "object",
         "properties": {
           "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "revisionId": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100
@@ -6617,6 +6630,7 @@
         },
         "required": [
           "collectionId",
+          "revisionId",
           "idempotencyKey",
           "plantInstanceId",
           "treatmentDefinitionId",

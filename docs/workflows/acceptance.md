@@ -35,7 +35,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 27. Physical actions and factual integrity | PARTIAL | archive routes, legacy.ts, app/api/photos | TypeScript passed, privacy tests pending |
 | ☐ | 28. Canonical action adapters | PARTIAL | events.ts, events/process.ts | Health and pest event replay with four links passed, other adapters pending |
 | ☐ | 29. Treatment Workflow design | PARTIAL | — | — |
-| ☐ | 30. Treatment plan interface and engine relationship | PARTIAL | treatments/page.tsx, protocols/enrollment.ts | Shared Start a plan activation and condition linkage passed. Legacy duplication and external creation still use standalone execution. |
+| ☐ | 30. Treatment plan interface and engine relationship | PARTIAL | treatments/page.tsx, protocols/enrollment.ts | Shared Start a plan activation and condition linkage passed. Follow-up navigation and external activation now use reviewed enrollment. Legacy controls exclude linked plans. Outcome and custom schedule parity still need review. |
 | ☐ | 31. Treatment recipe integration | PARTIAL | recipe-draft.ts, treatments/page.tsx | Chrome created and published a reusable recipe draft. Additional permission and archive cases pending. |
 | ☐ | 32. Treatment application completion | PARTIAL | — | — |
 | ☐ | 33. Shared treatment preparation and batch application | PARTIAL | catalog-service.ts, preparation.ts, applications.ts | Shared consumption, exact membership, omitted plants and unknown allocation tested. Known individual allocation coverage pending. |
@@ -326,10 +326,16 @@ At ffd487d the independent Start a plan form still generated standalone treatmen
 
 Restricted PostgreSQL rejected a target mismatch, multiple targets, a severity change and a resolved condition with no plan created. The production browser test started a plan through Treatment Management, confirmed no plan at preview, and verified one linked enrollment, one pending step, zero applications, one plan-start event and one condition-link event. Attempting to preview another plan for that condition preserved the original. Build, treatment, workflow, typography, integration inventory, restricted migration, restore and Chrome checks passed.
 
-The form now requires a published treatment schedule. Free-form step lines, arbitrary start dates and implicit replacement are no longer offered. Review schedule coverage for legacy custom sequences, external plan creation and duplication before release. The schedule selector currently lists the first 100 published treatment protocols.
+The form now requires a published treatment schedule. Free-form step lines, arbitrary start dates and implicit replacement are no longer offered. Review schedule coverage for legacy custom sequences before release. The schedule selector currently lists the first 100 published treatment protocols.
 
 ### Follow-up planning and Linux validation
 
 [Run 50423239831](https://github.com/wetlabs-dev/AxilDB/actions/runs/50423239831) on 8d08467 passed the native runtime and disposable database checks. The assessment failed with 1,072 findings and zero execution errors. The multiset of advisory, component, version and severity matched run 50420953715. The artifacts were retained. Security review and validation of subsequent changes remain open.
 
 The closed-plan shortcut now selects only the accession in the reviewed form. Chrome verified unchanged historical data, empty schedule and condition selections, no new plan before confirmation and the new enrollment by its actual plan URL when two plans shared a condition. The disposable upgrade, restore, REST, MCP, production browser, treatment, workflow, integration coverage, typography, TypeScript and production build checks passed. External creation remains separate.
+
+### External plan activation
+
+MCP preview and REST commit now require a current published standard series and follow-up. The restricted fixture rejected an interval below the configured minimum, an incompatible date, a stale recipe, missing approval and revoked enrollment permission. Replaying the request returned the same plan. The fixture confirmed one linked enrollment, one projected step, one plan-start event and zero physical applications. Legacy cancellation cannot advance a linked plan. Existing integrations must supply revisionId and obtain the additional scoped grants. More complex schedules require native review.
+
+The production build, TypeScript, typography, coverage inventory, workflow and treatment checks passed. The extended disposable upgrade run included intelligence and relational integration checks, restricted access, restored records and desktop and mobile Chrome.
