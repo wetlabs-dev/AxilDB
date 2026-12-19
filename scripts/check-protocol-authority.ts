@@ -1,3 +1,4 @@
+import { referenceOptions,referencePage } from '../lib/protocols/reference-options'
 import assert from 'node:assert/strict'
 import { PrismaClient } from '@prisma/client'
 import { editProtocol,transaction } from '../lib/protocols/store'
@@ -199,6 +200,24 @@ async function check(){
   assert.equal(await db.protocolObligation.count({where:{visit:{enrollmentId:optionalId},status:'SUPERSEDED'}}),1)
   assert.equal(await db.plantLocationMove.count({where:{collectionId}}),0)
   assert.equal(await db.plantCareEvent.count({where:{collectionId,eventType:'REPOTTED'}}),0)
+  const codes=Array.from({length:111},(_,i)=>'filter-'+(1000+i))
+  await db.location.createMany({data:codes.map(code=>({collectionId,locationTypeId,id:code,code,name:'ZZZ Shelf'}))})
+  const bench=codes.at(-1)!
+  const defaults=await referenceOptions(db,{id:collectionId,slug:'authority-fixture'},[
+    {type:'LOCATION',key:'bench',label:'Bench',required:true,default:bench}])
+  assert(defaults.lists.LOCATION!.more)
+  assert.equal(defaults.lists.LOCATION!.items.filter(r=>r.id===bench).length,1)
+  const page=await referencePage(db,collectionId,'LOCATION')
+  const after=await referencePage(db,collectionId,'LOCATION','',1)
+  assert.equal(new Set([...page.items,...after.items].map(row=>row.id)).size,113)
+  assert.deepEqual((await referencePage(db,collectionId,'LOCATION',bench)).items.map(r=>r.id),[bench])
+  assert.deepEqual((await referencePage(db,'foreign','LOCATION','',0,[bench])).items,[])
+  await db.inspectionProfile.create({data:{collectionId,name:'Hidden',archived:true,health:7,pest:7}})
+  assert.deepEqual((await referencePage(db,collectionId,'PROFILE','Hidden')).items,[])
+  assert.equal((await referencePage(db,collectionId,'SUBSTRATE')).items.length,2)
+  const hidden=await db.treatmentDefinition.create({data:{collectionId,name:'Hidden',slug:'hidden',category:'OTHER',active:false}})
+  assert.deepEqual((await referencePage(db,collectionId,'TREATMENT','',0,[hidden.id])).items,[])
+  console.log('Scoped references retained a distant default and excluded inactive, archived and foreign choices')
   console.log('Conflicting movement and substrate destinations held until explicit retry without recording work')
 }
 check().finally(async()=>{await worker.$disconnect();await db.$disconnect()})

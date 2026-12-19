@@ -36,7 +36,9 @@ export async function RecipeReview({recipe,userId}:{recipe:ReviewedRecipe;userId
     {defaults.strength&&<p>Strength · {prose(defaults.strength)}</p>}
     {recipe.manufacturerDoseText&&<p>Manufacturer’s directions · {prose(recipe.manufacturerDoseText)}</p>}
     <p className="whitespace-pre-wrap">{prose(recipe.instructions??'')}</p>
-    {safety.minimumIntervalDays!=null&&<p>Minimum interval · {safety.minimumIntervalDays} {safety.minimumIntervalDays===1?'day':'days'}</p>}
+    {safety.minimumIntervalDays!=null&&safety.minimumIntervalDays>0
+      ?<p>Minimum interval · {safety.minimumIntervalDays} {safety.minimumIntervalDays===1?'day':'days'}</p>
+      :<p>Minimum interval unavailable. Review the recipe before any repeat application.</p>}
     {recipe.maximumApplications!=null&&<p>Maximum applications · {recipe.maximumApplications}</p>}
     <h3 className="font-semibold">Precautions</h3>
     <p>Protective equipment · {ppe.join(', ')||'Not recorded'}</p>

@@ -26,6 +26,7 @@ function available(collectionId:string){
       AND o.status='PENDING'
     JOIN "ProtocolVisit" v ON v."collectionId"=h."collectionId" AND v.id=o."visitId"
       AND v."enrollmentId"=h."enrollmentId" AND v."exitedAt" IS NULL
+    JOIN "ProtocolEnrollment" e ON e.id=v."enrollmentId" AND e."collectionId"=h."collectionId"
     JOIN "DomainEvent" d ON d."collectionId"=h."collectionId" AND d.id=h.details->>'eventId'
       AND NOT d.reconstructed AND d."redactedAt" IS NULL AND d."supersededByEventId" IS NULL
       AND d."actorUserId" IS NOT NULL
@@ -35,13 +36,20 @@ function available(collectionId:string){
       AND CASE h.details->>'sourceType'
         WHEN 'PlantCareEvent' THEN EXISTS (SELECT 1 FROM "PlantCareEvent" f
           WHERE f."collectionId"=h."collectionId" AND f.id=h.details->>'sourceId'
+            AND f."plantInstanceId"=e."plantInstanceId" AND f."userId"=d."actorUserId" AND f.id=d."aggregateId"
+            AND f."performedAt"=d."occurredAt" AND f."substrateRecipeVersionId" IS NOT DISTINCT FROM (h.details->>'reference')
             AND f."performedAt">=o."eligibleAt"
             AND to_char(f."performedAt",'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')=h.details->>'occurredAt')
         WHEN 'Photo' THEN EXISTS (SELECT 1 FROM "Photo" p
           WHERE p."collectionId"=h."collectionId" AND p.id=h.details->>'sourceId'
+            AND p."entityType"='PLANT_INSTANCE' AND p."entityId"=e."plantInstanceId" AND d."aggregateId"=p."entityId"
+            AND p."uploadedByUserId"=d."actorUserId" AND p."createdAt"=d."occurredAt"
             AND p."moderationStatus"='APPROVED' AND NOT p."nsfwFlagged" AND p."createdAt">=o."eligibleAt")
         WHEN 'PlantLocationMove' THEN EXISTS (SELECT 1 FROM "PlantLocationMove" m
-          WHERE m."collectionId"=h."collectionId" AND m.id=h.details->>'sourceId' AND m."movedAt">=o."eligibleAt")
+          WHERE m."collectionId"=h."collectionId" AND m.id=h.details->>'sourceId' AND m."movedAt">=o."eligibleAt"
+            AND m."plantInstanceId"=e."plantInstanceId" AND d."aggregateId"=m."plantInstanceId"
+            AND m."movedByUserId"=d."actorUserId" AND m."toLocationId" IS NOT DISTINCT FROM (h.details->>'reference')
+            AND to_char(m."movedAt",'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')=h.details->>'occurredAt')
         ELSE false END
   `
 }

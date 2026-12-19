@@ -11,7 +11,7 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
   const {collectionId,userId}=actor
   const origin=new Date('2025-02-01T12:00:00Z')
   const day=(n:number)=>new Date(+origin+86400000*n)
-  for(const scenario of ['interval','limit','expiry','changed','tag','dose','missingProduct','valid','postpone'] as const){
+  for(const scenario of ['interval','missingInterval','limit','expiry','changed','tag','dose','missingProduct','valid','postpone'] as const){
     const done=new Error('Rollback verified treatment fixture')
     await assert.rejects(transaction(client,async db=>{
       const user=await db.user.findUniqueOrThrow({where:{id:userId}})
@@ -20,7 +20,7 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
         plantId:'SAFETY',instanceType:'ACQUIRED'}})
       const product=await db.treatmentProduct.create({data:{collectionId,name:'Synthetic product',expirationDate:day(20)}})
       const recipe=await db.treatmentDefinition.create({data:{collectionId,name:'Synthetic preparation',slug:'test-safety',
-        instructions:'Fixture only',category:'OTHER',applicationMethod:'OTHER',minimumIntervalDays:7,
+        instructions:'Fixture only',category:'OTHER',applicationMethod:'OTHER',minimumIntervalDays:scenario==='missingInterval'?null:7,
         maximumApplications:scenario==='limit'?1:3,defaultWaterVolumeMl:1000,
         products:{create:{collectionId,treatmentProductId:product.id,amount:1,unit:'ML'}}}})
       await previewEnrollment(db,actor,'safety-preview',{title:'Fixture',revisionId,
@@ -40,7 +40,7 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
         form.set('doseAmount:'+plantInstanceId,scenario==='dose'?'0.25':'0.125')
         return recordBatchTreatmentApplicationsService(db,{user,collection},form)
       }
-      if(scenario==='interval'||scenario==='limit'){
+      if(scenario==='interval'||scenario==='missingInterval'||scenario==='limit'){
         await submit(1,false)
         assert.equal(await db.protocolEvidence.count({where:{obligationId:task.id}}),0)
         assert.equal((await db.treatmentPlanStep.findUniqueOrThrow({where:{id:task.id}})).status,'PENDING')
@@ -67,6 +67,9 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
         assert.equal(await db.protocolEvidence.count({where:{obligationId:task.id}}),0)
         throw done
       }
+      if(scenario==='missingInterval'){
+        await assert.rejects(postpone('2025-02-04'),/documented minimum application interval/)
+      }
       if(scenario==='interval') await assert.rejects(postpone('2025-02-04'),/recorded treatment timing/)
       if(scenario==='limit') await assert.rejects(postpone('2025-02-11'),/maximum application count/)
       if(scenario==='expiry') await assert.rejects(postpone('2025-02-22'),/product and application method/)
@@ -86,9 +89,15 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
         assert.equal(record.waterVolumeMl,null)
         assert.equal(await db.protocolEvidence.count({where:{obligationId:task.id,sourceId:record.id}}),1)
       }else{
-        const expected={interval:/conflicts with recorded treatment timing/,limit:/maximum application count/,
+        const expected={missingInterval:/documented minimum application interval/,interval:/conflicts with recorded treatment timing/,limit:/maximum application count/,
           expiry:/selected treatment product/,changed:/product and application method/,tag:/blocking plant tag/,dose:/shared concentration/,missingProduct:/product and application method/}
         await assert.rejects(submit(dayOfApplication,true),expected[scenario])
+      }
+      if(scenario==='missingInterval'){
+        await decide(db,actor,'cancel-no-minimum',{command:'CANCEL',enrollmentId,
+          version:state.version,reason:'Review missing interval'},day(10))
+        await assert.rejects(previewEnrollment(db,actor,'new-single',{title:'Second single application',revisionId,
+          targets:{by:'ACCESSION',ids:[plantInstanceId]},values:{recipe:recipe.id,count:1}},day(11)),/documented minimum application interval/)
       }
       throw done
     }),error=>error===done)

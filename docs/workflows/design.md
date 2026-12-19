@@ -48,6 +48,16 @@ stateDiagram-v2
 
 The diagram shows the usual enrollment paths. A transition can stop immediately in review. A correction can require review of an earlier completed occurrence. Inspect the recorded facts and the linked review before deciding how to proceed. Consult `lib/protocols/engine.ts`, `corrections.ts` and `retention.ts` for the guards on individual decisions.
 
+### Ownership, retention and query paths
+
+A collection owns each template. Publishing validates the draft and creates a numbered revision. Its definition keeps the stage graph, typed parameters, actions, recurrence rules, evaluations and transitions together. Later edits affect only the draft. Each campaign references its original revision. Each participant has a separate enrollment with its own revision, parameter values, timezone, status, version and next wake time. Visits retain the revision used at entry, even after a reviewed migration.
+
+Composite foreign keys bind an enrollment to its collection, accession, campaign and protocol. The optional treatment plan belongs to that same accession and can belong to only one enrollment. The treatment interface reads the enrollment’s execution state. Pause and resume update both records in one transaction. A restricted database trigger projects blocking and completion onto the plan. A scheduled step alone cannot supply application evidence.
+
+The worker scans by status, wake time and ID. Campaign membership is indexed by campaign, status and ID. Accession review uses collection, accession and status. A visit ordinal is unique within an enrollment. Each materialized occurrence is unique by visit, action key and occurrence number. The queue reads due work by collection and status. Temporary care queries use the visit or collection and dimension with the end time. Neither schedule previews nor future campaign projections create physical records.
+
+Source lookups use collection, source type and source ID. The worker checks the original care actor and time, movement actor and move key, or approved photo uploader and creation time. Evidence review rechecks the accession and original reference before offering a choice. Evaluation answers and observations are retained as evidence. Corrections preserve history and can reopen review. Enrollment history pages use creation time and ID to break ties. Request receipts are unique by collection, actor and request key. Restore invalidates unused reviews while retaining completed receipts. Restrictive relations protect historical enrollments and revisions from deletion.
+
 ### User interfaces and external operations
 
 | Entry point | Responsibility |
@@ -518,3 +528,9 @@ A same-day routine check can carry the Workflow link when it matches a single el
 ### Delayed moderation of evidence
 
 If a safety flag arrives after a photo has been accepted, review the image in moderation and the affected enrollment in Workflows. The evidence link remains in history. A moderation decision does not replay a milestone. Check all later work before resolving the enrollment. A delayed ordinary moderation result cannot restore a removed photo or replace an approval. A conflicting flag against a changed upload leaves an audit entry for review.
+
+## Selecting references and reviewing repeat treatments
+
+In the editor or enrollment form, search by name or by location code. Browse 100 results at a time. Changing pages or narrowing the search preserves the selected record. Check the location code or recipe version before approval. If a saved reference becomes unavailable, select an active replacement and review it again. The server checks scope and availability independently of the displayed options.
+
+Review past applications on the accession before starting a plan. A first single application can proceed without a minimum interval if the other checks pass. A repeat of the same recipe requires a documented positive minimum interval, including when another application was recorded after enrollment. Postponement and recording recheck the history. Resolve missing timing information against the product instructions before proceeding. The treatment plan links to the enrollment for pause, cancellation and timing decisions. A paused or blocked enrollment cannot be used to record an application.

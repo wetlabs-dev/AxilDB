@@ -1,3 +1,4 @@
+import { documentedInterval } from './treatment-timing'
 import { reviewedDose } from './concentration'
 import { treatmentSafetyWarnings, treatmentSnapshot } from '../treatments'
 import { quantityOf, type Definition, type Values } from './definition'
@@ -36,7 +37,7 @@ export async function regimenReview(db:DB,collectionId:string,def:Definition,val
       p.product.collectionId!==collectionId||!p.product.active||p.product.archivedAt||
       (p.product.expirationDate&&p.product.expirationDate<=now)))
     throw Error('Review instructions, method and active products before enrollment.')
-  if(count>1&&action.repeat&&(action.repeat.interval.unit!=='DAY'||!recipe.minimumIntervalDays||
+  if(count>1&&action.repeat&&(action.repeat.interval.unit!=='DAY'||!documentedInterval(recipe.minimumIntervalDays)||
     quantityOf(action.repeat.interval.amount,values)<recipe.minimumIntervalDays))
     throw Error('Check the documented minimum application interval.')
   const plants=await db.plantInstance.findMany({where:{collectionId,id:{in:plantIds},status:'ACTIVE'},orderBy:{id:'asc'},
@@ -55,6 +56,8 @@ export async function regimenReview(db:DB,collectionId:string,def:Definition,val
     if(recipe.maximumApplications!==null&&p._count.treatmentApplications+count>recipe.maximumApplications)
       throw Error('This regimen exceeds the configured application limit.')
     const lastAppliedAt=p.treatmentApplications[0]?.appliedAt
+    if(lastAppliedAt&&!documentedInterval(recipe.minimumIntervalDays))
+      throw Error('Check the documented minimum application interval.')
     const warnings=treatmentSafetyWarnings({treatment:recipe,now,lastAppliedAt,activeBloom:!!p.blooms.length,
       activeQuarantine:!!p.quarantines.length,tagCautions:recipe.cautionTags.filter(c=>p.plantDefinition.tags.some(t=>t.plantTagId===c.plantTagId))})
     if(warnings.some(w=>w.severity==='BLOCKING')) throw Error('Resolve blocking treatment warnings before activation.')

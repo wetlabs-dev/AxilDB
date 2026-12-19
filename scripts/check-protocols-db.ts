@@ -1052,6 +1052,13 @@ async function main(){
     const fact=await client.plantCareEvent.create({data:{collectionId,plantInstanceId:ambiguous.id,userId,eventType:'WATERED',performedAt:now}})
     const ambiguousEvent=await client.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',
       aggregateId:fact.id,actorUserId:userId,occurredAt:now,visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'pair-history'}})
+    for(const [actorUserId,occurredAt] of [[reviewer.userId,now],[userId,new Date(+now-1000)]] as const){
+      const stale=await client.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',
+        aggregateId:fact.id,actorUserId,occurredAt,visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'mismatch-'+actorUserId}})
+      await reconcileProtocolEvent(clockClient,stale,now)
+      assert.equal(await client.protocolHistory.count({where:{enrollmentId:paired.id,kind:'AMBIGUOUS'}}),0)
+      assert.equal(await client.protocolEvidence.count({where:{sourceId:fact.id}}),0)
+    }
     for(let i=0;i<2;i++) await reconcileProtocolEvent(clockClient,ambiguousEvent,now)
     const matching={visit:{enrollmentId:paired.id}}
     assert.equal(await client.protocolHistory.count({where:{enrollmentId:paired.id,kind:'AMBIGUOUS'}}),2)

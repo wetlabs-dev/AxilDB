@@ -10,6 +10,15 @@ import { acknowledgeInterruption, legacyReviewRequest, retireLegacyRun } from '@
 import { prisma } from '@/lib/prisma'
 import { collectionPath } from '@/lib/collections'
 
+import { referenceKinds,referencePage,type ReferenceKind } from '@/lib/protocols/reference-options'
+
+export async function searchProtocolReferences(slug:string,kind:ReferenceKind,term:string,page:number,id?:string){
+  if(typeof slug!=='string'||!slug||!referenceKinds.includes(kind)||typeof term!=='string'||term.length>160||
+    !Number.isSafeInteger(page)||page<0||page>99999||(id!==undefined&&(typeof id!=='string'||!id||id.length>100))) throw Error('Invalid reference search')
+  const {collection}=await workflowMember('GARDENER',slug)
+  return referencePage(prisma,collection.id,kind,term.trim(),page,id?[id]:undefined)
+}
+
 export async function findEnrollmentAccessions(slug:string, term:string){
   if(typeof slug!=='string'||!slug||typeof term!=='string'||term.length>160) throw Error('Invalid search')
   const {collection}=await workflowMember('GARDENER',slug)

@@ -523,9 +523,11 @@ async function main() {
       planAction:'CANCEL',idempotencyKey:randomUUID()},404)
     console.log('MCP treatment preview, stale recipe, revoked enrollment, REST activation and legacy control exclusion passed')
     const started=new Date(Date.now()-2*86400000)
-    await transaction(prisma,db=>previewEnrollment(db,actor,'rx-preview',{revisionId:regimen.id,title:'Regimen',
+    const initiator={collectionId,userId:helper.id}
+    await prisma.userTwoFactor.create({data:{userId:helper.id,enabledAt:started,secretCiphertext:'fixture'}})
+    await transaction(prisma,db=>previewEnrollment(db,initiator,'rx-preview',{revisionId:regimen.id,title:'Regimen',
       targets:{by:'ACCESSION',ids:plants.map(p=>p.id)},values:{recipe:recipe.id}},started))
-    const campaign=await transaction(prisma,db=>activate(db,actor,'rx-activate','rx-preview',started))
+    const campaign=await transaction(prisma,db=>activate(db,initiator,'rx-activate','rx-preview',started))
     const links=await prisma.protocolEnrollment.findMany({where:{campaignId:campaign.campaignId},orderBy:{id:'asc'},
       include:{treatmentPlan:{include:{steps:true}}}})
     const applications=links.slice(0,2).map((e,i)=>({...(i===0?{individualVolumeMl:125.5}:{}),plantInstanceId:e.plantInstanceId,enrollmentId:e.id,
@@ -535,6 +537,11 @@ async function main() {
     const payload={collectionId,treatmentDefinitionId:recipe.id,preparedAndApplied:true,
       appliedAt:new Date(Date.now()-60000).toISOString(),mix,applications,plantInstanceIds:applications.map(a=>a.plantInstanceId)}
     const path='treatments/regimen/preview'
+    const toggleInitiator=(role:'GARDENER'|'VIEWER')=>prisma.collectionMembership.update({where:{id:membership.id},data:{role}})
+    await toggleInitiator('VIEWER')
+    await check(path,{...payload,idempotencyKey:randomUUID()},409)
+    assert((await sdk.callTool({name:'treatments_regimen_preview',arguments:{...payload,idempotencyKey:randomUUID()}})).isError)
+    await toggleInitiator('GARDENER')
     const issue=await prisma.plantCondition.create({data:{collectionId,plantInstanceId:links[0].plantInstanceId,
       category:'OTHER',status:'RESOLVED',resolvedAt:new Date()}})
     await prisma.treatmentPlan.update({where:{id:links[0].treatmentPlan!.id},data:{plantConditionId:issue.id}})
@@ -556,6 +563,9 @@ async function main() {
     const applyPath='treatments/regimen/commit'
     await check(applyPath,confirm,409)
     await prisma.integrationMutationPreview.update({where:{id:rxPreview},data:{approvedAt:new Date()}})
+    await toggleInitiator('VIEWER')
+    await check(applyPath,confirm,409)
+    await toggleInitiator('GARDENER')
     await setGrants(withoutGrant('care.plans.read'))
     assert((await call(applyPath,confirm)).status>=400)
     await setGrants(grants)

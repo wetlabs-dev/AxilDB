@@ -14,7 +14,7 @@ export async function routineContexts(db:DB,collectionId:string,ids:string[],now
         id:true,collectionId:true,versionNumber:true,recipe:{select:{name:true,collectionId:true}}}}}},
       plantDefinition:{select:{inspectionProfile:true,inspectionAssignedAt:true,careCadences:true,
         substrateRecommendations:{where:{collectionId,suitability:'RECOMMENDED',recipeVersion:{
-          collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null},recipe:{collectionId}}},
+          collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null},recipe:{collectionId,archivedAt:null}}},
           orderBy:[{rank:'asc'},{id:'asc'}],take:2,select:{rank:true,recipeVersion:{select:{
             id:true,versionNumber:true,recipe:{select:{name:true}}}}}}}}}})
   if(rows.length!==ids.length) throw Error('Review the accession and its definition in this collection.')

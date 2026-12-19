@@ -1,3 +1,4 @@
+import { documentedInterval } from '../protocols/treatment-timing'
 import { legacyOutputIds } from '@/lib/protocols/legacy-outputs'
 import type { Prisma } from '@prisma/client'
 import { getCareQueue } from '@/lib/care-queue'
@@ -88,6 +89,8 @@ export async function previewState(db: Prisma.TransactionClient, context: Integr
         db.plantDefinition.findUnique({where:{id:plant.plantDefinitionId},select:{tags:true}}),
         db.treatmentApplication.aggregate({where:{voidedAt:null,plantInstanceId:plant.id,collectionId:data.collectionId,treatmentDefinitionId:treatment.id},_count:true,_max:{appliedAt:true,updatedAt:true}}),
       ])
+      if(linkedRegimen&&applications._count&&!documentedInterval(treatment.minimumIntervalDays))
+        return fail(422,'treatment_interval_required')
       const linked=linkedRegimen?.get(plant.id)
       const condition=linkedRegimen ? conditions.find(c=>c.id===linked)
         : conditions.find(c=>treatment.conditionTypes.some(t=>t.conditionType===c.category))

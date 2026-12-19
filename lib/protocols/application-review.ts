@@ -1,3 +1,4 @@
+import { documentedInterval } from './treatment-timing'
 import type { DB } from './store'
 import type { ProtocolEnrollment } from '@prisma/client'
 
@@ -13,8 +14,11 @@ export async function reviewApplicationDate(db:DB,e:ProtocolEnrollment,appliedAt
   if(current.cautionTags.length) throw Error('Resolve the blocking plant tag before continuing this regimen.')
   const where={collectionId,plantInstanceId,voidedAt:null,treatmentDefinitionId:recipe.id,...(excludeId?{id:{not:excludeId}}:{})}
   const latest=await db.treatmentApplication.findFirst({where,orderBy:{appliedAt:'desc'},select:{appliedAt:true}})
-  if(latest&&+appliedAt- +latest.appliedAt<(current.minimumIntervalDays??0)*86400000)
-    throw Error('The application conflicts with recorded treatment timing.')
+  if(latest){
+    if(!documentedInterval(current.minimumIntervalDays)) throw Error('Check the documented minimum application interval.')
+    if(+appliedAt- +latest.appliedAt<current.minimumIntervalDays*86400000)
+      throw Error('The application conflicts with recorded treatment timing.')
+  }
   if(current.maximumApplications!=null&&await db.treatmentApplication.count({where})>=current.maximumApplications)
     throw Error('The maximum application count has been reached.')
   if(current.products.length!==recipe.products.length||current.products.some(({product:p,amount,unit})=>!p.active||p.archivedAt||(p.expirationDate&&p.expirationDate<=appliedAt)||

@@ -3,7 +3,7 @@
 import { ordinary } from '@/lib/protocols/regimen-editor'
 import { RegimenEditor } from './RegimenEditor'
 import { ProtocolRequirements } from '@/components/workflows/ProtocolRequirements'
-import { ParameterValue } from './ParameterValue'
+import { ParameterValue,type ReferenceOptions } from './ParameterValue'
 import { checkDraft } from '@/app/workflows/editor/forecast'
 import { Parameters } from './Parameters'
 import { useEffect, useRef, useState } from 'react'
@@ -38,7 +38,7 @@ function choice(label:string,value:string,items:string[],change:(v:string)=>void
 }
 export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,options}:{
   initial:Definition;slug:string;id:string;version:number;requestKey:string;start:string;zone:string;
-  options:Record<string,{id:string;name:string}[]>
+  options:ReferenceOptions
 }){
   const [d,set]=useState(initial)
   const headings=useRef(new Map<string,HTMLHeadingElement>())

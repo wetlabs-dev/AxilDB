@@ -83,7 +83,7 @@ export async function validateReferences(db: DB, collectionId: string, def: Defi
           defaultWaterVolumeMl: true, minimumIntervalDays: true, maximumApplications: true },
       })
       : param.type === 'SUBSTRATE' ? await db.substrateRecipeVersion.findFirst({
-        where: { ...where, status: 'ACTIVE', activeForRecipe: { collectionId, archivedAt: null } },
+        where: { ...where, status: 'ACTIVE', recipe: { collectionId, archivedAt: null }, activeForRecipe: { collectionId, archivedAt: null } },
         select: { id: true, versionNumber: true },
       })
       : param.type === 'PROFILE' ? await db.inspectionProfile.findFirst({

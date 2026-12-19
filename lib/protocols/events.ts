@@ -16,7 +16,8 @@ export const workflowEventTypes=[...care.keys(),'plant.location_moved','plant.ph
 async function canonical(db:DB,event:DomainEvent,collectionId:string){
   const expected=care.get(event.eventType)
   if(expected){
-    const row=await db.plantCareEvent.findFirst({where:{collectionId,id:event.aggregateId,eventType:expected[0]},
+    const row=await db.plantCareEvent.findFirst({where:{collectionId,id:event.aggregateId,eventType:expected[0],
+      userId:event.actorUserId,performedAt:event.occurredAt},
       select:{id:true,plantInstanceId:true,performedAt:true,createdAt:true,substrateRecipeVersionId:true}})
     if(row) return {sourceType:'PlantCareEvent',sourceId:row.id,plantInstanceId:row.plantInstanceId,
       kind:expected[1],occurredAt:row.performedAt,createdAt:row.createdAt,reference:row.substrateRecipeVersionId}
@@ -24,7 +25,8 @@ async function canonical(db:DB,event:DomainEvent,collectionId:string){
   const id=(event.payloadJson as {subjectId?:unknown}|null)?.subjectId
   if(typeof id!=='string') return
   if(event.eventType==='plant.location_moved'){
-    const row=await db.plantLocationMove.findFirst({where:{collectionId,id,plantInstanceId:event.aggregateId}})
+    if(event.idempotencyKey!=='location-move:'+id) return
+    const row=await db.plantLocationMove.findFirst({where:{collectionId,id,plantInstanceId:event.aggregateId,movedByUserId:event.actorUserId}})
     if(row) return {sourceType:'PlantLocationMove',sourceId:id,plantInstanceId:row.plantInstanceId,
       kind:'MOVE',occurredAt:row.movedAt,createdAt:event.recordedAt,reference:row.toLocationId}
   }

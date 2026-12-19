@@ -9,6 +9,32 @@ assert(url.hostname==='127.0.0.1'&&url.port==='55445'&&url.pathname==='/axildb_i
 const db=new PrismaClient()
 const base='http://127.0.0.1:3105'
 const path=base+'/c/protocol-fixture/workflows'
+async function checkReferenceChoices(page,collectionId,plant,code){
+  const revision=await db.protocolRevision.findFirstOrThrow({where:{collectionId,protocol:{name:'Move review'}}})
+  await page.goto(path+'/enroll?revision='+revision.id+'&plant='+plant)
+  const choices=page.locator('select[name="param.bench"]')
+  await expect(choices.locator('option[value="'+code+'"]')).toHaveCount(0)
+  await page.getByText('Find more choices for Bench',{exact:true}).click()
+  await page.getByRole('button',{name:'Next choices'}).click()
+  await expect(choices.locator('option[value="'+code+'"]')).toContainText(code)
+  await choices.selectOption(code)
+  await page.getByRole('button',{name:'Previous choices'}).click()
+  await expect(page.getByText(/Page 1 · Choose/)).toBeVisible()
+  await expect(choices).toHaveValue(code)
+  const search=page.getByLabel('Search by name or code')
+  await search.fill('No matching bench here')
+  await search.press('Enter')
+  await expect(page.getByText('No matches. Your selection is unchanged.')).toBeVisible()
+  await expect(choices).toHaveValue(code)
+  await search.fill(code)
+  await page.getByRole('button',{name:'Find choices'}).click()
+  await expect(choices.locator('option')).toHaveCount(2)
+  await expect(page.getByText(/Page 1 · Choose/)).toBeVisible()
+  await page.getByRole('button',{name:'Preview enrollment'}).click()
+  await expect(page.getByText('Bench · ZZZ Shelf ('+code+')',{exact:true})).toBeVisible()
+  console.log('Protocol destination selection survived paging, empty search and exact-code lookup')
+}
+
 async function checkCollectionLaunchers(page,location){
   const root=base+'/c/protocol-fixture'
   for(const [url,name] of [[root+'/instances?location='+location.id,'Plant Instances'],
@@ -941,6 +967,31 @@ try {
   assert.equal(savedPlan.status,'ACTIVE')
   assert.equal(savedPlan.steps.length,1)
   assert.equal(savedPlan.applications.length,0)
+  const regimenWhere={id:savedPlan.protocolEnrollment.id}
+  const planWhere={id:savedPlan.id}
+  const detailUrl=page.url()
+  try{
+    for(const status of ['PAUSED','BLOCKED']){
+      // Pause writes both rows in the command. Blocking projects via a database trigger.
+      await db.$transaction(async tx=>{
+        if(status==='PAUSED') await tx.treatmentPlan.update({where:planWhere,data:{status}})
+        await tx.protocolEnrollment.update({where:regimenWhere,data:{status}})
+      })
+      for(const route of [detailUrl,path+'/accessions/'+regimenWhere.id]){
+        await page.goto(route)
+        const card=page.getByRole('heading',{name:'Regimen progress'}).locator('..')
+        await expect(card).toContainText('Regimen '+status.toLowerCase())
+        await expect(card).not.toContainText('Next scheduled application')
+        await expect(page.locator('[name=physicallyApplied]')).toHaveCount(0)
+      }
+    }
+  }finally{
+    await db.$transaction([
+      db.protocolEnrollment.update({where:regimenWhere,data:{status:savedPlan.protocolEnrollment.status}}),
+      db.treatmentPlan.update({where:planWhere,data:{status:savedPlan.status}})
+    ])
+  }
+  await page.goto(detailUrl)
   await db.plantCondition.update({where:{id:linkedCondition.id},data:{status:'RESOLVED',resolvedAt:new Date()}})
   await page.reload()
   await expect(page.getByText(/The linked condition is no longer open/)).toBeVisible()
@@ -1165,6 +1216,7 @@ try {
       await expect(page.getByText(/^FILTER-ONLY · Included/)).toBeVisible()
       assert.equal(await db.protocolEnrollment.count(),before)
     }
+    await checkReferenceChoices(page,collectionId,ongoing.id,last)
     console.log('Second-page locations and tags resolved exactly one plant after navigating back and forward')
     await page.goto(url)
     await page.reload()

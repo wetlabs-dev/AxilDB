@@ -41,7 +41,7 @@ export async function forecast(db:DB,actor:Actor,protocolId:string,accession:str
   if(def.stages.some(s=>s.actions.some(a=>a.kind==='REPOT'&&a.recommendedSubstrate))){
     const options=plant?await db.plantDefinitionSubstrateRecommendation.findMany({
       where:{collectionId,plantDefinitionId:plant.plantDefinitionId,suitability:'RECOMMENDED',
-        recipeVersion:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null},recipe:{collectionId}}},
+        recipeVersion:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null},recipe:{collectionId,archivedAt:null}}},
       orderBy:{rank:'asc'},take:2,select:{rank:true,recipeVersion:{select:{versionNumber:true,recipe:{select:{name:true}}}}}}):[]
     if(!plant) warnings.push('Select an accession to check the recommended substrate.')
     else if(!options.length||options[0].rank===options[1]?.rank) warnings.push('Review the primary substrate recommendation before repotting.')

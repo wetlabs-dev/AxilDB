@@ -1,3 +1,4 @@
+import { referenceOptions } from '@/lib/protocols/reference-options'
 import { ordinary } from '@/lib/protocols/regimen-editor'
 import { RecipeReview } from '@/components/workflows/RecipeReview'
 import { Accessions } from './Accessions'
@@ -106,18 +107,13 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
   const target=single?condition?.plantInstanceId||q.plant:q.plant
   if(single&&(def.kind!=='TREATMENT'||!target||campaign||q.condition&&!condition||q.plant&&q.plant!==target))
     return <section><p role="alert">Choose an active plant or an open condition. If both are selected they must identify the same plant.</p>{retry}</section>
-  const [plants,locations,tags,treatments,profiles,recipes]=await Promise.all([
+  const [plants,locations,tags,options]=await Promise.all([
     prisma.plantInstance.findMany({where:{collectionId,id:target,status:'ACTIVE',plantId:{contains:q.search??'',mode:'insensitive'}},
       orderBy:{plantId:'asc'},take:101,select:{plantId:true,id:true,plantDefinitionId:true}}),
     prisma.location.findMany({where:{collectionId,status:'ACTIVE'},take:101,orderBy:[{name:'asc'},{id:'asc'}],select:{id:true,name:true,code:true}}),
     prisma.plantTag.findMany({where:{collectionId,active:true,archivedAt:null},take:101,orderBy:[{name:'asc'},{id:'asc'}],select:{id:true,name:true,slug:true}}),
-    prisma.treatmentDefinition.findMany({where:{collectionId,active:true,archivedAt:null},take:250,orderBy:{name:'asc'},select:{id:true,name:true}}),
-    prisma.inspectionProfile.findMany({where:{collectionId,archived:false},select:{id:true,name:true},orderBy:{name:'asc'},take:250}),
-    prisma.substrateRecipeVersion.findMany({where:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null}},
-      select:{id:true,versionNumber:true,recipe:{select:{name:true}}},orderBy:{id:'asc'},take:250})])
+    referenceOptions(prisma,{id:collectionId,slug},campaign?[]:def.parameters)])
   if(single&&plants.length!==1) return <section><p role="alert">Select an active plant.</p>{retry}</section>
-  const options={LOCATION:locations,TREATMENT:treatments,PROFILE:profiles,
-    SUBSTRATE:recipes.map(r=>({id:r.id,name:r.recipe.name+' v'+r.versionNumber}))}
   return <section className="space-y-4">{back}<h1 className="font-serif text-3xl">Enroll in {prose(def.name)}</h1>
     {def.applicability&&<p>Applicability · {prose(def.applicability)}</p>}
     {def.estimatedDays&&<p>Estimated duration · {def.estimatedDays} {def.estimatedDays===1?'day':'days'}</p>}

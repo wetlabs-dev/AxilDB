@@ -124,7 +124,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
     if(recommendations.length){
       const options=await db.plantDefinitionSubstrateRecommendation.findMany({
         where:{collectionId,plantDefinitionId:e.plant.plantDefinitionId,suitability:'RECOMMENDED',
-          recipeVersion:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null}}},
+          recipeVersion:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null},recipe:{collectionId,archivedAt:null}}},
         orderBy:[{rank:'asc'},{id:'asc'}],take:2,select:{rank:true,substrateRecipeVersionId:true}})
       const substrate=options.length&&options[0].rank!==options[1]?.rank?options[0].substrateRecipeVersionId:null
       const pinned=(current.context as {substrate?:string}).substrate

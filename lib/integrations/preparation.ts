@@ -1,3 +1,4 @@
+import { authorizedInitiator } from '../protocols/authority'
 import { applicationDelay } from '../protocols/treatment-timing'
 import { checkVolumes, measuredVolume } from '../protocols/volumes'
 import type { Prisma } from '@prisma/client'
@@ -106,6 +107,12 @@ export async function reviewPreparation(
           plantInstanceId:true,status:true,timezone:true,context:true,revisionId:true,visits:{where:{exitedAt:null},select:{obligations:{
             where:{collectionId,kind:'TREAT',status:'PENDING',eligibleAt:{lte:at}},select:{id:true,occurrence:true,dueAt:true}}}}}}}}}})
     if(steps.length!==targets.size) return fail(409,'unavailable_regimen_steps')
+    const selected=p.applications.map(a=>a.enrollmentId)
+    const authorized=await db.$queryRaw<{id:string}[]>`
+      SELECT e.id FROM "ProtocolEnrollment" e
+      WHERE e."collectionId"=${collectionId} AND e.id=ANY(${selected}::text[])
+        AND e.status='ACTIVE' AND e."endedAt" IS NULL AND ${authorizedInitiator}`
+    if(authorized.length!==steps.length) return fail(409,'stale_regimen_selection')
     for(const step of steps){
       const plan=step.plan
       linkedConditions.set(plan.plantInstanceId,plan.plantConditionId)

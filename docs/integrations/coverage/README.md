@@ -54,13 +54,17 @@ Phase V adds six approval operations for personal reminder state, treatment plan
 
 ## Longitudinal workflows
 
+For an interrupted connector request, use `mutations.preview.read` with the original preview ID under the same authorization and user. The status distinguishes pending, approved, committed, expired, denied and invalidated reviews. To recover the command result, retry the identical commit with the original idempotency key and current permissions. Never create a second request just to retrieve a receipt. Check `protocols.progress.read` for pending work, attention and next wake time, then `protocols.history.read` for recorded decisions. A committed request does not imply that a later physical action occurred. Raw receipts and processing diagnostics remain private. Use the manager review interface for disputed evidence.
+
+The web editor and enrollment form search collection references through a membership-checked server action. This internal picker adds no external operation or permission. REST and MCP use validated IDs. Linked application preparation checks the original initiator’s current authority for every enrollment at preview and again on execution. Connector permissions and approval remain independently required. Repeats require a documented interval even for a new single-application plan.
+
 The shared resume preview reports a hold for incompatible open destinations. REST and MCP use the same activation and retry checks as the browser. A manager must resolve the conflicting requests before both can proceed. No additional permission is granted.
 
 The shared progression service checks the enrollment initiator’s continuing authority independently of REST and MCP caller permissions. An approved request cannot override a hold. Resolving competing evidence stays in the manager interface. A connector cannot select among ambiguous records or grant itself authority to retry a blocked enrollment.
 
 Botanical enrollment previews in REST and MCP count a temporary inspection profile as overlapping an existing general or pest inspection interval. The reverse applies when the incoming protocol sets an interval. Overlap identifies settings to review. Activation checks the actual stage and blocks incompatible contributions without choosing a winning interval. The shared preview and approval inputs changed together. No new operation or permission is required.
 
-The workflow branch registers 22 default-denied protocol operations across REST and MCP. Published revisions expose the permitted evaluation answers and photo requirement. For an observation without a photo, use `protocols.evaluate.preview` and `protocols.evaluate.commit`. These reject photo IDs.
+The workflow branch registers 23 default-denied protocol operations across REST and MCP. Published revisions expose the permitted evaluation answers and photo requirement. For an observation without a photo, use `protocols.evaluate.preview` and `protocols.evaluate.commit`. These reject photo IDs.
 
 All evaluation requests can include `measurement` with a finite numeric `value` and a nonblank `unit` of at most 20 characters. A zero reading is distinct from an omitted measurement. The history read returns the value and unit with the answer. It excludes observation IDs, issue notes and photo IDs.
 
