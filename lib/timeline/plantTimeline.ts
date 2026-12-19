@@ -695,7 +695,15 @@ export async function collectPlantTimelineEvents(
   }
 
   const represented = new Set<string>()
-  const domainTimelineEvents: PlantTimelineEvent[] = domainEvents.map((event) => {
+  // The photo card already represents the upload and retains the thumbnail,
+  // current caption and bloom link. Collapse only the matching upload event.
+  const uploads = new Map(photos.map(photo => [photo.id, photo.entityType === 'BLOOM_EVENT' ? 'bloom.photo_added' : 'plant.photo_added']))
+  const domainTimelineEvents: PlantTimelineEvent[] = domainEvents.filter(event => {
+    if (event.eventType !== 'plant.photo_added' && event.eventType !== 'bloom.photo_added') return true
+    const payload = objectValue(event.payloadJson)
+    const id = String(payload.recordId || payload.subjectId || '')
+    return uploads.get(id) !== event.eventType || event.idempotencyKey !== `photo:${id}:added`
+  }).map((event) => {
     const payload = objectValue(event.payloadJson)
     const summary = objectValue(event.summaryJson)
     const presentation = domainEventPresentation(event.eventType)

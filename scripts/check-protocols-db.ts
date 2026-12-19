@@ -1,3 +1,5 @@
+import { collectPlantTimelineEvents } from '../lib/timeline/plantTimeline'
+import { workflowTimeline } from '../lib/protocols/timeline'
 import { forecast } from '../lib/protocols/forecast'
 import { readinessStages } from '../lib/protocols/regimen-editor'
 import { recipeDraft } from '../lib/protocols/recipe-draft'
@@ -114,6 +116,11 @@ async function main(){
   await client.userTwoFactor.create({data:{userId,enabledAt:now,secretCiphertext:'fixture'}})
   await client.collectionMembership.create({data:{collectionId,userId,status:'ACTIVE',role:'MANAGER'}})
   const actor={collectionId,userId}
+  const timeline=async(plantInstanceId:string,staff=true)=>{
+    const original=await collectPlantTimelineEvents(client,{collectionId,collectionSlug:'protocol-fixture',plantInstanceId,
+      visibleEventVisibilities:staff?['COLLECTION_MEMBER','STAFF']:['COLLECTION_MEMBER']})
+    return workflowTimeline(client,collectionId,plantInstanceId,'/workflows',original)
+  }
   const {id:plantDefinitionId}=await client.plantDefinition.create({data:{collectionId,genus:'Fixture'}})
   const {id:locationTypeId}=await client.locationType.create({data:{collectionId,name:'Room',abbreviation:'RM'}})
   const {id:currentLocationId}=await client.location.create({data:{collectionId,locationTypeId,name:'Room',code:'RM'}})
@@ -504,6 +511,11 @@ async function main(){
   assert.equal((await client.protocolVisit.findFirstOrThrow({where:{enrollmentId:two.id}})).revisionId,revision.id)
   assert.deepEqual(await client.protocolObligation.findMany({where:{visit:{enrollmentId:two.id}},orderBy:{id:'asc'},
     select:{id:true,actionKey:true,occurrence:true,status:true,dueAt:true,resolvedAt:true}}),fresh.visits[0].obligations)
+  const migrationHistory=(await timeline(current.plantInstanceId)).filter(e=>e.href==='/workflows/accessions/'+current.id)
+  assert(migrationHistory.some(e=>e.type==='protocol.ENTER'&&e.summary.includes('revision 1')&&e.summary.includes(originalTitle)))
+  assert(migrationHistory.some(e=>e.type==='protocol.MIGRATION'&&e.summary.includes('revision 4')&&e.summary.includes('previous revision 1')))
+  assert(!migrationHistory.some(e=>e.type==='protocol.RETRY'))
+  console.log('Accession history kept stage entry on revision 1 and labeled the change to revision 4')
   console.log('Changed stages, incompatible parameter bounds, archived and stale migration reviews and retained deadlines passed')
   const recipe=await client.treatmentDefinition.create({data:{collectionId,name:'Magic Gardener fungus gnat treatment (synthetic)',slug:'fixture',category:'OTHER',
     instructions:'Synthetic test only',applicationMethod:'OTHER',minimumIntervalDays:7,maximumApplications:3,defaultDoseAmount:1,defaultDoseUnit:'ML',defaultWaterVolumeMl:1000}})
@@ -763,6 +775,10 @@ async function main(){
   const evidence=await client.protocolEvidence.findFirstOrThrow({where:{sourceType:'TreatmentApplication',sourceId:delayed.id}})
   assert.equal((evidence.snapshot as {timingReviewed:boolean}).timingReviewed,true)
   assert((evidence.snapshot as {delayDays:number}).delayDays>0)
+  const applicationTimeline=(await timeline(delayed.plantInstanceId)).filter(e=>e.sourceId===delayed.id&&e.type==='treatment.applied')
+  assert.equal(applicationTimeline.length,1)
+  assert.equal(applicationTimeline[0].workflowLinks?.length,1)
+  assert(!(await timeline(delayed.plantInstanceId,false)).some(e=>e.sourceId===delayed.id))
   const nextDose=await client.treatmentPlanStep.findFirstOrThrow({where:{treatmentPlanId:delayed.treatmentPlanId!,status:'PENDING'}})
   assert(+nextDose.scheduledAt>=+delayed.appliedAt+7*86400000)
   await assert.rejects(batch(12),/timing|interval|eligible|P2025|found/i)
@@ -915,6 +931,11 @@ async function main(){
     assert.deepEqual(await reconcileApprovedPhotos(clockClient,now),{checked:1,failed:0})
     assert.equal((await reconcileApprovedPhotos(clockClient,now)).checked,0)
     assert.equal(await client.protocolEvidence.count({where:{sourceId:image.id}}),1)
+    const pictureHistory=(await timeline(photographed.id)).filter(e=>e.sourceId===image.id)
+    assert.equal(pictureHistory.length,1)
+    assert.equal(pictureHistory[0].thumbnailUrl,image.path)
+    assert.equal(pictureHistory[0].workflowLinks?.[0].href,'/workflows/accessions/'+picture.id)
+    console.log('Approved photo and staff treatment each linked once without exposing restricted application events')
     const question=await client.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId:picture.id},kind:'EVALUATE'},
       include:{visit:{include:{enrollment:true}}}})
     const evaluateImage=(photoId?:string,answer='Uncertain')=>transaction(client,db=>decide(db,actor,'photo-evaluate-'+answer,{command:'EVALUATE',
@@ -1027,6 +1048,30 @@ async function main(){
       {original:original.toISOString(),recalculated:pending.eligibleAt.toISOString()})
     assert.equal(await client.protocolEvidence.count({where:{sourceId:water.id,occurredAt:original}}),1)
     console.log('Disputed treatment retirement and watering correction with recalculated eligibility passed')
+    {
+      const subject=await plant('MOVE-TIMELINE')
+      const destination=await client.location.create({data:{collectionId,locationTypeId,name:'New bench',code:'MB'}})
+      const draft=await transaction(client,db=>editProtocol(db,actor,'move-create',{operation:'CREATE',name:'Move review',
+        kind:'BOTANICAL',draft:{category:'Test',description:'Move to bench',outcome:'Moved',
+          parameters:[{key:'bench',type:'LOCATION',label:'Bench'}],
+          stages:[{key:'move',title:'Move',actions:[{key:'transfer',title:'Transfer',kind:'MOVE',reference:'bench'}],next:'complete'}]}}))
+      await transaction(client,db=>editProtocol(db,actor,'move-publish',{operation:'PUBLISH',...draft}))
+      const revision=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+      await transaction(client,db=>previewEnrollment(db,actor,'move-preview',{revisionId:revision.id,title:'Move review',
+        targets:{by:'ACCESSION',ids:[subject.id]},values:{bench:destination.id}},now))
+      const activated=await transaction(client,db=>activate(db,actor,'move-start','move-preview',now))
+      const collection=await client.collection.findUniqueOrThrow({where:{id:collectionId}})
+      const user=await client.user.findUniqueOrThrow({where:{id:userId}})
+      await transaction(client,db=>movePlantsService(db,{collection,user},{collectionSlug:collection.slug,
+        plantInstanceIds:[subject.id],destinationLocationId:destination.id}))
+      const event=await client.domainEvent.findFirstOrThrow({where:{collectionId,aggregateId:subject.id,eventType:'plant.location_moved'}})
+      await reconcileProtocolEvent(clockClient,event,new Date())
+      await reconcileProtocolEvent(clockClient,event,new Date())
+      const movements=(await timeline(subject.id)).filter(e=>e.sourceModel==='PlantLocationMove')
+      assert.equal(movements.length,1)
+      assert.equal(movements[0].workflowLinks?.[0].href,'/workflows/accessions/'+activated.enrollments[0].id)
+      console.log('One canonical movement linked to the destination-bound protocol after redelivery')
+    }
     await sharedInspectionFixture(client,clockClient,actor,(await plant('SHARED')).id)
     const interruptedPlant=await plant('Z-INTERRUPT')
     const cancelledPlant=await plant('Z-CANCEL')
@@ -1431,4 +1476,26 @@ async function main(){
   },{timeout:30000}),/History pagination verified/)
   console.log('Restricted publication, snapshot drift, independent progression, concurrent replay, cancellation and revocation passed')
 }
-main().finally(()=>client.$disconnect())
+// Add these only after browser tests that depend on the original library size.
+async function overflowFixture(){
+  const {id:collectionId}=await client.collection.findUniqueOrThrow({where:{slug:'protocol-fixture'}})
+  const {id:userId}=await client.user.findUniqueOrThrow({where:{email:'protocol@example.invalid'}})
+  const actor={collectionId,userId}
+  const definition=await client.plantDefinition.create({data:{collectionId,genus:'Panel'}})
+  const plant=await client.plantInstance.create({data:{collectionId,plantId:'PANEL-OVERFLOW',
+    plantDefinitionId:definition.id,instanceType:'ACQUIRED'}})
+  for(let i=1;i<=7;i++){
+    const key='overflow-protocol-'+i
+    const draft=await transaction(client,db=>editProtocol(db,actor,key+'-create',{operation:'CREATE',
+      name:'Independent review '+i,kind:'BOTANICAL',draft:{category:'Monitoring',description:'Monitor',outcome:'Review',
+        stages:[{key:'observe',title:'Observe',actions:[{key:'look',title:'Observe sample '+i,kind:'OBSERVE'}],next:'complete'}]}}))
+    await transaction(client,db=>editProtocol(db,actor,key+'-publish',{operation:'PUBLISH',...draft}))
+    const revision=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+    const now=new Date()
+    await transaction(client,db=>previewEnrollment(db,actor,key+'-preview',{revisionId:revision.id,title:'Trial '+i,
+      targets:{by:'ACCESSION',ids:[plant.id]},values:{}},now))
+    await transaction(client,db=>activate(db,actor,key+'-start',key+'-preview',now))
+  }
+}
+const run=process.argv[2]==='overflow'?overflowFixture:main
+run().finally(()=>client.$disconnect())
