@@ -1,3 +1,5 @@
+import { campaignSummary } from '../protocols/campaign'
+import { timeZoneForPreference } from '../time'
 import { workflowInsights } from '../protocols/insights'
 import { visitWorkload } from '../protocols/requirements'
 import { historyPage } from '../protocols/history'
@@ -15,6 +17,18 @@ import * as contracts from './protocol-contracts'
 export async function protocolRead(db:DB,actor:Actor,id:string,raw:unknown){
   const {collectionId}=actor
   await authorize(db,actor,'GARDENER')
+  if(id==='protocols.campaigns.read'){
+    const request=contracts.campaign.parse(raw)
+    if(request.collectionId!==collectionId) return fail(403,'scope_denied')
+    const zone=timeZoneForPreference(await db.emailPreference.findUnique({where:{userId:actor.userId},select:{timezone:true}}))
+    const now=new Date()
+    const result=await campaignSummary(db,collectionId,request.campaignId,zone,request.page,now,true)
+    if(!result) return fail(404,'resource_not_found')
+    const {campaign,summary:{groups,dates,...counts}}=result
+    return {campaignId:campaign.id,title:campaign.title,originalRevisionId:campaign.revisionId,
+      originalRevision:campaign.revision.number,zone,asOf:now.toISOString(),...counts,
+      groups:groups.slice(0,25),dates:dates.slice(0,25),more:groups.length>25||dates.length>25}
+  }
   if(id==='protocols.insights.read'){
     if(contracts.insights.parse(raw).collectionId!==collectionId) return fail(403,'scope_denied')
     return workflowInsights(db,collectionId)

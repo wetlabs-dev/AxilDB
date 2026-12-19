@@ -498,6 +498,9 @@ App route: `/workflows`
 - Open Workflows and select Protocol library. A collection manager can add an example, duplicate a draft, or edit its stages.
 - Review the timing anchor, actions, temporary settings and transition for every stage. Use the projected dates to check your assumptions, then save the draft. Publish creates a new revision.
 - Choose Enroll accessions. Select individual plants, a location, a tag or a plant definition. Review the exact list and exclusions before activation. Later moves leave membership unchanged.
+- Open a campaign heading to see distinct accessions and enrollments. Expand Stage and activation distributions to open the matching current or historical records. In History, filter by Retired to review disputed enrollments closed by a manager.
+- Gardeners and managers can expand Latest reported outcome per application in a treatment campaign. Each application counts once. An unknown result means someone recorded an assessment. No outcome recorded means there is no assessment.
+- Open an enrollment and expand Milestones for this visit to compare completed work with waivers and remaining tasks. Elapsed time includes pauses. Projected next milestone shows where each evaluation answer leads.
 - Use the Care Queue for daily work. Record watering, inspections, movements and actual treatment applications in their normal forms. Check progress after event processing. Never repeat physical work to clear a pending task.
 - Answer evaluations from the accession’s workflow. Choose Uncertain when the observation is inconclusive. Review the configured branch before submitting.
 - For a treatment with a readiness check, choose Ready only after assessing the plant. The first application delay starts then. Not ready and Uncertain both schedule a new assessment. Neither records an application.

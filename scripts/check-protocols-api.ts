@@ -125,6 +125,14 @@ async function main() {
     assert.equal(result.status, status, JSON.stringify(result))
     return result.data
   }
+  // An empty scope array would invalidate the entire token. Remove only the
+  // permission under test so these cases exercise operation authorization.
+  const withoutGrant = (permission:string) => {
+    assert(Object.hasOwn(grants,permission))
+    const reduced={...grants}
+    delete reduced[permission]
+    return reduced
+  }
   const setGrants = async (value: unknown) =>
     prisma.integrationAuthorization.update({
       where: { id: auth.id },
@@ -219,6 +227,38 @@ async function main() {
     const tool=await sdk.callTool({name:'protocols_progress_read',arguments:{collectionId}})
     assert(!tool.isError,JSON.stringify(tool))
     {
+      const endpoint='protocols/campaigns/read'
+      const args={collectionId,campaignId:progress.items[0].campaignId}
+      const {asOf,...snapshot}=await check(endpoint,args)
+      assert(Number.isFinite(Date.parse(asOf)))
+      assert.equal(snapshot.total,3)
+      assert.equal(snapshot.accessions,3)
+      assert.equal(snapshot.originalRevisionId,revisionId)
+      assert.equal(snapshot.groups[0].count,3)
+      assert.equal(snapshot.groups[0].ended,false)
+      assert.equal(snapshot.more,false)
+      assert.deepEqual(snapshot.outcomes,[])
+      assert.deepEqual((await check(endpoint,{...args,page:1})).groups,[])
+      assert(!JSON.stringify(snapshot).includes(plants[0].id))
+      const toolArgs={name:'protocols_campaigns_read',arguments:args}
+      const summary=await sdk.callTool(toolArgs)
+      assert(!summary.isError,JSON.stringify(summary))
+      const {asOf:stamp,...throughMcp}=summary.structuredContent as Record<string,unknown>
+      assert(stamp)
+      assert.deepEqual(throughMcp,snapshot)
+      await check(endpoint,{...args,page:-1},400)
+      await check(endpoint,{...args,campaignId:'unavailable'},404)
+      await check(endpoint,{...args,collectionId:other.id},403)
+      assert((await sdk.callTool({...toolArgs,arguments:{...args,collectionId:other.id}})).isError)
+      for(const permission of ['protocols.campaigns.read','protocols.progress.read','protocols.templates.read','treatments.history.read']){
+        await setGrants(withoutGrant(permission))
+        await check(endpoint,args,403)
+        assert((await sdk.callTool(toolArgs)).isError)
+      }
+      await setGrants(grants)
+      console.log('Campaign summaries matched through REST and MCP and denied foreign and incomplete grants')
+    }
+    {
       const endpoint='protocols/insights/read'
       const {asOf,...snapshot}=await check(endpoint,{collectionId})
       assert(Number.isFinite(Date.parse(asOf)))
@@ -230,7 +270,7 @@ async function main() {
       assert.deepEqual(throughMcp,snapshot)
       await check(endpoint,{collectionId:other.id},403)
       for(const permission of ['protocols.insights.read','protocols.progress.read','treatments.history.read']){
-        await setGrants({...grants,[permission]:[]})
+        await setGrants(withoutGrant(permission))
         await check(endpoint,{collectionId},403)
       }
       await setGrants(grants)
@@ -355,7 +395,7 @@ async function main() {
     const previewRoute='protocols/evidence/preview'
     assert((await call(previewRoute,request(otherPhoto.id))).status>=400)
     await check('protocols/evaluate/preview',{idempotencyKey:randomUUID(),collectionId,protocolEvaluation:evidence},400)
-    await setGrants({...grants,'protocols.evidence.commit':[]})
+    await setGrants(withoutGrant('protocols.evidence.commit'))
     assert((await call(previewRoute,request(photo.id))).status>=400)
     await setGrants(grants)
     const response=await sdk.callTool({name:'protocols_evidence_preview',arguments:request(photo.id)})
@@ -364,7 +404,7 @@ async function main() {
     assert(previewId)
     await prisma.integrationMutationPreview.update({where:{id:previewId},data:{approvedAt:new Date()}})
     const commit=()=>({collectionId,previewId,idempotencyKey:randomUUID()})
-    await setGrants({...grants,'media.timeline.read':[]})
+    await setGrants(withoutGrant('media.timeline.read'))
     assert((await call('protocols/evidence/commit',commit())).status>=400)
     await setGrants(grants)
     await prisma.photo.update({where:{id:photo.id},data:{moderationStatus:'REMOVED'}})
@@ -394,7 +434,7 @@ async function main() {
     const observationPreview=(issueProposal.structuredContent as {previewId:string}).previewId
     await prisma.integrationMutationPreview.update({where:{id:observationPreview},data:{approvedAt:new Date()}})
     const saveObservation=()=>call('protocols/observation/commit',{collectionId,previewId:observationPreview,idempotencyKey:randomUUID()})
-    await setGrants({...grants,'care.issues.read':[]})
+    await setGrants(withoutGrant('care.issues.read'))
     assert((await saveObservation()).status>=400)
     await setGrants(grants)
     await prisma.issueObservation.update({where:{id:matching.id},data:{severity:'Moderate'}})
@@ -466,7 +506,7 @@ async function main() {
     const planRequest={collectionId,previewId:review.previewId,idempotencyKey:randomUUID()}
     await check('care/plans/commit',planRequest,409)
     await prisma.integrationMutationPreview.update({where:{id:planRequest.previewId},data:{approvedAt:new Date()}})
-    await setGrants({...grants,'protocols.enroll.commit':[]})
+    await setGrants(withoutGrant('protocols.enroll.commit'))
     assert((await call('care/plans/commit',planRequest)).status>=400)
     await setGrants(grants)
     assert.equal(await prisma.treatmentPlan.count({where:{plantInstanceId:single.id}}),0)
@@ -516,7 +556,7 @@ async function main() {
     const applyPath='treatments/regimen/commit'
     await check(applyPath,confirm,409)
     await prisma.integrationMutationPreview.update({where:{id:rxPreview},data:{approvedAt:new Date()}})
-    await setGrants({...grants,'care.plans.read':[]})
+    await setGrants(withoutGrant('care.plans.read'))
     assert((await call(applyPath,confirm)).status>=400)
     await setGrants(grants)
     assert.equal(await prisma.treatmentApplication.count({where:{collectionId}}),0)
@@ -581,7 +621,7 @@ async function main() {
     assert.equal((await prisma.treatmentPlanStep.findUniqueOrThrow({where:{id:omittedStep}})).status,'PENDING')
     console.log('Changed product expiry invalidated an approved MCP preparation and fresh REST preview without recording treatment')
     console.log('MCP regimen selection, concentration checks, grant revocation, exact membership and REST retry passed')
-    await setGrants({...grants,'protocols.progress.read':[]})
+    await setGrants(withoutGrant('protocols.progress.read'))
     assert((await call('protocols/progress/read',{collectionId})).status>=400)
     await setGrants(grants)
     // An approved composite writes ordinary care records. The worker consumes

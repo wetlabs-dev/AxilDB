@@ -14,7 +14,7 @@ export const library=z.strictObject({more:z.boolean(),items:z.array(z.strictObje
   stages:z.array(z.strictObject({key:id,title:z.string(),actions:z.array(z.string()),question:z.string().optional(),reviewEvery:z.number().int().min(1).max(1000).optional(),photo:z.enum(['NONE','OPTIONAL','REQUIRED']).optional(),answers:z.array(z.string()).optional()}))
 }))})
 export const progress=scope.extend({...page,enrollmentId:id.optional(),plantInstanceId:id.optional(),campaignId:id.optional(),
-  status:z.enum(['ACTIVE','COMPLETED','PAUSED','CANCELLED','BLOCKED']).optional()})
+  status:z.enum(['ACTIVE','COMPLETED','PAUSED','CANCELLED','BLOCKED','RETIRED','PENDING']).optional()})
 export const enrollments=z.strictObject({more:z.boolean(),items:z.array(z.strictObject({
   enrollmentId:id,version:z.number(),revisionId:id,plantInstanceId:id,plantId:z.string(),campaignId:id,campaign:z.string(),
   status:z.string(),stage:z.string().nullable(),assigneeId:id.nullable(),nextWakeAt:z.string().nullable(),attention:z.string().nullable(),
@@ -56,3 +56,14 @@ export const insights=scope
 const count=z.number().int().nonnegative()
 export const insightCounts=z.strictObject({asOf:z.iso.datetime(),open:count,active:count,blocked:count,
   conflict:count,substrate:count,lateEvaluation:count,lateTreatment:count})
+
+export const campaign=scope.extend({campaignId:id,page:z.number().int().min(0).max(999999).default(0)})
+export const campaignReport=z.strictObject({
+  campaignId:id,title:z.string(),originalRevisionId:id,originalRevision:count,zone:z.string(),asOf:z.iso.datetime(),
+  total:count,accessions:count,completed:count,cancelled:count,retired:count,historicalReview:count,blocked:count,
+  conflicts:count,applications:count,due:count,more:z.boolean(),
+  outcomes:z.array(z.strictObject({outcome:z.string().nullable(),count})).max(8),
+  dates:z.array(z.strictObject({day:z.string().nullable(),count})).max(25),
+  groups:z.array(z.strictObject({revision:id,number:count,stage:z.string().nullable(),title:z.string().nullable(),
+    status:z.string(),ended:z.boolean(),count})).max(25)
+})

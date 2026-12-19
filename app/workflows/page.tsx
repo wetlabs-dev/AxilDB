@@ -133,19 +133,20 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
     <Card>
       {result?<div aria-live="polite" className="space-y-1">
         <p className="font-semibold">{result.total} enrollments · {result.campaigns} campaigns · {result.accessions} distinct accessions</p>
-        {history?<p>{result.completed} completed</p>:<>
+        {history?<p>{result.completed} completed · {result.attention} need review</p>:<>
           <p>{result.active} active accessions · {result.attention} enrollments need attention · {result.blocked} blocked</p>
           <p>{result.overdue} overdue tasks · {result.evaluations} evaluations due · {result.upcoming} upcoming milestones</p>
         </>}
       </div>:<p role="alert">Review the due dates. The end must be on or after the start.</p>}
-      <form action={root} className="mt-4 space-y-3"><input type="hidden" name="tab" value={tab}/>
+      {/* Navigation between campaign groups must reset uncontrolled filter values. */}
+      <form key={new URLSearchParams(q).toString()} action={root} className="mt-4 space-y-3"><input type="hidden" name="tab" value={tab}/>
         {pinned.map(key=><input type="hidden" key={key} name={key} value={q[key]}/>)}
         {pinned.length>0&&<p>Limited by {pinned.join(', ')}</p>}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Accession" name="search" defaultValue={q.search}/>
           {options('kind','Type',{'':'All',BOTANICAL:'Botanical',TREATMENT:'Treatment'})}
-          {options('status','Status',history?{'':'All',COMPLETED:'Completed',CANCELLED:'Cancelled'}:
-            {'':'All',ACTIVE:'Active',PAUSED:'Paused',BLOCKED:'Blocked'})}
+          {options('status','Status',history?{'':'All',COMPLETED:'Completed',CANCELLED:'Cancelled',RETIRED:'Retired'}:
+            {'':'All',ACTIVE:'Active',PENDING:'Pending',PAUSED:'Paused',BLOCKED:'Blocked'})}
           {options('sort','Sort by',{'':'Campaign',accession:'Accession',recent:'Latest activation',...(!history?{due:'Next milestone'}:{})})}
         </div>
         <details open={['category','template','number','campaignName','taxon','place','stageName','member','owner','attention','from','through'].some(k=>q[k])}>
@@ -155,7 +156,7 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
               taxon:'Plant definition',place:'Current location',stageName:history?'Last stage':'Current stage',member:'Member code'}).map(([name,label])=>
               <Field key={name} name={name} label={label} defaultValue={q[name]}/>)}
             {options('owner','Assignee',{'':'Any',mine:'Assigned to me',none:'Unassigned'})}
-            {!history&&<>
+            {history?options('attention','Attention',{'':'All',review:'Needs review',clear:'No review needed'}):<>
               {options('attention','Attention',{'':'All',review:'Needs review',clear:'No review needed',overdue:'Overdue',evaluation:'Evaluation due',lateEvaluation:'Overdue evaluation',lateTreatment:'Overdue treatment',conflict:'Temporary care conflict',substrate:'Substrate review',upcoming:'Upcoming'})}
               <Field type="date" label="Due from" name="from" defaultValue={q.from}/>
               <Field type="date" label="Due through" name="through" defaultValue={q.through}/>

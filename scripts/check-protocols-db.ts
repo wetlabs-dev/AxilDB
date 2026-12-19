@@ -843,6 +843,22 @@ async function main(){
   console.log('Separate catch-up completed 204 applications without assuming an outcome. Restored omission for dispute checks.')
   const second=await client.treatmentApplication.findFirstOrThrow({where:{plantInstanceId:review.members[0].id},orderBy:{appliedAt:'asc'},skip:1})
   const initial=await client.protocolEnrollment.findUniqueOrThrow({where:{treatmentPlanId:second.treatmentPlanId!}})
+  await assert.rejects(transaction(client,async db=>{
+    const campaign=initial.campaignId
+    const another=await db.treatmentApplication.findFirstOrThrow({where:{collectionId,plantInstanceId:review.members[1].id}})
+    assert.notEqual(another.id,second.id)
+    await db.treatmentApplicationOutcome.createMany({data:[
+      {collectionId,treatmentApplicationId:second.id,observedAt:second.appliedAt,effectiveness:'SLIGHT',outcome:'NO_CHANGE'},
+      {collectionId,treatmentApplicationId:second.id,observedAt:now,effectiveness:'HIGH',outcome:'IMPROVED'},
+      {collectionId,treatmentApplicationId:another.id,observedAt:now,effectiveness:'UNCERTAIN',outcome:'UNKNOWN'},
+    ]})
+    assert.deepEqual((await campaignSummary(db,collectionId,campaign,'UTC'))?.summary.outcomes,[])
+    const totals=await campaignSummary(db,collectionId,campaign,'UTC',0,now,true)
+    assert(totals)
+    assert.equal(totals.summary.applications,203)
+    assert.deepEqual(totals.summary.outcomes,[{outcome:'IMPROVED',count:1},{outcome:'UNKNOWN',count:1},{outcome:null,count:201}])
+    throw Error('Outcome count verified')
+  }),/Outcome count verified/)
   const request={planId:second.treatmentPlanId,applicationId:second.id,updatedAt:second.updatedAt.toISOString(),
     recordedInError:true,reason:'Incorrect second application',enrollmentVersion:initial.version}
   const invalidate=(input=request)=>transaction(client,db=>voidRegimenApplication(db,actor,'void-second',input,now))
@@ -877,6 +893,17 @@ async function main(){
   assert.equal(await client.treatmentPlanStep.count({where:{treatmentPlanId:second.treatmentPlanId!,status:'COMPLETED'}}),2)
   assert.equal(await client.protocolEnrollment.count({where:{id:disputed.id,status:'RETIRED',nextWakeAt:null}}),1)
   assert.equal(await client.treatmentApplication.count(),203)
+  const afterRetirement=await campaignSummary(client,collectionId,disputed.campaignId,'UTC',0,now,true)
+  assert(afterRetirement)
+  assert.equal(afterRetirement.summary.retired,1)
+  assert.equal(afterRetirement.summary.applications,202)
+  assert.deepEqual(afterRetirement.summary.outcomes,[{outcome:null,count:202}])
+  const group=afterRetirement.summary.groups.find(g=>g.status==='RETIRED')
+  assert(group?.ended)
+  const archived=await view({tab:'history',status:group.status,campaign:disputed.campaignId,revision:group.revision,stage:group.stage!})
+  assert.deepEqual(archived.rows.map(row=>row.id),[disputed.id])
+  assert.equal(archived.rows[0].completed,2)
+  console.log('Latest outcomes counted once, voided dose excluded and retired campaign group matched history')
   const clockClient=new PrismaClient({datasourceUrl:workerUrl.href})
   try {
     const due=await getCareQueue(clockClient,{...scope,digestOnly:true,userId,now:new Date(+now+30*86400000)})
@@ -1287,6 +1314,24 @@ async function main(){
       enrollmentId:targets[1].id,version:targets[1].version},now))
     await assert.rejects(commit('bulk-stale'),/Review/)
     assert.deepEqual((await list()).map(r=>r.status),['ACTIVE','ACTIVE','ACTIVE'])
+    const delegate=await client.user.create({data:{email:'bulk-gardener@example.invalid',passwordHash:'disabled'}})
+    const membership=await client.collectionMembership.create({data:{
+      collectionId,userId:delegate.id,status:'ACTIVE',role:'GARDENER'}})
+    const assign=async(key:string)=>transaction(client,async db=>previewBulk(db,actor,key,{
+      campaignId:group.campaignId,command:'ASSIGN',assigneeId:delegate.id,targets:await select()},now))
+    await assign('bulk-delegate-stale')
+    const beforeAssignment=(await list()).map(r=>r.assigneeId)
+    await client.collectionMembership.update({where:{id:membership.id},data:{role:'VIEWER'}})
+    await assert.rejects(commit('bulk-delegate-stale'),/active gardener/)
+    assert.deepEqual((await list()).map(r=>r.assigneeId),beforeAssignment)
+    await client.collectionMembership.update({where:{id:membership.id},data:{role:'GARDENER'}})
+    await assign('bulk-delegate')
+    const assigned=await commit('bulk-delegate')
+    assert.equal(assigned.outcomes.length,2)
+    assert.deepEqual(await commit('bulk-delegate'),assigned)
+    assert.deepEqual((await list()).map(r=>r.assigneeId),[delegate.id,delegate.id,beforeAssignment[2]])
+    assert.equal(await client.protocolHistory.count({where:{enrollmentId:{in:targets.map(t=>t.id)},kind:'ASSIGN'}}),3)
+    console.log('Bulk responsibility rechecked eligibility, preserved the third enrollment and replayed two assignments')
     await review('bulk-pause',{targets:await select()})
     const results=await Promise.all([commit('bulk-pause'),commit('bulk-pause')])
     assert.deepEqual(results[0],results[1])

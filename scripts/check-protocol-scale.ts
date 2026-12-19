@@ -1,3 +1,4 @@
+import { campaignSummary } from '../lib/protocols/campaign'
 import { enrollmentDetail,historyPage } from '../lib/protocols/history'
 import { workflowInsights } from '../lib/protocols/insights'
 import assert from 'node:assert/strict'
@@ -33,7 +34,7 @@ async function main(){
   const {id:collectionId}=await client.collection.create({data:{name:'Scale fixture',slug:collectionSlug}})
   const {id:userId}=await client.user.create({data:{email:'workflow-scale@example.invalid',passwordHash:'disabled'}})
   await client.userTwoFactor.create({data:{userId,enabledAt:now,secretCiphertext:'fixture'}})
-  await client.collectionMembership.create({data:{collectionId,userId,status:'ACTIVE',role:'MANAGER'}})
+  const membership=await client.collectionMembership.create({data:{collectionId,userId,status:'ACTIVE',role:'MANAGER'}})
   const actor={collectionId,userId}
   const {id:plantDefinitionId}=await client.plantDefinition.create({data:{collectionId,genus:'Fixture'}})
   async function template(key:string){
@@ -106,7 +107,14 @@ async function main(){
     const detail=await measure('detail',()=>enrollmentDetail(client,collectionId,ids[0]+'-0'))
     assert.equal(detail.visits.length,1)
     assert.equal(detail.visits[0].obligations.length,1)
-    assert.deepEqual(Object.keys(detail.campaign),['title'])
+    assert.deepEqual(detail.campaign,{title:'Batch 0',initiatedBy:userId})
+    const group=await measure('campaign',()=>campaignSummary(client,collectionId,detail.campaignId,'UTC',0,now,true))
+    assert(group)
+    assert.deepEqual([group.summary.total,group.summary.accessions,group.summary.due],[100,100,100])
+    assert.equal(group.summary.groups.length,1)
+    assert.equal(group.summary.groups[0].count,100)
+    assert.equal(group.summary.dates[0].day,'2025-08-01')
+    assert.equal(metrics.campaignQueries<=4,true)
     const previous=await measure('pastEvaluation',()=>historyPage(client,collectionId,archive.rows[0].id,{limit:50}))
     assert.equal(previous.items[0].evaluation?.answer,'Yes')
     assert.equal(previous.items[0].stageTitle,'Review')
@@ -136,6 +144,31 @@ async function main(){
     assert(revisionReads<=2)
     console.log('Workflow scale',JSON.stringify({...metrics,revisionReads}))
   }
+  // Test each filter against the same known row, then change one value at
+  // a time. An ignored filter must fail even when another filter is selective.
+  const room=await client.locationType.create({data:{collectionId,name:'Room',abbreviation:'RM'}})
+  const location=await client.location.create({data:{collectionId,name:'Propagation',code:'PROP',locationTypeId:room.id}})
+  await client.plantInstance.update({where:{id:ids[0]},data:{currentLocationId:location.id}})
+  const sample=await client.protocolEnrollment.update({where:{id:ids[0]+'-0'},data:{assigneeId:userId}})
+  const filter={kind:'BOTANICAL',category:'scale',template:'primary',number:'1',campaignName:'Batch 0',
+    taxon:'Fixture',place:'propagation',stageName:'Monitor',status:'ACTIVE',owner:'mine',member:membership.id.slice(-10),
+    from:'2025-08-01',through:'2025-08-01',attention:'clear',search:ids[0],plant:ids[0],definition:plantDefinitionId,
+    stage:'observe',assignee:userId,location:location.id,campaign:sample.campaignId,protocol:sample.protocolId,revision:sample.revisionId}
+  const query=(params:Record<string,string>)=>dashboard(client,collectionId,userId,params,'America/New_York',now)
+  assert.deepEqual((await query(filter)).rows.map(e=>e.id),[sample.id])
+  for(const key of Object.keys(filter)){
+    const mismatch:Record<string,string>={kind:'TREATMENT',owner:'none',status:'PAUSED',attention:'review',number:'2'}
+    if(key==='from'||key==='through') continue
+    assert.equal((await query({...filter,[key]:mismatch[key]??'unmatched-value'})).total,0,key)
+  }
+  assert.equal((await query({...filter,from:'2025-08-02',through:''})).total,0)
+  assert.equal((await query({...filter,from:'',through:'2025-07-31'})).total,0)
+  for(const sort of ['due','recent','accession','campaign']){
+    const pages=await Promise.all(['0','1'].map(page=>query({campaign:sample.campaignId,sort,page})))
+    assert.equal(new Set(pages.flatMap(p=>p.rows.map(e=>e.id))).size,50)
+    assert(pages.every(p=>p.total===100))
+  }
+  console.log('Combined dashboard filters, individual mismatches and stable pagination across four sort orders passed')
   const start=performance.now()
   assert.deepEqual(await tickProtocols(worker,new Date(+now+10*86400000)),{advanced:25,failed:0})
   assert.equal(await client.protocolHistory.count({where:{collectionId,kind:'MISSED_WINDOW'}}),25)

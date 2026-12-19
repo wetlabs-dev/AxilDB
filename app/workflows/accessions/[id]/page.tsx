@@ -1,3 +1,4 @@
+import { VisitProgress } from '@/components/workflows/VisitProgress'
 import { enrollmentDetail } from '@/lib/protocols/history'
 import { conflictsWithExit } from '@/lib/protocols/corrections'
 import { routineContexts,type RoutineContext } from '@/lib/protocols/context'
@@ -182,6 +183,7 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
     {stage&&<Card className="space-y-2"><h2 className="text-xl font-semibold">{prose(stage.title)}</h2>
       {stage.instructions&&<p>{prose(stage.instructions)}</p>}
       <p>Entered {formatDateTime(visit.enteredAt,e.timezone)}</p>
+      <VisitProgress visit={visit} stage={stage} definition={def} values={e.parameters as Values} zone={e.timezone} now={now} status={e.status}/>
       {e.nextWakeAt&&<p>Next review · {formatDateTime(e.nextWakeAt,e.timezone)}</p>}
       {visit.contributions.map(c=><p key={c.id}>{c.dimension.toLowerCase().replaceAll('_',' ')} · {prose(settingDescription(c.value))}</p>)}</Card>}
     {visit?.obligations.map(t=>{

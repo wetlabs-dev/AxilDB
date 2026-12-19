@@ -56,7 +56,7 @@ Phase V adds six approval operations for personal reminder state, treatment plan
 
 Botanical enrollment previews in REST and MCP count a temporary inspection profile as overlapping an existing general or pest inspection interval. The reverse applies when the incoming protocol sets an interval. Overlap identifies settings to review. Activation checks the actual stage and blocks incompatible contributions without choosing a winning interval. The shared preview and approval inputs changed together. No new operation or permission is required.
 
-The workflow branch registers 21 default-denied protocol operations across REST and MCP. Published revisions expose the permitted evaluation answers and photo requirement. For an observation without a photo, use `protocols.evaluate.preview` and `protocols.evaluate.commit`. These reject photo IDs.
+The workflow branch registers 22 default-denied protocol operations across REST and MCP. Published revisions expose the permitted evaluation answers and photo requirement. For an observation without a photo, use `protocols.evaluate.preview` and `protocols.evaluate.commit`. These reject photo IDs.
 
 All evaluation requests can include `measurement` with a finite numeric `value` and a nonblank `unit` of at most 20 characters. A zero reading is distinct from an omitted measurement. The history read returns the value and unit with the answer. It excludes observation IDs, issue notes and photo IDs.
 
@@ -190,6 +190,10 @@ For REST and MCP, request `protocols.history.read` with the enrollment ID. When 
 Manager postponement of a treatment application is available only on the active accession under Workflows. The generic REST and MCP protocol controls exclude treatment enrollments to keep decisions changing eligibility with the manager reviewing the treatment history. Existing treatment preparation approvals become stale when the enrollment version changes. No connector permission grants postponement.
 
 ### Workflow attention counts
+
+Use `campaignId` from Workflow progress with `collectionId` in POST `/api/v1/protocols/campaigns/read` or `protocols_campaigns_read`. The new `protocols.campaigns.read` permission defaults to denied and requires the same collection grants as insights for progress, templates, treatment history, plant instances, definitions, locations, recipes and products. The caller needs active gardener or manager access with MFA. Campaign settings, individual evidence, identities of assignees and private notes are excluded. Use the native campaign overview to review shared settings.
+
+The response reports distinct accessions, total enrollments, stage and status counts by revision, dated activations in the caller’s time zone, due tasks and exceptions. Start at `page` zero and increment while `more` is true. Each page returns up to 25 groups and 25 dates. Totals cover the whole campaign. Treatment counts exclude voided records. Each application contributes its latest recorded outcome or null when no assessment exists. An unknown assessment remains distinct from an absent one. Schedule completion alone implies no botanical outcome. Use `RETIRED` in Workflow progress to retrieve enrollments closed after a dispute.
 
 POST `/api/v1/protocols/insights/read` or call `protocols_insights_read` with `collectionId`. The operation requires the new default-denied `protocols.insights.read` grant, Workflow progress and template access, treatment history, plant instances, definitions, locations, recipes and products for the collection. An active gardener or manager with MFA is required. A general intelligence grant alone cannot read Workflow counts.
 
