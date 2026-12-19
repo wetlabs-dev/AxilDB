@@ -5,7 +5,9 @@ RUN apk upgrade --no-cache && npm install --global npm@11.20.0
 # toolchain graph separate from application dependencies; see docs/security.
 RUN cp -a /usr/local/lib/node_modules/npm /opt/npm-security
 COPY docker/security/npm/package*.json /opt/npm-security/
+COPY docker/security/npm/adapt-build.cjs /opt/adapt-build.cjs
 RUN npm ci --prefix /opt/npm-security --ignore-scripts --omit=dev --no-audit \
+    && node /opt/adapt-build.cjs /opt/npm-security && rm /opt/adapt-build.cjs \
     && rm -rf /usr/local/lib/node_modules/npm \
     && mv /opt/npm-security /usr/local/lib/node_modules/npm \
     && npm --version

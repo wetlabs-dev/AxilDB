@@ -56,6 +56,28 @@ jobs:
           docker pull cloudflare/cloudflared:2026.12.0@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096
           docker run --rm --network none cloudflare/cloudflared:2026.12.0@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096 --version | grep -F 'version 2026.12.0 '
           docker pull postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+      - name: Verify infrastructure candidates on disposable data
+        if: github.event_name != 'pull_request'
+        env:
+          TUNNEL: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+        run: |
+          docker build --pull --no-cache -f docker/security/Postgres.Dockerfile -t axil-security-pg:review docker/security
+          sh scripts/security/test-postgres-refresh.sh
+          docker pull "$TUNNEL"
+          docker run --rm --network none "$TUNNEL" --version | grep -F 'version 2026.12.2 '
+          test "$(docker image inspect --format '{{.Config.User}}' "$TUNNEL")" = 65532:65532
+          docker run --rm --network none --init -v "$PWD/node_modules:/app/node_modules:ro" -w /app axildb-security-docs:ci node -e '
+            const { chromium } = require("@playwright/test")
+            async function verify() {
+              const browser = await chromium.launch()
+              try {
+                const page = await browser.newPage()
+                await page.setContent("<h1>Workflow documentation</h1>")
+                if (!(await page.screenshot()).length) throw Error("Empty screenshot")
+              } finally { await browser.close() }
+            }
+            verify().catch(error => { console.error(error); process.exitCode = 1 })
+          '
       - name: Native amd64 runtime and disposable database checks
         if: github.event_name != 'pull_request'
         run: |
@@ -69,6 +91,12 @@ jobs:
           # Hosted disposable runner only. Match the root-maintained production
           # bind mounts, then check the processes actually run as 10001.
           sudo -n env AXILDB_TEST_ROUTINE=1 python3 -B scripts/deployment-agent/phase2.py
+      - name: Scan infrastructure candidates separately from the unchanged baseline
+        if: always() && github.event_name != 'pull_request' && !cancelled()
+        run: >-
+          npm run security:scan -- --output security-artifacts/candidates
+          --image axil-security-pg:review
+          --image cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
       - name: Source and image assessment
         if: always() && github.event_name != 'pull_request' && !cancelled()
         run: >-
