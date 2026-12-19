@@ -1,6 +1,7 @@
 """Run the actual host migration and privilege guards against a disposable container."""
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import sys
 from unittest.mock import patch
@@ -23,6 +24,15 @@ def run(container,database):
         expected=153 if database=='before_protocols' else 163
         if count!=expected:
             raise ValueError('Unexpected fixture schema')
+        audit=runpy.run_path(str(Path(__file__).with_name('check-workflow-host.py')))
+        def host_counts():
+            return audit['aggregate'](query(container,audit['SQL']))
+        before=host_counts()
+        if before['tables']!=expected or before['migrateOwned']!=expected or before['unexpectedWorkerMfaColumns']:
+            raise AssertionError('Host evidence disagrees with the disposable database')
+        if database=='before_protocols' and [before[k] for k in (
+             'templates','custom','runs','active','completed','steps','interrupted','affectedRuns')]!=[2,1,2,1,1,2,1,1]:
+            raise AssertionError('Host evidence missed historical records')
         original=workflow.legacy_inventory(container)
         if database=='before_protocols' and not all(item in original for item in (
                 'Templates 2 (custom 1', 'Runs 2 (active 1, completed 1', 'Steps 2 (interrupted 1, affected runs 1')):
@@ -74,6 +84,8 @@ def run(container,database):
             raise ValueError('Controller migration incomplete')
         if query(container, """SELECT has_column_privilege('axil_worker','"PlantHusbandryOverride"','overrideNotes','SELECT')""")!='f':
             raise ValueError('Unexpected worker access to husbandry notes in isolated fixture')
+        if host_counts()!={**before,'tables':163,'migrateOwned':163}:
+            raise AssertionError('Host evidence changed unexpectedly during migration')
         print('Controller migration and restricted privileges verified on',database)
 
 

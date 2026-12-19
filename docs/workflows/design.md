@@ -606,3 +606,16 @@ Where the installed controller lacks the migration, hold publication. Prepare a 
 Keep services stopped while reviewing the restored accounts, disabled users, roles, collection memberships, password changes and MFA enrollments against current owner records. A database snapshot can rewind these settings. Verify that an authorized owner has a working authenticator and correct any access changes before releasing the hold. Reissue recovery codes after sign-in. Reconnect approved integrations separately.
 
 Release verifies the job identity and hold, merges local exhibit revocations, then invalidates browser sessions, email tokens, outstanding challenges, recovery codes and external credentials in one database transaction. It retains authenticator enrollment. A prepared release can restart services again after interruption without invalidating fresh credentials. An already released job cannot be recovered or restarted through release. A whole-machine snapshot restores its captured local state, including its revocation history. There is no external revocation service.
+
+### One-time host evidence for the security review
+
+The standalone `scripts/check-workflow-host.py` inspection is for the owner of the existing web-axildb installation. It does not install the controller, perform a migration, call an update endpoint, change privileges or authorize a release. It has no web or MCP route. Feature deployment remains in Application Updates.
+
+Use a reviewed copy pinned to its Git commit and independently supplied SHA-256. Check the hash before running it with `sudo python3 -IB`. It takes a nonblocking shared lock on the existing deployment lock. If it reports incomplete evidence, stop and resolve the local condition. Never treat absent evidence as a passing result.
+
+- Compare the reported revision with the live readiness response. Check the actual image IDs against scan evidence. Rebuilt IDs alone cannot identify a deployed image.
+- Compare file hashes against the reviewed controller, including any local rebuild and cleanup changes. An absent Workflow migration or module requires the controlled maintenance review above. File presence alone cannot verify compatibility.
+- Look for queued or unresolved jobs, open journals, a migration hold, service trouble or inadequate disk reserve. Review any nonzero unexpected worker MFA access count. This limited check does not replace preflight’s effective privilege checks.
+- Compare the aggregate counts with the owner’s expected nonuse. Built-in templates alone do not prove that staff ran a checklist. Review any active, interrupted or partially recorded work before approval. Repeat the protected inventory in Application Updates at cutover.
+
+The output is limited to operational state, image identifiers, file hashes and aggregate counts. Keep this information in the owner’s private review. Do not post it in a public issue.
