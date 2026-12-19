@@ -69,6 +69,14 @@ jobs:
           docker run --rm --network none "$TUNNEL" --version | grep -F 'version 2026.12.2 '
           test "$(docker image inspect --format '{{.Config.User}}' "$TUNNEL")" = 65532:65532
           sh scripts/security/test-docs-refresh.sh
+      - name: Rehearse isolated infrastructure exchange and rollback
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/workflow-security-fixes'
+        run: |
+          set -eu
+          python3 -IB -m unittest discover -s scripts/deployment-agent -p test_infrastructure.py
+          docker tag axildb-security-caddy:ci axil-security-caddy:review
+          docker pull caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+          sudo -n python3 -IB scripts/deployment-agent/infrastructure_fixture.py --disposable-linux
       - name: Native amd64 runtime and disposable database checks
         if: github.event_name != 'pull_request'
         run: |
