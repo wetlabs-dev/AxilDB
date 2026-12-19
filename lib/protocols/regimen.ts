@@ -1,3 +1,4 @@
+import { hasTreatmentConflict, treatmentConflict } from './treatment-conflict'
 import { documentedInterval } from './treatment-timing'
 import { reviewedDose } from './concentration'
 import { treatmentSafetyWarnings, treatmentSnapshot } from '../treatments'
@@ -46,12 +47,9 @@ export async function regimenReview(db:DB,collectionId:string,def:Definition,val
       quarantines:{where:{status:'ACTIVE'},select:{id:true},take:1},
       treatmentApplications:{where:{collectionId,treatmentDefinitionId,voidedAt:null},orderBy:{appliedAt:'desc'},take:1,select:{appliedAt:true}},
       _count:{select:{treatmentApplications:{where:{collectionId,treatmentDefinitionId,voidedAt:null}}}}}})
-  if(plants.length!==plantIds.length||await db.treatmentPlan.count({where:{collectionId,plantInstanceId:{in:plantIds},
-    status:{in:['ACTIVE','PAUSED','BLOCKED']},OR:[
-      {steps:{some:{treatmentDefinitionId}}},
-      // A pre-treatment assessment can leave the plan without a step for days.
-      {protocolEnrollment:{is:{collectionId,context:{path:['regimen','recipe','id'],equals:treatmentDefinitionId}}}},
-    ]}})) throw Error('Review existing treatment plans.')
+  if(plants.length!==plantIds.length) throw Error('Review existing treatment plans.')
+  if(await hasTreatmentConflict(db,collectionId,plantIds,treatmentDefinitionId,recipe.products.map(p=>p.treatmentProductId)))
+    throw Error(treatmentConflict)
   const reviews=plants.map(p=>{
     if(recipe.maximumApplications!==null&&p._count.treatmentApplications+count>recipe.maximumApplications)
       throw Error('This regimen exceeds the configured application limit.')

@@ -570,3 +570,9 @@ A schedule cannot authorize a change in concentration. The current workflow supp
 ### Publication approval
 
 A manager can save an incomplete draft. Publishing requires a valid definition and available defaults in the current collection. Connector review includes the resolved defaults and the default treatment’s composition and safety information. If the definition, reviewed recipe or product changes, request a new preview and approval. Publication establishes a revision only. Enrollment separately resolves the selected parameters and checks safety for the actual accessions.
+
+### Overlapping treatment instructions
+
+An active, paused or blocked plan reserves its recipe and registered products on that accession. The check uses both the original formulation in the enrollment and the configured products on linked treatment steps. This covers pre-treatment evaluations before the first step exists. It also catches a different preparation using the same product. Closing or cancelling the competing plan ends that reservation. Historical applications still count toward their own recipe’s limits.
+
+Review existing plans in Treatments. A manager can resolve an obsolete plan explicitly. No plan is cancelled automatically. A preparation covering several plants must pass for every participant. If the selection changes, preview it again. The check uses recorded identities. Different product IDs cannot establish chemical compatibility, and the operator must still review precautions and incompatibilities.

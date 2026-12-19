@@ -447,6 +447,7 @@ export const manualSections: ManualSection[] = [
     ],
     warnings: [
       'An approval or projected date cannot establish that physical work occurred. Confirm only work actually performed.',
+      'If another open plan uses the same recipe or product, review it under Treatments. Paused and blocked plans still count. Resolve the overlap before retrying. For a group, review each accession and submit only the plants actually treated.',
       'Check the label, recipe, interval, product and warnings before treatment. Completing a regimen does not establish recovery. Review any corrected evidence before continuing.',
     ],
   },

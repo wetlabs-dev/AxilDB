@@ -1,3 +1,4 @@
+import { applyCareQueueMutation } from '../lib/care-queue-mutations'
 import { getCareQueue } from '../lib/care-queue'
 import { clockBoundaries } from './check-protocol-clocks'
 import { referenceOptions,referencePage } from '../lib/protocols/reference-options'
@@ -261,5 +262,37 @@ async function check(){
   assert((await db.plantHusbandryGuide.findUniqueOrThrow({where:{id:guide.id}})).fertilizationPaused)
   assert.equal(await db.plantCareEvent.count({where:{plantInstanceId:sample.id}}),0)
   console.log('Temporary feeding respected paused and missing recipes. Watering instructions remained internal and expired on cancellation.')
+  // A cadence or guide alone is never a record of fertilizer use.
+  await db.plantHusbandryGuide.update({where:{id:guide.id},data:{fertilizationPaused:false}})
+  const milestone=await transaction(db,tx=>editProtocol(tx,other,'nutrition-create',{operation:'CREATE',
+    name:'Nutrition',kind:'BOTANICAL',draft:{category:'Fixture',description:'Fixture',outcome:'Application recorded',
+      stages:[{key:'feed',title:'Feed',actions:[{key:'feed',title:'Record fertilizer',kind:'FERTILIZE'}],next:'complete'}]}}))
+  await transaction(db,tx=>editProtocol(tx,other,'nutrition-publish',{operation:'PUBLISH',...milestone}))
+  const nutrition=await db.protocolRevision.findFirstOrThrow({where:{protocolId:milestone.id}})
+  await transaction(db,tx=>previewEnrollment(tx,other,'nutrition-review',{revisionId:nutrition.id,title:'Nutrition',
+    targets:{by:'ACCESSION',ids:[sample.id]},values:{}},now))
+  const enrolled=await transaction(db,tx=>activate(tx,other,'nutrition-enroll','nutrition-review',now))
+  const nutritionEnrollmentId=enrolled.enrollments[0].id
+  const pending=await db.protocolObligation.findFirstOrThrow({where:{collectionId,visit:{enrollmentId:nutritionEnrollmentId},kind:'FERTILIZE',status:'PENDING'}})
+  const context={
+    user:await db.user.findUniqueOrThrow({where:{id:other.userId}}),
+    membership:await db.collectionMembership.findFirstOrThrow({where:other}),
+    collection:await db.collection.findUniqueOrThrow({where:{id:collectionId}}),role:'MANAGER' as const,
+  }
+  const form=new FormData()
+  for(const [key,value] of Object.entries({plantInstanceId:sample.id,taskType:'FERTILIZE',quickCare:'on',fertilizerRecipeId:fertilizer.id})) form.set(key,value)
+  const record=()=>transaction(db,tx=>applyCareQueueMutation(tx,context,'complete',form))
+  await record()
+  assert.equal((await record()).skipped,1)
+  const facts=await db.plantCareEvent.findMany({where:{collectionId,plantInstanceId:sample.id,eventType:'FERTILIZED'}})
+  assert.equal(facts.length,1)
+  assert.equal(facts[0].fertilizerRecipeId,fertilizer.id)
+  const applied=await db.domainEvent.findFirstOrThrow({where:{collectionId,aggregateId:facts[0].id,eventType:'care.fertilized'}})
+  await reconcileProtocolEvent(worker,applied)
+  await reconcileProtocolEvent(worker,applied)
+  assert.equal(await db.protocolEvidence.count({where:{obligationId:pending.id,sourceId:facts[0].id,sourceType:'PlantCareEvent'}}),1)
+  assert.equal((await db.protocolEnrollment.findUniqueOrThrow({where:{id:nutritionEnrollmentId}})).status,'COMPLETED')
+  console.log('Quick Care fertilizer retained one recipe and one workflow association after duplicate submission and event replay')
+
 }
 check().finally(async()=>{await worker.$disconnect();await db.$disconnect()})

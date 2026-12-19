@@ -1,3 +1,4 @@
+import { hasTreatmentConflict } from '../protocols/treatment-conflict'
 import { treatmentSnapshot } from '../treatments'
 import { authorizedRegimens } from '../protocols/authority'
 import { applicationDelay } from '../protocols/treatment-timing'
@@ -138,6 +139,8 @@ export async function reviewPreparation(
       summary.push(plan.plantInstance.plantId+' · application '+task.occurrence+' · step '+step.id+' · enrollment '+e.id+' · version '+e.version+
         (link.individualVolumeMl===undefined?' · volume unknown':' · '+link.individualVolumeMl+' mL applied'))
     }
+    if(await hasTreatmentConflict(db,collectionId,plantInstanceIds,treatmentDefinitionId,[product.id],steps.map(s=>s.plan.id)))
+      return fail(409,'treatment_plan_overlap')
     state.push(await reviewDigest(db,steps),digest(recipe))
     warnings.push('Only the listed pending steps will advance. Omitted accessions remain unchanged.')
   }

@@ -53,6 +53,7 @@ import { redirect } from 'next/navigation'
 import { editProtocol, transaction } from '@/lib/protocols/store'
 import { treatmentExample } from '@/lib/protocols/starters'
 import { editorDraftSchema, validateDefinition } from '@/lib/protocols/definition'
+import { treatmentConflict } from '@/lib/protocols/treatment-conflict'
 import { activate, previewEnrollment } from '@/lib/protocols/enrollment'
 import { resolveCorrection } from '@/lib/protocols/corrections'
 import { migrate } from '@/lib/protocols/migrate'
@@ -67,6 +68,7 @@ const previewMessages=new Set([
   'Review instructions, method and active products before enrollment.',
   'Review the documented dose, product quantity and reference volume before enrollment.',
   'Review existing treatment plans.',
+  treatmentConflict,
   'Resolve blocking treatment warnings before activation.',
   'No eligible accessions selected.',
   'Select at most 100 accessions.',
@@ -219,7 +221,8 @@ export async function protocolAction(form:FormData) {
       }
       }catch(error){
         if(field('singlePlan')!=='1') throw error
-        const reason=error instanceof Error&&error.message.startsWith('Review the ongoing plan')?'ongoing':'review'
+        const reason=error instanceof Error&&error.message===treatmentConflict?'overlap':
+          error instanceof Error&&error.message.startsWith('Review the ongoing plan')?'ongoing':'review'
         destination=root+'/enroll?planError='+reason
       }
       break

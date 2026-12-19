@@ -1,3 +1,4 @@
+import { hasTreatmentConflict, treatmentConflict } from './treatment-conflict'
 import { documentedInterval } from './treatment-timing'
 import type { DB } from './store'
 import type { ProtocolEnrollment } from '@prisma/client'
@@ -24,5 +25,7 @@ export async function reviewApplicationDate(db:DB,e:ProtocolEnrollment,appliedAt
   if(current.products.length!==recipe.products.length||current.products.some(({product:p,amount,unit})=>!p.active||p.archivedAt||(p.expirationDate&&p.expirationDate<=appliedAt)||
     p.collectionId!==collectionId||!recipe.products.some(r=>r.id===p.id&&r.updatedAt===p.updatedAt.toISOString()&&r.amount===amount&&r.unit===unit)))
     throw Error('Review the product and application method.')
+  if(await hasTreatmentConflict(db,collectionId,[plantInstanceId],recipe.id,recipe.products.map(p=>p.id),e.treatmentPlanId?[e.treatmentPlanId]:[]))
+    throw Error(treatmentConflict)
   return {recipe,current}
 }

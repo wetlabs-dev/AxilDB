@@ -1,3 +1,4 @@
+import { treatmentConflict } from '@/lib/protocols/treatment-conflict'
 import { referenceOptions } from '@/lib/protocols/reference-options'
 import { ordinary } from '@/lib/protocols/regimen-editor'
 import { RecipeReview } from '@/components/workflows/RecipeReview'
@@ -27,7 +28,7 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
   const root=collectionPath(slug,'/workflows')
   const back=<Link className="underline" href={root+'?tab=library'}>Protocol library</Link>
   const retry=<Link className="underline" href={collectionPath(slug,'/treatments#start-plan')}>Return to treatment plans</Link>
-  if(q.planError) return <section><p role="alert">{q.planError==='ongoing'?
+  if(q.planError) return <section><p role="alert">{q.planError==='overlap'?treatmentConflict:q.planError==='ongoing'?
     'This condition already has an ongoing plan. Review it before starting another.':
     'Review the plant, condition, current recipe, safety limits and schedule before previewing again.'}</p>{retry}</section>
   if(q.preview){

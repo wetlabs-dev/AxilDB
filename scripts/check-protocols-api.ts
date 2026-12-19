@@ -708,6 +708,21 @@ async function main() {
     await check(applyPath,confirm,409)
     await toggleInitiator('GARDENER')
     await denyTreatmentGrants(applyPath,confirm)
+    const otherRecipe=await prisma.treatmentDefinition.create({data:{collectionId,name:'Parallel fixture',slug:'parallel',
+      category:'OTHER',products:{create:{collectionId,treatmentProductId:product.id,amount:2,unit:'ML'}}}})
+    const overlap=await prisma.treatmentPlan.create({data:{collectionId,title:'Private parallel plan',
+      plantInstanceId:applications[1].plantInstanceId,steps:{create:{collectionId,treatmentDefinitionId:otherRecipe.id,
+        stepType:'APPLY_TREATMENT',title:'Parallel',scheduledAt:new Date()}}}})
+    const retry={...payload,idempotencyKey:randomUUID()}
+    await check(path,retry,409)
+    await check(applyPath,confirm,409)
+    for(const [name,args] of [['treatments_regimen_preview',retry],['treatments_regimen_commit',confirm]] as const){
+      const blocked=await sdk.callTool({name,arguments:args})
+      assert(blocked.isError&&!JSON.stringify(blocked).includes(overlap.title))
+    }
+    assert.equal(await prisma.treatmentApplication.count({where:{collectionId}}),0)
+    await prisma.treatmentPlan.update({where:{id:overlap.id},data:{status:'CANCELLED'}})
+    console.log('Shared product on one participant blocked the whole reviewed preparation through REST and MCP')
     assert.equal(await prisma.treatmentApplication.count({where:{collectionId}}),0)
     const result=await check(applyPath,confirm)
     assert.deepEqual(await check(applyPath,confirm),result)
