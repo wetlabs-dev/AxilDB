@@ -1,4 +1,4 @@
-"""Offline package and owner-only controller maintenance for the reviewed runtime-v2 host.
+"""Offline package and owner-only controller maintenance for the installed Workflow controller.
 
 The installer never uses a repository or release archive on the production machine.
 It exchanges complete directories on one filesystem and retains the previous one.
@@ -20,7 +20,7 @@ from zipfile import ZipFile, ZipInfo
 BASELINE = 'a06d2c1bb892ec3596aca3c267992ff26d0c073b'
 PROJECT = 'axilp29d489389732a051b'
 ACTIVE = Path('/opt/axildb-web-v1')
-SAVED = Path('/opt/axildb-web-workflow-exchange')
+SAVED = Path('/opt/axildb-web-security-exchange')
 STATE = Path('/root/axildb-phase2')
 LIB = 'scripts/deployment-agent/'
 SERVICE = 'axildb-deploy.service'
@@ -28,17 +28,14 @@ SOCKET = 'axildb-phase2-update.socket'
 HANDLER = 'axildb-phase2-update@.service'
 RELEASE = LIB+'web_release.py'
 MIGRATION = 'prisma/migrations/20261217200000_longitudinal_protocols/migration.sql'
-OLD = {
-    RELEASE: 'f29f3d93f9e4a78aa6eef3a64c13e405ce10ecf87b1ff13758c641e484698ea6',
-    LIB+'phase2.py': 'a6052efb4359654924c0542522c870bd2fa5eccd23d5fe000a2eda0b4e9a5f18',
-    'docker/phase2/roles.sql': 'ea0303341187962768ec7551fd1cd1554fdeef35d66098aaef4301bb9561e1d3',
-    LIB+'workflow_release.py': None, LIB+'cadence-reader.sql': None, MIGRATION: None,
-}
+OLD = {RELEASE: '86222d06f0c3bbd88f71718551f6a95acac8a71338b240ae4f722925e03eee76'}
 BRIDGE = 'b7ba1cf1ce94c9620357ee37a4f4371f5e3d0d3824090495fcc24c873d493c55'
-MERGED = '86222d06f0c3bbd88f71718551f6a95acac8a71338b240ae4f722925e03eee76'
+MERGED = 'c5c65a21529ea0a8e57d322e53ce652484a16e4cb61799693b47c6d47060a493'
 COMMON = [LIB+name+'.py' for name in ('core','agent','host_transition','host_evidence','routine_release',
           'host_scope','storage_stage','assurance','maintenance')]
 COMMON += ['scripts/oauth/database-role.sql','prisma/migrations/20261213190000_inspections/migration.sql']
+COMMON += [LIB+'phase2.py',LIB+'workflow_release.py',LIB+'cadence-reader.sql',
+           'docker/phase2/roles.sql',MIGRATION]
 UNITS = {SOCKET:SOCKET, HANDLER:HANDLER, 'axildb-deploy.service.d/phase2-web.conf':'phase2-web.conf'}
 
 
@@ -122,8 +119,7 @@ from pathlib import Path
 sys.path.insert(0,sys.argv[1])
 import web_release as web, web_bridge
 web.migration()
-if sys.argv[2]=='workflow':
-    web.workflow.migration()
+web.workflow.migration()
 if not callable(web.cleanup) or not callable(web_bridge.WebAgent.cleanup):
     raise RuntimeError('Cache extension missing')
 """,str(root/LIB),"workflow" if workflows else "original")
@@ -280,7 +276,7 @@ def maintain(action):
     after={**manifest['fixed'],**{k:digest(data) for k,data in files.items()},RELEASE:MERGED}
     rollback=action=='rollback'
     if action!='review':
-        phrase=action.upper()+' CONTROLLER '+BASELINE[:12]
+        phrase=action.upper()+' SECURITY CONTROLLER '+BASELINE[:12]
         require(input('Confirm fresh protected recovery and owner approval. Type '+phrase+' > ')==phrase,
                 'No confirmation')
     with (STATE/'lock').open('rb') as lock:

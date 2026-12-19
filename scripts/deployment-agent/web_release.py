@@ -99,6 +99,62 @@ def git(*args):
     return run('git','--git-dir',CACHE,*args,timeout=110)
 
 
+SECURITY_BASE = 'a06d2c1bb892ec3596aca3c267992ff26d0c073b'
+SECURITY_RELEASE = 'd016eb6f68e46af4f5ff321d137a32b95e570923'
+SECURITY_PATHS = (
+    '.github/workflows/security.yml',
+    'Dockerfile',
+    'docker/security/Caddy.Dockerfile',
+    'docker/security/Docs.Dockerfile',
+    'docker/security/Postgres.Dockerfile',
+    'docker/security/npm/adapt-build.cjs',
+    'docker/security/npm/package-lock.json',
+    'docker/security/npm/package.json',
+    'docs/security/README.md',
+    'docs/security/workflow-candidates.md',
+    'package-lock.json',
+    'scripts/security/rehearse-postgres.py',
+    'scripts/security/test-docs-refresh.sh',
+    'scripts/security/test-npm-build.cjs',
+    'scripts/security/test-postgres-refresh.sh',
+    'scripts/security/test-proxy-refresh.sh',
+)
+BUILD_INPUTS = {
+    'Dockerfile': '11bacfe94fe3288ed004843c6599cc2e34edf418b335d1ff0d323697cf27a5d3',
+    'docker/security/npm/adapt-build.cjs': '5fd92d2668cb5ac0c12fc39734d77d578afc3b0dfe513267f4c2853dae451f65',
+    'docker/security/npm/package-lock.json': 'd9d9b23eb68ad47f9710836e254cc9be5f3832b0500650aa014df5e1cc665cf7',
+    'docker/security/npm/package.json': '30ad2e190a25c8d71278dee5445defd19859ba796e541c84762f501a0fe23d5e',
+    'package-lock.json': '79f2020e71c7c8b1758fdb524bfd626e316b859c254230c66eaab4b89b7869f2',
+}
+
+
+def check_security_transition(old, target):
+    # The release commit binds paths, modes and contents. Never authorize a
+    # second infrastructure change through this one-time baseline transition.
+    require(SHA.fullmatch(old) and SHA.fullmatch(target), 'Invalid security revisions')
+    git('merge-base','--is-ancestor',SECURITY_RELEASE,target)
+    git('diff','--exit-code','--no-ext-diff',SECURITY_RELEASE,target,'--',*SECURITY_PATHS)
+    if old != SECURITY_BASE:
+        git('merge-base','--is-ancestor',SECURITY_RELEASE,old)
+        git('diff','--exit-code','--no-ext-diff',SECURITY_RELEASE,old,'--',*SECURITY_PATHS)
+
+
+def prepare_inputs(source,revision,role):
+    # The old revision is immutable. Overlay only the reviewed build inputs
+    # in its disposable archive. Never execute or modify the Git checkout.
+    recovery = revision == SECURITY_BASE
+    require(not recovery or role == 'recovery', 'Legacy recipe is recovery-only')
+    for name,expected in BUILD_INPUTS.items():
+        path=source/name
+        require(not path.is_symlink() and path.resolve().is_relative_to(source.resolve()),
+                'Unexpected build input path')
+        if recovery:
+            with path.open('wb') as stream:
+                run('git','--git-dir',CACHE,'cat-file','blob',SECURITY_RELEASE+':'+name,
+                    stdout_file=stream,timeout=30)
+        require(path.is_file() and digest(path)==expected,'Unreviewed build input: '+name)
+
+
 def discover(old):
     require(SHA.fullmatch(old),'Invalid live revision')
     if not CACHE.exists():
@@ -117,6 +173,9 @@ def discover(old):
         paths=git('diff','--name-only','--no-renames',base,target,'--').splitlines()
         runtime=[p for p in paths if not p.startswith(('scripts/deployment-agent/','scripts/check-'))
                  and p not in ('AGENTS.md','docs/security/web-updater.md')]
+        check_security_transition(old,target)
+        if old==SECURITY_BASE:
+            runtime=[p for p in runtime if p not in SECURITY_PATHS]
         if any(path in workflow.BLOBS for path in runtime):
             workflow.verify_target(git,target)
             runtime=[path for path in runtime if path not in workflow.BLOBS]
@@ -146,7 +205,7 @@ def review(old,target,actor,applied):
             workflow.verify(DB)
     else:
         require(applied<163,'Refusing a release without workflow support')
-    stamp=['secure-rebuild-workflows-v1',applied,actor,old['revision'],target,files,digest(FILE),inspect(DB)['Id'],old['ids']]
+    stamp=['secure-rebuild-workflows-v2',SECURITY_RELEASE,applied,actor,old['revision'],target,files,digest(FILE),inspect(DB)['Id'],old['ids']]
     if inventory:
         stamp.append(inventory)
     token=hashlib.sha256(json.dumps(stamp,sort_keys=True).encode()).hexdigest()
@@ -157,13 +216,13 @@ def review(old,target,actor,applied):
                              message='Verified. Build and scan precede downtime.'),
                         *inventory,
                         dict(name='Owner recovery and downtime approval',ok=True,
-                             message='Proceed only with a fresh verified off-host VM recovery point. Approve downtime, both image rebuilds and the displayed database changes. Image recovery retains schema changes.')])
+                             message='Both images use the reviewed d016eb6 build inputs. Proceed only with a fresh verified off-host VM recovery point. Approve downtime, both image rebuilds and the displayed database changes. Image recovery retains schema changes.')])
 
 
 KINDS = ('runner','worker','backup')
 
 
-RUNTIME_DOCKERFILE='8e0f426cd6b81d42dd966bb0b1cd83fe0f670d72523d86039327a76a594ad044'
+RUNTIME_DOCKERFILE=BUILD_INPUTS['Dockerfile']
 PATCH = """ARG AXIL_REFRESH
 RUN test -n "$AXIL_REFRESH" && apk update && apk upgrade --no-cache && apk add --no-cache --upgrade 'busybox>=1.37.0-r34' 'busybox-binsh>=1.37.0-r34' 'ssl_client>=1.37.0-r34' && rm -f /var/cache/apk/APKINDEX.*
 """
@@ -206,6 +265,7 @@ def rebuild(folder,revision,role):
     git('archive','--format=tar','--output',archive,revision)
     run('tar','--no-same-owner','-xf',archive,'-C',source,umask=0o022)
     recipe=folder/(role+'.Dockerfile')
+    prepare_inputs(source,revision,role)
     runtime_file(source,recipe)
     refresh=secrets.token_hex(16)
     with TemporaryDirectory(prefix='axildb-build-') as tmp:
@@ -245,10 +305,12 @@ def verify_pair(folder,new,recovery):
 
 
 def build(folder,old,target):
-    require(git('rev-parse',old['revision']+':Dockerfile')==git('rev-parse',target+':Dockerfile'),
-            'Runtime build instructions differ')
+    check_security_transition(old['revision'],target)
     recovery=rebuild(folder,old['revision'],'recovery')
     new=rebuild(folder,target,'incoming')
+    for name in BUILD_INPUTS:
+        require(digest(folder/'incoming'/name)==digest(folder/'recovery'/name)==BUILD_INPUTS[name],
+                'Runtime build inputs differ')
     verify_pair(folder,new,recovery)
     check_images(recovery)
     check_images(new)

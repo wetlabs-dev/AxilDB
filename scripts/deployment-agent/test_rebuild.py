@@ -33,7 +33,7 @@ class PairTests(TestCase):
         with TemporaryDirectory() as temp:
             folder=Path(temp)
             revision='1'*40
-            with patch.multiple(w,runtime_file=Mock(),run=Mock(return_value=revision),check_images=Mock(),git=Mock()):
+            with patch.multiple(w,prepare_inputs=Mock(),runtime_file=Mock(),run=Mock(return_value=revision),check_images=Mock(),git=Mock()):
                 a=w.rebuild(folder,revision,'incoming')
                 b=w.rebuild(folder,revision,'recovery')
                 self.assertFalse(set(a['tags'].values()) & set(b['tags'].values()))
