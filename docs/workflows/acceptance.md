@@ -1129,3 +1129,8 @@ A clean snapshot of the feature at `5ed32da` passed the repository lint command 
 - [x] The owner provided a current checkpoint reference and confirmed the database interruption. The online, stopped-writer and post-exchange restores passed the isolated database, role, signing state, media and internal readiness checks. Each counted 186 uploads and zero labels.
 - [x] The operator transcript showed the prepared database image `sha256:01c4ca50d3d2f99e32d209e11bd6692bb961d513fe54b8c78fdabdf48fe6a3f9` active, status `live db ['db']`, zero reported restarts across all eight services, public readiness at `a06d2c1`, discovery verified and 49 GiB free. No application revision change.
 - [ ] Confirm fresh MFA login, existing media and successful worker jobs since startup at 22:29 UTC. Check recovery coverage before the separately authorized Caddy exchange. Tunnel review, authenticated routing checks and release approval remain open.
+
+### Caddy exchange on December 19
+
+- [x] Owner supplied the recovery reference and confirmed Caddy replacement. The maintenance tool verified the exchange and reported `live caddy ['db', 'caddy']`. The subsequent isolated restore passed database, role, signing state, media and internal readiness checks with 186 uploads and zero labels. Independent public HTTPS checks returned ready at `a06d2c1` and the expected OAuth issuer `https://app.axildb.com`.
+- [ ] Confirm authenticated use, recent successful worker activity, media, an existing exhibit QR code and the ChatGPT connection. Tunnel replacement needs a separate owner decision on the 13 reviewed matches, current recovery coverage and an interruption window. No exception or release approval is inferred from the Caddy exchange.
