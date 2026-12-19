@@ -7,7 +7,7 @@ import { Parameters } from './Parameters'
 import { useState } from 'react'
 import { protocolAction } from '@/app/workflow-actions'
 import { Card,Button } from '@/components/ui'
-import { type Definition,type Stage,type Action,validateDefinition } from '@/lib/protocols/definition'
+import { type Definition,type Stage,type Action,editorDraftSchema,validateDefinition } from '@/lib/protocols/definition'
 import { simulate } from '@/lib/protocols/simulate'
 import { formatDateTime } from '@/lib/time'
 import { formatTypography as prose } from '@/lib/typography'
@@ -76,10 +76,10 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
     <option value="complete">Finish protocol</option>
     {d.stages.map((s,i)=><option key={s.key} value={s.key}>{i+1} · {prose(s.title)}</option>)}</select></label>
   const title=(key:string)=>key==='complete'?'Finish protocol':prose(d.stages.find(s=>s.key===key)?.title??'Missing destination')
-  let message='',projection,valid=false
+  let message='',projection
   try{
     validateDefinition(d)
-    valid=true
+
     projection=simulate(d,test,new Date(start),zone,response?.result?.minimumDays)
   }catch(error){message=error instanceof Error&&error.name!=='ZodError'?error.message:'Check the required fields, lengths and numeric limits.'}
   return <form action={protocolAction} className="space-y-4">
@@ -90,7 +90,12 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
     <Card className="grid gap-3 sm:grid-cols-2">
       {text('Name',d.name,name=>set({...d,name}))}{text('Category',d.category,category=>set({...d,category}))}
       <label>Description<textarea className={control} value={d.description} onChange={e=>set({...d,description:e.target.value})}/></label>
-      <label>Expected outcome<textarea className={control} value={d.outcome} onChange={e=>set({...d,outcome:e.target.value})}/></label></Card>
+      <label>Expected outcome<textarea className={control} value={d.outcome} onChange={e=>set({...d,outcome:e.target.value})}/></label>
+      <label>Applicability guidance (optional)<textarea className={control} maxLength={2000} value={d.applicability??''}
+        onChange={e=>set({...d,applicability:e.target.value||undefined})}/></label>
+      <label>Estimated duration in days (optional)<input className={control} type="number" min={1} max={36500}
+        value={d.estimatedDays??''} onChange={e=>set({...d,estimatedDays:e.target.value?Number(e.target.value):undefined})}/></label>
+      <p>You can save an unfinished draft. Publishing requires a complete definition.</p></Card>
     {simple&&<Button type="button" onClick={()=>setAdvanced(!advanced)}>{advanced?'Use schedule editor':'Edit advanced stages'}</Button>}
     {simple&&!advanced?<RegimenEditor d={d} change={change} options={options} zone={zone}
       dates={Object.keys(test).length?[]:projection?.stages[0]?.milestones[0]?.dates??[]}/>:<>
@@ -225,6 +230,6 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
           {s.next&&<p>Continue to · {title(s.next)}</p>}
         </details>)}
       </div>}</Card>
-    <input type="hidden" name="operation" value="SAVE"/><Button disabled={!valid}>Save draft</Button>
+    <input type="hidden" name="operation" value="SAVE"/><Button disabled={!editorDraftSchema.safeParse(d).success}>Save draft</Button>
   </form>
 }

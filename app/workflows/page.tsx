@@ -36,10 +36,39 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
       <Link className="underline" href={root+'/archive'}>Historical checklists</Link>
       {manager&&<Link className="underline" aria-current={tab==='diagnostics'?'page':undefined} href={root+'?tab=diagnostics'}>Diagnostics</Link>}</nav></>
   if(tab==='diagnostics') return <section className="space-y-4">{header}<Diagnostics slug={slug} page={page} filter={q.filter}/></section>
+  if(tab==='revisions'&&manager&&q.protocol){
+    const protocol=await prisma.protocol.findFirstOrThrow({where:{collectionId,id:q.protocol},
+      include:{revisions:{orderBy:{number:'desc'},...paginate,include:{_count:{select:{enrollments:true}}}}}})
+    const zone=timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:user.id},select:{timezone:true}}))
+    return <section className="space-y-4">{header}
+      <h2 className="text-xl font-semibold">Revision history · {prose(protocol.name)}</h2>
+      <p>Created by <code>{protocol.createdBy}</code> · {formatDateTime(protocol.createdAt,zone)}</p>
+      <p>Last modified by <code>{protocol.modifiedBy}</code> · {formatDateTime(protocol.updatedAt,zone)}</p>
+      {protocol.revisions.slice(0,25).map(r=>{
+        const d=validateDefinition(r.definition)
+        return <Card key={r.id}><h3>Revision {r.number} · {prose(d.name)}</h3>
+          <p>Published by <code>{r.publishedBy}</code> · {formatDateTime(r.publishedAt,zone)}</p>
+          <p>Enrollments · {r._count.enrollments}</p>
+          <p>{prose(d.category)} · {prose(d.description)}</p>
+          <p>Expected outcome · {prose(d.outcome)}</p>
+          {d.applicability&&<p>Applicability · {prose(d.applicability)}</p>}
+          {d.estimatedDays&&<p>Estimated duration · {d.estimatedDays} {d.estimatedDays===1?'day':'days'}</p>}
+          <details><summary>Published definition</summary><pre className="overflow-auto">{JSON.stringify(r.definition,null,2)}</pre></details>
+        </Card>})}
+      {pagination(protocol.revisions.length)}</section>
+  }
   if(tab==='library'){
-    const rows=await prisma.protocol.findMany({where:{collectionId},orderBy:[{name:'asc'},{id:'asc'}],...paginate,
+    const rows=await prisma.protocol.findMany({where:{collectionId,...(manager?{}:{published:{not:null}})},orderBy:[{name:'asc'},{id:'asc'}],...paginate,
       include:{revisions:{orderBy:{number:'desc'},take:1}}})
     return <section className="space-y-4">{header}
+      {manager&&<Card><h2 className="text-xl font-semibold">New workflow</h2>
+        <form action={protocolAction} className="grid gap-3"><Scope slug={slug} mode="edit"/>
+          <input type="hidden" name="operation" value="CREATE"/>
+          <label>Name<input className="block w-full rounded border p-2" name="name" required maxLength={160}/></label>
+          <label>Workflow type<select className="block w-full rounded border p-2" name="kind">
+            <option value="BOTANICAL">Botanical</option><option value="TREATMENT">Treatment (editable example schedule)</option>
+          </select></label><Button>Create draft</Button>
+        </form></Card>}
       {manager&&<Card><h2 className="text-xl font-semibold">Editable examples</h2>
         <p>Review these examples with your grower before publication.</p>
         <div className="mt-3 flex flex-wrap gap-2">{starters.map((s,index)=>
@@ -48,16 +77,26 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
             <input type="hidden" name="operation" value="STARTER"/><Button>Add {s.name}</Button></form>)}</div></Card>}
       {rows.slice(0,25).map(p=>{
         const latest=p.revisions[0]
-        return <Card key={p.id} className="space-y-3"><h2 className="text-xl font-semibold">{prose(p.name)}</h2>
+        const published=latest?validateDefinition(latest.definition):null
+        if(!manager&&!published)return null
+        let complete=false
+        if(manager){
+          try{validateDefinition({...p.draft as object,name:p.name,kind:p.kind});complete=true}
+          catch{ /* An unfinished draft remains editable. */ }
+        }
+        return <Card key={p.id} className="space-y-3"><h2 className="text-xl font-semibold">{prose(published?.name??p.name)}</h2>
+          {manager&&published&&p.name!==published.name&&<p>Draft name · {prose(p.name)}</p>}
+          {manager&&!complete&&!p.archivedAt&&<p>Finish the draft before publishing.</p>}
           <p>{p.archivedAt?'Archived':latest?'Published revision '+latest.number:'Draft'}</p>
-          {latest&&<p>{prose(validateDefinition(latest.definition).description)}</p>}
+          {published&&<p>{prose(published.description)}</p>}
           {latest&&!p.archivedAt&&collectionRoleAtLeast(role,'GARDENER')&&
             <Link className="underline" href={root+'/enroll?revision='+latest.id+(q.plant?'&plant='+encodeURIComponent(q.plant):'')}>Enroll accessions</Link>}
+          {manager&&<Link className="block underline" href={root+'?tab=revisions&protocol='+encodeURIComponent(p.id)}>Revision history</Link>}
           {manager&&!p.archivedAt&&<Link className="block underline" href={root+'/editor/'+p.id}>Edit and simulate draft</Link>}
           {manager&&<div className="flex flex-wrap gap-2">
             {(p.archivedAt?['RESTORE']:['PUBLISH','DUPLICATE','ARCHIVE']).map(op=>
               <form action={protocolAction} key={op}><Scope slug={slug} mode="edit" id={p.id} version={p.version}/>
-                <input type="hidden" name="operation" value={op}/><Button>{op[0]+op.slice(1).toLowerCase()}</Button></form>)}</div>}
+                <input type="hidden" name="operation" value={op}/><Button disabled={op==='PUBLISH'&&!complete}>{op[0]+op.slice(1).toLowerCase()}</Button></form>)}</div>}
         </Card>})}
       {pagination(rows.length)}</section>
   }

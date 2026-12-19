@@ -4,14 +4,14 @@ import { workflowMember } from '@/lib/protocols/access'
 import { prisma } from '@/lib/prisma'
 import { collectionPath } from '@/lib/collections'
 import { timeZoneForPreference } from '@/lib/time'
-import { definitionSchema } from '@/lib/protocols/definition'
+import { editorDraftSchema } from '@/lib/protocols/definition'
 import { ProtocolEditor } from '@/components/workflows/ProtocolEditor'
 
 export default async function Editor({params}:{params:Promise<{id:string}>}){
   const {collection:{id:collectionId,slug},user}=await workflowMember('MANAGER')
   const {id}=await params
   const row=await prisma.protocol.findFirstOrThrow({where:{id,collectionId,archivedAt:null}})
-  const draft=definitionSchema.parse({...row.draft as object,name:row.name,kind:row.kind})
+  const draft=editorDraftSchema.parse({...row.draft as object,name:row.name,kind:row.kind})
   const where={collectionId,status:'ACTIVE'}
   const [locations,profiles,treatments,recipes,pref]=await Promise.all([
     prisma.location.findMany({where:{collectionId,status:'ACTIVE'},orderBy:{name:'asc'},select:{id:true,name:true},take:250}),

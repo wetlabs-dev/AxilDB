@@ -23,7 +23,8 @@ export async function reviewLegacyRun(form: FormData) {
 
 import { redirect } from 'next/navigation'
 import { editProtocol, transaction } from '@/lib/protocols/store'
-import { validateDefinition } from '@/lib/protocols/definition'
+import { treatmentExample } from '@/lib/protocols/starters'
+import { editorDraftSchema, validateDefinition } from '@/lib/protocols/definition'
 import { activate, previewEnrollment } from '@/lib/protocols/enrollment'
 import { resolveCorrection } from '@/lib/protocols/corrections'
 import { migrate } from '@/lib/protocols/migrate'
@@ -82,9 +83,20 @@ export async function protocolAction(form:FormData) {
     }
     case 'edit': {
       const operation=field('operation')
+      if(operation==='CREATE'){
+        const name=field('name'),kind=field('kind')
+        const draft=editorDraftSchema.parse({
+          ...(kind==='TREATMENT'?treatmentExample():{
+            stages:[{key:'start',title:'First stage',manual:true,next:'complete'}]
+          }),kind,name,category:'',description:'',outcome:''
+        })
+        const saved=await transaction(prisma,db=>editProtocol(db,actor,key,{operation,name,kind,draft}))
+        destination=root+'/editor/'+encodeURIComponent(saved.id)
+        break
+      }
       const input=operation==='STARTER'?{operation,index:Number(field('index'))}:
         {operation,id:field('id'),version:Number(field('version')),...(operation==='SAVE'?
-          {name:field('name'),draft:JSON.parse(field('definition'))}:{})}
+          {name:field('name'),draft:editorDraftSchema.parse(JSON.parse(field('definition')))}:{})}
       await transaction(prisma,db=>editProtocol(db,actor,key,input))
       destination=root+'?tab=library'
       break

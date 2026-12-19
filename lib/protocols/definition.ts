@@ -50,6 +50,12 @@ export const definitionSchema = z.strictObject({
   outcome: note, applicability: note.optional(), estimatedDays: z.number().int().positive().max(36500).optional(),
   parameters: z.array(parameter).max(50).default([]), stages: z.array(stage).min(1).max(50),
 })
+// Keep editor state renderable while allowing unfinished metadata and graph links.
+export const editorDraftSchema = definitionSchema.extend({
+  category: z.string().max(160),
+  description: z.string().max(2000),
+  outcome: z.string().max(2000),
+})
 export type Definition = z.infer<typeof definitionSchema>
 export type Stage = Definition['stages'][number]
 export type Action = Stage['actions'][number]

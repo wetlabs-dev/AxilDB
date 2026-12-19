@@ -258,6 +258,26 @@ try {
     }
   }
   console.log('Resolved watering chronology and disputed application totals passed')
+  await page.goto(path+'?tab=library')
+  const draftTitle='ZZ propagation trial'
+  await page.getByLabel('Name',{exact:true}).fill(draftTitle)
+  await page.getByRole('button',{name:'Create draft'}).click()
+  await page.getByLabel('Applicability guidance (optional)').fill('Young plants')
+  await page.getByLabel('Estimated duration in days (optional)').fill('12')
+  await page.getByRole('button',{name:'Save draft'}).click()
+  const trialCard=page.getByRole('heading',{name:draftTitle,exact:true}).locator('..')
+  await expect(trialCard.getByRole('button',{name:'Publish'})).toBeDisabled()
+  await trialCard.getByText('Edit and simulate draft').click()
+  await expect(page.getByLabel('Applicability guidance (optional)')).toHaveValue('Young plants')
+  await page.getByLabel('Category',{exact:true}).fill('Propagation')
+  await page.getByLabel('Description',{exact:true}).fill('Review establishment')
+  await page.getByLabel('Expected outcome',{exact:true}).fill('Established plant')
+  await page.getByRole('button',{name:'Save draft'}).click()
+  await trialCard.getByRole('button',{name:'Publish'}).click()
+  await expect(trialCard.getByText('Published revision 1')).toBeVisible()
+  await trialCard.getByText('Revision history').click()
+  await expect(page.getByText('Estimated duration · 12 days')).toBeVisible()
+  console.log('Incomplete draft, publication and revision metadata passed')
   for(const width of [390,1440]){
     await page.setViewportSize({width,height:950})
     await page.goto(path+'?tab=library')

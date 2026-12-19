@@ -3,13 +3,18 @@ import { checkVolumes, measuredVolume } from '../lib/protocols/volumes'
 import { followsApplication } from '../lib/protocols/progress'
 import assert from 'node:assert/strict'
 import { starters, treatmentExample } from '../lib/protocols/starters'
-import { after, validateDefinition } from '../lib/protocols/definition'
+import { after, editorDraftSchema, validateDefinition } from '../lib/protocols/definition'
 import { simulate } from '../lib/protocols/simulate'
 
 const start = new Date('2026-02-01T15:00:00Z')
 const zone = 'America/New_York'
 const [culture] = starters
 assert.equal(starters.length,5)
+const unfinished = editorDraftSchema.parse({...culture,category:'',description:'',outcome:''})
+assert.throws(()=>validateDefinition(unfinished))
+assert.equal(validateDefinition({...culture,applicability:'Young plants',estimatedDays:120}).estimatedDays,120)
+assert.throws(()=>editorDraftSchema.parse({...culture,estimatedDays:-1}))
+assert.throws(()=>editorDraftSchema.parse({...culture,name:''}))
 assert.equal(simulate(culture,{},start,zone).earliestCompletion, '2026-05-24T14:00:00.000Z')
 assert.equal(after(start,{ amount:112*24,unit:'HOUR' },{},zone).toISOString(), '2026-05-24T15:00:00.000Z')
 assert.throws(() => simulate(treatmentExample(),{},start,zone), /Missing/)
