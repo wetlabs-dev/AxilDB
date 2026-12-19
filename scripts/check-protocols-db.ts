@@ -29,7 +29,7 @@ import assert from 'node:assert/strict'
 import { PrismaClient } from '@prisma/client'
 import { editProtocol, transaction } from '../lib/protocols/store'
 import { activate, previewEnrollment } from '../lib/protocols/enrollment'
-import { advance, decide } from '../lib/protocols/engine'
+import { advance, decide, resumePreview } from '../lib/protocols/engine'
 
 const url=new URL(process.env.DATABASE_URL!)
 if(url.hostname!=='127.0.0.1'||url.pathname!=='/axildb_integrations'||url.username!=='axil_app') throw Error('Local restricted fixture only')
@@ -117,6 +117,31 @@ async function main(){
   assert.equal((await dashboard(client,'outside',userId,{},'UTC',now)).total,0)
   assert.equal(dateBounds({from:'2026-02-30'},'UTC'),null)
   assert.equal(await client.protocolContribution.count({where:{endsAt:null}}),2)
+  // Roll back this branch of the fixture so the clock interruption tests start unchanged.
+  await assert.rejects(transaction(client,async db=>{
+    const existing=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,revisionId:clockRevision.id}})
+    const enrollmentId=existing.id
+    const paused=await decide(db,actor,'clock-pause',{command:'PAUSE',enrollmentId,version:existing.version,reason:'Review'},now)
+    const initial=await resumePreview(db,collectionId,enrollmentId,now)
+    assert.equal(initial.hold,null)
+    const rival=await editProtocol(db,actor,'other-clock',{operation:'CREATE',name:'Competing interval',kind:'BOTANICAL',
+      draft:{category:'Test',description:'Conflict',outcome:'Review',stages:[{key:'hold',title:'Hold',manual:true,
+        care:[{dimension:'WATERING',days:4}],next:'complete'}]}})
+    await editProtocol(db,actor,'other-publish',{operation:'PUBLISH',...rival})
+    const rev=await db.protocolRevision.findFirstOrThrow({where:{protocolId:rival.id}})
+    await previewEnrollment(db,actor,'other-preview',{...input,revisionId:rev.id,targets:{by:'ACCESSION',ids:[existing.plantInstanceId]}},now)
+    await activate(db,actor,'other-start','other-preview',now)
+    const changed=await resumePreview(db,collectionId,enrollmentId,now)
+    assert(changed.hold&&changed.care[0].conflict)
+    assert.notEqual(changed.digest,initial.digest)
+    await assert.rejects(decide(db,actor,'resume-stale',{command:'RESUME',enrollmentId,version:paused.version,
+      preview:initial.digest},now),/Review the resume preview/)
+    await decide(db,actor,'resume-new',{command:'RESUME',enrollmentId,version:paused.version,preview:changed.digest},now)
+    assert.equal((await db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})).status,'BLOCKED')
+    assert.equal(await db.protocolContribution.count({where:{visit:{enrollmentId},endsAt:null}}),0)
+    throw Error('Resume conflict verified')
+  }),/Resume conflict verified/)
+  console.log('Competing care invalidated resume review. Fresh review blocked conflicting settings.')
   const workerUrl=new URL(url)
   workerUrl.username='axil_worker'
   const interrupt=(phase:'before'|'after',id:string,when:Date)=>{
@@ -309,6 +334,26 @@ async function main(){
   const start=new Date(+now-24*86400000)
   const review=await transaction(client,db=>previewEnrollment(db,actor,'preview-regimen',selection,start))
   await transaction(client,db=>activate(db,actor,'activate-regimen','preview-regimen',start))
+  {
+    const enrolled=await client.protocolEnrollment.findFirstOrThrow({where:{revisionId:rx.id,plantInstanceId:review.members[0].id}})
+    const planId=enrolled.treatmentPlanId!
+    const steps=()=>client.treatmentPlanStep.findMany({where:{treatmentPlanId:planId},orderBy:{id:'asc'},
+      select:{id:true,status:true,scheduledAt:true}})
+    const original=await steps()
+    assert(original.length>0)
+    const paused=await transaction(client,db=>decide(db,actor,'rx-pause',{command:'PAUSE',reason:'Timing review',
+      enrollmentId:enrolled.id,version:enrolled.version},start))
+    const status=async()=>(await client.treatmentPlan.findUniqueOrThrow({where:{id:planId}})).status
+    assert.equal(await status(),'PAUSED')
+    const preview=await transaction(client,db=>resumePreview(db,collectionId,enrolled.id,now))
+    assert(preview.pending.some(t=>t.kind==='TREAT'&&t.overdue&&+t.due===+original[0].scheduledAt))
+    await transaction(client,db=>decide(db,actor,'rx-resume',{command:'RESUME',enrollmentId:enrolled.id,
+      version:paused.version,preview:preview.digest},now))
+    assert.equal(await status(),'ACTIVE')
+    assert.deepEqual(await steps(),original)
+    assert.equal(await client.treatmentApplication.count(),0)
+    console.log('Paused treatment kept the original overdue step and resumed without application or timing changes')
+  }
   const plans=new Map<number,Map<string,string>>()
   const batch=async(day:number,dose=1,confirm=true,timing=true)=>{
     if(!plans.has(day)){

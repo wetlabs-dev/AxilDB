@@ -219,3 +219,11 @@ For a question that can repeat, set a manager review interval of 1–1,000 answe
 On the accession’s Workflow page, choose the observed result. Select **Include a measurement** to enter a number and its unit together. Use observation notes to describe what was measured. Leave the box clear if no reading was taken. A zero reading is saved as zero.
 
 **Link an issue observation** lists up to 24 recent observations of this plant from the current visit. Selecting one links the existing record without changing its severity, status or care history. A stage that requires a photo still needs a separate approved photo. Gardeners and managers can expand an evaluation in recent history to see when it was observed, the evaluator’s membership label when available, the measurement, notes and linked observation. A link that no longer belongs to this accession and collection is shown as unavailable.
+
+### Pausing and resuming an accession
+
+A pause removes the accession’s temporary settings from this Workflow and stops automatic advancement. The clock keeps running. Existing due dates, including dates on linked treatment steps, stay fixed. Other accessions in the campaign continue independently.
+
+Open the paused accession and read **Review before resuming**. Check the deadlines, overdue work, elapsed wait and temporary settings. Settings marked **After required entry work** stay off until the required entry actions are resolved. A conflicting interval or missed recurrence that requires manager review can block progression on resume. Resolve the conflict or review the missed work before retrying. The original occurrence remains pending. No watering, inspection or treatment application is inferred.
+
+Resuming checks the reviewed state again. If an interval crosses a review threshold or another active Workflow introduces a conflict, read the refreshed preview and confirm again. Elapsed waits can advance the accession immediately when no further human decision or required work is outstanding.

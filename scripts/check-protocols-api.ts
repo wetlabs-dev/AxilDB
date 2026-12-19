@@ -209,6 +209,27 @@ async function main() {
     await check('protocols/control/commit',{collectionId,idempotencyKey:randomUUID(),previewId:stale.previewId},409)
     const history=await check('protocols/history/read',{collectionId,enrollmentId})
     assert(history.items.some((r:{kind:string})=>r.kind==='REPORT'))
+    {
+      const read=async()=> (await check('protocols/progress/read',{collectionId,enrollmentId})).items[0]
+      const before=await read()
+      await run('control',{protocolControl:{command:'PAUSE',reason:'Review overdue work',enrollmentId,version:before.version}})
+      const paused=await read()
+      assert.equal(paused.status,'PAUSED')
+      const request={collectionId,idempotencyKey:randomUUID(),protocolControl:{command:'RESUME',enrollmentId,version:paused.version}}
+      const review=await sdk.callTool({name:'protocols_control_preview',arguments:request})
+      assert(!review.isError,JSON.stringify(review))
+      const {summary,previewId}=review.structuredContent as {summary:string[];previewId:string}
+      assert(summary.some(line=>line.includes('Rinse thoroughly')&&line.includes('Overdue')))
+      assert(summary.some(line=>line.includes('WATERING · 2 days · After required entry work')))
+      const commit={collectionId,previewId,idempotencyKey:randomUUID()}
+      await check('protocols/control/commit',commit,409)
+      await prisma.integrationMutationPreview.update({where:{id:previewId},data:{approvedAt:new Date()}})
+      await check('protocols/control/commit',commit)
+      const active=await read()
+      assert.equal(active.status,'ACTIVE')
+      assert.deepEqual(active.pending,before.pending)
+      console.log('MCP resume review disclosed overdue work and deferred settings. Approved REST resume preserved dates.')
+    }
     const actor={collectionId,userId:user.id}
     await run('publish',{protocolPublish:{id,version:2}})
     const second=(await check('protocols/templates/read',{collectionId})).items[0].revisionId

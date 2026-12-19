@@ -133,7 +133,13 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
   const resume=input.command==='RESUME'?await resumePreview(db,collectionId,e.id,now):null
   const decision=input.command==='REPORT'?{...input,action:undefined}:input
   if('action' in decision) delete decision.action
-  return {state:evidence?[e,resume,evidence]:[e,resume],summary:[e.plant.plantId+' · '+e.revisionId,JSON.stringify(input),...(resume?[resume.policy]:[])],
+  return {state:evidence?[e,resume,evidence]:[e,resume],summary:[e.plant.plantId+' · '+e.revisionId,JSON.stringify(input),...(resume?[
+    resume.policy,...(resume.eligibleAt?[(resume.elapsed?'Wait ended':'Waiting until')+' · '+resume.eligibleAt.toISOString()]:[]),
+    ...(resume.hold?[resume.hold+' Resuming will block this workflow and leave temporary settings off.']:[]),
+    ...resume.pending.map(t=>t.title+' · occurrence '+t.occurrence+(t.overdue?' · Overdue ':' · Due ')+t.due.toISOString()+
+      (t.review?' · Manager review required':'')),
+    ...resume.care.map(c=>c.dimension+' · '+c.description+' · '+(c.conflict?'Conflict':resume.hold?'On hold':c.deferred?'After required entry work':'On resume'))
+  ]:[])],
     decision:resume?{...decision,preview:resume.digest}:decision}
 }
 

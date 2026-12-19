@@ -682,6 +682,15 @@ try {
   assert(!/Next action|Stage check|Upcoming/.test(await pausedCard.innerText()))
   assert(await panel.locator('article').count()>1)
   console.log('Concurrent workflows remain visible without suggesting paused actions')
+  await page.goto(path+'/accessions/'+assigned.id)
+  await expect(page.getByRole('heading',{name:'Review before resuming'})).toBeVisible()
+  await expect(page.getByText(/Existing due dates stay fixed/)).toBeVisible()
+  await expect(page.getByText('general inspection · 7 days · On resume',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Resume',exact:true}).click()
+  await expect(page.getByRole('heading',{name:'Review before resuming'})).toHaveCount(0)
+  assert.equal(await db.protocolEnrollment.count({where:{campaignId,status:'PAUSED'}}),1)
+  assert.equal((await db.protocolEnrollment.findUniqueOrThrow({where:{id:assigned.id}})).status,'ACTIVE')
+  console.log('Resume preview showed temporary inspection cadence and resumed one campaign participant')
   const pending=await db.integrationMutationPreview.findFirstOrThrow({where:{
     operation:'protocols.migrate.commit',approvedAt:null,deniedAt:null,consumedAt:null}})
   const approvalUrl=base+'/account/integrations/review/'+pending.id
@@ -720,9 +729,21 @@ try {
   assert.deepEqual(await readEnrollment(),beforeApproval)
   assert(process.env.PROTOCOL_FIXTURE_TOKEN)
   const commit={collectionId:pending.collectionId,previewId:pending.id,idempotencyKey:randomBytes(16).toString('hex')}
-  const post=(route,payload)=>fetch(base+'/api/v1/protocols/'+route,{method:'POST',redirect:'error',
-    headers:{authorization:'Bearer '+process.env.PROTOCOL_FIXTURE_TOKEN,'content-type':'application/json'},
-    body:JSON.stringify(payload)})
+  const post=async(route,payload)=>{
+    const body=JSON.stringify(payload)
+    const send=()=>fetch(base+'/api/v1/protocols/'+route,{method:'POST',redirect:'error',
+      headers:{authorization:'Bearer '+process.env.PROTOCOL_FIXTURE_TOKEN,'content-type':'application/json'},body})
+    const response=await send()
+    if(response.status!==429) return response
+    // The earlier API fixture shares this disposable authorization. Respect
+    // its server window, then retry once with the identical idempotency key.
+    const delay=Number(response.headers.get('retry-after'))
+    assert(Number.isInteger(delay)&&delay>0&&delay<=60)
+    assert.equal((await response.json()).title,'rate_limited')
+    console.log('Waiting for the integration rate limit before one retry',delay)
+    await new Promise(resolve=>setTimeout(resolve,delay*1000))
+    return send()
+  }
   const send=()=>post('migrate/commit',commit)
   const response=await send()
   assert.equal(response.status,200,await response.text())

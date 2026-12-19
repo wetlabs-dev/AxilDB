@@ -1,7 +1,7 @@
 import { evaluationMeasurement } from './evaluation'
 import { acceptsReport } from './requirements'
 import { applicationEligibility } from './treatment-timing'
-import { compareSetting } from './care-conflict'
+import { compareSetting,settingDescription } from './care-conflict'
 import { eligibleAssignee } from './responsibility'
 import { z } from 'zod'
 import type { ProtocolEnrollment, ProtocolObligation, ProtocolVisit } from '@prisma/client'
@@ -261,8 +261,32 @@ export async function resumePreview(db:DB,collectionId:string,id:string,now:Date
   const visit=e.visits[0]
   const stage=validateDefinition(e.revision.definition).stages.find(s=>s.key===visit.stageKey)!
   const pending=await db.protocolObligation.findMany({where:{visitId:visit.id,status:'PENDING'},orderBy:{id:'asc'}})
-  const preview={id,version:e.version,care:stage.care,pending:pending.map(t=>({id:t.id,kind:t.kind,due:t.dueAt,overdue:t.dueAt<now})),
-    elapsed:!!visit.eligibleAt && visit.eligibleAt<=now,policy:'Existing dates stay fixed. Temporary settings resume after conflict checks.'}
+  const values=e.parameters as Values
+  const references=(e.context as {references?:Record<string,unknown>}).references
+  const existing=stage.care.length?await db.protocolContribution.findMany({
+    where:{collectionId,endsAt:null,visit:{enrollment:{plantInstanceId:e.plantInstanceId}}},
+    select:{dimension:true,value:true},take:101
+  }):[]
+  if(existing.length>100) throw Error('Too many active care contributions')
+  const flagged=(visit.context as {missedWindows?:Record<string,string>}).missedWindows
+  const tasks=pending.map(t=>{
+    const action=stage.actions.find(a=>a.key===t.actionKey)
+    const repeat=action?.repeat
+    const missed=repeat&&flagged?.[t.actionKey]!==t.id&&after(t.dueAt,repeat.interval,values,e.timezone)<=now
+    return {id:t.id,kind:t.kind,title:action?.title??stage.evaluation?.question??stage.title,occurrence:t.occurrence,
+      due:t.dueAt,overdue:t.dueAt<now,review:!!missed&&t.required&&repeat?.missed==='REVIEW'}
+  })
+  const entryOpen=pending.some(t=>t.required&&stage.actions.some(a=>a.key===t.actionKey&&a.phase!=='EXIT'))
+  const care=stage.care.map(c=>{
+    const deferred=c.start==='AFTER_ACTIONS'&&entryOpen
+    const {value,conflict}=compareSetting(c,values,references,existing)
+    return {dimension:c.dimension,description:settingDescription(value),deferred,conflict:!deferred&&conflict}
+  })
+  const hold=care.some(c=>c.conflict)?'A temporary setting conflicts with another workflow.':
+    tasks.some(t=>t.review)?'A missed recurrence requires manager review.':null
+  const preview={id,version:e.version,care,pending:tasks,hold,eligibleAt:visit.eligibleAt,
+    elapsed:!!visit.eligibleAt && visit.eligibleAt<=now,
+    policy:'Time continued during the pause. Existing due dates stay fixed. Resuming does not record missed work.'}
   return {...preview,digest:await reviewDigest(db,preview)}
 }
 

@@ -17,12 +17,13 @@ import { EvaluationMeasurement } from '@/components/workflows/EvaluationMeasurem
 import { formatMeasurement, formatTypography as prose } from '@/lib/typography'
 import { formatDateTime } from '@/lib/time'
 import { validateDefinition,quantityOf,type Values } from '@/lib/protocols/definition'
+import { settingDescription } from '@/lib/protocols/care-conflict'
 import { resumePreview } from '@/lib/protocols/engine'
 import { Card,Button,Field,Select } from '@/components/ui'
 import { protocolAction } from '@/app/workflow-actions'
 import { Scope } from '../../fields'
 
-export default async function Enrollment({params}:{params:Promise<{id:string}>}){
+export default async function Enrollment({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{resume?:string}>}){
   const {collection:{id:collectionId,slug},role,user:viewer}=await workflowMember()
   const {id}=await params
   const e=await prisma.protocolEnrollment.findFirstOrThrow({where:{id,collectionId},include:{
@@ -150,7 +151,7 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
       {stage.instructions&&<p>{prose(stage.instructions)}</p>}
       <p>Entered {formatDateTime(visit.enteredAt,e.timezone)}</p>
       {e.nextWakeAt&&<p>Next review · {formatDateTime(e.nextWakeAt,e.timezone)}</p>}
-      {visit.contributions.map(c=><p key={c.id}>{c.dimension} · {String(Object.values(c.value as object).join(' '))}</p>)}</Card>}
+      {visit.contributions.map(c=><p key={c.id}>{c.dimension.toLowerCase().replaceAll('_',' ')} · {prose(settingDescription(c.value))}</p>)}</Card>}
     {visit?.obligations.map(t=>{
       const action=stage?.actions.find(a=>a.key===t.actionKey)
       const question=stage?.evaluation
@@ -206,7 +207,24 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
             <Field required maxLength={1000} name="reason" label="Reason to waive"/><input type="hidden" name="command" value="WAIVE"/><Button>Waive without recording work</Button></form>}
         </>}
       </Card>})}
-    {resume&&<Card><p>{resume.policy}</p><p>{resume.pending.filter(t=>t.overdue).length} overdue · {resume.elapsed?'Time gate elapsed':'Time gate unchanged'}</p>
+    {(await searchParams).resume==='changed'&&<p role="alert">The enrollment changed. Review the current dates and settings before resuming.</p>}
+    {resume&&<Card className="space-y-2 break-words">
+      <h2 className="text-xl font-semibold">Review before resuming</h2>
+      <p>{resume.policy}</p>
+      {resume.eligibleAt&&<p>{resume.elapsed?'Wait ended':'Waiting until'} · {formatDateTime(resume.eligibleAt,e.timezone)}</p>}
+      {resume.hold&&<p role="alert">{resume.hold} Resuming will block this workflow. Temporary settings will stay off.</p>}
+      <h3>Pending work · {resume.pending.filter(t=>t.overdue).length} overdue</h3>
+      {!resume.pending.length&&<p>No pending work in this stage.</p>}
+      <ul>{resume.pending.map(t=><li key={t.id}>
+        {prose(t.title)} · occurrence {t.occurrence} · {t.overdue?'Overdue':'Due'} {formatDateTime(t.due,e.timezone)}
+        {t.review&&' · Manager review required'}
+      </li>)}</ul>
+      <h3>Temporary settings for this stage</h3>
+      {!resume.care.length&&<p>None</p>}
+      <ul>{resume.care.map(c=><li key={c.dimension}>
+        {c.dimension.toLowerCase().replaceAll('_',' ')} · {prose(c.description)} · {c.conflict?'Conflict':resume.hold?'On hold':
+          c.deferred?'After required entry work':'On resume'}
+      </li>)}</ul>
       <form action={protocolAction}>{scope()}<input type="hidden" name="preview" value={resume.digest}/><input type="hidden" name="command" value="RESUME"/><Button>Resume</Button></form></Card>}
     {edit&&<details><summary>Manage enrollment</summary>
       {[...(e.status==='ACTIVE'?['PAUSE']:[]),...(role==='MANAGER'&&e.status==='BLOCKED'?['RETRY']:[]),...(role==='MANAGER'?['CANCEL']:[])].map(command=>

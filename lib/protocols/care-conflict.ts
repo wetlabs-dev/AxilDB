@@ -10,3 +10,11 @@ export function compareSetting(c:Stage['care'][number],values:Values,references:
     (r.dimension===c.dimension&&digest(r.value)!==digest(value)))
   return {value,conflict}
 }
+
+export function settingDescription(value:unknown){
+  const setting=value as {interval?:number;text?:string;profile?:{name:string;version:number}}
+  if(setting.interval) return setting.interval+(setting.interval===1?' day':' days')
+  if(setting.text) return setting.text
+  if(setting.profile) return setting.profile.name+' · revision '+setting.profile.version
+  return 'Unavailable setting'
+}

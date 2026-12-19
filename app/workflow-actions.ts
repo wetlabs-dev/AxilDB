@@ -181,8 +181,14 @@ export async function protocolAction(form:FormData) {
         ...(command==='EVALUATE'?{answer:field('answer'),measurement,observationId:field('observationId')||undefined,photoId:field('photoId')||undefined,observedAt:now.toISOString(),notes:field('notes')||undefined}:{}),
         ...(command==='RESUME'?{preview:field('preview')}:{}),
         ...(command==='ASSIGN'?{assigneeId:await selectedMember()}:{})}
-      const result=await transaction(prisma,db=>decide(db,actor,key,input,now))
-      destination=root+'/accessions/'+encodeURIComponent(result.id)
+      try{
+        const result=await transaction(prisma,db=>decide(db,actor,key,input,now))
+        destination=root+'/accessions/'+encodeURIComponent(result.id)
+      }catch(error){
+        if(command!=='RESUME'||!(error instanceof Error)||
+          !['Review the resume preview again.','Review the updated enrollment.'].includes(error.message)) throw error
+        destination=root+'/accessions/'+encodeURIComponent(input.enrollmentId)+'?resume=changed'
+      }
       break
     }
     default: throw Error('Unknown workflow operation')

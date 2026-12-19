@@ -6,7 +6,7 @@ import { applyCareQueueMutation } from '../lib/care-queue-mutations'
 import { addCalendarDays, dateInputValue } from '../lib/time'
 import { transaction, editProtocol, type Actor } from '../lib/protocols/store'
 import { activate, previewEnrollment } from '../lib/protocols/enrollment'
-import { decide } from '../lib/protocols/engine'
+import { decide,resumePreview } from '../lib/protocols/engine'
 import { reconcileProtocolEvent,resolveEvidence } from '../lib/protocols/events'
 import { tickProtocols } from '../lib/protocols/worker'
 
@@ -133,6 +133,7 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     const key='repeat-'+anchor
     const draft=await transaction(db,tx=>editProtocol(tx,actor,key+'-create',{operation:'CREATE',kind:'BOTANICAL',name:'ZZ '+key,
       draft:{description:'Timing test',category:'Review',outcome:'Two observations',stages:[{key:'observe',title:'Observe',next:'complete',
+        care:[{dimension:'GUIDANCE',text:'Check humidity'},{dimension:'WATERING',days:3,start:'AFTER_ACTIONS'}],
         actions:[{kind:'OBSERVE',title:'Observe',key:'inspect',initial:{unit:'DAY',amount:1},
           repeat:{interval:{unit:'DAY',amount:2},count:2,anchor,missed:anchor==='COMPLETION'?'REVIEW':'OUTSTANDING'}}]}]}}))
     await transaction(db,tx=>editProtocol(tx,actor,key+'-publish',{operation:'PUBLISH',...draft}))
@@ -143,6 +144,29 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     const load=()=>db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})
     const pending=()=>db.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId},status:'PENDING'}})
     assert.equal(+(await pending()).dueAt,+day(141))
+    if(anchor==='COMPLETION'){
+      const current=await load()
+      const paused=await transaction(db,tx=>decide(tx,actor,key+'-pause',{command:'PAUSE',enrollmentId,
+        version:current.version,reason:'Review timing'},day(140)))
+      const settings=()=>db.protocolContribution.count({where:{visit:{enrollmentId},endsAt:null}})
+      assert.equal(await settings(),0)
+      const preview=(n:number)=>transaction(db,tx=>resumePreview(tx,collectionId,enrollmentId,day(n)))
+      const prior=await preview(142)
+      assert(prior.pending[0].overdue&&!prior.hold)
+      assert.deepEqual(prior.care.map(c=>[c.description,c.deferred]),[['Check humidity',false],['3 days',true]])
+      const resume=(digest:string)=>transaction(db,tx=>decide(tx,actor,key+'-resume',{
+        command:'RESUME',enrollmentId,version:paused.version,preview:digest},day(143)))
+      await tickProtocols(worker,day(143))
+      await assert.rejects(resume(prior.digest),/Review the resume preview/)
+      assert.equal((await load()).status,'PAUSED')
+      assert.equal(await db.protocolHistory.count({where:{enrollmentId,kind:'RESUME'}}),0)
+      const fresh=await preview(143)
+      assert(fresh.pending[0].review&&fresh.hold)
+      assert.deepEqual(await resume(fresh.digest),await resume(fresh.digest))
+      assert.equal(await settings(),0)
+      assert.equal(+(await pending()).dueAt,+day(141))
+      assert.equal(await db.protocolHistory.count({where:{enrollmentId,kind:'RESUME'}}),1)
+    }
     await tickProtocols(worker,day(143))
     await tickProtocols(worker,day(143))
     assert.equal(await db.protocolHistory.count({where:{enrollmentId,kind:'MISSED_WINDOW'}}),1)
