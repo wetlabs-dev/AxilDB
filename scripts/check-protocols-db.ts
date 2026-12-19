@@ -32,6 +32,72 @@ import { editProtocol, transaction } from '../lib/protocols/store'
 import { activate, previewEnrollment } from '../lib/protocols/enrollment'
 import { advance, decide, resumePreview } from '../lib/protocols/engine'
 
+import { movePlantsService } from '../lib/plant-movement-service'
+import { addCalendarDays } from '../lib/time'
+
+async function individualCampaign(collectionId:string,userId:string,locationTypeId:string,plants:string[]){
+  const actor={collectionId,userId}
+  const collection=await client.collection.findUniqueOrThrow({where:{id:collectionId}})
+  const user=await client.user.findUniqueOrThrow({where:{id:userId}})
+  const start=new Date('2025-07-01T15:00:00Z')
+  const day=(n:number)=>addCalendarDays(start,n,'America/New_York')
+  const draft=await transaction(client,db=>editProtocol(db,actor,'individual-create',{operation:'CREATE',
+    name:'Individual timing',kind:'BOTANICAL',draft:{category:'Test',description:'Compare timing',outcome:'Review',
+      stages:[{key:'vent',title:'Vent',anchor:'ACTIONS',wait:{unit:'DAY',amount:2},
+        care:[{dimension:'WATERING',days:2}],actions:[{key:'open',title:'Open cover',kind:'VENT'}],next:'review'},
+        {key:'review',title:'Check',evaluation:{question:'Ready?',answers:[{label:'Yes',to:'complete'},{label:'No',to:'hold'},{label:'Uncertain',to:'hold'}]}},
+        {key:'hold',title:'Hold',manual:true,care:[{dimension:'WATERING',days:4}],next:'complete'}]}}))
+  await transaction(client,db=>editProtocol(db,actor,'individual-publish',{operation:'PUBLISH',...draft}))
+  const revision=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+  await transaction(client,db=>previewEnrollment(db,actor,'individual-preview',{revisionId:revision.id,title:'Independent',
+    targets:{by:'ACCESSION',ids:plants},values:{}},start))
+  const {campaignId}=await transaction(client,db=>activate(db,actor,'individual-start','individual-preview',start))
+  const members=()=>client.protocolEnrollment.findMany({where:{collectionId,campaignId},orderBy:{id:'asc'},
+    include:{visits:{orderBy:{ordinal:'asc'},include:{contributions:{where:{endsAt:null}},
+      obligations:{orderBy:{id:'asc'},include:{evidence:true}}}}}})
+  const original=await members()
+  assert.deepEqual(original.map(e=>e.plantInstanceId).sort(),[...plants].sort())
+  const destination=await client.location.create({data:{collectionId,locationTypeId,name:'Growing bench',code:'GB'}})
+  const plant=original[1].plantInstanceId
+  await transaction(client,db=>movePlantsService(db,{collection,user},{collectionSlug:collection.slug,
+    plantInstanceIds:[plant],destinationLocationId:destination.id}))
+  assert.equal((await client.plantInstance.findUniqueOrThrow({where:{id:plant}})).currentLocationId,destination.id)
+  assert.deepEqual(await members(),original)
+  async function act(index:number,n:number,command:'PAUSE'|'CANCEL'|'REPORT'|'EVALUATE',answer?:string){
+    const rows=await members()
+    const {id,version,visits}=rows[index]
+    const when=day(n)
+    const taskId=visits.at(-1)?.obligations.find(t=>t.status==='PENDING')?.id
+    const details=command==='REPORT'?{taskId,performedAt:when.toISOString(),physicallyCompleted:true}:
+      command==='EVALUATE'?{taskId,observedAt:when.toISOString(),answer}:{reason:'Individual review'}
+    await transaction(client,db=>decide(db,actor,'individual-'+index+command,{enrollmentId:id,version,command,...details},when))
+    const peers=(list:typeof rows)=>list.filter(e=>e.id!==id)
+    assert.deepEqual(peers(await members()),peers(rows))
+  }
+  await act(0,0,'REPORT')
+  await act(2,0,'PAUSE')
+  await act(3,0,'CANCEL')
+  await act(1,1,'REPORT')
+  const waiting=await members()
+  assert.deepEqual(waiting.map(e=>e.nextWakeAt),[day(2),day(3),null,null])
+  for(const i of [0,1]){
+    await transaction(client,db=>advance(db,collectionId,original[i].id,userId,day(i+2)))
+    const current=await members()
+    assert.equal(current[i].visits[1].stageKey,'review')
+    assert.deepEqual(current[i].visits[1].obligations[0].dueAt,day(i+2))
+    if(!i) assert.deepEqual(current[1],waiting[1])
+    await act(i,i+2,'EVALUATE',i?'No':'Yes')
+  }
+  const final=await members()
+  assert.deepEqual(final.map(e=>e.id),original.map(e=>e.id))
+  assert.deepEqual(final.map(e=>e.status),['COMPLETED','ACTIVE','PAUSED','CANCELLED'])
+  assert.deepEqual(final.map(e=>e.visits.flatMap(v=>v.contributions).length),[0,1,0,0])
+  assert.equal(final[1].visits.at(-1)?.stageKey,'hold')
+  assert.deepEqual(final.slice(2),waiting.slice(2))
+  assert.deepEqual(final.slice(0,2).map(e=>e.visits[1].obligations[0].evidence[0].snapshot).map(s=>(s as {answer:string}).answer),['Yes','No'])
+  console.log('One campaign retained four members through movement, different milestone dates, evaluations, care settings, pause and cancellation')
+}
+
 const url=new URL(process.env.DATABASE_URL!)
 if(url.hostname!=='127.0.0.1'||url.pathname!=='/axildb_integrations'||url.username!=='axil_app') throw Error('Local restricted fixture only')
 const client=new PrismaClient()
@@ -311,7 +377,7 @@ async function main(){
   assert.deepEqual(await client.protocolObligation.findMany({where:{visit:{enrollmentId:two.id}},orderBy:{id:'asc'},
     select:{id:true,actionKey:true,occurrence:true,status:true,dueAt:true,resolvedAt:true}}),fresh.visits[0].obligations)
   console.log('Changed stages, incompatible parameter bounds, archived and stale migration reviews and retained deadlines passed')
-  const recipe=await client.treatmentDefinition.create({data:{collectionId,name:'Fixture',slug:'fixture',category:'OTHER',
+  const recipe=await client.treatmentDefinition.create({data:{collectionId,name:'Magic Gardener fungus gnat treatment (synthetic)',slug:'fixture',category:'OTHER',
     instructions:'Synthetic test only',applicationMethod:'OTHER',minimumIntervalDays:7,maximumApplications:3,defaultDoseAmount:1,defaultDoseUnit:'ML',defaultWaterVolumeMl:1000}})
   const regimen=await transaction(client,db=>editProtocol(db,actor,'fixture-regimen',{operation:'STARTER',index:4}))
   await transaction(client,db=>editProtocol(db,actor,'fixture-publish-regimen',{operation:'PUBLISH',...regimen}))
@@ -332,7 +398,7 @@ async function main(){
   const selection={...input,revisionId:rx.id,values:{recipe:recipe.id}}
   await assert.rejects(transaction(client,db=>previewEnrollment(db,actor,'unsafe-preview',{...selection,
     values:{...selection.values,interval:5}},now)),/minimum/)
-  const start=new Date(+now-24*86400000)
+  const start=new Date(+now-28*86400000)
   const review=await transaction(client,db=>previewEnrollment(db,actor,'preview-regimen',selection,start))
   await transaction(client,db=>activate(db,actor,'activate-regimen','preview-regimen',start))
   {
@@ -365,7 +431,7 @@ async function main(){
     const fd=new FormData()
     if(confirm) fd.set('physicallyApplied','on')
     if(timing) fd.set('timingReviewed','on')
-    review.members.filter((_,i)=>day!==10||i!==67).forEach(m=>{
+    review.members.filter((_,i)=>day===26?i===67:day!==10||i!==67).forEach(m=>{
       fd.append('plantInstanceId',m.id)
       fd.set('planStep:'+m.id,plans.get(day)!.get(m.id)!)
     })
@@ -379,8 +445,23 @@ async function main(){
     fd.set('idempotencyKey','fixture-'+day)
     const date=new Date(+start+day*86400000)
     fd.set('appliedAt',date.toISOString().slice(0,10)+'T12:00')
-    await transaction(client,db=>recordBatchTreatmentApplicationsService(db,{collection:{id:collectionId,slug:'protocol-fixture'},
-      user:{id:userId,email:'protocol@example.invalid',role:'USER'}},fd))
+    const submit=(db:import('../lib/protocols/store').DB)=>recordBatchTreatmentApplicationsService(db,{collection:{id:collectionId,slug:'protocol-fixture'},
+      user:{id:userId,email:'protocol@example.invalid',role:'USER'}},fd)
+    if(day!==26) return transaction(client,submit)
+    // Branch from the 203-application state, then roll back to exercise the dispute path separately.
+    await assert.rejects(transaction(client,async db=>{
+      await submit(db)
+      const group=await campaignSummary(db,collectionId,allRows[0].campaignId,'UTC')
+      assert.equal(group?.summary.applications,204)
+      const plans=await db.treatmentPlan.findMany({where:{collectionId,protocolEnrollment:{revisionId:rx.id}},
+        select:{finalOutcome:true,plantInstanceId:true,steps:{where:{status:'COMPLETED'},select:{id:true}}}})
+      assert.equal(plans.length,68)
+      assert(plans.every(p=>p.steps.length===3&&p.finalOutcome===null))
+      assert.equal(await db.treatmentApplicationOutcome.count(),0)
+      const last=await db.treatmentApplicationBatch.findUniqueOrThrow({where:{collectionId_idempotencyKey:{collectionId,idempotencyKey:'fixture-26'}},include:{items:true}})
+      assert.deepEqual(last.items.map(i=>i.plantInstanceId),[review.members[67].id])
+      throw Error('Verified separate catch-up')
+    }),/Verified separate catch-up/)
   }
   await assert.rejects(batch(1,1,false),/actually occurred/)
   await client.collectionMembership.updateMany({where:actor,data:{role:'LOGGER'}})
@@ -409,12 +490,16 @@ async function main(){
   await assert.rejects(batch(10,1,true,false),/Review late application timing/)
   assert.equal(await client.treatmentApplication.count(),68)
   await batch(10)
+  assert.equal((await campaignSummary(client,collectionId,allRows[0].campaignId,'UTC'))?.summary.applications,135)
+  assert.equal(await client.treatmentApplication.count({where:{plantInstanceId:review.members[67].id}}),1)
   const delayed=await client.treatmentApplication.findFirstOrThrow({where:{plantInstanceId:review.members[0].id},orderBy:{appliedAt:'desc'}})
   const evidence=await client.protocolEvidence.findFirstOrThrow({where:{sourceType:'TreatmentApplication',sourceId:delayed.id}})
   assert.equal((evidence.snapshot as {timingReviewed:boolean}).timingReviewed,true)
   assert((evidence.snapshot as {delayDays:number}).delayDays>0)
   const nextDose=await client.treatmentPlanStep.findFirstOrThrow({where:{treatmentPlanId:delayed.treatmentPlanId!,status:'PENDING'}})
   assert(+nextDose.scheduledAt>=+delayed.appliedAt+7*86400000)
+  await assert.rejects(batch(12),/timing|interval|eligible|P2025|found/i)
+  assert.equal(await client.treatmentApplication.count(),135)
   await batch(18)
   const batches=await client.treatmentApplicationBatch.findMany({orderBy:{appliedAt:'asc'},include:{items:true}})
   assert.deepEqual(batches.map(b=>b.items.length),[68,67,68])
@@ -426,6 +511,8 @@ async function main(){
   assert.equal(await client.protocolEvidence.count({where:{sourceType:'TreatmentApplication'}}),203)
   assert.equal(await client.protocolEnrollment.count({where:{revisionId:rx.id,status:'ACTIVE'}}),68)
   assert.equal(await client.treatmentPlanStep.count({where:{status:'PENDING'}}),1)
+  await batch(26)
+  console.log('Separate catch-up completed 204 applications without assuming an outcome. Restored omission for dispute checks.')
   const second=await client.treatmentApplication.findFirstOrThrow({where:{plantInstanceId:review.members[0].id},orderBy:{appliedAt:'asc'},skip:1})
   const initial=await client.protocolEnrollment.findUniqueOrThrow({where:{treatmentPlanId:second.treatmentPlanId!}})
   const request={planId:second.treatmentPlanId,applicationId:second.id,updatedAt:second.updatedAt.toISOString(),
@@ -454,7 +541,7 @@ async function main(){
   await assert.rejects(guardAccessions(client,collectionId,[review.members[1].id]),/active/)
   const disputed=await client.protocolEnrollment.findFirstOrThrow({where:{treatmentPlanId:second.treatmentPlanId!}})
   const retirement={enrollmentId:disputed.id,version:disputed.version,decision:'RETIRE',reason:'Insufficient evidence'}
-  const reconcile=()=>transaction(client,db=>resolveCorrection(db,actor,'resolve-treatment',retirement,now))
+  const reconcile=()=>transaction(client,db=>resolveCorrection(db,actor,'resolve-treatment',retirement,new Date()))
   assert.deepEqual(await reconcile(),await reconcile())
   assert.equal(await client.treatmentPlanStep.count({where:{treatmentPlanId:second.treatmentPlanId!,status:'DISPUTED'}}),1)
   assert.equal(await client.treatmentPlanStep.count({where:{treatmentPlanId:second.treatmentPlanId!,status:'COMPLETED'}}),2)
@@ -930,6 +1017,8 @@ async function main(){
     const activated=await transaction(client,db=>activate(db,actor,'repot-activate','repot-preview',now))
     assert.equal((await client.protocolEnrollment.findUniqueOrThrow({where:{id:activated.enrollments[0].id}})).status,'BLOCKED')
   }
+  await individualCampaign(collectionId,userId,locationTypeId,await Promise.all(
+    ['IND1','IND2','IND3','IND4'].map(async name=>(await plant(name)).id)))
   await client.collectionMembership.updateMany({where:actor,data:{role:'VIEWER'}})
   await assert.rejects(retire(),/membership/)
   await assert.rejects(record(),/membership/)

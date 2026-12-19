@@ -1,3 +1,4 @@
+import { inspectionCadence, inspectionInclude } from '../lib/inspections'
 import { reviewCorrection, resolveCorrection } from '../lib/protocols/corrections'
 import { PrismaClient } from '@prisma/client'
 import { randomUUID } from 'node:crypto'
@@ -52,6 +53,15 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
       payloadJson:{path:['plantInstanceId'],equals:plantInstanceId}}})
     await reconcileProtocolEvent(worker,event,day(n))
   }
+  async function verifyCare(n:number,watering:number,inspection:number,temporary=true){
+    const plant=await db.plantInstance.findUniqueOrThrow({where:{id:plantInstanceId},include:inspectionInclude})
+    for(const [activity,interval] of [['WATERING',watering],['GENERAL_INSPECTION',inspection]] as const){
+      const result=inspectionCadence(activity,plant,day(n))
+      assert.equal(result.source==='Workflow',temporary,activity+' source at day '+n)
+      assert.equal(result.cadence?.interval,interval,activity+' interval at day '+n)
+      assert.equal(result.cadence?.unit,'DAY')
+    }
+  }
   await record('DEFLASK',0)
   await record('RINSE',0)
   await care('HEALTH_CHECK',1)
@@ -62,17 +72,27 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     await tickProtocols(worker,day(n))
     assert.equal((await read()).visits[0].stageKey,key)
   }
+  await verifyCare(1,2,7)
+  await db.plantDefinitionCareCadence.create({data:{plantDefinitionId,activity:'WATERING',interval:10,unit:'DAY'}})
+  await db.inspectionProfile.update({where:{id:profile.id},data:{health:9,version:{increment:1}}})
   await tick(28,'initial')
+  await verifyCare(28,2,7)
   await tick(29,'roots')
+  await verifyCare(29,4,14)
   await tick(57,'partial')
+  await verifyCare(57,4,14)
   await record('VENT',61)
   await tick(88,'partial')
+  await verifyCare(88,4,14)
   await tick(89,'full')
+  await verifyCare(89,4,14)
   await record('UNCOVER',89)
   await tick(117,'ready')
+  await verifyCare(117,4,14)
   const original=(await read()).visits[0].obligations.find(t=>t.kind==='EVALUATE')!
   await record('EVALUATE',117,'No')
   await tick(123,'recheck')
+  await verifyCare(123,4,14)
   await tick(124,'ready')
   const repeated=await read()
   const current=repeated.visits[0].obligations.find(t=>t.kind==='EVALUATE')!
@@ -86,6 +106,7 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
   assert.equal(await db.protocolEvidence.count({where:{obligationId:current.id}}),0)
   await record('EVALUATE',124,'Uncertain')
   await tick(131,'ready')
+  await verifyCare(131,4,14)
   await record('EVALUATE',131,'Yes')
   const reviews=await db.protocolEvidence.findMany({where:{collectionId,sourceType:'EVALUATE',obligation:{visit:{enrollmentId:id}}},
     orderBy:{occurredAt:'asc'},include:{obligation:{select:{visitId:true}}}})
@@ -120,7 +141,9 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
   await transaction(db,tx=>decide(tx,actor,randomUUID(),{enrollmentId:id,version:ambiguous.version,
     command:'RETRY',reason:'Recommendation configured'},day(132)))
   assert.equal(((await read()).visits[0].context as {substrate:string}).substrate,version.id)
+  await verifyCare(132,4,14)
   await care('REPOT',133,version.id)
+  await verifyCare(133,10,9,false)
   const repotted=await db.plantCareEvent.findFirstOrThrow({where:{plantInstanceId,eventType:'REPOTTED'}})
   assert.equal(repotted.substrateRecipeVersionId,version.id)
   console.log('Profile revision drift rejected, tied recommendations blocked and actual substrate version preserved')
