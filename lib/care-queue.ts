@@ -1,3 +1,4 @@
+import { authorizedRegimens } from './protocols/authority'
 import { workflowMembership } from './protocols/plan-scope'
 import { sharedInspection } from './protocols/shared-care'
 import { treatmentProgress } from './protocols/progress'
@@ -331,7 +332,7 @@ export async function getCareQueue(
     prisma.collectionQuietDayShiftRule.findMany({ where: { collectionId, active: true } }),
     prisma.treatmentPlanStep.findMany({
       where: { collectionId, status: 'PENDING', plan: { status: 'ACTIVE', plantInstance: { status: 'ACTIVE' }, ...(internalWorkflows&&!staff?{protocolEnrollment:null}:{}) } },
-      include: { treatment: !digestOnly, plan: { include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: !digestOnly } } } }, protocolEnrollment:{select:{context:true}}, steps: { select: { status: true } } } } },
+      include: { treatment: !digestOnly, plan: { include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: !digestOnly } } } }, protocolEnrollment:{select:{id:true,context:true}}, steps: { select: { status: true } } } } },
       orderBy: [{ scheduledAt: 'asc' }, { sortOrder: 'asc' }],
     }),
     prisma.location.findMany({
@@ -551,7 +552,10 @@ export async function getCareQueue(
     })
   }
 
+  const activeRegimens=await authorizedRegimens(prisma,collectionId,
+    treatmentSteps.flatMap(step=>step.plan.protocolEnrollment?[step.plan.protocolEnrollment.id]:[]))
   for (const step of treatmentSteps) {
+    if(step.plan.protocolEnrollment&&!activeRegimens.has(step.plan.protocolEnrollment.id)) continue
     const instance = step.plan.plantInstance
     const adjusted = quietAdjusted(dayStart(step.scheduledAt, timezone), 'TREATMENT', instance.id)
     const dueAt = adjusted.dueAt

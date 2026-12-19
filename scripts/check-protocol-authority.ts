@@ -1,3 +1,4 @@
+import { clockBoundaries } from './check-protocol-clocks'
 import { referenceOptions,referencePage } from '../lib/protocols/reference-options'
 import assert from 'node:assert/strict'
 import { PrismaClient } from '@prisma/client'
@@ -219,5 +220,6 @@ async function check(){
   assert.deepEqual((await referencePage(db,collectionId,'TREATMENT','',0,[hidden.id])).items,[])
   console.log('Scoped references retained a distant default and excluded inactive, archived and foreign choices')
   console.log('Conflicting movement and substrate destinations held until explicit retry without recording work')
+  await clockBoundaries(db,worker,other,plantDefinitionId)
 }
 check().finally(async()=>{await worker.$disconnect();await db.$disconnect()})

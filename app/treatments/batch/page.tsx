@@ -1,3 +1,4 @@
+import { authorizedRegimens } from '@/lib/protocols/authority'
 import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { preparationValues } from '@/lib/integrations/audit-contracts'
 import { formatDateTime, timeZoneForPreference } from '@/lib/time'
@@ -36,11 +37,14 @@ export default async function BatchTreatmentPage({ searchParams }: { searchParam
     && (!sp.severity || plant.conditions.some((condition) => condition.severity === sp.severity))
     && (sp.quarantine !== '1' || plant.quarantines.length > 0)
     && (!q || normalizeTypographySearch(`${plant.plantId} ${plantName(plant.plantDefinition)}`).toLowerCase().includes(normalizeTypographySearch(q))))
-  const pending=await prisma.treatmentPlanStep.findMany({where:{collectionId:collection.id,
+  const candidates=await prisma.treatmentPlanStep.findMany({where:{collectionId:collection.id,
     stepType:'APPLY_TREATMENT',status:'PENDING',plan:{...visiblePlans(user.id),collectionId:collection.id,status:'ACTIVE',
       plantInstanceId:{in:plants.map(p=>p.id)}}},
-    select:{id:true,scheduledAt:true,plan:{select:{plantInstanceId:true,title:true}},treatment:{select:{name:true}}},
+    select:{id:true,scheduledAt:true,plan:{select:{plantInstanceId:true,title:true,protocolEnrollment:{select:{id:true}}}},treatment:{select:{name:true}}},
     orderBy:[{scheduledAt:'asc'},{id:'asc'}]})
+  const eligible=await authorizedRegimens(prisma,collection.id,
+    candidates.flatMap(s=>s.plan.protocolEnrollment?[s.plan.protocolEnrollment.id]:[]))
+  const pending=candidates.filter(s=>!s.plan.protocolEnrollment||eligible.has(s.plan.protocolEnrollment.id))
   return <div className="mx-auto max-w-6xl space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-3xl font-bold">Batch treatment application</h2><p className="mt-1 text-sm text-stone-600">Filter and select plants, then create a distinct historical application for each specimen.</p></div><LinkButton href={collectionPath(collection.slug, '/treatments')}>Treatment Management</LinkButton></header>
     {preparations.length>0&&<Card><h3 className="font-serif text-xl font-semibold">Your recent shared preparations</h3>

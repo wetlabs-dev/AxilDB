@@ -570,7 +570,25 @@ try {
         await db.collectionMembership.update({where:{id:member.id},data:{role}})
         await check(true)
         await protocolAccess(role)
-        if(role==='GARDENER') await treatmentAccess(true)
+        if(role==='GARDENER'){
+          await treatmentAccess(true)
+          const campaign=await db.protocolCampaign.findUniqueOrThrow({where:{id:linked.campaignId}})
+          const initiator=await db.collectionMembership.findFirstOrThrow({where:{collectionId,
+            userId:linked.context.initiatedBy??campaign.initiatedBy}})
+          assert.notEqual(initiator.userId,reader.id)
+          try{
+            await db.collectionMembership.update({where:{id:initiator.id},data:{role:'VIEWER'}})
+            const held=await treatments('/plans/'+pendingStep.plan.id)
+            assert(held.includes('Enrollment authority requires review'))
+            assert(!held.includes('name="physicallyApplied"'))
+            assert(!(await treatments('/batch')).includes(pendingStep.id))
+            assert((await treatments('/plans/'+ordinary.id)).includes(ordinary.title))
+          }finally{
+            await db.collectionMembership.update({where:{id:initiator.id},data:{role:initiator.role}})
+          }
+          assert((await treatments('/batch')).includes(pendingStep.id))
+          console.log('Revoked regimen withheld single and batch controls immediately and preserved standalone access')
+        }
       }
       await db.collectionMembership.update({where:{id:member.id},data:{role:'MANAGER',status:'PENDING'}})
       await check(false)

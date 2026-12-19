@@ -1,3 +1,5 @@
+import { getCareQueue } from '../lib/care-queue'
+import { authorityHold } from '../lib/protocols/authority'
 import { treatmentExample } from '../lib/protocols/starters'
 import { PrismaClient } from '@prisma/client'
 import { reconcileProtocolEvent } from '../lib/protocols/events'
@@ -587,10 +589,25 @@ async function main() {
       appliedAt:new Date(Date.now()-60000).toISOString(),mix,applications,plantInstanceIds:applications.map(a=>a.plantInstanceId)}
     const path='treatments/regimen/preview'
     const toggleInitiator=(role:'GARDENER'|'VIEWER')=>prisma.collectionMembership.update({where:{id:membership.id},data:{role}})
+    const work=()=>getCareQueue(prisma,{collectionId,collectionSlug:collection.slug,userId:user.id,
+      internalWorkflows:true,workflowSessionVerified:true,timezone:'America/New_York',persistQuietPlan:false})
+    const treatmentKeys=links.map(link=>'TREATMENT:'+link.treatmentPlan!.steps[0].id)
+    const unrelated='TREATMENT:'+linked.steps[0].id
+    const beforeHold=await work()
+    for(const key of [...treatmentKeys,unrelated]) assert.equal(beforeHold.filter(i=>i.key===key).length,1)
     await toggleInitiator('VIEWER')
+    const duringHold=await work()
+    assert(!duringHold.some(i=>treatmentKeys.includes(i.key)))
+    assert.equal(duringHold.filter(i=>i.key===unrelated).length,1)
+    for(const link of links){
+      assert(duringHold.some(i=>i.key==='PROTOCOL:'+link.id&&i.title===authorityHold))
+    }
     await check(path,{...payload,idempotencyKey:randomUUID()},409)
     assert((await sdk.callTool({name:'treatments_regimen_preview',arguments:{...payload,idempotencyKey:randomUUID()}})).isError)
     await toggleInitiator('GARDENER')
+    const afterHold=await work()
+    for(const key of treatmentKeys) assert.equal(afterHold.filter(i=>i.key===key).length,1)
+    console.log('Queue removed revoked regimens immediately, retained unrelated treatment and restored eligible work once')
     const issue=await prisma.plantCondition.create({data:{collectionId,plantInstanceId:links[0].plantInstanceId,
       category:'OTHER',status:'RESOLVED',resolvedAt:new Date()}})
     await prisma.treatmentPlan.update({where:{id:links[0].treatmentPlan!.id},data:{plantConditionId:issue.id}})

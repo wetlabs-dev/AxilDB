@@ -15,3 +15,15 @@ export const authorizedInitiator=Prisma.sql`EXISTS (
   WHERE campaign.id=e."campaignId" AND campaign."collectionId"=e."collectionId"
     AND member."userId"=coalesce(e.context->>'initiatedBy',campaign."initiatedBy")
 )`
+
+// The worker may not have persisted a hold yet. Use the same live permission
+// test when offering a treatment and when reviewing a connector preparation.
+export async function authorizedRegimens(db:Prisma.TransactionClient,collectionId:string,ids:string[]){
+  if(!ids.length) return new Set<string>()
+  const rows=await db.$queryRaw<{id:string}[]>`
+    SELECT e.id FROM "ProtocolEnrollment" e
+    WHERE e."collectionId"=${collectionId} AND e.id=ANY(${ids}::text[])
+      AND e.status='ACTIVE' AND e."endedAt" IS NULL AND e."treatmentPlanId" IS NOT NULL
+      AND ${authorizedInitiator}`
+  return new Set(rows.map(r=>r.id))
+}

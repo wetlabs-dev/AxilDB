@@ -1,3 +1,4 @@
+import { authorizedRegimens, authorityHold } from '@/lib/protocols/authority'
 import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { measuredVolume } from '@/lib/protocols/volumes'
 import { RegimenProgress } from '@/components/RegimenProgress'
@@ -32,6 +33,8 @@ export default async function TreatmentPlanPage({ params }: { params: Promise<{ 
     applications: { include: { outcomes: { orderBy: { observedAt: 'desc' } }, product: true }, orderBy: { appliedAt: 'desc' } },
   } })
   if (!plan) notFound()
+  const held=plan.status==='ACTIVE'&&plan.protocolEnrollment&&
+    !(await authorizedRegimens(prisma,collection.id,[plan.protocolEnrollment.id])).has(plan.protocolEnrollment.id)
   const treatmentPhotos = await prisma.photo.findMany({ where: { collectionId: collection.id, OR: [
     { entityType: 'TREATMENT_APPLICATION', entityId: { in: plan.applications.map((application) => application.id) } },
     { entityType: 'TREATMENT_PLAN_STEP', entityId: { in: plan.steps.map((step) => step.id) } },
@@ -73,7 +76,8 @@ export default async function TreatmentPlanPage({ params }: { params: Promise<{ 
       {step.application && !step.application.voidedAt && <div className="mt-3 rounded-md border border-green-200 bg-green-50/60 p-3 text-sm"><p><strong>Applied:</strong> {formatDate(step.application.appliedAt)}{step.application.productNameSnapshot ? ` · ${step.application.productNameSnapshot}` : ''}</p><p><strong>Actual:</strong> {step.application.doseAmount != null ? `${step.application.doseAmount} ${labelizeTreatment(step.application.doseUnit)}` : 'Dose not recorded'}{step.application.waterVolumeMl != null ? ` in ${step.application.waterVolumeMl} mL water` : ''}{step.application.strength ? ` · ${step.application.strength}` : ''}</p>{step.application.notes && <p className="mt-1 whitespace-pre-wrap">{formatTypography(step.application.notes)}</p>}</div>}
       {plan.status === 'ACTIVE' && step.status === 'PENDING' && (warningsByStep.get(step.id)?.length || 0) > 0 && <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><p className="font-semibold">Review before applying</p><ul className="mt-1 list-disc space-y-1 pl-5">{warningsByStep.get(step.id)?.map((warning) => <li key={`${warning.severity}:${warning.message}`}><strong>{labelizeTreatment(warning.severity)}:</strong> {formatTypography(warning.message)}</li>)}</ul></div>}
       {plan.status === 'ACTIVE' && step.status === 'PENDING' && step.stepType === 'APPLY_TREATMENT' && step.treatment &&
-        (plan.protocolEnrollment && plan.condition && !['OPEN','IMPROVING'].includes(plan.condition.status)
+        (held ? <p role="status">{authorityHold}. Review the regimen before continuing.</p>
+          : plan.protocolEnrollment && plan.condition && !['OPEN','IMPROVING'].includes(plan.condition.status)
           ? <p role="status">The linked condition is no longer open. Review the regimen before continuing.</p>
           : plan.protocolEnrollment&&warningsByStep.get(step.id)?.some(w=>w.severity==='BLOCKING')
           ? <p role="status">Resolve blocking warnings before recording this treatment. The application stays pending.</p>

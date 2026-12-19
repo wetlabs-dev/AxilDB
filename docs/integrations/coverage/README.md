@@ -54,6 +54,8 @@ Phase V adds six approval operations for personal reminder state, treatment plan
 
 ## Longitudinal workflows
 
+The Care Queue, plan and batch forms and the shared regimen preparation service check current enrollment authority before offering linked treatment steps. A revoked initiator causes an immediate review item for an authorized queue reader. The background hold and the transactional recording check remain independent. Standalone treatment plans retain their existing permission boundary. This uses existing grants and adds no connector operation.
+
 Report previews recheck the current visit, action, accession status, enrollment authority and eligibility time. The server rejects a future report, a report before eligibility, a paused or disputed task and a required occurrence whose missed window needs review. Revalidation also runs when reading an outstanding approval and at commit. Authorization to correct, retry or resume a workflow does not attest to the physical action.
 
 For an interrupted connector request, use `mutations.preview.read` with the original preview ID under the same authorization and user. The status distinguishes pending, approved, committed, expired, denied and invalidated reviews. To recover the command result, retry the identical commit with the original idempotency key and current permissions. Never create a second request just to retrieve a receipt. Check `protocols.progress.read` for pending work, attention and next wake time, then `protocols.history.read` for recorded decisions. A committed request does not imply that a later physical action occurred. Raw receipts and processing diagnostics remain private. Use the manager review interface for disputed evidence.
