@@ -230,22 +230,42 @@ def backup_test(plan, *, stopped=False, expected_tables=149, exercise=None):
 
     return label
 
+def owner_review(observation):
+    # A web rollback keeps the additive schema. Verify the actual migration
+    # history instead of inferring a table count from the application revision.
+    routine = STATE/'routine.json'
+    web = STATE/'web-release.json'
+    revision = REV
+    if routine.exists():
+        record = json.loads(routine.read_text())
+        allowed = ('live','restored') if web.exists() else ('live','restored','review')
+        require(record['step'] in allowed, 'Resolve maintenance first')
+        if not web.exists():
+            revision = record['next' if record['step']=='live' else 'previous']['revision']
+    if web.exists():
+        record = json.loads(web.read_text())
+        require(record['step'] in ('live','restored'), 'Resolve web maintenance first')
+        revision = record['next' if record['step']=='live' else 'previous']['revision']
+    require(re.fullmatch('[0-9a-f]{40}',revision), 'Invalid release revision')
+    if not observation:
+        require(not any((STATE/PROJECT/'hold').iterdir()), 'Migration hold present')
+    plan = live(observation=observation, revision=revision)
+    if web.exists():
+        from web_release import schema
+        return plan, schema(DB)
+    return plan, 149
+
+
 if __name__=='__main__':
     require(os.getuid()==0 and os.uname().nodename.split('.')[0]=='web-axildb'
             and os.uname().machine=='x86_64','Wrong host')
     os.umask(0o077)
     with (STATE/'lock').open('r') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        revision = REV
-        journal = STATE/'routine.json'
-        if journal.exists():
-            record = json.loads(journal.read_text())
-            require(record['step'] in ('restored','live','review'),'Resolve maintenance first')
-            revision = record['next' if record['step']=='live' else 'previous']['revision']
-        plan = live(observation=sys.argv[1:]==['status'],revision=revision)
+        plan, count = owner_review(sys.argv[1:]==['status'])
         if sys.argv[1:]==['status']:
             inventory()
         elif sys.argv[1:]==['drill']:
-            backup_test(plan)
+            backup_test(plan, expected_tables=count)
         else:
             raise SystemExit('Choose status or drill')

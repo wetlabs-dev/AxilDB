@@ -1,5 +1,6 @@
 import datetime
 import io
+import json
 from pathlib import Path
 import tarfile
 import tempfile
@@ -7,6 +8,7 @@ import unittest
 
 from unittest.mock import patch
 
+import assurance
 from assurance import unpack, worker_history, recovery_database
 
 
@@ -32,6 +34,33 @@ class AssuranceTests(unittest.TestCase):
                 run.return_value = actual
                 with self.assertRaisesRegex(RuntimeError, 'image drift'):
                     check(expected)
+
+    def test_web_drill_uses_verified_schema_even_after_image_rollback(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(assurance, 'STATE', Path(tmp)), \
+                patch.object(assurance, 'live', return_value='checked') as live, \
+                patch('web_release.schema') as schema:
+            hold = Path(tmp)/assurance.PROJECT/'hold'
+            hold.mkdir(parents=True)
+            journal = Path(tmp)/'web-release.json'
+            for step,rev,count in [('live','b',153),('live','b',163),('restored','a',163)]:
+                journal.write_text(json.dumps(dict(step=step,previous=dict(revision='a'*40),
+                                                   next=dict(revision='b'*40))))
+                schema.return_value = count
+                self.assertEqual(assurance.owner_review(False), ('checked',count))
+                live.assert_called_with(observation=False, revision=rev*40)
+                schema.assert_called_with(assurance.DB)
+            schema.side_effect = RuntimeError('Migration history drift')
+            with self.assertRaisesRegex(RuntimeError,'history drift'):
+                assurance.owner_review(False)
+            (hold/'active').touch()
+            with self.assertRaisesRegex(RuntimeError,'Migration hold'):
+                assurance.owner_review(False)
+            journal.write_text('{"step":"recovering"}')
+            with self.assertRaisesRegex(RuntimeError,'web maintenance'):
+                assurance.owner_review(True)
+            (Path(tmp)/'routine.json').write_text('{"step":"review"}')
+            with self.assertRaisesRegex(RuntimeError,'Resolve maintenance'):
+                assurance.owner_review(True)
 
     def test_restart_history(self):
         def check(n,age,service='reminders',report=False):
