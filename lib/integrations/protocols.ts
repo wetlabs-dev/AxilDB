@@ -1,3 +1,4 @@
+import { historyPage } from '../protocols/history'
 import { fail } from './contracts'
 import { findAssignee, responsibilityLabel } from '../protocols/responsibility'
 import { regimenTotal } from '../protocols/progress'
@@ -24,18 +25,13 @@ export async function protocolRead(db:DB,actor:Actor,id:string,raw:unknown){
     })}
   }
   if(id==='protocols.history.read'){
-    const {enrollmentId,limit,offset}=contracts.history.parse(raw)
-    const rows=await db.protocolHistory.findMany({where:{collectionId,enrollmentId},
-      orderBy:[{createdAt:'desc'},{id:'desc'}],take:limit+1,skip:offset})
-    const links=await db.protocolEvidence.findMany({where:{collectionId,obligation:{visit:{enrollmentId}},
-      obligationId:{in:rows.map(r=>(r.details as {taskId?:string}).taskId??'')}},take:limit})
-    return {more:rows.length>limit,items:rows.slice(0,limit).map(r=>{
-      const {taskId,sourceId}=r.details as {taskId?:string;sourceId?:string}
-      const link=links.find(l=>l.obligationId===taskId)
-      return {id:r.id,at:r.createdAt.toISOString(),kind:r.kind,taskId,sourceId:link?.sourceType==='TreatmentApplication'?sourceId:undefined,
-        measurement:link?.sourceType==='EVALUATE'?(link.snapshot as {measurement?:{value:number;unit:string}}).measurement:undefined,
-        answer:link?.sourceType==='EVALUATE'?(link.snapshot as {answer:string}).answer:undefined}
-    })}
+    const {enrollmentId,limit,offset,beforeId}=contracts.history.parse(raw)
+    const page=await historyPage(db,collectionId,enrollmentId,{limit,offset,anchor:beforeId})
+    return {more:!!page.older,nextBeforeId:page.older,items:page.items.map(r=>({
+      id:r.id,at:r.createdAt.toISOString(),kind:r.kind,taskId:(r.details as {taskId?:string}).taskId,
+      visitNumber:r.visitNumber??undefined,stageTitle:r.stageTitle??undefined,revisionNumber:r.revisionNumber??undefined,
+      sourceId:r.applicationId??undefined,measurement:r.evaluation?.measurement,answer:r.evaluation?.answer
+    }))}
   }
   const {limit,offset,enrollmentId,plantInstanceId,campaignId,status}=contracts.progress.parse(raw)
   const rows=await db.protocolEnrollment.findMany({where:{collectionId,id:enrollmentId,plantInstanceId,campaignId,status},

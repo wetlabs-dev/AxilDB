@@ -180,3 +180,7 @@ Exit actions are authored in the browser and stored on the published definition.
 The existing REST and MCP template read exposes the optional stage field `reviewEvery`. It counts answers to that question for a single accession on the same revision. Progress reports a blocked enrollment when review is due. A manager must authorize retry before another answer can be recorded. Review never supplies an answer. Waiver reasons remain in the manager’s accession view and are excluded from connected history. Manual confirmation and waiver remain native controls.
 
 For a paused botanical enrollment, use the existing control preview with `RESUME`. Review the unchanged deadlines, overdue occurrences, elapsed waits, potential holds and temporary settings in the approval summary. Commit uses the same review as the accession page. A stale preview needs fresh review and approval. Treatment plan decisions remain in the native interface.
+
+### Workflow history pagination
+
+For REST and MCP, request `protocols.history.read` with the enrollment ID. When `more` is true, pass `nextBeforeId` as `beforeId` on the next request for that same enrollment. Omit the offset when using a cursor. Existing offset requests still work. The cursor is scoped to the collection and enrollment. An unavailable anchor returns no rows. Entries can include `stageTitle`, `revisionNumber` and `visitNumber` where the recorded visit supplies them. An evaluation belongs to the specific evidence entry, even when an obligation appears more than once.

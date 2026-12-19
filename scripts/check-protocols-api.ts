@@ -359,6 +359,19 @@ async function main() {
     const results=await check('protocols/history/read',{collectionId,enrollmentId:observed.enrollmentId})
     assert.deepEqual(results.items.find((item:{kind:string})=>item.kind==='EVALUATE').measurement,observed.measurement)
     assert(!JSON.stringify(results).includes(matching.id)&&!JSON.stringify(results).includes('Private issue notes'))
+    const firstPage=await check('protocols/history/read',{collectionId,enrollmentId:observed.enrollmentId,limit:1})
+    assert(firstPage.more&&firstPage.nextBeforeId===firstPage.items[0].id)
+    const pageRequest={collectionId,enrollmentId:observed.enrollmentId,limit:1,beforeId:firstPage.nextBeforeId}
+    const older=await sdk.callTool({name:'protocols_history_read',arguments:pageRequest})
+    assert(!older.isError,JSON.stringify(older))
+    const olderRow=(older.structuredContent as {items:unknown[]}).items[0]
+    assert.deepEqual(olderRow,results.items[1])
+    assert.equal(results.items[1].kind,'EVALUATE')
+    assert.equal(results.items[1].visitNumber,1)
+    assert.equal(results.items[1].stageTitle,'Inspect')
+    assert.equal(results.items[1].revisionNumber,1)
+    assert.deepEqual((await check('protocols/history/read',{...pageRequest,enrollmentId})).items,[])
+    console.log('REST and MCP history matched across a single-entry boundary and excluded a foreign cursor')
     console.log('Scoped issue evidence, stale review, revoked read, historical mismatch and zero measurement passed')
     const product=await prisma.treatmentProduct.create({data:{collectionId,name:'Fixture product'}})
     const recipe=await prisma.treatmentDefinition.create({data:{collectionId,name:'Fixture',slug:'mix',category:'OTHER',

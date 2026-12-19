@@ -1860,6 +1860,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "beforeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         },
         "required": [
@@ -1875,6 +1880,11 @@
           "more": {
             "type": "boolean"
           },
+          "nextBeforeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
           "items": {
             "type": "array",
             "items": {
@@ -1889,6 +1899,19 @@
                   "type": "string"
                 },
                 "kind": {
+                  "type": "string"
+                },
+                "visitNumber": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "revisionNumber": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "stageTitle": {
                   "type": "string"
                 },
                 "answer": {

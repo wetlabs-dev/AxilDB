@@ -227,3 +227,9 @@ A pause removes the accession’s temporary settings from this Workflow and stop
 Open the paused accession and read **Review before resuming**. Check the deadlines, overdue work, elapsed wait and temporary settings. Settings marked **After required entry work** stay off until the required entry actions are resolved. A conflicting interval or missed recurrence that requires manager review can block progression on resume. Resolve the conflict or review the missed work before retrying. The original occurrence remains pending. No watering, inspection or treatment application is inferred.
 
 Resuming checks the reviewed state again. If an interval crosses a review threshold or another active Workflow introduces a conflict, read the refreshed preview and confirm again. Elapsed waits can advance the accession immediately when no further human decision or required work is outstanding.
+
+### Reading long histories and projecting due work
+
+The accession workflow page opens at the latest 50 entries. Older and newer links use the timestamp and ID of an entry in the same collection and enrollment, so identical timestamps have a stable order. Return to the latest entries to see newly recorded work. The history query resolves a visit and its revision and matches evidence by obligation, source type and source ID.
+
+The staff Care Queue reads Workflow enrollments in pages of 250 for groups of up to 250 accessions. It gathers the full group before matching shared inspections so a page boundary cannot separate obligations for one accession. Published definitions are reused within that request. This bounds individual reads. The complete queue response still grows with the number of tasks.

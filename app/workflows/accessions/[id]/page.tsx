@@ -21,16 +21,22 @@ import { settingDescription } from '@/lib/protocols/care-conflict'
 import { resumePreview } from '@/lib/protocols/engine'
 import { Card,Button,Field,Select } from '@/components/ui'
 import { protocolAction } from '@/app/workflow-actions'
+import { historyPage } from '@/lib/protocols/history'
 import { Scope } from '../../fields'
 
-export default async function Enrollment({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{resume?:string}>}){
+export default async function Enrollment({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{resume?:string;older?:string;newer?:string}>}){
   const {collection:{id:collectionId,slug},role,user:viewer}=await workflowMember()
   const {id}=await params
   const e=await prisma.protocolEnrollment.findFirstOrThrow({where:{id,collectionId},include:{
-    campaign:true,plant:{select:{plantId:true,plantDefinitionId:true}},revision:true,history:{orderBy:{createdAt:'desc'},take:50},
+    campaign:true,plant:{select:{plantId:true,plantDefinitionId:true}},revision:true,
     visits:{orderBy:{ordinal:'desc'},take:1,include:{obligations:{where:{status:'PENDING'},orderBy:{dueAt:'asc'}},
       contributions:{where:{endsAt:null}}}}}})
-  const evaluationIds=e.history.filter(h=>h.kind==='EVALUATE').map(h=>(h.details as {taskId:string}).taskId)
+  const query=await searchParams
+  const anchor=query.older??query.newer
+  const validAnchor=typeof anchor==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(anchor)&&!(query.older&&query.newer)
+  const history=await historyPage(prisma,collectionId,id,{limit:50,anchor:validAnchor?anchor:undefined,newer:validAnchor&&!!query.newer})
+  const historyPath=collectionPath(slug,'/workflows/accessions/'+encodeURIComponent(id))
+  const evaluationIds=history.items.filter(h=>h.kind==='EVALUATE').map(h=>(h.details as {taskId:string}).taskId)
   const evaluations=evaluationIds.length&&collectionRoleAtLeast(role,'GARDENER')?await prisma.protocolEvidence.findMany({
     where:{collectionId,sourceType:'EVALUATE',obligationId:{in:evaluationIds},obligation:{visit:{enrollmentId:id}}},
     select:{obligationId:true,snapshot:true,occurredAt:true,recordedBy:true}
@@ -41,7 +47,7 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
   const linked=linkedIds.length?await prisma.issueObservation.findMany({where:{id:{in:linkedIds},
     issue:{plantInstanceId:e.plantInstanceId,plant:{collectionId}}},
     select:{id:true,observedAt:true,severity:true,trend:true,issue:{select:{title:true}}}}):[]
-  const waiverIds=e.history.filter(h=>h.kind==='WAIVER').map(h=>(h.details as {taskId:string}).taskId)
+  const waiverIds=history.items.filter(h=>h.kind==='WAIVER').map(h=>(h.details as {taskId:string}).taskId)
   const waivers=role==='MANAGER'&&waiverIds.length?await prisma.protocolEvidence.findMany({
     where:{collectionId,sourceType:'WAIVER',obligationId:{in:waiverIds},obligation:{visit:{enrollmentId:id}}},
     select:{obligationId:true,snapshot:true}
@@ -207,7 +213,7 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
             <Field required maxLength={1000} name="reason" label="Reason to waive"/><input type="hidden" name="command" value="WAIVE"/><Button>Waive without recording work</Button></form>}
         </>}
       </Card>})}
-    {(await searchParams).resume==='changed'&&<p role="alert">The enrollment changed. Review the current dates and settings before resuming.</p>}
+    {query.resume==='changed'&&<p role="alert">The enrollment changed. Review the current dates and settings before resuming.</p>}
     {resume&&<Card className="space-y-2 break-words">
       <h2 className="text-xl font-semibold">Review before resuming</h2>
       <p>{resume.policy}</p>
@@ -251,8 +257,11 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
         <Button>Move this accession to revision {target.number}</Button></form>:
         <p>Safe migration could not be verified. Continue this revision or cancel and enroll separately.</p>}
     </details>}
-    <Card><h2>Recent history</h2>{e.history.map(h=>{
-      const date=formatDateTime(h.createdAt,e.timezone)
+    <Card><h2 id="history" className="scroll-mt-24 text-xl font-semibold">Workflow history</h2>
+      {!history.items.length&&<p>No history on this page.</p>}
+      {history.items.map(h=>{
+      const date=[formatDateTime(h.createdAt,e.timezone),h.visitNumber&&'Visit '+h.visitNumber,
+        h.stageTitle&&prose(h.stageTitle),h.revisionNumber&&'Revision '+h.revisionNumber].filter(Boolean).join(' · ')
       if(h.kind==='EVALUATE'){
         const record=evaluations.find(r=>r.obligationId===(h.details as {taskId:string}).taskId)
         if(!record) return <p key={h.id}>{date} · Evaluation recorded</p>
@@ -261,7 +270,7 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
         const o=linked.find(item=>item.id===snapshot.observationId)
         return <details className="break-words" key={h.id}>
           <summary>{date} · Evaluation · {prose(snapshot.answer)}</summary>
-          <p>Observed {formatDateTime(record.occurredAt,e.timezone)} · {member?responsibilityLabel(member,viewer.id):'Former or inactive member'}</p>
+          <p>Observed {formatDateTime(record.occurredAt,e.timezone)} · {member?responsibilityLabel(member,viewer.id):'Member label unavailable'}</p>
           {snapshot.measurement&&<p>Measurement · {formatMeasurement(snapshot.measurement.value+' '+snapshot.measurement.unit)}</p>}
           {snapshot.notes&&<p>{prose(snapshot.notes)}</p>}
           {snapshot.observationId&&(o?<p>Linked observation · {prose(o.issue.title)} · {formatDateTime(o.observedAt,e.timezone)} · {o.severity} · {o.trend}</p>:<p>Linked observation unavailable</p>)}
@@ -294,7 +303,16 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
           </li>)}</ol>
         </details>
       }
-      if(h.kind!=='CORRECTION_RESOLVED') return <p key={h.id}>{date} · {h.kind.toLowerCase()}</p>
+      if(h.kind!=='CORRECTION_RESOLVED'){
+        const details=h.details as {from?:number|string;to?:number|string;reason?:string}
+        const label=h.kind==='TRANSITION'?(details.to==='complete'?'Workflow completed':'Stage completed'):
+          h.kind==='ENTER'?'Stage entered':h.kind==='MIGRATION'?'Revision '+details.from+' → '+details.to:
+          h.kind.toLowerCase().replaceAll('_',' ')
+        return <div key={h.id} className="break-words">
+          <p>{date} · {label}</p>
+          {role==='MANAGER'&&['PAUSE','CANCEL','RETRY'].includes(h.kind)&&details.reason&&<p>Reason · {prose(details.reason)}</p>}
+        </div>
+      }
       const resolution=h.details as {decision:string;reason:string;performedAt?:string;timing?:{original:string;recalculated?:string}}
       return <details className="break-words" key={h.id}>
         <summary className="cursor-pointer underline">{date} · {resolution.decision==='RETIRE'?
@@ -306,6 +324,12 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
         </>}
         {role==='MANAGER'&&<p>Reason · {prose(resolution.reason)}</p>}
       </details>
-    })}</Card>
+    })}
+      <nav aria-label="Workflow history pages" className="mt-3 flex flex-wrap gap-4 underline">
+        {anchor&&<Link href={historyPath+'#history'}>Latest history</Link>}
+        {history.newer&&<Link href={historyPath+'?newer='+encodeURIComponent(history.newer)+'#history'}>Newer entries</Link>}
+        {history.older&&<Link href={historyPath+'?older='+encodeURIComponent(history.older)+'#history'}>Older entries</Link>}
+      </nav>
+    </Card>
   </section>
 }

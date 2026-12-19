@@ -21,8 +21,9 @@ export const enrollments=z.strictObject({more:z.boolean(),items:z.array(z.strict
   applications:z.strictObject({completed:z.number().int().nonnegative(),planned:z.number().int().positive().nullable()}).nullable(),
   pending:z.array(z.strictObject({id,kind:z.string(),required:z.boolean(),dueAt:z.string(),occurrence:z.number()})),
 }))})
-export const history=scope.extend({...page,enrollmentId:id})
-export const timeline=z.strictObject({more:z.boolean(),items:z.array(z.strictObject({id,at:z.string(),kind:z.string(),
+export const history=scope.extend({...page,enrollmentId:id,beforeId:id.optional()})
+export const timeline=z.strictObject({more:z.boolean(),nextBeforeId:id.optional(),items:z.array(z.strictObject({id,at:z.string(),kind:z.string(),
+  visitNumber:z.number().int().positive().optional(),revisionNumber:z.number().int().positive().optional(),stageTitle:z.string().optional(),
   answer:z.string().optional(),measurement:evaluationMeasurement.optional(),taskId:id.optional(),sourceId:z.string().optional()}))})
 const base=scope.extend(writeIdentity)
 export const enroll=base.extend({enrollProtocol:z.strictObject({revisionId:id,campaignId:id.optional(),title:z.string().trim().min(1).max(160),

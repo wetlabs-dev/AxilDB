@@ -16,6 +16,7 @@ import {sendCareQueueDigestAlerts, type CareQueueDigest} from '../lib/email-aler
 import { voidRegimenApplication } from '../lib/protocols/void-application'
 import { treatmentExample } from '../lib/protocols/starters'
 import { acknowledgeInterruption, pendingLegacyReviews, retireLegacyRun } from '../lib/protocols/legacy'
+import { historyPage } from '../lib/protocols/history'
 import { lifecycle } from "./check-protocol-lifecycle"
 import { reviewMigration, migrate } from '../lib/protocols/migrate'
 import { getCareQueue } from '../lib/care-queue'
@@ -932,6 +933,36 @@ async function main(){
   await client.collectionMembership.updateMany({where:actor,data:{role:'VIEWER'}})
   await assert.rejects(retire(),/membership/)
   await assert.rejects(record(),/membership/)
+  // Run the long-history fixture in a rolled-back transaction.
+  await assert.rejects(client.$transaction(async tx=>{
+    const enrollmentId=one.id
+    const stamp=new Date(+now+86400000)
+    const entries=Array.from({length:5101},(_,i)=>({id:'hist'+String(i).padStart(5,'0'),collectionId,
+      enrollmentId,createdAt:stamp,kind:'RETRY',actorId:userId,details:{reason:'Synthetic history'}}))
+    for(let i=0;i<entries.length;i+=500) await tx.protocolHistory.createMany({data:entries.slice(i,i+500)})
+    const started=performance.now()
+    const first=await historyPage(tx,collectionId,enrollmentId,{limit:50})
+    assert.equal(first.newer,undefined)
+    const seen=first.items.map(h=>h.id)
+    await tx.protocolHistory.create({data:{...entries[0],id:'hist-new',createdAt:new Date(+stamp+1)}})
+    const second=await historyPage(tx,collectionId,enrollmentId,{limit:50,anchor:first.older})
+    const back=await historyPage(tx,collectionId,enrollmentId,{limit:50,anchor:second.newer,newer:true})
+    assert.deepEqual(back.items,first.items)
+    assert(back.newer)
+    assert.equal((await historyPage(tx,collectionId,two.id,{limit:50,anchor:first.older})).items.length,0)
+    assert.equal((await historyPage(tx,'other',enrollmentId,{limit:50,anchor:first.older})).items.length,0)
+    let page=second
+    for(let n=0;n<110;n++){
+      seen.push(...page.items.map(h=>h.id))
+      if(!page.older) break
+      page=await historyPage(tx,collectionId,enrollmentId,{limit:50,anchor:page.older})
+    }
+    assert(!page.older)
+    assert.deepEqual(seen.filter(id=>id.startsWith('hist')),entries.map(h=>h.id).reverse())
+    assert.equal(new Set(seen).size,seen.length)
+    console.log('Traversed 5,101 tied history rows with concurrent append and scoped anchors in ms',Math.round(performance.now()-started))
+    throw Error('History pagination verified')
+  },{timeout:30000}),/History pagination verified/)
   console.log('Restricted publication, snapshot drift, independent progression, concurrent replay, cancellation and revocation passed')
 }
 main().finally(()=>client.$disconnect())

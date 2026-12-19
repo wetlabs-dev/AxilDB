@@ -48,7 +48,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 40. Workflow dashboard | PARTIAL | workflows/page.tsx, protocols/dashboard.ts | Restricted PostgreSQL counts and Chrome mobile campaign filters passed. Full filter matrix and performance review pending |
 | ☐ | 41. Campaign detail | PARTIAL | Campaign.tsx, campaign.ts, enrollment and integration services | Summary, explicit participant addition and approval replay passed. Bulk pause passed in Chrome. Broader reassignment, treatment cases, richer outcomes and aggregate API review pending. |
 | ☐ | 42. Accession detail integration | PARTIAL | AccessionWorkflows.tsx and instances/[id]/page.tsx | Production Chrome verified public exclusion, timed stage, concurrent and paused enrollment display, and history navigation. Treatment progress and overflow cases pending. |
-| ☐ | 43. Accession history integration | PARTIAL | protocols/timeline.ts, PlantHealthTimeline.tsx, engine.ts | Shared care links, stage identity and cancellation tested. Broader source mapping and post-migration labels pending. |
+| ☐ | 43. Accession history integration | PARTIAL | protocols/timeline.ts, PlantHealthTimeline.tsx, engine.ts | Shared care links, stage identity, cancellation and scoped pagination tested. Traversed 5,101 entries sharing a timestamp with a concurrent append in 412 ms locally. Broader source mapping and post-migration labels pending. |
 | ☐ | 44. Workflow editor redesign | PARTIAL | ProtocolEditor, Parameters, ParameterValue | Chrome changed a parameter-bound delay to 36 hours, saved and published. Broader stage routing and keyboard review pending. |
 | ☐ | 45. Protocol simulation and preview | PARTIAL | starters.ts, simulate.ts | Read-only hypothetical and actual accession simulation passed. Additional treatment and substrate reference cases pending. |
 | ☐ | 46. Treatment Workflow editor | PARTIAL | RegimenEditor.tsx, ProtocolEditor.tsx | Chrome schedule, interval check and projected applications passed. Standalone external and duplication paths remain open. |
@@ -68,7 +68,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 60. Composite operation interoperability | PARTIAL | — | — |
 | ☐ | 61. AI Curator and collection intelligence | PARTIAL | — | — |
 | ☐ | 62. Security threat model | PARTIAL | — | — |
-| ☐ | 63. Performance and scalability | PARTIAL | — | — |
+| ☐ | 63. Performance and scalability | PARTIAL | scripts/check-protocol-scale.ts, lib/protocols/queue.ts, lib/protocols/history.ts | See scale results below. Large campaigns, archived records, detail and bulk reconciliation still need scale evidence. |
 | ☐ | 64. Accessibility and responsive design | PARTIAL | ProtocolEditor.tsx, workflows/enroll | Chrome viewport checks, keyboard and theme review incomplete |
 | ☑ | 65. Operational diagnostics | PASSED | Diagnostics.tsx, check-protocols-ui.mjs, check-protocols-db.ts | Manager filters, stale claims, corrected evidence, links and role exclusions verified. Five consecutive failures, backoff, gardener refusal and manager retry passed. |
 | ☐ | 66. Audit and provenance | PARTIAL | — | — |
@@ -411,3 +411,22 @@ An isolated restore recovered two expired claims but processed neither in that b
 The restricted upgrade and recovery suite, domain event checks, browser suite, TypeScript, production build, typography, integration coverage, Workflow and treatment regressions passed for the resume changes. The browser fixture now honors the server’s rate limit and retries once with the same idempotency key. The final run completed the browser approval and replay checks without a rate limit response.
 
 [Native Linux run for e1932c8](https://github.com/wetlabs-dev/AxilDB/actions/runs/50437777475) passed the runtime and database checks. The assessment blocked release with 1,072 package and advisory matches and zero scanner execution failures. The report lists 1 critical, 69 high, 932 medium and 70 low. The critical match was CVE-2025-68121 in the Go standard library bundled with gosu in the PostgreSQL image. Comparing advisory, component, installed version and severity against run 50431519296 found no added or removed tuples. The assessment artifacts were retained. No exception was applied. This run predates the observation and resume changes.
+
+### Scope check against sections 25, 26, 42–43, 55, 58–59, 63, 68 and 73–74
+
+- Workflow work covers the protocol lifecycle, shared treatment execution and migration of legacy records.
+- Shared surfaces must serve an identified Workflow use case. Examples include matching one inspection to compatible obligations, retaining evidence through retirement, and excluding voided applications from existing summaries.
+- Review deployment changes separately. Support for the protocol schema, grants and rollback is required for delivery. Refreshing vulnerable packages in candidate and recovery images affects other releases too. Track that separately as a security prerequisite. No general updater redesign, unrelated infrastructure maintenance or production change is authorized by the feature request.
+
+### Section 63 local scale results
+
+Run `PROTOCOL_SCALE=1 bash scripts/check-protocol-upgrade.sh` on a disposable database. Each accession has ten care records and one recurring obligation. Every fifth accession has a second enrollment. Preview covers 100 targets. Times are single local observations in milliseconds, with query counts in parentheses.
+
+| Accessions | Obligations | Dashboard | Preview | Care Queue |
+| ---: | ---: | ---: | ---: | ---: |
+| 150 | 180 | 13 (1) | 50 (22) | 69 (34) |
+| 500 | 600 | 38 (1) | 48 (22) | 153 (43) |
+| 1,000 | 1,200 | 165 (1) | 30 (22) | 329 (55) |
+| 5,000 | 6,000 | 2,996 (1) | 58 (22) | 5,433 (151) |
+
+The initial 5,000-accession queue exceeded the 30-second transaction limit. After removing the repeated nested eligibility query, the same limit held and all expected keys were unique. Each queue read fetched definitions once. The delayed worker processed 25 of 6,000 enrollments in 273 ms with 25 missed windows and zero physical evidence records. Full response size and dashboard latency remain concerns at the largest size.
