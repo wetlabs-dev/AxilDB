@@ -868,6 +868,22 @@ async function main(){
     console.log('Workflow history protected against direct and cascading deletion. Interrupted dependent cleanup rolled back.')
     console.log('Transfer rechecked both workflow types, retained reasons and ended obligations and temporary care')
   }
+  {
+    const definition=await client.plantDefinition.create({data:{collectionId,genus:'RepotFixture'}})
+    const accession=await client.plantInstance.create({data:{collectionId,plantDefinitionId:definition.id,
+      plantId:'REPOT-REVIEW',instanceType:'ACQUIRED'}})
+    const name='ZZ substrate resolution'
+    const draft=await transaction(client,db=>editProtocol(db,actor,'repot-create',{operation:'CREATE',name,
+      kind:'BOTANICAL',draft:{description:'Review substrate',category:'Review',outcome:'Actual repotting',
+        stages:[{key:'repot',title:'Review repotting',next:'complete',actions:[
+          {key:'change',kind:'REPOT',title:'Repot',recommendedSubstrate:true}]}]}}))
+    await transaction(client,db=>editProtocol(db,actor,'repot-publish',{operation:'PUBLISH',...draft}))
+    const revision=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+    await transaction(client,db=>previewEnrollment(db,actor,'repot-preview',{title:name,revisionId:revision.id,
+      targets:{by:'ACCESSION',ids:[accession.id]},values:{}},now))
+    const activated=await transaction(client,db=>activate(db,actor,'repot-activate','repot-preview',now))
+    assert.equal((await client.protocolEnrollment.findUniqueOrThrow({where:{id:activated.enrollments[0].id}})).status,'BLOCKED')
+  }
   await client.collectionMembership.updateMany({where:actor,data:{role:'VIEWER'}})
   await assert.rejects(retire(),/membership/)
   await assert.rejects(record(),/membership/)

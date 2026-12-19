@@ -52,6 +52,33 @@ try {
   assert(!html.includes('active-workflows')&&!html.includes(ongoing.protocolEnrollments[0].id))
   await ctx.addCookies([{name:'axildb_session',value:token,url:base}])
   await page.setViewportSize({width:390,height:950})
+  {
+    const collectionId=collection.id
+    const blocked=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,status:'BLOCKED',plant:{plantId:'REPOT-REVIEW'}},
+      include:{plant:true}})
+    const route=path+'/accessions/'+blocked.id
+    await page.goto(route)
+    await expect(page.getByText('No recipe selected for this stage.')).toBeVisible()
+    await page.getByRole('link',{name:'Review substrate recommendations'}).click()
+    await page.waitForURL('**/plants/'+blocked.plant.plantDefinitionId+'/edit#substrate-recommendations')
+    const section=page.locator('#substrate-recommendations')
+    await expect(section.locator('summary')).toBeVisible()
+    if(!await section.locator('select[name=substrateRecipeVersionId]').isVisible()) await section.locator('summary').click()
+    const recipe=await db.substrateRecipe.findFirstOrThrow({where:{collectionId,slug:'fixture'}})
+    await section.locator('select[name=substrateRecipeVersionId]').selectOption(recipe.activeVersionId)
+    await section.getByRole('button',{name:'Add recommendation'}).click()
+    await expect(section.getByText('Recommended substrates · 1')).toBeVisible()
+    await page.goto(route)
+    await page.getByText('Manage enrollment',{exact:true}).click()
+    await page.getByLabel('Reason to retry').fill('Reviewed primary recommendation')
+    await page.getByRole('button',{name:'Retry enrollment'}).click()
+    await expect(page.getByText('Fixture · version 1',{exact:true})).toBeVisible()
+    const current=await db.protocolEnrollment.findUniqueOrThrow({where:{id:blocked.id}})
+    assert.equal(current.status,'ACTIVE')
+    assert.equal(await db.plantCareEvent.count({where:{collectionId,plantInstanceId:blocked.plantInstanceId}}),0)
+    assert.equal(await db.protocolObligation.count({where:{collectionId,visit:{enrollmentId:blocked.id},kind:'REPOT',status:'PENDING'}}),1)
+    console.log('Blocked repotting linked to the correct definition, retry pinned the selected version without recording care')
+  }
   const panel=page.locator('#active-workflows')
   await page.goto(instanceUrl(ongoing.id))
   await expect(panel).toContainText('Botanical · Wait · active')

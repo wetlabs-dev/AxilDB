@@ -69,12 +69,28 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
   await tick(89,'full')
   await record('UNCOVER',89)
   await tick(117,'ready')
+  const original=(await read()).visits[0].obligations.find(t=>t.kind==='EVALUATE')!
   await record('EVALUATE',117,'No')
   await tick(123,'recheck')
   await tick(124,'ready')
+  const repeated=await read()
+  const current=repeated.visits[0].obligations.find(t=>t.kind==='EVALUATE')!
+  const attempt=(taskId:string,n:number)=>transaction(db,tx=>decide(tx,actor,randomUUID(),{
+    enrollmentId:id,version:repeated.version,command:'EVALUATE',answer:'Yes',taskId,observedAt:day(n).toISOString()
+  },day(124)))
+  await assert.rejects(attempt(original.id,124),{code:'P2025'})
+  await assert.rejects(attempt(current.id,123))
+  await assert.rejects(attempt(current.id,125))
+  assert.equal((await read()).version,repeated.version)
+  assert.equal(await db.protocolEvidence.count({where:{obligationId:current.id}}),0)
   await record('EVALUATE',124,'Uncertain')
   await tick(131,'ready')
   await record('EVALUATE',131,'Yes')
+  const reviews=await db.protocolEvidence.findMany({where:{collectionId,sourceType:'EVALUATE',obligation:{visit:{enrollmentId:id}}},
+    orderBy:{occurredAt:'asc'},include:{obligation:{select:{visitId:true}}}})
+  assert.deepEqual(reviews.map(r=>(r.snapshot as {answer:string}).answer),['No','Uncertain','Yes'])
+  assert.equal(new Set(reviews.map(r=>r.obligation.visitId)).size,3)
+  console.log('Reused, backdated and future evaluations rejected. Three separate visits retained all answers.')
   const blocked=await read()
   assert.equal(blocked.status,'BLOCKED')
   assert.equal(await db.plantCareEvent.count({where:{plantInstanceId}}),1)
