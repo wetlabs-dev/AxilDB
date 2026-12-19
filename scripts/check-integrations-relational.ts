@@ -65,13 +65,13 @@ async function main() {
     await approve(staleAssignment.previewId)
     await prisma.inspectionProfile.update({where:{id:profile.id},data:{health:7,version:{increment:1}}})
     await check('care/inspections/assign/commit',{previewId:staleAssignment.previewId,idempotencyKey:randomUUID()},409)
-    assert.equal(await prisma.plantInstance.count({where:{inspectionProfileId:profile.id}}),0)
+    assert.equal(await prisma.plantInstance.count({where:{collectionId:collection.id,inspectionProfileId:profile.id}}),0)
     const assignmentPreview=await check('care/inspections/assign/preview',assignment)
     const applyProfile={previewId:assignmentPreview.previewId,idempotencyKey:randomUUID()}
     await check('care/inspections/assign/commit',applyProfile,409)
     await approve(assignmentPreview.previewId)
     assert.equal((await check('care/inspections/assign/commit',applyProfile)).changed,2)
-    assert.equal(await prisma.plantInstance.count({where:{inspectionProfileId:profile.id}}),2)
+    assert.equal(await prisma.plantInstance.count({where:{collectionId:collection.id,inspectionProfileId:profile.id}}),2)
     const bulk={...move,plants:plants.slice(1).map(p=>({id:p.id,expectedCurrentLocationId:source.id})),idempotencyKey:randomUUID()}
     const preview=await check('plant-instances/move/preview',bulk)
     const commit={previewId:preview.previewId,idempotencyKey:randomUUID()}

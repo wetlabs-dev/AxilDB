@@ -108,3 +108,9 @@ The individual application snapshot keeps the reported amount. Voiding that appl
 Use the actual application time. Review the schedule and product instructions if an application occurred on a later calendar date in the enrollment time zone. Confirm the timing review separately from the physical application. This conservative review rule flags any later local date because a product-specific maximum delay cannot be inferred.
 
 The next application is scheduled from the actual application time. It must also satisfy the recipe’s minimum elapsed interval. Across a spring clock change, seven calendar days can be only 167 hours, so a seven-day minimum can move the next eligible time one hour later. Check references in the draft editor to include that minimum. Enrollment checks the selected recipe again. No missed application is filled in automatically.
+
+### Archiving or transferring an accession
+
+Open **Active workflows** on the accession. Expand **Review before archive or transfer** for each enrollment to see its campaign, temporary settings, outstanding application steps and pending evaluations. Follow the enrollment link to inspect its history. For a transfer, loss or death, a manager can cancel each unfinished enrollment and record the actual reason. Pausing leaves the enrollment open. Do not mark an application or evaluation complete merely to remove a blocker.
+
+Resolve any active historical checklist separately. Request or accept the transfer only after these reviews. Acceptance checks again because new work may have started while a request was pending. The receiving collection sees a generic request for source review. The source retains its history, including cancellation reasons. The receiving accession does not inherit pending workflow work. An accession with workflow history cannot be hard deleted, including through its plant definition.

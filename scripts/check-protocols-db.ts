@@ -1,3 +1,6 @@
+import { deleteAccessionRecords } from '../lib/accession-deletion'
+import { archiveAccession } from '../lib/botanical-lifecycle'
+import { acceptPlantTransferPackage, buildPlantTransferPreview } from '../lib/transfers'
 import { measuredVolume } from '../lib/protocols/volumes'
 import {previewBulk,commitBulk} from '../lib/protocols/bulk'
 import { campaignSummary } from '../lib/protocols/campaign'
@@ -662,6 +665,77 @@ async function main(){
     await commit('bulk-cancel')
     assert.deepEqual((await list()).map(r=>r.status),['CANCELLED','CANCELLED','ACTIVE'])
     console.log('Campaign bulk selection, expiry, stale versions, concurrent replay, revocation and untouched participant passed')
+  }
+  {
+    const target=await client.collection.create({data:{name:'Receiving fixture',slug:'protocol-transfer-test'}})
+    await client.collectionMembership.create({data:{collectionId:target.id,userId,role:'MANAGER',status:'ACTIVE'}})
+    const moving=await plant('TRANSFER-TEST')
+    const existingCare=await client.plantCareEvent.create({data:{collectionId,plantInstanceId:moving.id,userId,
+      eventType:'WATERED',performedAt:now,notes:'Transfer history fixture'}})
+    const sender={id:userId,email:'protocol@example.invalid',role:'USER'}
+    const connection=await client.collectionTransferConnection.create({data:{sourceCollectionId:collectionId,
+      targetCollectionId:target.id,status:'ACTIVE',requestedById:userId}})
+    const previewSnapshot=await buildPlantTransferPreview(collectionId,moving.id)
+    const request=await client.plantTransferRequest.create({data:{connectionId:connection.id,sourceCollectionId:collectionId,
+      sourcePlantInstanceId:moving.id,targetCollectionId:target.id,requestedById:userId,previewSnapshot}})
+    const accept=()=>acceptPlantTransferPackage({requestId:request.id,reviewedBy:sender})
+    const draft=await transaction(client,db=>editProtocol(db,actor,'moving-draft',{operation:'STARTER',index:3}))
+    await transaction(client,db=>editProtocol(db,actor,'moving-publish',{operation:'PUBLISH',...draft}))
+    const botanical=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+    const enroll=async(key:string,revisionId:string,values:Record<string,string>)=>{
+      await transaction(client,db=>previewEnrollment(db,actor,key+'-preview',{revisionId,values,title:key,
+        targets:{by:'ACCESSION',ids:[moving.id]}},now))
+      const result=await transaction(client,db=>activate(db,actor,key+'-activate',key+'-preview',now))
+      return client.protocolEnrollment.findUniqueOrThrow({where:{id:result.enrollments[0].id}})
+    }
+    const first=await enroll('moving-botanical',botanical.id,{})
+    const second=await enroll('moving-regimen',rx.id,{recipe:recipe.id})
+    const scope={visit:{enrollmentId:{in:[first.id,second.id]}}}
+    assert(await client.protocolContribution.count({where:{...scope,endsAt:null}})>0)
+    await assert.rejects(buildPlantTransferPreview(collectionId,moving.id),/active enrollments/)
+    await assert.rejects(transaction(client,db=>archiveAccession(db,sender,collectionId,moving.id,now,'Transferred')),/active enrollments/)
+    await assert.rejects(accept(),/source collection needs to review/)
+    assert.equal(await client.plantInstance.count({where:{collectionId:target.id}}),0)
+    const cancel=(e:typeof first)=>transaction(client,db=>decide(db,actor,'cancel-moving-'+e.id,
+      {command:'CANCEL',version:e.version,enrollmentId:e.id,reason:'Transferred to another collection'},now))
+    await cancel(first)
+    await assert.rejects(accept(),/source collection needs to review/)
+    await cancel(second)
+    assert.equal(await client.protocolContribution.count({where:{...scope,endsAt:null}}),0)
+    assert.equal(await client.protocolObligation.count({where:{...scope,status:'PENDING'}}),0)
+    assert.equal(await client.protocolHistory.count({where:{enrollmentId:{in:[first.id,second.id]},kind:'CANCEL',
+      details:{path:['reason'],equals:'Transferred to another collection'}}}),2)
+    await assert.rejects(guardAccessions(client,collectionId,[moving.id],true),/retains/)
+    await transaction(client,db=>previewEnrollment(db,actor,'moving-stale-preview',{revisionId:botanical.id,
+      values:{},title:'Late enrollment',targets:{by:'ACCESSION',ids:[moving.id]}},now))
+    const accepted=await accept()
+    await assert.rejects(transaction(client,db=>activate(db,actor,'moving-stale-activation','moving-stale-preview',now)),/eligible|changed/)
+    assert.deepEqual(await client.plantCareEvent.findUnique({where:{id:existingCare.id}}),existingCare)
+    assert.equal(await client.treatmentPlanStep.count({where:{treatmentPlanId:second.treatmentPlanId!,status:'PENDING'}}),0)
+    assert.equal(await client.treatmentApplication.count({where:{plantInstanceId:moving.id}}),0)
+    assert.equal(accepted.targetInstance.collectionId,target.id)
+    assert.equal(await client.protocolEnrollment.count({where:{plantInstanceId:accepted.targetInstance.id}}),0)
+    assert.equal(await client.plantInstance.count({where:{id:moving.id,status:'ARCHIVED'}}),1)
+    assert.equal(await client.protocolEnrollment.count({where:{plantInstanceId:moving.id,status:'CANCELLED'}}),2)
+    const preserved={collectionId,entityId:moving.id,entityType:'PLANT_INSTANCE'}
+    const notes=await client.note.count({where:preserved})
+    assert(notes>0)
+    await assert.rejects(transaction(client,db=>deleteAccessionRecords(db,collectionId,'INSTANCE',moving.id)),/retains/)
+    await assert.rejects(transaction(client,db=>deleteAccessionRecords(db,collectionId,'DEFINITION',plantDefinitionId)),/retains/)
+    assert.equal(await client.note.count({where:preserved}),notes)
+    const disposable=await plant('DELETE-TEST')
+    const note=await client.note.create({data:{...preserved,entityId:disposable.id,note:'Rollback fixture'}})
+    await assert.rejects(transaction(client,async db=>{
+      await deleteAccessionRecords(db,collectionId,'INSTANCE',disposable.id)
+      assert.equal(await db.note.count({where:{id:note.id}}),0)
+      throw Error('Synthetic interruption')
+    }),/Synthetic interruption/)
+    assert.equal(await client.note.count({where:{id:note.id}}),1)
+    assert.equal(await client.plantInstance.count({where:{id:disposable.id}}),1)
+    await transaction(client,db=>deleteAccessionRecords(db,collectionId,'INSTANCE',disposable.id))
+    assert.equal(await client.note.count({where:{id:note.id}}),0)
+    console.log('Workflow history protected against direct and cascading deletion. Interrupted dependent cleanup rolled back.')
+    console.log('Transfer rechecked both workflow types, retained reasons and ended obligations and temporary care')
   }
   await client.collectionMembership.updateMany({where:actor,data:{role:'VIEWER'}})
   await assert.rejects(retire(),/membership/)

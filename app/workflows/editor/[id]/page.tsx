@@ -14,7 +14,7 @@ export default async function Editor({params}:{params:Promise<{id:string}>}){
   const draft=definitionSchema.parse({...row.draft as object,name:row.name,kind:row.kind})
   const where={collectionId,status:'ACTIVE'}
   const [locations,profiles,treatments,recipes,pref]=await Promise.all([
-    prisma.location.findMany({where,orderBy:{name:'asc'},select:{id:true,name:true},take:250}),
+    prisma.location.findMany({where:{collectionId,status:'ACTIVE'},orderBy:{name:'asc'},select:{id:true,name:true},take:250}),
     prisma.inspectionProfile.findMany({where:{collectionId,archived:false},select:{id:true,name:true},take:250}),
     prisma.treatmentDefinition.findMany({where:{collectionId,active:true,archivedAt:null},select:{id:true,name:true},take:250}),
     prisma.substrateRecipeVersion.findMany({where:{...where,activeForRecipe:{collectionId,archivedAt:null}},

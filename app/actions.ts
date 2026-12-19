@@ -1,7 +1,7 @@
 'use server'
 import { reviewCorrection } from '@/lib/protocols/corrections'
 import { transaction as protocolTransaction } from '@/lib/protocols/store'
-import { guardAccessions } from '@/lib/protocols/retention'
+import { cleanupGenericEntity, deleteAccessionRecords } from '@/lib/accession-deletion'
 import { reminderDeliveryState } from '../lib/reminder-state'
 import {promoteCultivar} from '@/lib/cultivar-service'
 import {suspectSport,archiveAccession,createPropagation,startBloom,establishPlant,recordStability} from '@/lib/botanical-lifecycle'
@@ -196,25 +196,6 @@ function disputeReviewStatus(fd: FormData) {
   return 'RESOLVED'
 }
 
-async function cleanupGenericEntity(collectionId: string, entityType: string, entityId: string) {
-  const photos = await prisma.photo.findMany({
-    where: { collectionId, entityType, entityId },
-    select: { id: true },
-  })
-  const photoIds = photos.map((photo) => photo.id)
-  await prisma.sunshine.deleteMany({
-    where: {
-      collectionId,
-      OR: [
-        { targetType: entityType, targetId: entityId },
-        ...(photoIds.length ? [{ targetType: 'PHOTO', targetId: { in: photoIds } }] : []),
-      ],
-    },
-  })
-  await prisma.note.deleteMany({ where: { collectionId, entityType, entityId } })
-  await prisma.photo.deleteMany({ where: { collectionId, entityType, entityId } })
-}
-
 function husbandryMutationData(fd: FormData) {
   const values: Record<string, string | null | Date> = husbandryFormValues(fd)
   values.reviewStatus = val(fd, 'reviewStatus') || 'DRAFT'
@@ -278,43 +259,7 @@ async function structuredHusbandryMutationData(fd: FormData, collectionId: strin
   }
 }
 
-async function cleanupPlantInstanceDependents(collectionId: string, id: string) {
-  const blooms = await prisma.bloomEvent.findMany({
-    where: { collectionId, plantInstanceId: id },
-    select: { id: true },
-  })
 
-  const bloomIds = blooms.map((b) => b.id)
-
-  if (bloomIds.length > 0) {
-    const bloomPhotos = await prisma.photo.findMany({
-      where: { collectionId, entityType: 'BLOOM_EVENT', entityId: { in: bloomIds } },
-      select: { id: true },
-    })
-    await prisma.sunshine.deleteMany({
-      where: {
-        collectionId,
-        OR: [
-          { targetType: 'BLOOM_EVENT', targetId: { in: bloomIds } },
-          ...(bloomPhotos.length ? [{ targetType: 'PHOTO', targetId: { in: bloomPhotos.map((photo) => photo.id) } }] : []),
-        ],
-      },
-    })
-
-    await prisma.photo.deleteMany({
-      where: { collectionId, entityType: 'BLOOM_EVENT', entityId: { in: bloomIds } },
-    })
-
-    await prisma.note.deleteMany({
-      where: { collectionId, entityType: 'BLOOM_EVENT', entityId: { in: bloomIds } },
-    })
-  }
-
-  await cleanupGenericEntity(collectionId, 'PLANT_INSTANCE', id)
-  await prisma.plantCareAdjustment.deleteMany({ where: { collectionId, plantInstanceId: id } })
-  await prisma.plantCondition.deleteMany({ where: { collectionId, plantInstanceId: id } })
-  await prisma.plantCareEvent.deleteMany({ where: { collectionId, plantInstanceId: id } })
-}
 
 async function cleanupOrphanPropagationEvents(collectionId: string) {
   const events = await prisma.propagationEvent.findMany({
@@ -580,7 +525,7 @@ export async function deleteTaxonomicAuthority(fd: FormData) {
   const id = val(fd, 'id')!
   const body = await prisma.taxonomicAuthority.findFirst({ where: { id, collectionId: collection.id } })
   if (!body) throw new Error('Taxonomic Authority not found in this collection.')
-  await cleanupGenericEntity(collection.id, 'TAXONOMIC_AUTHORITY', id)
+  await cleanupGenericEntity(prisma, collection.id, 'TAXONOMIC_AUTHORITY', id)
   await prisma.$transaction(async (tx) => {
     await tx.taxonomicAuthority.delete({ where: { id } })
     await rematchCollectionAuthorities(tx, collection.id)
@@ -1708,18 +1653,7 @@ export async function deletePlantDefinition(fd: FormData) {
   const definition = await prisma.plantDefinition.findFirst({ where: { id, collectionId: collection.id } })
   if (!definition) throw new Error('Plant definition not found in this collection.')
 
-  const instances = await prisma.plantInstance.findMany({
-    where: { collectionId: collection.id, plantDefinitionId: id },
-    select: { id: true },
-  })
-
-  await guardAccessions(prisma,collection.id,instances.map(p=>p.id),true)
-  for (const instance of instances) {
-    await cleanupPlantInstanceDependents(collection.id, instance.id)
-  }
-
-  await cleanupGenericEntity(collection.id, 'PLANT_DEFINITION', id)
-  await prisma.plantDefinition.delete({ where: { id } })
+  await prisma.$transaction(tx => deleteAccessionRecords(tx, collection.id, 'DEFINITION', id), { timeout: 30000 })
   await cleanupOrphanPropagationEvents(collection.id)
   await audit(user, 'DELETE', 'PLANT_DEFINITION', id, `Deleted plant definition ${definition ? plantName(definition) : id}`, undefined, collection.id)
 
@@ -2348,12 +2282,7 @@ export async function deletePlantInstance(fd: FormData) {
   await assertPlantInstanceAcceptsChanges(collection.id, id)
   const instance = await prisma.plantInstance.findFirst({ where: { id, collectionId: collection.id } })
   if (!instance) throw new Error('Plant instance not found in this collection.')
-  const mergeCount = await prisma.plantInstanceMerge.count({ where: { survivingPlantInstanceId: id } })
-  if (mergeCount > 0) throw new Error('A surviving Pot Together specimen cannot be deleted because it anchors permanent constituent history. Archive it instead.')
-
-  await guardAccessions(prisma,collection.id,[id],true)
-  await cleanupPlantInstanceDependents(collection.id, id)
-  await prisma.plantInstance.delete({ where: { id } })
+  await prisma.$transaction(tx => deleteAccessionRecords(tx, collection.id, 'INSTANCE', id), { timeout: 30000 })
   await cleanupOrphanPropagationEvents(collection.id)
   await audit(user, 'DELETE', 'PLANT_INSTANCE', id, `Deleted plant instance ${instance?.plantId || id}`, undefined, collection.id)
 
@@ -3355,7 +3284,7 @@ export async function deleteBloomEvent(fd: FormData) {
   const plantInstanceId = val(fd, 'plantInstanceId')!
   await prisma.bloomEvent.findFirstOrThrow({ where: { id, collectionId: collection.id }, select: { id: true } })
 
-  await cleanupGenericEntity(collection.id, 'BLOOM_EVENT', id)
+  await cleanupGenericEntity(prisma, collection.id, 'BLOOM_EVENT', id)
   await prisma.bloomEvent.delete({ where: { id } })
   await audit(user, 'DELETE', 'BLOOM_EVENT', id, `Deleted bloom event for plant instance ${plantInstanceId}`, undefined, collection.id)
 
@@ -3427,7 +3356,7 @@ export async function deletePropagationEvent(fd: FormData) {
   const event = await prisma.propagationEvent.findFirst({ where: { id, collectionId: collection.id } })
   if (!event) redirect(collectionPath(collection.slug, '/propagations'))
 
-  await cleanupGenericEntity(collection.id, 'PROPAGATION_EVENT', id)
+  await cleanupGenericEntity(prisma, collection.id, 'PROPAGATION_EVENT', id)
   await prisma.propagationEvent.delete({ where: { id } })
   await audit(user, 'DELETE', 'PROPAGATION_EVENT', id, `Deleted ${event?.method || ''} propagation event`, event, collection.id)
 

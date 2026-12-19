@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import { emitDomainEvent } from '../events/emit'
 import { regimenReview } from './regimen'
 import { z } from 'zod'
@@ -108,6 +109,12 @@ export async function activate(db:DB,actor:Actor,key:string,previewKey:string,no
     const plan=await resolve(db,actor,preview.input,now)
     if(digest(plan)!==preview.hash) throw Error('Selection or configuration changed. Preview again.')
     const {protocolId,input,values,timezone,references,members}=plan
+    // Serialize activation with archival and transfer, in consistent accession order.
+    const selected=members.filter(m=>!m.excluded).map(m=>m.id)
+    const active=await db.$queryRaw<{id:string}[]>`SELECT id FROM "PlantInstance"
+      WHERE "collectionId"=${collectionId} AND id IN (${Prisma.join(selected)}) AND status='ACTIVE'
+      ORDER BY id FOR SHARE`
+    if(active.length!==selected.length) throw Error('Accession status changed. Preview again.')
     const regimen=plan.regimen
     const {revisionId,title,assigneeId}=input
     const campaignId=input.campaignId??(await db.protocolCampaign.create({data:{

@@ -60,7 +60,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 52. Mandatory treatment reference protocol | PARTIAL | regimen.ts, applications.ts, catalog-service.ts | 68 accessions and concentration rejection tested. Chrome verified matching completed regimen details. |
 | ☐ | 53. Legacy migration and retirement | PARTIAL | legacy.ts, archive routes, retirement.ts | Restricted migration, manager disposition and Chrome archive privacy fixtures passed. Broader role matrix pending |
 | ☐ | 54. Legacy authorization remediation | PARTIAL | legacy.ts, archive routes, retirement.ts | Restricted migration, manager disposition and Chrome archive privacy fixtures passed. Broader role matrix pending |
-| ☐ | 55. Accession retirement and deletion integration | PARTIAL | legacy.ts, archive routes, retirement.ts | Active membership guard and historical delete restriction tested. Full retirement matrix pending |
+| ☐ | 55. Accession retirement and deletion integration | PARTIAL | retention.ts, transfers.ts, accession-deletion.ts, retirement.ts | Transfer and retirement checks, protected history and transactional deletion passed. Review standalone legacy treatment blockers and concurrent acceptance with media. |
 | ☐ | 56. Authorization model | PARTIAL | store.ts, engine.ts | Concurrent replay and downgraded membership tested |
 | ☐ | 57. External REST and MCP coverage | PARTIAL | lib/integrations/protocols.ts, protocol-contracts.ts | MCP SDK proposal through manager browser approval and HTTP migration replay passed. Broader transport review pending. |
 | ☐ | 58. MCP physical event integration | PARTIAL | protocols.ts, integration approval page | Attestation and stale decision tested, browser approval outstanding |
@@ -88,7 +88,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | I. Authorization and privacy | PARTIAL | scripts/check-protocols-api.ts | Membership downgrade and revoked grant tested, full privacy matrix pending |
 | ☐ | J. Legacy migration | PARTIAL | check-protocol-upgrade.sh | Archive equality and concurrent interruption review passed. Broader provenance review pending |
 | ☐ | K. UI and application-wide decluttering | PARTIAL | scripts/check-protocols-ui.mjs | Chrome editor, publication, preview and activation passed before singular label adjustment |
-| ☐ | L. Lifecycle and retirement | PARTIAL | — | — |
+| ☑ | L. Lifecycle and retirement | PASSED | check-protocols-db.ts, check-protocols-api.ts, check-integrations-botanical.ts | See the two-collection transfer, protected deletion and retirement evidence below. |
 | ☐ | M. Simulation and safety | PARTIAL | — | — |
 | ☐ | N. Operational readiness | PARTIAL | web_rehearsal.py | ARM64 functional rehearsal passed. Security build and native amd64 release checks outstanding |
 | ☐ | 72. Automated testing and regression coverage | PARTIAL | — | — |
@@ -359,3 +359,9 @@ Later enrollment-local dates require explicit review. The service fixture reject
 [Run 50426352976](https://github.com/wetlabs-dev/AxilDB/actions/runs/50426352976) on 229e9ec passed Linux runtime and database checks. The source and image assessment failed with 1,072 advisory, component, version and severity combinations identical to run 50424921946 and zero execution errors. The assessment artifacts were retained. The run predates individual volume and timing changes.
 
 The recipe-aware draft forecast passed the follow-up production build, browser fixture, disposable upgrade and restore, type, typography, coverage and domain regression checks.
+
+### Accession retirement and transfer
+
+A restricted PostgreSQL fixture created a transfer request before botanical and treatment enrollment. Archive, new transfer preview and acceptance were rejected. One manager cancellation left the second enrollment blocking transfer. After both cancellations the source retained the recorded reasons, both cancelled enrollments and its unchanged watering record. There were no open temporary contributions, pending obligations, pending treatment steps or invented applications. The destination acquired no enrollments. A pre-transfer activation preview was rejected after the source was archived.
+
+The REST fixture rejected both a fresh retirement preview and a previously approved retirement commit after botanical enrollment began. The existing botanical integration suite passed its retirement, authorization and replay checks. Direct and definition-level deletion retained the original note and workflow history. An interruption after deletion of an unrelated disposable accession restored its note and accession in the same transaction. A clean retry succeeded. Chrome exercised the mobile review disclosure. The fixture used a sequential change between request and acceptance, with no source media. An overlapping media copy and workflow activation has not been exercised.

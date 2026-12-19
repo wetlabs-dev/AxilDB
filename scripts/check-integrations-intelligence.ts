@@ -377,7 +377,7 @@ async function main() {
     )
     const controls = 'care/reminders/control'
     await change(controls, { control: 'PAUSE', reminderId })
-    const reminder = () => prisma.reminder.findUniqueOrThrow({ where: { id: reminderId } })
+    const reminder = () => prisma.reminder.findUniqueOrThrow({ where: { collectionId, id: reminderId } })
     assert.equal((await reminder()).nextSendAt, null)
     await check(controls + '/preview', { collectionId, control: 'PAUSE', reminderId, idempotencyKey: randomUUID() }, 409)
     await change(controls, { control: 'RESUME', reminderId })

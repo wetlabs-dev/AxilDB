@@ -304,14 +304,13 @@ export async function getCareQueue(
       currentSubstrate: { include: { recipeVersion: { include: { recipe: true } } } },
       currentLocation: { include: { locationType: !digestOnly } },
     } as const
-  const where = {collectionId, status:'ACTIVE' as const}
   // The reminder role does not need substrate composition or display-only relationships.
   const instances = digestOnly
-    ? (await prisma.plantInstance.findMany({where, include: {
+    ? (await prisma.plantInstance.findMany({where:{collectionId,status:'ACTIVE'}, include: {
       ...instanceInclude, currentSubstrate:false,
       plantDefinition:{include:{...instanceInclude.plantDefinition.include, substrateRecommendations:false}},
     }})).map(row=>({...row,currentSubstrate:null,plantDefinition:{...row.plantDefinition,substrateRecommendations:[]}}))
-    : await prisma.plantInstance.findMany({where,include:instanceInclude})
+    : await prisma.plantInstance.findMany({where:{collectionId,status:'ACTIVE'},include:instanceInclude})
   const activePlantInstanceIds = instances.map((instance) => instance.id)
   const [careEvents, conditions, adjustments, photos, openBlooms, activeQuarantines, reminders, quietDays, quietRules, treatmentSteps, locations] = await Promise.all([
     latestCareEvents(prisma, collectionId, activePlantInstanceIds),

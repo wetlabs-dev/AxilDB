@@ -223,7 +223,7 @@ async function main() {
       })
       await check('media/metadata/commit', apply)
       assert.equal(
-        (await prisma.photo.findUniqueOrThrow({ where: { id: photo.id } }))
+        (await prisma.photo.findUniqueOrThrow({ where: { collectionId, id: photo.id } }))
           .isCover,
         true
       )

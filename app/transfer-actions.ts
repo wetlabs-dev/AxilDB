@@ -1,5 +1,7 @@
 'use server'
 
+import { activeParent } from '@/lib/botanical-lifecycle'
+import { guardAccessions } from '@/lib/protocols/retention'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { audit } from '@/lib/auth'
@@ -221,16 +223,20 @@ export async function createPlantTransferRequest(fd: FormData) {
   if (existing) throw new Error('There is already a pending transfer request for this plant and target collection.')
 
   const previewSnapshot = await buildPlantTransferPreview(collection.id, sourcePlantInstanceId, senderNote)
-  const request = await prisma.plantTransferRequest.create({
-    data: {
-      connectionId: connection.id,
-      sourceCollectionId: collection.id,
-      targetCollectionId: connection.targetCollectionId,
-      sourcePlantInstanceId,
-      requestedById: user.id,
-      senderNote,
-      previewSnapshot,
-    },
+  const request = await prisma.$transaction(async tx => {
+    await activeParent(tx,collection.id,sourcePlantInstanceId)
+    await guardAccessions(tx,collection.id,[sourcePlantInstanceId])
+    return tx.plantTransferRequest.create({
+      data: {
+        connectionId: connection.id,
+        sourceCollectionId: collection.id,
+        targetCollectionId: connection.targetCollectionId,
+        sourcePlantInstanceId,
+        requestedById: user.id,
+        senderNote,
+        previewSnapshot,
+      },
+    })
   })
 
   await audit(user, 'REQUEST', 'PLANT_TRANSFER_REQUEST', request.id, `Requested transfer of ${instance.plantId} to ${connection.targetCollection.name}`, { targetCollectionSlug: connection.targetCollection.slug }, collection.id)

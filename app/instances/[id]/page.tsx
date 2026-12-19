@@ -905,6 +905,7 @@ export default async function InstanceDetail({
           <input type="hidden" name="id" value={id} />
           <Field label="Reason" help="Short reason this plant left active collection, such as sold, discarded, died, duplicate, or gifted." name="archiveReason" />
           <TextArea label="Notes" help="Optional archive context, including date details, condition, recipient, or follow-up notes." name="archiveNotes" />
+          {showWorkflows&&<a className="underline" href="#active-workflows">Review active workflows before archiving</a>}
           <Button>Archive plant</Button>
         </form>
       ) : (

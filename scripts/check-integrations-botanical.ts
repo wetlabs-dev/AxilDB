@@ -351,7 +351,7 @@ async function main() {
     )
     assert.equal(
       await prisma.auditLog.count({
-        where: { entityId: a.eventId, action: 'CORRECT_PARENTAGE' },
+        where: { collectionId: collection.id, entityId: a.eventId, action: 'CORRECT_PARENTAGE' },
       }),
       1
     )

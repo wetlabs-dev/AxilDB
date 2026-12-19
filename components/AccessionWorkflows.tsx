@@ -16,15 +16,20 @@ export async function AccessionWorkflows({collectionId,slug,plantId,zone,canEnro
   const rows=await prisma.protocolEnrollment.findMany({
     where:{collectionId,plantInstanceId:plantId,endedAt:null},
     orderBy:[{updatedAt:'desc'},{id:'asc'}],take:7,
-    select:{id:true,status:true,attention:true,context:true,nextWakeAt:true,attempts:true,
+    select:{id:true,status:true,attention:true,context:true,nextWakeAt:true,attempts:true,campaign:{select:{title:true}},
       revision:{select:{definition:true,number:true}},
       treatmentPlan:{select:{_count:{select:{steps:{where:{status:'COMPLETED'}}}}}},
       visits:{where:{collectionId,exitedAt:null},orderBy:{ordinal:'desc'},take:1,
         select:{stageKey:true,enteredAt:true,eligibleAt:true,
-          _count:{select:{obligations:{where:{status:'DONE'}}}},
+          _count:{select:{obligations:{where:{status:'DONE'}},contributions:{where:{endsAt:null}}}},
           obligations:{where:{status:'PENDING',collectionId},orderBy:[{eligibleAt:'asc'},{dueAt:'asc'},{id:'asc'}],
             take:1,select:{kind:true,actionKey:true,eligibleAt:true,dueAt:true}}}}}
   })
+  const pending = rows.length && canEnroll ? await prisma.protocolObligation.findMany({
+    where:{collectionId,visit:{enrollmentId:{in:rows.slice(0,6).map(e=>e.id)},exitedAt:null},
+      kind:{in:['TREAT','EVALUATE']},status:{in:['PENDING','REVIEW']}},
+    select:{kind:true,visit:{select:{enrollmentId:true}}}
+  }) : []
   return <Card id="active-workflows" className="space-y-2 break-words xl:col-span-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-bold">Active workflows</h3>
@@ -50,6 +55,14 @@ export async function AccessionWorkflows({collectionId,slug,plantId,zone,canEnro
         {visit&&<p>Entered {formatDateTime(visit.enteredAt,zone)} · {e.treatmentPlan?
           e.treatmentPlan._count.steps+' of '+(regimenTotal(e.context)??'unknown')+' applications':
           visit._count.obligations+' milestones completed this stage'}</p>}
+        {canEnroll&&<details>
+          <summary className="cursor-pointer underline">Review before archive or transfer</summary>
+          <p>Campaign · {prose(e.campaign.title)}</p>
+          <p>Temporary settings · {visit?._count.contributions??0}</p>
+          <p>Outstanding applications · {pending.filter(t=>t.visit.enrollmentId===e.id&&t.kind==='TREAT').length}</p>
+          <p>Pending evaluations · {pending.filter(t=>t.visit.enrollmentId===e.id&&t.kind==='EVALUATE').length}</p>
+          <p>Open the enrollment to review remaining work. A manager can cancel it with a reason. Record completion only for work that occurred.</p>
+        </details>}
         {e.attention&&<p className="font-semibold">{prose(e.attention)}</p>}
         {e.status==='ACTIVE'&&<>
           {ready&&label&&<p>Next action · {prose(label)}</p>}

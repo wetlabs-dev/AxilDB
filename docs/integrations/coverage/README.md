@@ -142,3 +142,7 @@ The follow-up link on a closed plan opens the same single-accession form with th
 ### Late regimen applications
 
 The regimen preview compares reported application time with each selected obligation in its enrollment time zone. A later local date adds a warning for that accession with its scheduled instant and number of calendar days late. The authenticated approval and commit cover the selected targets, schedule, versions and reported time. Timing review cannot override the minimum interval or replace explicit physical attestation.
+
+### Retirement and transfer
+
+The existing single-accession retirement preview and commit reject ongoing workflow enrollment. Prior approval cannot override enrollment started later. Review and resolve active work in AxilDB before obtaining a fresh preview. The transfer safeguards apply to the existing native owner-to-owner process. No cross-collection transfer permission or new external operation was introduced.

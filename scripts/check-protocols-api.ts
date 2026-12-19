@@ -166,7 +166,15 @@ async function main() {
     assert.equal(library.items.length,1)
     await check('protocols/templates/read',{collectionId:other.id},403)
     const revisionId=library.items[0].revisionId
+    const retireInput={collectionId,plantInstanceId:plants[0].id,expectedUpdatedAt:plants[0].updatedAt.toISOString(),
+      reason:'RETIRED',reportedByUser:true,occurredAt:new Date().toISOString()}
+    const retirePreview=await check('botany/retirement/preview',{...retireInput,idempotencyKey:randomUUID()})
+    await prisma.integrationMutationPreview.update({where:{id:retirePreview.previewId},data:{approvedAt:new Date()}})
     await run('enroll',{enrollProtocol:{revisionId,title:'Test',values:[],plantInstanceIds:plants.map(p=>p.id)}})
+    await check('botany/retirement/commit',{previewId:retirePreview.previewId,idempotencyKey:randomUUID()},409)
+    await check('botany/retirement/preview',{...retireInput,idempotencyKey:randomUUID()},409)
+    assert.equal(await prisma.plantInstance.count({where:{collectionId,id:plants[0].id,status:'ACTIVE'}}),1)
+    console.log('External retirement refused an approved stale request and a fresh preview after enrollment')
     const progress=await check('protocols/progress/read',{collectionId})
     assert.equal(progress.items.length,3)
     const tool=await sdk.callTool({name:'protocols_progress_read',arguments:{collectionId}})

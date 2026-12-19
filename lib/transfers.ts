@@ -1,3 +1,5 @@
+import { activeParent } from './botanical-lifecycle'
+import { guardAccessions } from './protocols/retention'
 import { copyFile, mkdir, stat } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
@@ -408,6 +410,7 @@ export async function buildPlantTransferPreview(sourceCollectionId: string, sour
     where: { id: sourcePlantInstanceId, collectionId: sourceCollectionId },
     include: { plantDefinition: true },
   })
+  await guardAccessions(prisma,sourceCollectionId,[sourcePlantInstanceId])
   const blooms = await prisma.bloomEvent.findMany({ where: { collectionId: sourceCollectionId, plantInstanceId: instance.id }, select: { id: true } })
   const bloomIds = blooms.map((bloom) => bloom.id)
   const [photoCount, bloomPhotoCount, noteCount, propagationAsParent, propagationAsChild, sportRecordCount] = await Promise.all([
@@ -453,6 +456,9 @@ export async function acceptPlantTransferPackage(options: {
   const sourceInstance = request.sourcePlantInstance
   const sourceCollectionId = request.sourceCollectionId
   const targetCollectionId = request.targetCollectionId
+  if(sourceInstance.collectionId!==sourceCollectionId || sourceInstance.status!=='ACTIVE')
+    throw Error('The source collection needs to review this transfer.')
+  await guardAccessions(prisma,sourceCollectionId,[sourceInstance.id],false,true)
   const propagationEvents = await prisma.propagationEvent.findMany({
     where: {
       collectionId: sourceCollectionId,
@@ -503,6 +509,11 @@ export async function acceptPlantTransferPackage(options: {
   }
 
   const result = await prisma.$transaction(async (tx) => {
+    // A workflow can start after the request or while assets are being prepared.
+    await activeParent(tx,sourceCollectionId,sourceInstance.id)
+    await guardAccessions(tx,sourceCollectionId,[sourceInstance.id],false,true)
+    await tx.collectionTransferConnection.findFirstOrThrow({where:{id:request.connectionId,
+      sourceCollectionId,targetCollectionId,status:'ACTIVE'},select:{id:true}})
     const originCollectionSlug = sourceInstance.originCollectionSlug || request.sourceCollection.slug
     const originPlantId = sourceInstance.originPlantId || sourceInstance.plantId
     const returnedOriginal = originCollectionSlug === request.targetCollection.slug
@@ -794,7 +805,8 @@ export async function acceptPlantTransferPackage(options: {
     })
 
     const updatedRequest = await tx.plantTransferRequest.update({
-      where: { id: request.id },
+      where: { id: request.id, status:'PENDING', updatedAt:request.updatedAt, sourceCollectionId,
+        sourcePlantInstanceId:sourceInstance.id, targetCollectionId, connectionId:request.connectionId },
       data: {
         status: 'ACCEPTED',
         reviewedById: options.reviewedBy.id,
