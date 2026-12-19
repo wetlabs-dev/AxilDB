@@ -17,7 +17,7 @@ import { validateDefinition as migrationDefinition } from '../lib/protocols/defi
 import {sharedInspectionFixture} from './check-shared-inspections'
 import {sendCareQueueDigestAlerts, type CareQueueDigest} from '../lib/email-alerts'
 import { voidRegimenApplication } from '../lib/protocols/void-application'
-import { treatmentExample } from '../lib/protocols/starters'
+import { starters, treatmentExample } from '../lib/protocols/starters'
 import { acknowledgeInterruption, pendingLegacyReviews, retireLegacyRun } from '../lib/protocols/legacy'
 import { historyPage } from '../lib/protocols/history'
 import { lifecycle } from "./check-protocol-lifecycle"
@@ -119,6 +119,28 @@ async function main(){
   await plant('A')
   {
     const edit=(key:string,input:unknown)=>transaction(client,db=>editProtocol(db,actor,key,input))
+    await client.collectionMembership.updateMany({where:actor,data:{role:'GARDENER'}})
+    for(const index of starters.keys()) {
+      await assert.rejects(edit('denied-example-'+index,{operation:'STARTER',index}),/Active membership/)
+    }
+    assert.equal(await client.protocol.count({where:{collectionId}}),0)
+    await client.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
+    for(const [index,definition] of starters.entries()) {
+      const input={operation:'STARTER',index}
+      const created=await edit('install-example-'+index,input)
+      const where={id:created.id,collectionId}
+      const original=await client.protocol.findFirstOrThrow({where,include:{revisions:true}})
+      assert.deepEqual(original.draft,definition)
+      assert.equal(original.revisions.length,0)
+      const changed=await edit('rename-example-'+index,{operation:'SAVE',...created,name:'My '+definition.name,draft:definition})
+      const saved=await client.protocol.findFirstOrThrow({where})
+      assert.equal(saved.name,'My '+definition.name)
+      assert.equal((await edit('repeat-example-'+index,input)).id,created.id)
+      assert.deepEqual(await client.protocol.findFirstOrThrow({where}),saved)
+      assert.equal(await client.protocol.count({where:{collectionId}}),1)
+      await edit('delete-example-'+index,{operation:'DELETE',...changed})
+    }
+    console.log('All five starters required manager access and retained edits without publishing or duplicating drafts')
     const example={operation:'STARTER',index:1}
     const [original,same]=await Promise.all([edit('example-first',example),edit('example-again',example)])
     assert.deepEqual(original,same)

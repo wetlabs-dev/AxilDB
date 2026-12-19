@@ -327,3 +327,15 @@ The report reads current records without generating recommendations or changing 
 Routine schedules use one last completion time per accession and activity. Tied timestamps give the same anchor. Current temporary settings come from active enrollments, open visits and contributions that have already started. The existing inspection and care cadence resolver still chooses the effective value.
 
 The queue groups 250 accessions at a time and pages enrollments by ID before joining their pending obligations. A review can remain visible without an open visit. The queue combines compatible inspections only after loading all pages for the group. Treatment Plan steps remain the source for treatment applications. The request caches immutable revision definitions and discards them after projection.
+
+### Where to find Workflows
+
+Use **Workflows** in the sidebar for the protocol library, campaigns, bulk enrollment, current progress and history. A protocol defines the stages. Publishing creates a revision. Each accession follows its own enrollment, even when a campaign groups several plants. An evaluation records a decision and a transition moves the enrollment between stages.
+
+- On the collection dashboard, **Blocked workflows** opens the filtered list. Only active staff with verified two-factor authentication see this review count, and only when there is work to review.
+- Open an accession to enroll it or review progress. During quarantine, the quarantine card links to an active enrollment or to the accession’s filtered list when several are active. The link establishes no relationship between a protocol and the quarantine decision. Use the quarantine controls to record release.
+- Plant Instances and location pages have no bulk Workflow launchers. Moving a plant does not enroll it in a campaign.
+- The Care Queue and its location board share the same cards. Review an obligation from its card or follow the Workflow links on a matching routine task.
+- **Treatments → Start a plan** uses a treatment protocol. Review the selected recipe and dates before activation.
+
+A composite integration operation submits a reviewed set of changes. It does not create a botanical Workflow by itself. An actual care record submitted through such an operation can satisfy an eligible milestone through the same event matching used for the web interface.

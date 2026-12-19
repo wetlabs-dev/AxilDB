@@ -50,6 +50,11 @@ try {
   assert(ongoing&&ended)
   const standalone=await db.treatmentPlan.create({data:{collectionId:collection.id,plantInstanceId:ongoing.id,
     title:'Confidential transfer blocker'}})
+  const home=base+'/c/protocol-fixture'
+  const quarantine=await db.plantQuarantine.create({data:{collectionId:collection.id,plantInstanceId:ongoing.id,
+    createdByUserId:user.id,reason:'Workflow navigation fixture',targetReleaseDate:new Date(Date.now()+86400000)}})
+  const publicHome=await page.request.get(home)
+  assert(publicHome.ok()&&!(await publicHome.text()).includes('Blocked workflows'))
   const anonymous=await page.goto(instanceUrl(ongoing.id))
   assert(anonymous.ok())
   const html=await anonymous.text()
@@ -57,6 +62,23 @@ try {
   assert(!html.includes('active-workflows')&&!html.includes(ongoing.protocolEnrollments[0].id))
   await ctx.addCookies([{name:'axildb_session',value:token,url:base}])
   await page.setViewportSize({width:390,height:950})
+  {
+    const count=await db.protocolEnrollment.count({where:{collectionId:collection.id,status:'BLOCKED',endedAt:null}})
+    assert(count>0)
+    await page.goto(home)
+    const review=page.getByRole('link',{name:new RegExp('Blocked workflows: review '+count+' pending')})
+    await expect(review).toHaveAttribute('href','/c/protocol-fixture/workflows?status=BLOCKED')
+    await review.click()
+    await expect(page.locator('select[name=status]')).toHaveValue('BLOCKED')
+    await page.goto(instanceUrl(ongoing.id))
+    const active=ongoing.protocolEnrollments.find(e=>e.status==='ACTIVE')
+    const link=page.locator('#quarantine').getByRole('link',{name:'View this accession’s active workflow'})
+    await expect(link).toHaveAttribute('href','/c/protocol-fixture/workflows/accessions/'+active.id)
+    await link.click()
+    await expect(page).toHaveURL(path+'/accessions/'+active.id)
+    assert.deepEqual(await db.plantQuarantine.delete({where:{id:quarantine.id}}),quarantine)
+    console.log('Chrome verified private blocked review counts and read-only quarantine navigation')
+  }
   {
     const collectionId=collection.id
     await page.goto(path+'/templates/'+archivedTemplate.id)

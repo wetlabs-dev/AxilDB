@@ -6,6 +6,7 @@ import { PlantIdPreviewLink } from '@/components/PlantIdPreviewLink'
 import { Button, Card, Select } from '@/components/ui'
 import { researchReviewQueues, summarizeReviewQueues, type OpenReviewItem } from '@/lib/dashboard-reviews'
 import { OpenReviewItems } from '@/components/OpenReviewItems'
+import { hasAuthority } from '@/lib/protocols/store'
 import { getOrCreateTodaysCollectionBriefing } from '@/lib/briefing'
 import { CareForecast } from '@/components/CareForecast'
 import { careQueueSummary, getCareQueue } from '@/lib/care-queue'
@@ -429,6 +430,7 @@ export default async function Dashboard({
     accountImageReviews,
     serverImageReviews,
     researchReviews,
+    blockedWorkflows,
   ] = await Promise.all([
     canManageReviews ? prisma.collectionMembership.count({ where: { collectionId: collection.id, status: 'PENDING' } }) : Promise.resolve(0),
     canReviewCollectionWork ? prisma.collectionTransferConnection.count({ where: { status: 'PENDING', OR: [{ sourceCollectionId: collection.id }, { targetCollectionId: collection.id }] } }) : Promise.resolve(0),
@@ -437,10 +439,21 @@ export default async function Dashboard({
     context.user ? prisma.imageModerationReview.count({ where: { uploaderUserId: context.user.id, reviewType: { in: ['NO_PLANT_DETECTED', 'UNCERTAIN_PLANT_CONTENT'] }, status: 'PENDING' } }) : Promise.resolve(0),
     canReviewServerWork ? prisma.imageModerationReview.count({ where: { collectionId: collection.id, reviewType: 'NSFW', status: 'PENDING' } }) : Promise.resolve(0),
     researchReviewQueues(prisma, collection.id, collection.slug, canReviewServerWork),
+    context.user?.twoFactorVerifiedAt
+      ? hasAuthority(prisma, { collectionId: collection.id, userId: context.user.id }, 'GARDENER')
+        .then(allowed => allowed ? prisma.protocolEnrollment.count({
+          where: { collectionId: collection.id, status: 'BLOCKED', endedAt: null },
+        }) : 0)
+      : 0,
   ])
   const pendingTransfers = pendingConnections + pendingPlantTransfers + pendingDefinitionShares
   const reviewItems: OpenReviewItem[] = [
     ...researchReviews,
+    blockedWorkflows ? {
+      label: 'Blocked workflows', count: blockedWorkflows,
+      href: collectionPath(collection.slug, '/workflows') + '?status=BLOCKED',
+      description: 'Review accession enrollments that need a decision before they can continue.',
+    } : null,
     canReviewCollectionWork ? { label: 'Sport review', count: sportCandidates, href: collectionPath(collection.slug, '/sports'), description: 'Plants marked as sport candidates or under sport tracking.' } : null,
     canReviewCollectionWork ? { label: 'Transfers and shares', count: pendingTransfers, href: collectionPath(collection.slug, '/transfers'), description: 'Collection connections, plant transfers, and definition shares.' } : null,
     canManageReviews ? { label: 'Member requests', count: pendingMembers, href: collectionPath(collection.slug, '/members'), description: 'People waiting for access to this collection.' } : null,

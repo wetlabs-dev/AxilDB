@@ -773,6 +773,12 @@ export default async function InstanceDetail({
     </Card>
   ) : null
 
+  const quarantineEnrollments = showWorkflows && activeQuarantine && i.status === 'ACTIVE'
+    ? await prisma.protocolEnrollment.findMany({
+        where: { collectionId: collection.id, plantInstanceId: id, status: 'ACTIVE', endedAt: null },
+        select: { id: true }, orderBy: { id: 'asc' }, take: 2,
+      })
+    : []
   const quarantineCard = (
     <Card id="quarantine">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -803,6 +809,13 @@ export default async function InstanceDetail({
             </p>
             <p><span className="font-semibold">Location:</span> {activeQuarantine.quarantineLocation ? `${activeQuarantine.quarantineLocation.code} · ${activeQuarantine.quarantineLocation.name}` : i.currentLocation ? `${i.currentLocation.code} · ${i.currentLocation.name}` : 'Not set'}</p>
             {activeQuarantine.notes && <p className="mt-2 whitespace-pre-wrap text-stone-700">{formatTypography(activeQuarantine.notes)}</p>}
+            {quarantineEnrollments.length > 0 && (
+              <Link className="mt-2 inline-block underline" href={quarantineEnrollments.length === 1
+                ? collectionPath(collection.slug, '/workflows/accessions/' + encodeURIComponent(quarantineEnrollments[0].id))
+                : collectionPath(collection.slug, '/workflows') + '?status=ACTIVE&plant=' + encodeURIComponent(id)}>
+                {quarantineEnrollments.length === 1 ? 'View this accession’s active workflow' : 'View this accession’s active workflows'}
+              </Link>
+            )}
           </div>
 
           {canEditRecords && (
