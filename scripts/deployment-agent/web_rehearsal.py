@@ -10,7 +10,7 @@ from web_release import REV, exercise, schema, migrate, permissions
 from rehearsal_images import REVISION, PREFIX
 from host_transition import (compose_model, compose, up, write, generate, query,
                              OAUTH, provision, require, check_app)
-from assurance import drill
+from assurance import drill, recovery_database
 
 
 def check_release_images(release):
@@ -88,7 +88,8 @@ def main(root, current=False):
         current=True
         revision='c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7'
         prefix='axil-operations-old:'
-    amd64=sys.argv[1:]==['--workflows-amd64']
+    replacement=sys.argv[1:]==['--workflows-amd64','--replacement-db']
+    amd64=replacement or sys.argv[1:]==['--workflows-amd64']
     protocols=amd64 or sys.argv[1:]==['--workflows']
     if protocols:
         current=True
@@ -115,6 +116,10 @@ def main(root, current=False):
     for name in ['labels','uploads']:
         (folder/'media'/name/'fixture').write_text('preserved')
     config=compose_model(folder,old['tags'],revision)
+    if replacement:
+        # Change only the disposable source. The restore must select the
+        # replacement through the recorded identity, not a global pin change.
+        config['services']['db']['image'] = 'axil-security-pg:review'
     config['services']['setup']=dict(image=prefix+'builder',networks=['data'],
         secrets=['admin'],command=['sh','-ec','''export DATABASE_URL="postgresql://plants:$$(cat /run/secrets/admin)@db:5432/axildb"
 sh scripts/deploy-migrations.sh
@@ -153,9 +158,15 @@ node scripts/oauth/provision.mjs'''])
                         'Forward recovery changed the restored database')
                 print('Verified retry after image rollback without repeating the migration')
 
+        database_image = None
+        if amd64:
+            reference = config['services']['db']['image']
+            expected = web.run('docker','image','inspect','--format','{{.Id}}',reference)
+            database_image = recovery_database(dict(source=dict(images=dict(db=expected))), db)
+            print('Verified recovery database', database_image)
         drill(isolated,folder/'media/backups/web-test',old['tags'],revision,before.splitlines()[0],
               expected_tables=153 if current else 149,
-              exercise=rehearsal)
+              exercise=rehearsal,database_image=database_image)
         require(schema(db)==count and query(db,OAUTH)==before,'Rehearsal changed source')
         if not current:
             migrate(db)

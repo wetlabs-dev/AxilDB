@@ -5,10 +5,34 @@ import tarfile
 import tempfile
 import unittest
 
-from assurance import unpack, worker_history
+from unittest.mock import patch
+
+from assurance import unpack, worker_history, recovery_database
 
 
 class AssuranceTests(unittest.TestCase):
+    def test_recovery_database_matches_only_the_approved_local_image(self):
+        expected = 'sha256:' + 'a' * 64
+        other = 'sha256:' + 'b' * 64
+        def check(value):
+            return recovery_database({'source': {'images': {'db': value}}}, 'fixture-db')
+        with patch('assurance.inspect', return_value={'Image': expected}) as inspect, \
+                patch('assurance.run', return_value='amd64 ' + expected) as run:
+            for value in (None, 'postgres:latest', 'sha256:abc', expected + '\n'):
+                with self.assertRaisesRegex(RuntimeError, 'Invalid recorded'):
+                    check(value)
+            inspect.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, 'image drift'):
+                check(other)
+            run.assert_not_called()
+            self.assertEqual(check(expected), expected)
+            run.assert_called_once_with('docker', 'image', 'inspect', '--format',
+                                        '{{.Architecture}} {{.Id}}', expected)
+            for actual in ('arm64 ' + expected, 'amd64 ' + other):
+                run.return_value = actual
+                with self.assertRaisesRegex(RuntimeError, 'image drift'):
+                    check(expected)
+
     def test_restart_history(self):
         def check(n,age,service='reminders',report=False):
             started = datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(seconds=age)

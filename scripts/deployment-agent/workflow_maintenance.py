@@ -28,11 +28,12 @@ SOCKET = 'axildb-phase2-update.socket'
 HANDLER = 'axildb-phase2-update@.service'
 RELEASE = LIB+'web_release.py'
 MIGRATION = 'prisma/migrations/20261217200000_longitudinal_protocols/migration.sql'
-OLD = {RELEASE: '86222d06f0c3bbd88f71718551f6a95acac8a71338b240ae4f722925e03eee76'}
+OLD = {RELEASE: '86222d06f0c3bbd88f71718551f6a95acac8a71338b240ae4f722925e03eee76',
+       LIB+'assurance.py': 'fa7db0ff35e22b6dc0469ff8b071229f567c952690d02a1bfabec53b9a6e88db'}
 BRIDGE = 'b7ba1cf1ce94c9620357ee37a4f4371f5e3d0d3824090495fcc24c873d493c55'
 MERGED = 'c5c65a21529ea0a8e57d322e53ce652484a16e4cb61799693b47c6d47060a493'
 COMMON = [LIB+name+'.py' for name in ('core','agent','host_transition','host_evidence','routine_release',
-          'host_scope','storage_stage','assurance','maintenance')]
+          'host_scope','storage_stage','maintenance')]
 COMMON += ['scripts/oauth/database-role.sql','prisma/migrations/20261213190000_inspections/migration.sql']
 COMMON += [LIB+'phase2.py',LIB+'workflow_release.py',LIB+'cadence-reader.sql',
            'docker/phase2/roles.sql',MIGRATION]

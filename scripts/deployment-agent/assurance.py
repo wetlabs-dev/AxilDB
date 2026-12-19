@@ -3,6 +3,7 @@ import datetime
 import fcntl
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -121,7 +122,20 @@ def unpack(archive, root, category, uid=10001, gid=10001):
     return count
 
 
-def drill(folder, backup, images, revision, fingerprint, *, expected_tables=149, exercise=None):
+def recovery_database(plan, container):
+    # Only the protected host inventory selects the image. Never take a tag
+    # from the incoming release, backup or web request.
+    image = plan['source']['images']['db']
+    require(isinstance(image, str) and re.fullmatch(r'sha256:[0-9a-f]{64}', image),
+            'Invalid recorded database image')
+    require(inspect(container)['Image'] == image and
+            run('docker', 'image', 'inspect', '--format', '{{.Architecture}} {{.Id}}', image)
+            == 'amd64 ' + image, 'Recovery database image drift')
+    return image
+
+
+def drill(folder, backup, images, revision, fingerprint, *, expected_tables=149, exercise=None,
+          database_image=None):
     generate(folder/'credentials')
     if os.getuid()!=0:  # Disposable Docker Desktop test only
         for p in (folder/'credentials').iterdir():
@@ -142,6 +156,8 @@ def drill(folder, backup, images, revision, fingerprint, *, expected_tables=149,
     dump = folder/'database.dump'
     shutil.copyfile(backup/'axildb.dump',dump)
     config = compose_model(folder,images,revision)
+    if database_image is not None:
+        config['services']['db']['image'] = database_image
     require(config['networks']=={'data':{'internal':True}} and
             all(not s.get('ports') and s['networks']==['data'] for s in config['services'].values()),
             'Unsafe drill topology')
@@ -149,6 +165,8 @@ def drill(folder, backup, images, revision, fingerprint, *, expected_tables=149,
     db = folder.name+'-db-1'
     try:
         restore(folder,digest(backup/'axildb.dump'),expected_tables=expected_tables)
+        if database_image is not None:
+            require(inspect(db)['Image'] == database_image, 'Restored database image drift')
         require(query(db,OAUTH).splitlines()[0]==fingerprint, 'Signing state changed')
         query(db,'''SET ROLE axil_app; SELECT id FROM "Collection" LIMIT 1;
               SET ROLE axil_worker; SELECT id,status,"plantDefinitionId"
@@ -168,6 +186,7 @@ def drill(folder, backup, images, revision, fingerprint, *, expected_tables=149,
 
 def backup_test(plan, *, stopped=False, expected_tables=149, exercise=None):
     require(shutil.disk_usage(STATE).free>16*2**30,'Insufficient reserve')
+    database_image = recovery_database(plan, DB)
     label = 'assurance-'+secrets.token_hex(8)
     backup = STATE/PROJECT/'media/backups'/label
     require(not backup.exists(),'Unexpected backup')
@@ -203,8 +222,10 @@ def backup_test(plan, *, stopped=False, expected_tables=149, exercise=None):
                         shutil.copyfileobj(src,out)
         finally:
             os.close(fd)
-        drill(folder,root,images,plan['revision'],fingerprint,expected_tables=expected_tables,exercise=exercise)
-        write(STATE/(label+'.json'),dict(revision=plan['revision'],backup=label,files={
+        drill(folder,root,images,plan['revision'],fingerprint,expected_tables=expected_tables,
+              exercise=exercise,database_image=database_image)
+        require(recovery_database(plan, DB) == database_image, 'Source database image changed')
+        write(STATE/(label+'.json'),dict(revision=plan['revision'],backup=label,database_image=database_image,files={
             p.name:digest(p) for p in root.iterdir() if p.is_file()}))
 
     return label
