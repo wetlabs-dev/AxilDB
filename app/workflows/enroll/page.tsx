@@ -1,4 +1,7 @@
+import { RecipeReview } from '@/components/workflows/RecipeReview'
 import { Accessions } from './Accessions'
+import { PreviewForm } from './PreviewForm'
+import { visitWorkload } from '@/lib/protocols/requirements'
 import { RoutineSettings } from '@/components/workflows/RoutineSettings'
 import { ProtocolRequirements } from '@/components/workflows/ProtocolRequirements'
 import { ParameterValue } from '@/components/workflows/ParameterValue'
@@ -30,12 +33,17 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
     const p=receipt.result as unknown as Awaited<ReturnType<typeof previewEnrollment>>
     if(p.type!=='ENROLL'||p.expiresAt<=Date.now()) return <section>{back}<p>Preview expired. Select accessions again.</p></section>
     const pinned=await prisma.protocolRevision.findFirstOrThrow({where:{collectionId,id:p.input.revisionId},select:{definition:true}})
-    const settings=validateDefinition(pinned.definition).parameters
+    const definition=validateDefinition(pinned.definition)
+    const settings=definition.parameters
     return <section className="space-y-4">{back}<h1 className="font-serif text-3xl">Review {prose(p.input.title)}</h1>
       <Card>{p.input.campaignId&&<p>Adding to the existing campaign · {prose(p.input.title)}</p>}<h2>{p.count} selected · revision {p.revision}</h2>
         <p>Responsible member · {p.assignee?responsibilityLabel(p.assignee,user.id):'Unassigned'}</p>
-        {p.members.map(m=><p key={m.id}>{m.plantId} · {m.excluded??'Included'} · {m.protocolEnrollments.length} existing enrollments
-          {m.overlaps.length>0&&' · Review overlapping settings for '+m.overlaps.map(c=>c.dimension).join(', ')}</p>)}</Card>
+        {p.members.map(m=><div key={m.id}>
+          <p>{m.plantId} · {m.excluded??'Included'} · {m.protocolEnrollments.length} existing {m.protocolEnrollments.length===1?'enrollment':'enrollments'}
+          {m.overlaps.length>0&&' · Review overlapping settings for '+[...new Set(m.overlaps.map(c=>c.dimension.toLowerCase().replaceAll('_',' ')))].join(', ')}</p>
+          {m.protocolEnrollments.map((e,index)=><Link key={e.id} className="mr-3 text-sm underline" prefetch={false}
+            href={root+'/accessions/'+encodeURIComponent(e.id)}>Review {m.plantId} · enrollment {index+1} · {e.status.toLowerCase()}</Link>)}
+        </div>)}</Card>
       <details><summary>Normal settings before enrollment</summary>
         <p>These settings exclude workflow contributions. Activation checks them again and saves a snapshot.</p>
         {p.members.filter(m=>!m.excluded&&m.routine).map(m=><Card key={m.id}><RoutineSettings settings={m.routine}/></Card>)}
@@ -46,16 +54,23 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
         <input form="activate-plan" type="hidden" name="singlePlan" value="1"/></Card>}
       {p.regimen&&<Card><h2>Safety review · {prose(p.regimen.recipe.name)}</h2>
         <p>{p.regimen.count} applications per accession. Check the current label before every application.</p>
-        <p>Application method · {p.regimen.recipe.defaults.applicationMethod?.toLowerCase().replaceAll('_',' ')}</p>
+        <RecipeReview recipe={p.regimen.recipe} userId={user.id}/>
         {p.projection.stages.map(s=>s.milestones.map(m=><div key={s.key+'-'+m.key}>
           <p>{prose(m.title)} · projected dates</p>
           <ol>{m.dates.map((date,i)=><li key={i}>{i+1} · {formatDateTime(date,p.timezone)}</li>)}</ol></div>))}
-        <p>{prose(p.regimen.recipe.instructions??'')}</p>
-        <pre className="whitespace-pre-wrap break-words">{JSON.stringify(p.regimen.recipe.safety,null,2)}</pre>
         {p.regimen.reviews.map(r=><p key={r.plantId}>{r.plantId} · {r.warnings.map(w=>w.message).join(' · ')||'No configured warnings'}</p>)}</Card>}
       <Card><h2>Earliest projected dates · {p.timezone}</h2>
-        <p>These dates assume immediate responses. A repeated stage may extend the schedule.</p>
-        {p.projection.stages.map(s=><p key={s.key}>{prose(s.title)} · {formatDateTime(s.entry,p.timezone)} · {s.milestones.reduce((n,m)=>n+m.dates.length,0)} actions per accession</p>)}
+        <p>Dates assume immediate responses. Estimates include decisions and repeated actions for one visit to each stage.
+          A plant may skip or repeat a stage. Routine care is counted separately.</p>
+        {p.projection.stages.map(s=>{
+          const stage=definition.stages.find(item=>item.key===s.key)!
+          const work=visitWorkload(stage,p.projection.values,p.count)
+          return <div key={s.key}>
+            <p>{prose(s.title)} · {formatDateTime(s.entry,p.timezone)}</p>
+            <p>Per accession · {work.required} required · {work.optional} optional</p>
+            {p.count>1&&<p>If all {p.count} reach this stage · {work.totalRequired} required · {work.totalOptional} optional</p>}
+          </div>
+        })}
       </Card>
       {settings.length>0&&<Card><h2>Enrollment settings</h2>
         {settings.map(setting=>{
@@ -99,7 +114,7 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
     {def.applicability&&<p>Applicability · {prose(def.applicability)}</p>}
     {def.estimatedDays&&<p>Estimated duration · {def.estimatedDays} {def.estimatedDays===1?'day':'days'}</p>}
     <ProtocolRequirements definition={def}/>
-    <form action={protocolAction} className="grid gap-4"><Scope slug={slug} mode="preview"/>
+    <PreviewForm><Scope slug={slug} mode="preview"/>
       <input type="hidden" name="revisionId" value={revision.id}/>
       {campaign?<><input type="hidden" name="campaignId" value={campaign.id}/>
         <p>Add to {prose(campaign.title)} · original revision {revision.number} and shared settings</p></>:
@@ -121,5 +136,5 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
         {def.parameters.length>0&&<p className="sm:col-span-2">Blank optional fields use the revision’s default when available. Review the resolved settings before activation.</p>}
         {def.parameters.map(p=>{
         return <ParameterValue key={p.key} parameter={p} options={options}/>})}</Card>}
-      <Button>Preview enrollment</Button></form></section>
+      <Button>Preview enrollment</Button></PreviewForm></section>
 }

@@ -173,6 +173,8 @@ async function main() {
     const collectionId = collection.id
     const run=async(action:string,params:object)=>{
       const preview=await check('protocols/'+action+'/preview',{...params,collectionId,idempotencyKey:randomUUID()})
+      if(action==='enroll' && 'enrollProtocol' in params && (params.enrollProtocol as {title:string}).title==='Test')
+        assert.match(JSON.stringify(preview.summary),/Initial establishment · 12 required · 0 optional/)
       const commit={collectionId,idempotencyKey:randomUUID(),previewId:preview.previewId}
       const route='protocols/'+action+'/commit'
       await check(route,commit,409)

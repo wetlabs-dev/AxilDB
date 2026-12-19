@@ -29,7 +29,7 @@ export async function regimenReview(db:DB,collectionId:string,def:Definition,val
   const count=action.repeat?quantityOf(action.repeat.count,values):1
   const recipe=await db.treatmentDefinition.findFirstOrThrow({where:{collectionId,id:treatmentDefinitionId,active:true,archivedAt:null},
     include:{cautionTags:{orderBy:{id:'asc'}},products:{orderBy:{id:'asc'},include:{product:true}}}})
-  reviewedDose(recipe)
+  const dose=reviewedDose(recipe)
   if(recipe.maximumApplications!=null&&count>recipe.maximumApplications)
     throw Error('This regimen exceeds the configured application limit.')
   if(!recipe.instructions||!recipe.applicationMethod||recipe.products.some(p=>p.collectionId!==collectionId||
@@ -56,6 +56,6 @@ export async function regimenReview(db:DB,collectionId:string,def:Definition,val
     if(warnings.some(w=>w.severity==='BLOCKING')) throw Error('Resolve blocking treatment warnings before activation.')
     return {plantId:p.plantId,lastAppliedAt,warnings,count:p._count.treatmentApplications}
   })
-  return {reviews,count,recipe:{...treatmentSnapshot(recipe),updatedAt:recipe.updatedAt,products:recipe.products.map(p=>({
+  return {reviews,count,recipe:{...treatmentSnapshot(recipe),dose,maximumApplications:recipe.maximumApplications,updatedAt:recipe.updatedAt,products:recipe.products.map(p=>({
     id:p.product.id,name:p.product.name,amount:p.amount,unit:p.unit,concentration:p.product.concentration,updatedAt:p.product.updatedAt}))}}
 }

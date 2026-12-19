@@ -1,3 +1,4 @@
+import { RecipeReview, type ReviewedRecipe } from './workflows/RecipeReview'
 import { prisma } from '@/lib/prisma'
 import { labelizeTreatment } from '@/lib/treatments'
 import { followsApplication, regimenTotal } from '@/lib/protocols/progress'
@@ -6,8 +7,8 @@ import { formatDateTime } from '@/lib/time'
 import { formatTypography } from '@/lib/typography'
 import { Card } from './ui'
 
-export async function RegimenProgress({collectionId, enrollmentId, planId}: {
-  collectionId: string; enrollmentId: string; planId: string
+export async function RegimenProgress({collectionId, enrollmentId, planId, userId}: {
+  collectionId: string; enrollmentId: string; planId: string; userId:string
 }) {
   const scope = {collectionId, enrollmentId, enrollment: {treatmentPlanId: planId}}
   const [enrollment, application, current] = await prisma.$transaction([
@@ -47,6 +48,7 @@ export async function RegimenProgress({collectionId, enrollmentId, planId}: {
   const response = observation && visit && followsApplication(
     {ordinal:visit.ordinal,observedAt:observation.occurredAt},
     application?.resolvedAt ? {ordinal:application.visit.ordinal,appliedAt:application.resolvedAt} : null)
+  const recipe=(enrollment.context as unknown as {regimen?:{recipe?:ReviewedRecipe}})?.regimen?.recipe
   const condition = enrollment.treatmentPlan?.condition
   const next = current?.obligations[0]
   const stages = current && validateDefinition(current.revision.definition).stages
@@ -61,6 +63,11 @@ export async function RegimenProgress({collectionId, enrollmentId, planId}: {
     <p>{completed} of {total ?? 'unknown'} applications completed · Regimen {enrollment.status.toLowerCase()}</p>
     {total && <progress className="w-full accent-[#2f6b45]" aria-label="Applications completed" max={total} value={completed}/>}
     <p>{condition ? 'Linked condition · ' + labelizeTreatment(condition.status) : 'No linked condition'}</p>
+    {recipe?.safety&&recipe.defaults&&Array.isArray(recipe.products)&&<details>
+      <summary className="cursor-pointer underline">Recipe at enrollment · {formatTypography(recipe.name)}</summary>
+      <p>Historical reference. Check the current label and any new restrictions before application.</p>
+      <RecipeReview recipe={recipe} userId={userId}/>
+    </details>}
     {active && stage && <p>Current phase · {formatTypography(stage.title)}</p>}
     {active && next && <p>Next scheduled application · {formatDateTime(next.eligibleAt,enrollment.timezone)}</p>}
     {task?.status === 'REVIEW' ? <p>Evaluation under review</p> :

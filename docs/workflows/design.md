@@ -353,3 +353,13 @@ A template change produces an audit entry for the acting user, operation, protoc
 Follow the enrollment history from activation through stage entries, transitions, decisions and completion. Match each visit to its revision and stage. The clock uses `system:protocol-clock` for timed progression. The event processor uses `system:protocol-events` for administrative holds and ambiguous matches. For a care milestone, follow the evidence link to the original record and its reporter. Do not interpret the time a worker processed the event as the time the work occurred.
 
 Older development builds could record the preceding stage in the fallback `recordedStage` field of an entry written during a transition. Use the explicit stage key and linked visit for those entries. The correction applies to new entries and leaves stored history intact.
+
+### Reviewing enrollment and treatment limits
+
+Use the preview to compare the selected plants with their existing enrollments. Open the numbered links to check any overlap. The estimate counts each required occurrence, optional action and required decision for one visit to the stage. The group estimate assumes every selected accession reaches that stage once. Different answers may send accessions down different branches, and some stages repeat. Temporary care settings affect the existing Care Queue and are outside this count.
+
+If the form flags a selection, assignment or interval problem, correct it and preview again. Recheck the exact plants and their exclusions. A change in the resolved set after preview requires a fresh review. A search, a preview and an approval are all separate from a physical care record.
+
+For a treatment, compare the saved reference dose and volume with the approved recipe and current product label. The reference describes a preparation. The quantity actually applied to any one plant must be recorded separately if known. **Recipe at enrollment** preserves the reference used when starting the plan. Later restrictions still apply. The application check reads the current recipe, product and plant tag cautions. An interval override note cannot lift a blocking plant tag on a linked plan. Leave the step pending and review the restriction.
+
+Only confirm **I applied this treatment to the selected plant** for an application that occurred. The application record supplies evidence for that step and the next interval is calculated from the recorded time. Review any delay before submitting. A completed step alone provides no evidence that the plant recovered.

@@ -1,4 +1,17 @@
-import type { Action, Definition } from './definition'
+import { quantityOf, type Action, type Definition, type Stage, type Values } from './definition'
+
+// Count one visit only. Other branches may never be visited, and a human
+// evaluation can send the same accession through a stage more than once.
+export function visitWorkload(stage:Stage,values:Values,selected:number){
+  let required=Number(!!(stage.evaluation||stage.manual))
+  let optional=0
+  for(const action of stage.actions){
+    const count=action.repeat?quantityOf(action.repeat.count,values):1
+    if(action.required) required+=count
+    else optional+=count
+  }
+  return {required,optional,totalRequired:required*selected,totalOptional:optional*selected}
+}
 
 // Only actions without a separate domain record use the physical report path.
 export const reportKinds = ['DEFLASK','RINSE','PLANT','VENT','UNCOVER','OBSERVE'] as const satisfies readonly Action['kind'][]

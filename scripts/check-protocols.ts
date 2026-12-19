@@ -1,4 +1,4 @@
-import { requirements, acceptsReport } from '../lib/protocols/requirements'
+import { requirements, acceptsReport, visitWorkload } from '../lib/protocols/requirements'
 import { applicationDelay, postponedTime } from '../lib/protocols/treatment-timing'
 import { checkVolumes, measuredVolume, checkBatchMeasurements } from '../lib/protocols/volumes'
 import { followsApplication } from '../lib/protocols/progress'
@@ -36,6 +36,12 @@ assert.equal(simulate(culture,{},start,zone).earliestCompletion, '2026-05-24T14:
 assert.equal(after(start,{ amount:112*24,unit:'HOUR' },{},zone).toISOString(), '2026-05-24T15:00:00.000Z')
 assert.throws(() => simulate(treatmentExample(),{},start,zone), /Missing/)
 const applications = simulate(treatmentExample(false),{ recipe: 'fixture' },start,zone).stages[0].milestones[0]
+const [series,followUp]=treatmentExample().stages
+assert.deepEqual(visitWorkload(series,{count:3},68),{required:3,optional:0,totalRequired:204,totalOptional:0})
+assert.deepEqual(visitWorkload(followUp,{},68),{required:1,optional:0,totalRequired:68,totalOptional:0})
+const optionalObservation={...culture.stages[0].actions[0],kind:'OBSERVE' as const,required:false}
+assert.deepEqual(visitWorkload({...culture.stages[0],manual:true,actions:[optionalObservation]}, {}, 2),
+  {required:1,optional:1,totalRequired:2,totalOptional:2})
 assert.deepEqual(applications.dates,['2026-02-01T15:00:00.000Z','2026-02-08T15:00:00.000Z','2026-02-15T15:00:00.000Z'])
 const cycle = structuredClone(culture)
 delete cycle.stages.find(s => s.key === 'recheck')!.wait

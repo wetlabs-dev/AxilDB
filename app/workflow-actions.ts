@@ -40,6 +40,46 @@ import { migrate } from '@/lib/protocols/migrate'
 import { resolveEvidence } from '@/lib/protocols/events'
 import { decide } from '@/lib/protocols/engine'
 
+// Return only validation messages intended for the signed-in operator. Redirects,
+// authorization failures and infrastructure errors stay with the server.
+const previewMessages=new Set([
+  'Check the documented minimum application interval.',
+  'This regimen exceeds the configured application limit.',
+  'Review instructions, method and active products before enrollment.',
+  'Review existing treatment plans.',
+  'Resolve blocking treatment warnings before activation.',
+  'No eligible accessions selected.',
+  'Select at most 100 accessions.',
+  'Narrow the location selection.',
+  'Review concurrent enrollments first.',
+  'The selection could not be resolved in this collection.',
+  'Campaign settings changed.',
+  'Review the current published revision.',
+  'Select an active gardener or manager.',
+  'Enter a complete member code.',
+  'Select a unique eligible member.',
+])
+
+export async function previewAction(form:FormData) {
+  if(form.get('mode')!=='preview') throw Error('Enrollment preview required.')
+  const by=form.get('by')
+  if(by==='ACCESSION'&&!form.getAll('plant').length) return 'Select at least one accession.'
+  if(by==='LOCATION'&&!form.get(by)) return 'Choose a location.'
+  if(by==='TAG'&&!form.get(by)) return 'Choose a tag.'
+  if(by==='DEFINITION'&&!form.get(by)) return 'Choose an accession to identify the definition.'
+  try {
+    await protocolAction(form)
+  } catch(error) {
+    if(error instanceof Error){
+      if(previewMessages.has(error.message)) return error.message
+      if(error.message.startsWith('Unavailable collection reference for '))
+        return 'Choose an available collection record for “'+error.message.slice('Unavailable collection reference for '.length)+'”.'
+      if(error.message.startsWith('Invalid value for ')) return 'Check the value for “'+error.message.slice('Invalid value for '.length)+'”.'
+    }
+    throw error
+  }
+}
+
 export async function protocolAction(form:FormData) {
   const field=(key:string)=>String(form.get(key)??'')
   const {collection,user}=await workflowMember('GARDENER',field('collectionSlug'))

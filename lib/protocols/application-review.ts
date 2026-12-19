@@ -6,7 +6,11 @@ export async function reviewApplicationDate(db:DB,e:ProtocolEnrollment,appliedAt
   const {collectionId,plantInstanceId}=e
   const recipe=(e.context as unknown as {regimen:{recipe:{id:string;updatedAt:string;products:{id:string;updatedAt:string;amount:number|null;unit:string|null}[]}}}).regimen.recipe
   const current=await db.treatmentDefinition.findFirstOrThrow({where:{collectionId,id:recipe.id,active:true,archivedAt:null,
-    updatedAt:new Date(recipe.updatedAt)},include:{products:{include:{product:true}}}})
+    updatedAt:new Date(recipe.updatedAt)},include:{products:{include:{product:true}},
+      cautionTags:{where:{collectionId,severity:'BLOCKING',plantTag:{collectionId,definitions:{some:{
+        collectionId,plantDefinition:{collectionId,instances:{some:{collectionId,id:plantInstanceId}}},
+      }}}},select:{id:true},take:1}}})
+  if(current.cautionTags.length) throw Error('Resolve the blocking plant tag before continuing this regimen.')
   const where={collectionId,plantInstanceId,voidedAt:null,treatmentDefinitionId:recipe.id,...(excludeId?{id:{not:excludeId}}:{})}
   const latest=await db.treatmentApplication.findFirst({where,orderBy:{appliedAt:'desc'},select:{appliedAt:true}})
   if(latest&&+appliedAt- +latest.appliedAt<(current.minimumIntervalDays??0)*86400000)

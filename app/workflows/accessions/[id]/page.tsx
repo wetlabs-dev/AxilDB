@@ -115,7 +115,7 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
         <Responsibility collectionId={collectionId} viewerId={viewer.id} current={e.assigneeId}/>
         <Button>Save assignment</Button>
       </form></details>}
-    {e.treatmentPlanId&&<RegimenProgress collectionId={collectionId} enrollmentId={id} planId={e.treatmentPlanId}/>}
+    {e.treatmentPlanId&&<RegimenProgress userId={viewer.id} collectionId={collectionId} enrollmentId={id} planId={e.treatmentPlanId}/>}
     {e.attention&&<p role="alert">{prose(e.attention)}</p>}
     {repot&&<Card>
       <h2>Substrate for this stage</h2>

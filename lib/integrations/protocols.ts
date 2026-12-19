@@ -1,4 +1,5 @@
 import { workflowInsights } from '../protocols/insights'
+import { visitWorkload } from '../protocols/requirements'
 import { historyPage } from '../protocols/history'
 import { fail } from './contracts'
 import { findAssignee, responsibilityLabel } from '../protocols/responsibility'
@@ -97,7 +98,11 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
     return {state:plan,summary:[plan.def.name+' · revision '+plan.revision,plan.input.title,
       input.campaignId?'Add to existing campaign · '+input.campaignId:'Create a new campaign',plan.timezone,
       ...plan.members.map(m=>m.plantId+' · '+m.id+' · '+m.overlaps.length+' overlapping settings'),
-      JSON.stringify(plan.values),...plan.def.stages.map(s=>s.title+' · '+JSON.stringify(s.care))],input}
+      JSON.stringify(plan.values),'Estimated obligations per stage visit if all selected accessions reach it. Stages may repeat.',
+      ...plan.def.stages.map(s=>{
+        const work=visitWorkload(s,plan.values,plan.count)
+        return s.title+' · '+work.totalRequired+' required · '+work.totalOptional+' optional · '+JSON.stringify(s.care)
+      })],input}
   }
   if('protocolEdit' in p||'protocolPublish' in p){
     const edit='protocolEdit' in p?p.protocolEdit:{operation:'PUBLISH' as const,...p.protocolPublish}

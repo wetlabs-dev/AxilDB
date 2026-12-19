@@ -11,7 +11,7 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
   const {collectionId,userId}=actor
   const origin=new Date('2025-02-01T12:00:00Z')
   const day=(n:number)=>new Date(+origin+86400000*n)
-  for(const scenario of ['interval','limit','expiry','changed','dose','valid','postpone'] as const){
+  for(const scenario of ['interval','limit','expiry','changed','tag','dose','valid','postpone'] as const){
     const done=new Error('Rollback verified treatment fixture')
     await assert.rejects(transaction(client,async db=>{
       const user=await db.user.findUniqueOrThrow({where:{id:userId}})
@@ -70,6 +70,13 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
       if(scenario==='limit') await assert.rejects(postpone('2025-02-11'),/maximum application count/)
       if(scenario==='expiry') await assert.rejects(postpone('2025-02-22'),/product and application method/)
       if(scenario==='changed') await assert.rejects(postpone('2025-02-05'),/product and application method/)
+      if(scenario==='tag'){
+        const tag=await db.plantTag.create({data:{collectionId,name:'Hold',slug:'hold'}})
+        await db.treatmentTagCaution.create({data:{collectionId,treatmentDefinitionId:recipe.id,
+          plantTagId:tag.id,severity:'BLOCKING',warningText:'Fixture hold'}})
+        await db.plantDefinitionTag.create({data:{collectionId,plantTagId:tag.id,plantDefinitionId}})
+        await assert.rejects(postpone('2025-02-05'),/blocking plant tag/)
+      }
       const dayOfApplication=scenario==='interval'?3:scenario==='expiry'?21:10
       if(scenario==='valid'){
         const result=await submit(dayOfApplication,true)
@@ -79,11 +86,11 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
         assert.equal(await db.protocolEvidence.count({where:{obligationId:task.id,sourceId:record.id}}),1)
       }else{
         const expected={interval:/conflicts with recorded treatment timing/,limit:/maximum application count/,
-          expiry:/selected treatment product/,changed:/product and application method/,dose:/shared concentration/}
+          expiry:/selected treatment product/,changed:/product and application method/,tag:/blocking plant tag/,dose:/shared concentration/}
         await assert.rejects(submit(dayOfApplication,true),expected[scenario])
       }
       throw done
     }),error=>error===done)
   }
-  console.log('Intervening treatment, maximum count, expiry, product change and individual concentration checks passed')
+  console.log('Intervening treatment, maximum count, expiry, product change, new blocking tag and individual concentration checks passed')
 }
