@@ -54,6 +54,8 @@ Phase V adds six approval operations for personal reminder state, treatment plan
 
 ## Longitudinal workflows
 
+Watering guidance is private Workflow prose. Only an authorized internal care view receives it. The routine connector projection continues to omit this text and exposes no new field. A temporary feeding cadence cannot replace a paused or unavailable recipe. The queue withholds that feeding task and directs members to the accession for review. Neither setting creates a physical record.
+
 The Care Queue, plan and batch forms and the shared regimen preparation service check current enrollment authority before offering linked treatment steps. A revoked initiator causes an immediate review item for an authorized queue reader. The background hold and the transactional recording check remain independent. Standalone treatment plans retain their existing permission boundary. This uses existing grants and adds no connector operation.
 
 Report previews recheck the current visit, action, accession status, enrollment authority and eligibility time. The server rejects a future report, a report before eligibility, a paused or disputed task and a required occurrence whose missed window needs review. Revalidation also runs when reading an outstanding approval and at commit. Authorization to correct, retry or resume a workflow does not attest to the physical action.

@@ -371,6 +371,7 @@ export async function getCareQueue(
   const quietAdjusted = (dueAt: Date, _careType: string, _plantInstanceId?: string) => ({ dueAt: dayStart(dueAt, timezone), originalDueAt: null as Date | null, quietDayName: null as string | null, quietDayReason: null as string | null, quietDayShiftDirection: null as string | null })
 
   const items: CareQueueItem[] = []
+  const settingReviews: CareQueueItem[] = []
 
   const pushDerived = (item: Omit<CareQueueItem, 'source' | 'href' | 'overdueDays' | 'priority'> & { basePriority: number }) => {
     const adjustment = item.plantInstanceId ? adjustmentMap.get(`${item.plantInstanceId}:${item.taskType}`) : null
@@ -402,6 +403,10 @@ export async function getCareQueue(
     const baseDate = instance.propagationDate || instance.acquisitionDate || instance.createdAt
     const image = photosByInstance[instance.id]
     const contributions = settings?.get(instance.id)
+    // Keep member instructions out of ordinary connector, public and email summaries.
+    const guidance=staff&&!digestOnly?contributions?.find(c=>c.dimension==='GUIDANCE')?.value:null
+    const instruction=guidance&&typeof guidance==='object'&&'text' in guidance&&typeof guidance.text==='string'
+      ? guidance.text : null
     const cadenceInput = contributions ? { ...instance, protocolEnrollments: [{visits:[{contributions}]}] } : instance
     const instanceConditions = conditionsByPlant.get(instance.id) ?? []
 
@@ -410,7 +415,22 @@ export async function getCareQueue(
       const { cadence, activatedAt, source } = inspectionCadence(activity, cadenceInput, now, timezone)
       if (!cadence) continue
       if (task === 'REPOT' && instance.repottingQueueItems.length) continue
-      if (activity === 'FERTILIZING' && (!fertilizer.recipe?.active)) continue
+      if(activity==='FERTILIZING'&&source==='Workflow'&&
+        (fertilizer.paused||!fertilizer.recipe?.active||fertilizer.recipe.collectionId!==collectionId)){
+        if(staff){
+          const dueAt=activatedAt??now
+          settingReviews.push({key:'PROTOCOL:FERTILIZING:'+instance.id,source:'protocol',taskType:'REMINDER',
+            title:'Review fertilization · '+instance.plantId,reason:fertilizer.paused
+              ? 'Workflow fertilization is on hold because feeding is paused.'
+              : 'Workflow fertilization needs an active recipe for this accession.',
+            manualSchedule:true,workflowTiming:{type:'Review',eligibleAt:null},dueAt,priority:90,
+            overdueDays:Math.max(0,daysBetween(now,dueAt,timezone)),plantInstanceId:instance.id,
+            plantId:instance.plantId,plantName:plantDisplayName,...itemLocation(instance),image,
+            href:collectionPath(collectionSlug,'/instances/'+encodeURIComponent(instance.id)+'#active-workflows')})
+        }
+        continue
+      }
+      if (activity === 'FERTILIZING' && !fertilizer.recipe?.active) continue
       if (activity === 'PEST_INSPECTION' && instanceConditions.some(row => row.category === 'PESTS')) continue
       if (activity === 'GENERAL_INSPECTION' && instanceConditions.some(row => row.category !== 'PESTS')) continue
       const latest = latestCadenceEventByKey.get(`${instance.id}:${event}`)
@@ -422,7 +442,8 @@ export async function getCareQueue(
       const current = instance.currentSubstrate
       pushDerived({
         key: `${task}:${instance.id}`, taskType: task, title: `${label}: ${instance.plantId}`,
-        reason: `${source==='Workflow'?'Workflow · ':''}${cadenceLabel(cadence)}; ${schedule.basis.toLowerCase()}.`,
+        reason: `${source==='Workflow'?'Workflow · ':''}${cadenceLabel(cadence)}; ${schedule.basis.toLowerCase()}.`+
+          (activity==='WATERING'&&instruction?' Workflow guidance · '+instruction:''),
         scheduleAnchor: `${schedule.anchor?.toISOString() || 'initial'}:${JSON.stringify(cadence)}`,
         notBeforeDate: dateInputValue(latest ? addCalendarDays(dayStart(latest, timezone), 1, timezone) : dayStart(schedule.anchor!, timezone), timezone),
         cadenceDays: Math.max(1, daysBetween(dueAt, schedule.anchor!, timezone)),
@@ -650,6 +671,7 @@ export async function getCareQueue(
 
   const plan = await resolveCalendarPlan(prisma, collectionId, [...new Map(items.map(item => [item.key, item])).values()], { quietDays: quietDayOverride || quietDays, rules: quietRuleOverride || quietRules, timezone }, now, persistQuietPlan)
   if(staff){
+    for(const review of settingReviews) plan.push({...review,quietDayReason:null})
     // The daily digest counts the whole local day. Group the same occurrences
     // it counts, while keeping interactive evidence links gated to this instant.
     const through=digestOnly?endOfDayInTimeZone(now,timezone):now

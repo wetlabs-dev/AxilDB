@@ -1,3 +1,4 @@
+import { getCareQueue } from '../lib/care-queue'
 import { clockBoundaries } from './check-protocol-clocks'
 import { referenceOptions,referencePage } from '../lib/protocols/reference-options'
 import assert from 'node:assert/strict'
@@ -221,5 +222,44 @@ async function check(){
   console.log('Scoped references retained a distant default and excluded inactive, archived and foreign choices')
   console.log('Conflicting movement and substrate destinations held until explicit retry without recording work')
   await clockBoundaries(db,worker,other,plantDefinitionId)
+  const feed=await db.plantDefinition.create({data:{collectionId,genus:'Nutrition'}})
+  const sample=await db.plantInstance.create({data:{collectionId,plantId:'FEED',plantDefinitionId:feed.id,instanceType:'ACQUIRED'}})
+  const instructions='Keep lightly moist. Check the medium before watering.'
+  const feeding=await transaction(db,tx=>editProtocol(tx,other,'feed-create',{operation:'CREATE',name:'Temporary care',
+    kind:'BOTANICAL',draft:{category:'Review',description:'Nutrition',outcome:'Checked',stages:[
+      {key:'review',title:'Check',manual:true,next:'complete',care:[
+        {dimension:'FERTILIZING',days:5},{dimension:'WATERING',days:3},{dimension:'GUIDANCE',text:instructions}]}]}}))
+  await transaction(db,tx=>editProtocol(tx,other,'feed-publish',{operation:'PUBLISH',...feeding}))
+  const feedRevision=await db.protocolRevision.findFirstOrThrow({where:{protocolId:feeding.id}})
+  await transaction(db,tx=>previewEnrollment(tx,other,'feed-review',{title:'Feed',revisionId:feedRevision.id,
+    targets:{by:'ACCESSION',ids:[sample.id]},values:{}},now))
+  const result=await transaction(db,tx=>activate(tx,other,'feed-enroll','feed-review',now))
+  const plantWork=async(internalWorkflows=true,verified=true,digestOnly=false)=>
+    (await getCareQueue(db,{collectionId,userId:other.userId,collectionSlug:'authority-fixture',internalWorkflows,
+      workflowSessionVerified:verified,digestOnly,now,timezone:'America/New_York',persistQuietPlan:false}))
+      .filter(i=>i.plantInstanceId===sample.id)
+  const missing=await plantWork()
+  const reviewKey='PROTOCOL:FERTILIZING:'+sample.id
+  assert.equal(missing.filter(i=>i.key===reviewKey&&i.workflowTiming?.type==='Review').length,1)
+  assert(!missing.some(i=>i.taskType==='FERTILIZE'))
+  assert.equal(missing.filter(i=>i.taskType==='WATER'&&i.reason.includes(instructions)).length,1)
+  for(const rows of [await plantWork(false),await plantWork(true,false),await plantWork(true,true,true)])
+    assert(!JSON.stringify(rows).includes(instructions))
+  const fertilizer=await db.fertilizerRecipe.create({data:{collectionId,name:'Fixture feed'}})
+  const guide=await db.plantHusbandryGuide.create({data:{collectionId,plantDefinitionId:feed.id,fertilizerRecipeId:fertilizer.id}})
+  const active=await plantWork()
+  assert(!active.some(i=>i.key===reviewKey))
+  assert.equal(active.filter(i=>i.taskType==='FERTILIZE'&&i.fertilizerRecipeId===fertilizer.id&&i.cadenceDays===5).length,1)
+  await db.plantHusbandryGuide.update({where:{id:guide.id},data:{fertilizationPaused:true}})
+  const paused=await plantWork()
+  assert(!paused.some(i=>i.taskType==='FERTILIZE'))
+  assert(paused.some(i=>i.key===reviewKey&&i.reason.includes('paused')))
+  const enrollmentId=result.enrollments[0].id
+  const {version}=await db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})
+  await transaction(db,tx=>decide(tx,other,'feed-end',{command:'CANCEL',reason:'Stop',enrollmentId,version},now))
+  assert(!(await plantWork()).some(i=>i.key===reviewKey||i.reason.includes(instructions)))
+  assert((await db.plantHusbandryGuide.findUniqueOrThrow({where:{id:guide.id}})).fertilizationPaused)
+  assert.equal(await db.plantCareEvent.count({where:{plantInstanceId:sample.id}}),0)
+  console.log('Temporary feeding respected paused and missing recipes. Watering instructions remained internal and expired on cancellation.')
 }
 check().finally(async()=>{await worker.$disconnect();await db.$disconnect()})
