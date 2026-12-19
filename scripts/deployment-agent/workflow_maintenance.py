@@ -1,0 +1,286 @@
+"""Offline package and owner-only controller maintenance for the reviewed runtime-v2 host.
+
+The installer never uses a repository or release archive on the production machine.
+It exchanges complete directories on one filesystem and retains the previous one.
+"""
+import ctypes
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import stat
+import subprocess
+import sys
+import tempfile
+from zipfile import ZipFile, ZipInfo
+
+BASELINE = 'a06d2c1bb892ec3596aca3c267992ff26d0c073b'
+PROJECT = 'axilp29d489389732a051b'
+ACTIVE = Path('/opt/axildb-web-v1')
+SAVED = Path('/opt/axildb-web-workflow-exchange')
+STATE = Path('/root/axildb-phase2')
+LIB = 'scripts/deployment-agent/'
+SERVICE = 'axildb-deploy.service'
+SOCKET = 'axildb-phase2-update.socket'
+HANDLER = 'axildb-phase2-update@.service'
+RELEASE = LIB+'web_release.py'
+MIGRATION = 'prisma/migrations/20261217200000_longitudinal_protocols/migration.sql'
+OLD = {
+    RELEASE: 'f29f3d93f9e4a78aa6eef3a64c13e405ce10ecf87b1ff13758c641e484698ea6',
+    LIB+'phase2.py': 'a6052efb4359654924c0542522c870bd2fa5eccd23d5fe000a2eda0b4e9a5f18',
+    'docker/phase2/roles.sql': 'ea0303341187962768ec7551fd1cd1554fdeef35d66098aaef4301bb9561e1d3',
+    LIB+'workflow_release.py': None, LIB+'cadence-reader.sql': None, MIGRATION: None,
+}
+BRIDGE = 'b7ba1cf1ce94c9620357ee37a4f4371f5e3d0d3824090495fcc24c873d493c55'
+MERGED = '86222d06f0c3bbd88f71718551f6a95acac8a71338b240ae4f722925e03eee76'
+COMMON = [LIB+name+'.py' for name in ('core','agent','host_transition','host_evidence','routine_release',
+          'host_scope','storage_stage','assurance','maintenance')]
+COMMON += ['scripts/oauth/database-role.sql','prisma/migrations/20261213190000_inspections/migration.sql']
+UNITS = {SOCKET:SOCKET, HANDLER:HANDLER, 'axildb-deploy.service.d/phase2-web.conf':'phase2-web.conf'}
+
+
+def require(ok, reason):
+    if not ok:
+        raise RuntimeError(reason)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def merge(old, new):
+    # Retain only the exact, installed cache-cleanup extension. Unknown versions stop.
+    require(digest(old)==OLD[RELEASE], 'Unknown installed controller')
+    start = old.index(b'def cleanup(')
+    end = old.index(b'def handle(',start)
+    block = old[old.index(b"    if action=='cleanup':"):old.index(b'    checked=discover(revision)')]
+    result = new.replace(b'import time\n', b'import time\nimport subprocess\nimport tempfile\nimport datetime\n',1)
+    result = result.replace(b'def handle(',old[start:end]+b'def handle(',1)
+    result = result.replace(b"fields={'check'",b"fields={'cleanup':{'actor','job','confirmed'},'check'",1)
+    result = result.replace(b'    checked=discover(revision)',block+b'    checked=discover(revision)',1)
+    require(digest(result)==MERGED,'Controller or cache extension changed')
+    compile(result,RELEASE,'exec')
+    return result
+
+
+def package(name):
+    root = Path(__file__).resolve().parents[2]
+    def committed(key):
+        return subprocess.check_output(['git','show','HEAD:'+key],cwd=root)
+    files = {key:committed(key) for key in OLD}
+    fixed = {key:digest(committed(key)) for key in COMMON}
+    fixed[LIB+'web_bridge.py'] = BRIDGE
+    units = {key:digest(committed(LIB+source)) for key,source in UNITS.items()}
+    files['manifest.json'] = json.dumps(dict(fixed=fixed,units=units),sort_keys=True).encode()
+    files['__main__.py'] = committed(LIB+'workflow_maintenance.py')
+    with ZipFile(name,'x') as archive:
+        for key,data in sorted(files.items()):
+            archive.writestr(ZipInfo(key),data)
+    print(digest(Path(name).read_bytes()),name)
+
+
+def protected(path):
+    info = path.lstat()
+    require(info.st_uid==0 and not info.st_mode & 0o022 and
+            (stat.S_ISDIR(info.st_mode) or (stat.S_ISREG(info.st_mode) and info.st_nlink==1)),
+            'Review ownership, type or permissions of '+str(path))
+
+
+def check_tree(root, expected):
+    protected(root)
+    for entry in root.rglob('*'):
+        protected(entry)
+    for key,sha in expected.items():
+        path=root/key
+        require((not path.exists()) if sha is None else
+                path.is_file() and digest(path.read_bytes())==sha,'Unexpected file '+key)
+
+
+def sync(directory):
+    fd=os.open(directory,os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def exchange(a,b):
+    # RENAME_EXCHANGE. No non-atomic fallback.
+    rename=ctypes.CDLL(None,use_errno=True).renameat2
+    if rename(-100,os.fsencode(a),-100,os.fsencode(b),2):
+        raise OSError(ctypes.get_errno(),'Controller exchange failed')
+
+
+def smoke(root):
+    # Run imports and pinned SQL checks without contacting Docker, Git or the agent.
+    execute('/usr/bin/python3','-IB','-c',"""
+import sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+import web_release as web, web_bridge
+web.migration()
+web.workflow.migration()
+if not callable(web.cleanup) or not callable(web_bridge.WebAgent.cleanup):
+    raise RuntimeError('Cache extension missing')
+""",str(root/LIB))
+
+
+def stage(root,saved,files,expected):
+    require(not saved.exists() and not saved.is_symlink(),'Saved controller already present')
+    with tempfile.TemporaryDirectory(dir=root.parent) as tmp:
+        tree=Path(tmp)/'controller'
+        shutil.copytree(root,tree)
+        for key,data in files.items():
+            dest=tree/key
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            with dest.open('wb') as stream:
+                stream.write(data)
+                os.fchmod(stream.fileno(),0o644)
+                stream.flush()
+                os.fsync(stream.fileno())
+        check_tree(tree,expected)
+        smoke(tree)
+        for path in tree.rglob('*'):
+            if path.is_dir():
+                sync(path)
+        sync(tree)
+        tree.rename(saved)
+        sync(root.parent)
+
+
+def execute(*args):
+    result=subprocess.run(args,capture_output=True,text=True,timeout=90,check=True)
+    return result.stdout.strip()
+
+
+def system(*args):
+    return execute('/usr/bin/systemctl',*args)
+
+
+def idle():
+    plan=json.loads((STATE/'state.json').read_text())
+    require(plan['step']=='live' and plan['revision']==BASELINE and plan['folder']==PROJECT,
+            'Unexpected live release')
+    require(not any((STATE/PROJECT/'hold').iterdir()),'Migration hold present')
+    for name in ('web-release.json','routine.json'):
+        path=STATE/name
+        if path.exists():
+            require(json.loads(path.read_text())['step'] in ('restored','live'),'Unresolved release journal')
+    with sqlite3.connect('file:/var/lib/axildb-deploy/jobs.sqlite3?mode=ro',uri=True) as db:
+        require(not db.execute("SELECT 1 FROM jobs WHERE status IN ('QUEUED','RUNNING','RECOVERY_REQUIRED')").fetchone(),
+                'Unresolved update job')
+    # Never remove support after the additive schema has been installed.
+    sql="""SELECT count(*)=153 AND bool_and(tableowner='axil_migrate')
+            AND to_regclass('public."Protocol"') IS NULL
+            AND NOT EXISTS (SELECT FROM public."_prisma_migrations"
+              WHERE rolled_back_at IS NULL AND (finished_at IS NULL OR migration_name='20261217200000_longitudinal_protocols'))
+            FROM pg_catalog.pg_tables WHERE schemaname='public'"""
+    require(execute('/usr/bin/docker','--host','unix:///var/run/docker.sock','exec',PROJECT+'-db-1',
+                    'psql','-XAtq','-v','ON_ERROR_STOP=1','-U','plants','-d','axildb','-c',sql)=='t',
+            'Only the original 153-table schema allows controller exchange')
+
+
+def probe():
+    system('is-active','--quiet',SOCKET)
+    system('is-active','--quiet',SERVICE)
+    require(system('show','-p','User','--value',SERVICE)=='axildb-deploy','Unexpected agent user')
+    require(str(ACTIVE/LIB/'web_bridge.py') in system('show','-p','ExecStart','--value',SERVICE),
+            'Unexpected agent command')
+    require(execute('/usr/bin/stat','-c','%a:%U','/run/axildb-phase2-update.sock')=='600:axildb-deploy',
+            'Unexpected socket')
+    result=execute('/usr/bin/python3','-IB',str(ACTIVE/LIB/'web_bridge.py'),'--config',
+                   '/etc/axildb-deploy/config.json','--probe')
+    require('readiness: ready' in result,'Authenticated readiness failed')
+
+
+def restart():
+    system('start',SOCKET)
+    system('start',SERVICE)
+    probe()
+
+
+def switch(before,after):
+    switched=False
+    try:
+        system('stop',SERVICE,SOCKET)
+        require(not system('list-units','--no-legend','--state=active,activating,deactivating',
+                           'axildb-phase2-update@*.service'),'Request still active')
+        idle()
+        check_tree(ACTIVE,before)
+        check_tree(SAVED,after)
+        smoke(ACTIVE if after[RELEASE]==OLD[RELEASE] else SAVED)
+        exchange(ACTIVE,SAVED)
+        switched=True
+        sync(ACTIVE.parent)
+        check_tree(ACTIVE,after)
+        restart()
+    except BaseException:
+        if switched:
+            system('stop',SERVICE,SOCKET)
+            exchange(ACTIVE,SAVED)
+            sync(ACTIVE.parent)
+            check_tree(ACTIVE,before)
+        restart()
+        raise
+
+
+def maintain(action):
+    require(os.geteuid()==0 and sys.flags.isolated and sys.dont_write_bytecode and
+            os.uname().nodename.split('.')[0]=='web-axildb','Wrong host, user or Python mode')
+    require(action in ('review','install','rollback'),'Unexpected operation')
+    os.umask(0o022)
+    protected(ACTIVE.parent)
+    package_path=Path(sys.argv[0]).absolute()
+    require(package_path.parent==Path('/root'),'Keep reviewed package directly under /root')
+    for parent in package_path.parents:
+        protected(parent)
+    protected(package_path)
+    require(os.uname().machine=='x86_64','Unexpected architecture')
+    require(Path('/etc/axildb-deploy/phase2-read-only').read_text().strip()==PROJECT,'Unexpected guard')
+    require(shutil.disk_usage(STATE).free>24*2**30 or action=='rollback','Insufficient disk reserve')
+    with ZipFile(package_path) as archive:
+        manifest=json.loads(archive.read('manifest.json'))
+        files={key:archive.read(key) for key in OLD}
+    for key,sha in manifest['units'].items():
+        unit=Path('/etc/systemd/system')/key
+        protected(unit)
+        require(digest(unit.read_bytes())==sha,'Unit drift')
+    require(system('show','-p','User','--value',HANDLER.replace('@.', '@review.')) in ('','root'),'Controller user drift')
+    before={**manifest['fixed'],**OLD}
+    after={**manifest['fixed'],**{k:digest(data) for k,data in files.items()},RELEASE:MERGED}
+    rollback=action=='rollback'
+    if rollback:
+        before,after=after,before
+    if action!='review':
+        phrase=action.upper()+' CONTROLLER '+BASELINE[:12]
+        require(input('Confirm fresh protected recovery and owner approval. Type '+phrase+' > ')==phrase,
+                'No confirmation')
+    with (STATE/'lock').open('rb') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        idle()
+        check_tree(ACTIVE,before)
+        probe()
+        if not rollback:
+            files[RELEASE]=merge((ACTIVE/RELEASE).read_bytes(),files[RELEASE])
+        for key,data in files.items():
+            if key.endswith('.py'):
+                compile(data,key,'exec')
+        if action=='review':
+            print('Controller prerequisites checked. No changes made.')
+            return
+        if not rollback and not SAVED.exists():
+            stage(ACTIVE,SAVED,files,after)
+        switch(before,after)
+        print('Controller exchange verified. No application deployment started.')
+
+
+if __name__=='__main__':
+    if len(sys.argv)==3 and sys.argv[1]=='package':
+        package(sys.argv[2])
+    elif len(sys.argv)==2 and sys.argv[1] in ('review','install','rollback'):
+        maintain(sys.argv[1])
+    else:
+        sys.exit('Expected package OUTPUT, review, install or rollback.')
