@@ -1,3 +1,4 @@
+import { forecast } from '../lib/protocols/forecast'
 import { collectPlantTimelineEvents } from '../lib/timeline/plantTimeline'
 import { workflowTimeline } from '../lib/protocols/timeline'
 import { decide } from '../lib/protocols/engine'
@@ -34,6 +35,17 @@ export async function sharedInspectionFixture(db:PrismaClient,worker:PrismaClien
         next:'complete'}]}}))
     await transaction(db,tx=>editProtocol(tx,actor,'publish-'+label,{operation:'PUBLISH',...draft}))
     const revision=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+    if(label==='Conflict'){
+      const accession=(await db.plantInstance.findUniqueOrThrow({where:{id:plantInstanceId}})).plantId
+      const check=(plant:string)=>db.$transaction(async tx=>{
+        await tx.$executeRaw`SET TRANSACTION READ ONLY`
+        return forecast(tx,actor,draft.id,plant,revision.definition,{},now)
+      })
+      assert.deepEqual((await check(accession)).warnings,['Inspect · conflicting watering'])
+      assert.deepEqual((await check('')).warnings,[])
+      await assert.rejects(check('unknown-accession'))
+      console.log('Read-only forecast detected conflicting watering and accepted identical inspections')
+    }
     await transaction(db,tx=>previewEnrollment(tx,actor,'preview-'+label,{revisionId:revision.id,title:label,
       targets:{by:'ACCESSION',ids:[plantInstanceId]},values:{}},now))
     const result=await transaction(db,tx=>activate(tx,actor,'activate-'+label,'preview-'+label,now))

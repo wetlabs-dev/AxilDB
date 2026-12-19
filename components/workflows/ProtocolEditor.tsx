@@ -1,5 +1,7 @@
 'use client'
 
+import { ParameterValue } from './ParameterValue'
+import { checkDraft } from '@/app/workflows/editor/forecast'
 import { Parameters } from './Parameters'
 import { useState } from 'react'
 import { protocolAction } from '@/app/workflow-actions'
@@ -9,6 +11,13 @@ import { simulate } from '@/lib/protocols/simulate'
 import { formatDateTime } from '@/lib/time'
 import { formatTypography as prose } from '@/lib/typography'
 
+function elapsed(start:string,end:string){
+  const mins=Math.ceil((Date.parse(end)-Date.parse(start))/60000)
+  if(!mins) return 'immediate if all conditions are met'
+  const days=Math.floor(mins/1440),hours=Math.floor(mins%1440/60),minutes=mins%60
+  return [days&&days+(days===1?' day':' days'),hours&&hours+(hours===1?' hour':' hours'),
+    minutes&&minutes+(minutes===1?' minute':' minutes')].filter(Boolean).join(' ')
+}
 const control='ax-control rounded-md border p-2 min-w-0 w-full'
 const kinds:Action['kind'][]=['MANUAL','DEFLASK','RINSE','PLANT','VENT','UNCOVER','WATER','HEALTH_CHECK','PEST_CHECK',
   'FERTILIZE','MOVE','REPOT','PHOTO','OBSERVE','TREAT']
@@ -28,7 +37,25 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
   options:Record<string,{id:string;name:string}[]>
 }){
   const [d,set]=useState(initial)
-  const change=(apply:(copy:Definition)=>void)=>{const copy=structuredClone(d);apply(copy);set(copy)}
+  const [accession,setAccession]=useState('')
+  const [test,setTest]=useState<Record<string,string|number|boolean>>({})
+  const [pending,setPending]=useState(false)
+  const [checked,setChecked]=useState<{key:string;response:Awaited<ReturnType<typeof checkDraft>>}>()
+  const scenario=JSON.stringify([d,accession,test])
+  const response=checked?.key===scenario?checked.response:undefined
+  async function review(){
+    setPending(true)
+    try{
+      const response=await checkDraft(slug,id,accession,d,test)
+      setChecked({key:scenario,response})
+    }catch{
+      setChecked({key:scenario,response:{error:'Unable to check the draft. Please try again.'}})
+    }finally{setPending(false)}
+  }
+  const change=(apply:(copy:Definition)=>void)=>{const copy=structuredClone(d);apply(copy)
+    setTest(prev=>Object.fromEntries(Object.entries(prev).filter(([key])=>copy.parameters.some(p=>
+      p.key===key&&p.type===d.parameters.find(old=>old.key===key)?.type))))
+    set(copy)}
   const stage=(i:number,apply:(s:Stage)=>void)=>change(copy=>apply(copy.stages[i]))
   const action=(i:number,j:number,apply:(a:Action)=>void)=>stage(i,s=>apply(s.actions[j]))
   const quantity=(label:string,q:number|{parameter:string},unit:string|undefined,update:(v:number|{parameter:string})=>void)=>
@@ -50,7 +77,7 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
   try{
     validateDefinition(d)
     valid=true
-    projection=simulate(d,{},new Date(start),zone)
+    projection=simulate(d,test,new Date(start),zone)
   }catch(error){message=error instanceof Error&&error.name!=='ZodError'?error.message:'Check the required fields, lengths and numeric limits.'}
   return <form action={protocolAction} className="space-y-4">
     <input type="hidden" name="collectionSlug" value={slug}/><input type="hidden" name="mode" value="edit"/>
@@ -147,8 +174,36 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
     })}>Add stage</Button>
     <Card><h2 className="font-serif text-xl">Earliest schedule · {zone}</h2>
       <p>Assumes immediate action and review. Branches and delays may extend the schedule.</p>
-      {message&&<p role="alert" className="whitespace-pre-wrap break-words">{message}</p>}
+      <div className="my-3 grid gap-3">
+        <label>Accession ID for simulation<input form="simulation-only" className={control} maxLength={160}
+          placeholder="Leave blank for a hypothetical accession" value={accession} onChange={e=>setAccession(e.target.value)}/></label>
+        <details><summary>Try other parameter values</summary>
+          <p>These values affect only this preview. Clear a value to return to the draft default.</p>
+          <div className="grid min-w-0 gap-2 sm:grid-cols-2">{d.parameters.map(p=>
+            <ParameterValue key={p.key} parameter={{...p,default:test[p.key]??p.default}} options={options} preview
+              change={value=>setTest(prev=>{
+                const next={...prev}
+                if(value===undefined) delete next[p.key]
+                else next[p.key]=value
+                return next
+              })}/>)}</div>
+          <Button type="button" onClick={()=>setTest({})}>Reset test values</Button>
+        </details>
+        <Button type="button" disabled={pending||!projection} onClick={review}>{pending?'Checking…':'Check references and conflicts'}</Button>
+        <div aria-live="polite" className="break-words">
+          {response?.error&&<p role="alert">{prose(response.error)}</p>}
+          {response?.result&&<>
+            <p className="font-semibold">Simulation · {response.result.subject}</p>
+            {response.result.resolved.map((line,i)=><p key={i}>{prose(line)}</p>)}
+            {response.result.warnings.map((line,i)=><p key={i}>{prose(line)}</p>)}
+            {!response.result.warnings.length&&<p>No conflicts detected in the checked settings.</p>}
+            <p>Enrollment checks the current settings again.</p>
+          </>}
+        </div>
+      </div>
+      {message&&<p role="alert"  className="whitespace-pre-wrap break-words">{message}</p>}
       {projection&&<div className="space-y-3 break-words">
+        <p>Minimum projected duration · {elapsed(start,projection.earliestCompletion)}</p>
         <p>Earliest projected completion · {formatDateTime(projection.earliestCompletion,zone)}</p>
         {projection.stages.map(s=><details key={s.key}>
           <summary>{prose(s.title)} · {formatDateTime(s.entry,zone)} → {formatDateTime(s.earliestExit,zone)}</summary>

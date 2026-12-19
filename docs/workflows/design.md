@@ -72,3 +72,9 @@ The member timeline uses the latest 200 significant protocol records. It resolve
 In the protocol editor, expand a parameter to change its label, default or bounds. A stage can use a fixed quantity or a required parameter of the matching type and unit. Changing a bound parameter’s label retains its connections. Disconnect it from stages before changing its type or deleting it. Choose hours for elapsed time and days for calendar intervals.
 
 Open Timing and transitions to review the clock anchor and wait. Open each stage in Earliest schedule to inspect projected actions, temporary settings and alternative paths. A projection assumes immediate responses and does not record work or reserve appointments. Required inputs without defaults need values before a schedule can be calculated.
+
+### Checking a draft without enrollment
+
+In Earliest schedule, leave the accession blank to model a hypothetical plant. Enter an exact active accession ID from this collection to compare current temporary care settings, check treatment history and resolve a recommended substrate. Choose **Try other parameter values** to test a different interval or recipe without changing the draft. Choose **Check references and conflicts** after changing any value.
+
+The clock starts at the editor’s initial timestamp. Minimum duration is elapsed time, with one day representing 24 elapsed hours in that summary. Stage dates use the selected timezone and calendar units. Future stages are compared with settings active at the time of the check. The comparison flags potential conflicts even when an existing setting might end before the projected stage. Enrollment and execution recheck current data.

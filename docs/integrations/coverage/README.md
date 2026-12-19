@@ -124,3 +124,7 @@ The accession view attaches links only to already visible source records. It use
 ### Typed protocol fields
 
 The editor and enrollment form use the existing protocol definition and enrollment services. External enrollment keeps the typed key and value list, including explicit false and zero. The browser’s parameter authoring controls do not expand the external draft editing contract. Interactive simulation remains a browser feature.
+
+### Accession-aware draft simulation
+
+The manager editor can check a hypothetical plant or one active accession in the current collection in a read-only transaction. This uses the shared reference, temporary setting and regimen validators. It does not call enrollment preview or issue an activation receipt. REST and MCP enrollment preview still operates on published revisions. Unsaved draft simulation is not exposed externally.

@@ -50,12 +50,12 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 42. Accession detail integration | PARTIAL | AccessionWorkflows.tsx and instances/[id]/page.tsx | Production Chrome verified public exclusion, timed stage, concurrent and paused enrollment display, and history navigation. Treatment progress and overflow cases pending. |
 | ☐ | 43. Accession history integration | PARTIAL | protocols/timeline.ts, PlantHealthTimeline.tsx, engine.ts | Shared care links, stage identity and cancellation tested. Broader source mapping and post-migration labels pending. |
 | ☐ | 44. Workflow editor redesign | PARTIAL | ProtocolEditor, Parameters, ParameterValue | Chrome changed a parameter-bound delay to 36 hours, saved and published. Broader stage routing and keyboard review pending. |
-| ☐ | 45. Protocol simulation and preview | PARTIAL | starters.ts, simulate.ts | Structure and projected timing passed, full execution pending |
+| ☐ | 45. Protocol simulation and preview | PARTIAL | starters.ts, simulate.ts | Read-only hypothetical and actual accession simulation passed. Additional treatment and substrate reference cases pending. |
 | ☐ | 46. Treatment Workflow editor | PARTIAL | — | — |
 | ☐ | 47. Application-wide hook and entry-point redesign | PARTIAL | — | — |
 | ☐ | 48. Navigation and terminology | PARTIAL | — | — |
 | ☐ | 49. Notifications and attention management | PARTIAL | email-alerts.ts, care-queue.ts, workflow migration | Concurrent digest, preference, retry, restricted worker and restore fixtures passed. Assignment and overlapping care review remain open. |
-| ☐ | 50. Starter protocol library | PARTIAL | starters.ts, simulate.ts | Structure and projected timing passed, full execution pending |
+| ☐ | 50. Starter protocol library | PARTIAL | starters.ts, simulate.ts | Read-only hypothetical and actual accession simulation passed. Additional treatment and substrate reference cases pending. |
 | ☐ | 51. Mandatory tissue culture reference protocol | PARTIAL | starters.ts, engine.ts, events.ts | Day 133 fixture passed, including missing substrate and delayed ventilation |
 | ☐ | 52. Mandatory treatment reference protocol | PARTIAL | regimen.ts, applications.ts, catalog-service.ts | 68 accessions and concentration rejection tested. Chrome verified matching completed regimen details. |
 | ☐ | 53. Legacy migration and retirement | PARTIAL | legacy.ts, archive routes, retirement.ts | Restricted migration, manager disposition and Chrome archive privacy fixtures passed. Broader role matrix pending |
@@ -311,3 +311,7 @@ Production Chrome added a boolean parameter, replaced a day-based reference with
 ### Linux assessment at 842fcb3
 
 [Run 50420953715](https://github.com/wetlabs-dev/AxilDB/actions/runs/50420953715) passed native runtime and database checks and failed source and image assessment. All 1,072 advisory, component, version and severity combinations matched run 50419390909. The comparison does not waive findings or cover subsequent commits.
+
+### Read-only draft simulation
+
+The restricted database rehearsal executed the forecast inside a read-only transaction. It rejected an unknown accession, detected a conflicting watering cadence and accepted compatible inspection intervals. Chrome checked a hypothetical scenario and a real fixture accession, cleared stale results after changing the target and an override, and confirmed that enrollment, temporary setting, history, care event, receipt and reminder counts were unchanged. A test-only boolean override stayed out of the published draft. Production build, TypeScript, typography, integration inventory, workflow, browser and restore checks passed.

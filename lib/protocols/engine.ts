@@ -1,3 +1,4 @@
+import { compareSetting } from './care-conflict'
 import { eligibleAssignee } from './responsibility'
 import { z } from 'zod'
 import type { ProtocolEnrollment, ProtocolObligation, ProtocolVisit } from '@prisma/client'
@@ -51,12 +52,9 @@ async function applyCare(db: DB,e: ProtocolEnrollment,visit: ProtocolVisit,stage
   const values = e.parameters as Values
   const pending = []
   for (const c of desired) {
-    const profile=(e.context as {references?:Record<string,unknown>}).references?.[c.reference!]
-    const value = c.days ? {interval:quantityOf(c.days,values),unit:'DAY'} : c.text ? {text:c.text} : {profileId:values[c.reference!],profile}
-    if(existing.some(r=>(c.dimension==='PROFILE'&&r.dimension.endsWith('_INSPECTION'))||
-      (c.dimension.endsWith('_INSPECTION')&&r.dimension==='PROFILE'))) return c.dimension
-    const matching = existing.filter(r=>r.dimension===c.dimension)
-    if (matching.some(r=>digest(r.value)!==digest(value))) return c.dimension
+    const {value,conflict}=compareSetting(c,values,(e.context as {references?:Record<string,unknown>}).references,existing)
+    if(conflict) return c.dimension
+    const matching=existing.filter(r=>r.dimension===c.dimension)
     if (!matching.some(r=>r.visitId===visit.id)) pending.push({
       collectionId:e.collectionId, visitId:visit.id,dimension:c.dimension,value:json(value),
       startsAt:now,policy:'IDENTICAL_ONLY',
