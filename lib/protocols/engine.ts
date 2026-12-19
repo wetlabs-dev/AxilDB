@@ -12,7 +12,8 @@ import type { ProtocolEnrollment, ProtocolObligation, ProtocolVisit } from '@pri
 import { after, anchorDate, scheduledOccurrence, quantityOf, validateDefinition, type Action, type Stage, type Values } from './definition'
 import { reviewDigest, enrollmentAuthorized, json, once, type Actor, type DB } from './store'
 
-export const missedReviewAttention='Missed recurring work. A manager must review the schedule and retry. The occurrence remains pending.'
+import { missedReviewAttention } from './shared-care'
+export { missedReviewAttention }
 
 export async function history(db: DB, e: ProtocolEnrollment, actorId: string, kind: string, details: unknown) {
   // A clock tick can cross several stages while the locked enrollment still holds its initial visit.

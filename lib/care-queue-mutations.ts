@@ -76,7 +76,21 @@ function appendConditionNote(existing: string | null | undefined, note: string |
   return [existing, entry].filter(Boolean).join('\n\n')
 }
 
-async function complete(prisma: Prisma.TransactionClient, context: MutationContext, fd: FormData, inspectionAt?: Date): Promise<MutationResult> {
+// Only the locked Workflow occurrence supplies the eligibility boundary.
+// Never read this value from a form or use it for ordinary queue completions.
+type InspectionTime = { source: 'QUICK_CARE'; at: Date } | { source: 'WORKFLOW'; at: Date; eligibleAt: Date }
+
+export function completeWorkflowInspection(tx: Prisma.TransactionClient, context: MutationContext,
+  plantInstanceId: string, kind: 'BLOOM_CHECK' | 'PROPAGATION_CHECK', eligibleAt: Date, at: Date) {
+  if (at < eligibleAt) throw new Error('Review the inspection time.')
+  const form = new FormData()
+  form.set('plantInstanceId', plantInstanceId)
+  form.set('taskType', kind)
+  form.set('queueCompletion', 'on')
+  return complete(tx, context, form, { source: 'WORKFLOW', at, eligibleAt })
+}
+
+async function complete(prisma: Prisma.TransactionClient, context: MutationContext, fd: FormData, inspection?: InspectionTime): Promise<MutationResult> {
   const preferences = await prisma.emailPreference.findUnique({ where: { userId: context.user.id } })
   const timezone = timeZoneForPreference(preferences)
   const taskType = val(fd, 'taskType') || 'OTHER'
@@ -95,7 +109,7 @@ async function complete(prisma: Prisma.TransactionClient, context: MutationConte
       record.set('taskType', String(check))
       record.set('plantInstanceId', val(fd, 'plantInstanceId') || '')
       record.set('queueCompletion', 'on')
-      const result = await complete(prisma, context, record, inspectedAt)
+      const result = await complete(prisma, context, record, { source: 'QUICK_CARE', at: inspectedAt })
       if (result.eventId) events++
     }
     return {events, skipped: checks.length - events}
@@ -143,7 +157,7 @@ async function complete(prisma: Prisma.TransactionClient, context: MutationConte
   const substrateRecipeVersionId = substrateMode === 'RECIPE'
     ? (await requireSubstrateRecipeVersion(prisma, context.collection.id, val(fd, 'substrateRecipeVersionId')))?.id || null
     : null
-  const performedAt = inspectionAt ?? (quickCare ? new Date() : parseDateLocal(val(fd, 'performedAt'), timezone) || new Date())
+  const performedAt = inspection?.at ?? (quickCare ? new Date() : parseDateLocal(val(fd, 'performedAt'), timezone) || new Date())
 
   await lockCarePlants(prisma, context.collection.id, [plantInstanceId])
   const bulkType = Object.entries(bulkCareEvents).find(([, event]) => event === careEventForTask(taskType))?.[0]
@@ -151,7 +165,9 @@ async function complete(prisma: Prisma.TransactionClient, context: MutationConte
     collectionId: context.collection.id, plantInstanceIds: [plantInstanceId], careType: requireBulkCareType(bulkType),
     referenceDate: performedAt, timezone, fertilizerRecipeId,
   }) : []
-  if (previous.length) return { skipped: 1, performedAt: previous[0].performedAt.toISOString() }
+  // The query returns the latest same-day occurrence for this locked plant.
+  if (previous.length && (inspection?.source !== 'WORKFLOW' || previous[0].performedAt >= inspection.eligibleAt))
+    return { skipped: 1, performedAt: previous[0].performedAt.toISOString() }
 
   const event = await withinMutation(prisma, async (tx) => {
     const created = await tx.plantCareEvent.create({ data: {
@@ -165,7 +181,7 @@ async function complete(prisma: Prisma.TransactionClient, context: MutationConte
       substrateRecipeVersionId,
       metadata: {
         taskType,
-        ...(quickCare || inspectionAt ? { source: 'QUICK_CARE', intentionalRepeat: fd.get('intentionalRepeat') === 'on' } : {}),
+        ...(quickCare || inspection?.source === 'QUICK_CARE' ? { source: 'QUICK_CARE', intentionalRepeat: fd.get('intentionalRepeat') === 'on' } : {}),
         conditionId: val(fd, 'conditionId') || null,
         bloomEventId: val(fd, 'bloomEventId') || null,
         fertilizerRecipeId,

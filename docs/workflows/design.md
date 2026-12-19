@@ -586,3 +586,9 @@ If Application Updates reports Workflow write privilege drift, leave the update 
 Check **Substrate for this stage** against the current recommendation. A change to the recommended version invalidates the previous resume review. If the stage requires repotting, resuming with a missing or changed recommendation leaves the stage blocked and temporary settings off. A manager can restore the original selection and retry, or cancel and review a new enrollment if that version is no longer appropriate. A withdrawn optional recommendation can instead skip the optional task. Neither path records repotting.
 
 The **Substrate review** filter includes missing or tied recommendations, changes to a selected version and competing substrate destinations. Review movement conflicts separately under **Needs review**.
+
+### Same-day inspections and blocked work
+
+A bloom or propagation inspection from earlier in the day can predate the opening of a Workflow task. After performing a fresh inspection, confirm it from the accession’s active stage. The server checks the task time against the latest check of that type on the same local day while holding the accession lock. An eligible check already recorded that day prevents duplicate recording. The durable event consumer still determines which obligation can use the evidence. Ordinary Care Queue and Quick Care duplicate rules are unchanged.
+
+An enrollment blocked by conflicting care remains visible for review. Its pending tasks cannot take evidence away from active enrollments. A missed recurrence held for explicit resolution can still receive a candidate record, so the queue keeps that occurrence separate from automatically shared inspections.

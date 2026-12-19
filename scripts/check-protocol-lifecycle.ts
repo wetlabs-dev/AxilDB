@@ -455,7 +455,10 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     assert.equal(+gate.eligibleAt,+day(173))
     const manual={enrollmentId,version:(await load()).version,taskId:gate.id}
     await assert.rejects(transaction(db,tx=>decide(tx,actor,'waive-gate',{...waiver,...manual},day(174))),/cannot be waived/)
-    await transaction(db,tx=>decide(tx,actor,'manual-gate',{...manual,command:'ADVANCE'},day(174)))
+    const attempts=await Promise.allSettled(['a','b'].map(key=>transaction(db,tx=>
+      decide(tx,actor,'manual-gate-'+key,{...manual,command:'ADVANCE'},day(174)))))
+    assert.equal(attempts.filter(a=>a.status==='fulfilled').length,1)
+    assert.match(attempts.find(a=>a.status==='rejected')!.reason.message,/no longer active|updated enrollment/)
     assert.equal((await load()).status,'COMPLETED')
     assert.equal(await count(),before)
     const milestones=(await workflowTimeline(db,collectionId,plantInstanceId,'/workflows',[]))
@@ -522,7 +525,8 @@ export async function inspectionChecks(db:PrismaClient,worker:PrismaClient,actor
   const membership=await db.collectionMembership.findFirstOrThrow({where:actor})
   const {id:plantDefinitionId}=await db.plantDefinition.create({data:{collectionId,genus:'Checks'}})
   const {id:plantInstanceId}=await db.plantInstance.create({data:{collectionId,plantDefinitionId,plantId:'CHECKS',instanceType:'ACQUIRED'}})
-  const now=new Date(Date.now()-60000)
+  const now=new Date('2025-06-10T16:00:00Z')
+  const inspectedAt=new Date(+now+60000)
   const draft=await transaction(db,tx=>editProtocol(tx,actor,'checks-create',{operation:'CREATE',
     name:'Inspect growth',kind:'BOTANICAL',draft:{category:'Test',description:'Inspection',outcome:'Checked',
       stages:[{key:'inspect',title:'Inspect',actions:[
@@ -535,7 +539,7 @@ export async function inspectionChecks(db:PrismaClient,worker:PrismaClient,actor
   const {campaignId}=await transaction(db,tx=>activate(tx,actor,'checks-start','checks-preview',now))
   const read=()=>db.protocolEnrollment.findFirstOrThrow({where:{collectionId,campaignId}})
   const bloom=await db.bloomEvent.create({data:{collectionId,plantInstanceId,bloomStartDate:new Date(+now-4*86400000)}})
-  const queue=async()=> (await getCareQueue(db,{collectionId,collectionSlug:collection.slug,userId,now:new Date(),
+  const queue=async()=> (await getCareQueue(db,{collectionId,collectionSlug:collection.slug,userId,now:inspectedAt,
     internalWorkflows:true,workflowSessionVerified:true,persistQuietPlan:false,timezone:'UTC'})).filter(x=>x.plantInstanceId===plantInstanceId)
   const only=await queue()
   assert.equal(only.find(x=>x.bloomEventId===bloom.id)?.workflows?.length,1)
@@ -549,22 +553,32 @@ export async function inspectionChecks(db:PrismaClient,worker:PrismaClient,actor
     const task=await db.protocolObligation.findFirstOrThrow({where:{collectionId,visit:{enrollmentId:e.id},kind,status:'PENDING'}})
     const report=(changes:object={},key='inspection-'+kind)=>transaction(db,tx=>recordInspection(tx,
       {collection,user,membership,role:'MANAGER'},key,{enrollmentId:e.id,version:e.version,kind,taskId:task.id,
-        confirmed:true,...changes},new Date()))
+        confirmed:true,...changes},inspectedAt))
+    // An earlier inspection on the same day cannot satisfy this occurrence.
+    const before=new Date(+task.eligibleAt-60000)
+    const previous=await db.plantCareEvent.create({data:{collectionId,plantInstanceId,userId,eventType:kind,performedAt:before}})
+    const priorEvent=await db.domainEvent.create({data:{collectionId,eventType,aggregateType:'PlantCareEvent',
+      aggregateId:previous.id,actorUserId:userId,occurredAt:before,visibility:'COLLECTION_MEMBER',
+      payloadJson:{},idempotencyKey:'care:'+previous.id+':created'}})
+    await reconcileProtocolEvent(worker,priorEvent,inspectedAt)
+    assert.equal(await db.protocolEvidence.count({where:{obligationId:task.id}}),0)
     await assert.rejects(report({confirmed:false}))
     await assert.rejects(report({kind:kind==='BLOOM_CHECK'?'PROPAGATION_CHECK':'BLOOM_CHECK'}))
     await assert.rejects(report({version:e.version+1}))
-    assert.equal((await report()).skipped,false)
-    assert.equal((await report({},'duplicate-'+kind)).skipped,true)
-    const fact=await db.plantCareEvent.findFirstOrThrow({where:{collectionId,plantInstanceId,eventType:kind}})
+    const submitted=await Promise.all([report(),report({},'duplicate-'+kind)])
+    assert.deepEqual(submitted.map(r=>r.skipped).sort(),[false,true])
+    const fact=await db.plantCareEvent.findFirstOrThrow({where:{collectionId,plantInstanceId,eventType:kind,performedAt:inspectedAt}})
     const event=await db.domainEvent.findFirstOrThrow({where:{collectionId,eventType,aggregateId:fact.id}})
-    await reconcileProtocolEvent(worker,event)
-    await reconcileProtocolEvent(worker,event)
-    assert.equal((await report()).skipped,false)
+    await reconcileProtocolEvent(worker,event,inspectedAt)
+    await reconcileProtocolEvent(worker,event,inspectedAt)
+    assert.deepEqual(await report(),submitted[0])
     assert.equal((await read()).status,kind==='BLOOM_CHECK'?'ACTIVE':'COMPLETED')
+    await reconcileProtocolEvent(worker,priorEvent,inspectedAt)
+    assert.equal(await db.protocolEvidence.count({where:{sourceId:previous.id,sourceType:'PlantCareEvent'}}),0)
     assert.equal(await db.protocolEvidence.count({where:{sourceId:fact.id,sourceType:'PlantCareEvent'}}),1)
   }
-  assert.equal(await db.plantCareEvent.count({where:{collectionId,plantInstanceId}}),2)
-  console.log('Bloom and propagation checks retained separate evidence through replays and refused mismatches')
+  assert.equal(await db.plantCareEvent.count({where:{collectionId,plantInstanceId}}),4)
+  console.log('Earlier same-day checks stayed separate. Concurrent bloom and propagation reports recorded one eligible check each')
 }
 
 export async function correctionChecks(db:PrismaClient,worker:PrismaClient){
@@ -608,7 +622,7 @@ export async function correctionChecks(db:PrismaClient,worker:PrismaClient){
       await reviewCorrection(tx,collectionId,reviewer.userId,'PlantCareEvent',id,'Log corrected',hour(36))
     })
     const {version}=await read()
-    return ()=>transaction(db,tx=>resolveCorrection(tx,reviewer,'schedule-accept-'+version,{
+    return (key='initial')=>transaction(db,tx=>resolveCorrection(tx,reviewer,'schedule-accept-'+version+'-'+key,{
       enrollmentId,version,decision:'ACCEPT_DATE',reason:'Reviewed log',evidenceId:evidence.id,
       performedAt:hour(n).toISOString()},hour(36)))
   }
@@ -617,8 +631,11 @@ export async function correctionChecks(db:PrismaClient,worker:PrismaClient){
   await assert.rejects(late(),/authority/)
   assert.equal((await read()).status,'BLOCKED')
   await db.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
-  await late()
-  await late()
+  const resolutions=await Promise.allSettled([late(),late('competing')])
+  assert.equal(resolutions.filter(r=>r.status==='fulfilled').length,1)
+  assert.equal(resolutions.find(r=>r.status==='rejected')!.reason.code,'P2025')
+  await late(resolutions[0].status==='fulfilled'?'initial':'competing')
+  assert.equal(await db.protocolHistory.count({where:{collectionId,enrollmentId,kind:'CORRECTION_RESOLVED'}}),1)
   assert.equal(+(await pending()).eligibleAt,+hour(32)+1)
   for(const n of [28,32]){
     const sourceId=await record(n)

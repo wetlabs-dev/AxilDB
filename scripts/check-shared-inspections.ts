@@ -32,7 +32,7 @@ export async function sharedInspectionFixture(db:PrismaClient,worker:PrismaClien
     const draft=await transaction(db,tx=>editProtocol(tx,actor,'draft-'+label,{operation:'CREATE',name:label,kind:'BOTANICAL',
       draft:{category:'Inspection',description:'Fixture',outcome:'Inspect',stages:[{key:'inspect',title:'Inspect',
         care:[{dimension:'GENERAL_INSPECTION',days:2},{dimension:'WATERING',days:label==='Conflict'?5:3}],
-        actions:[{key:'health',kind:'HEALTH_CHECK',title:'Check health'},{key:'pest',kind:'PEST_CHECK',title:'Check pests'}],
+        actions:[{key:'health',kind:'HEALTH_CHECK',title:label==='Conflict'?'Inspect damaged leaves':'Check health'},{key:'pest',kind:'PEST_CHECK',title:'Check pests'}],
         next:'complete'}]}}))
     await transaction(db,tx=>editProtocol(tx,actor,'publish-'+label,{operation:'PUBLISH',...draft}))
     const revision=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
@@ -68,6 +68,10 @@ export async function sharedInspectionFixture(db:PrismaClient,worker:PrismaClien
       const blocked=await db.protocolEnrollment.findUniqueOrThrow({where:{id}})
       assert.equal(blocked.status,'BLOCKED')
       assert.match(blocked.attention??'',/WATERING/)
+      const heldItems=(await getCareQueue(db,{...actor,collectionSlug:collection.slug,internalWorkflows:true,
+        workflowSessionVerified:true,persistQuietPlan:false})).filter(i=>i.plantInstanceId===plantInstanceId)
+      assert.equal(heldItems.find(i=>i.taskType==='HEALTH_CHECK')?.workflows?.length,2)
+      assert.deepEqual(heldItems.filter(i=>i.source==='protocol').map(i=>i.title),[blocked.attention])
       await transaction(db,tx=>decide(tx,actor,'cancel-conflict',{command:'CANCEL',enrollmentId:id,
         version:blocked.version,reason:'Retain the compatible protocols'},new Date()))
       assert.equal((await db.protocolEnrollment.findUniqueOrThrow({where:{id}})).attention,null)

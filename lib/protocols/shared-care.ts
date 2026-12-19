@@ -1,5 +1,7 @@
 import { dateInputValue } from '../time'
 
+export const missedReviewAttention='Missed recurring work. A manager must review the schedule and retry. The occurrence remains pending.'
+
 type Candidate = {
   enrollmentId: string
   timezone: string

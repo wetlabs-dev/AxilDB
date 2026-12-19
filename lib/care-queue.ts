@@ -1,6 +1,6 @@
 import { authorizedRegimens } from './protocols/authority'
 import { workflowMembership } from './protocols/plan-scope'
-import { sharedInspection } from './protocols/shared-care'
+import { missedReviewAttention, sharedInspection } from './protocols/shared-care'
 import { treatmentProgress } from './protocols/progress'
 import { queueBatches,queueCareSettings } from './protocols/queue'
 import { inspectionCadence } from '@/lib/inspections'
@@ -690,10 +690,14 @@ export async function getCareQueue(
     }
     for await(const prepared of queueBatches(prisma,collectionId,[...plants.keys()])){
       const groups=new Map<string,Parameters<typeof sharedInspection>[0]>()
+      const held=new Set<string>()
       for(const {e,visit,stage} of prepared){
+        // Only missed-work holds still compete for evidence in the event consumer.
+        if(e.status!=='ACTIVE' && !(e.status==='BLOCKED' && e.attention===missedReviewAttention)) continue
         for(const task of visit?.obligations??[]){
           if(task.eligibleAt>through) continue
           const key=task.kind+':'+e.plantInstanceId
+          if(e.attention) held.add(key)
           const group=groups.get(key)??[]
           const action=stage?.actions.find(a=>a.key===task.actionKey)
           group.push({enrollmentId:e.id,timezone:e.timezone,dueAt:task.dueAt,kind:task.kind,
@@ -712,7 +716,7 @@ export async function getCareQueue(
             (task.kind==='EVALUATE'?stage?.evaluation?.question:'Review stage')??'Review workflow'
           const key=task.kind+':'+instance.id
           const group=groups.get(key)??[]
-          const compatible=task.dueAt<=through && (group.length===1 || sharedInspection(group))
+          const compatible=!held.has(key) && task.dueAt<=through && (group.length===1 || sharedInspection(group))
           const candidate=routine.get(key)
           const routineMatch=compatible && candidate && ['WATER','FERTILIZE','HEALTH_CHECK','PEST_CHECK','PROPAGATION_CHECK','BLOOM_CHECK'].includes(task.kind) &&
             dateInputValue(candidate.dueAt,timezone)===dateInputValue(dueAt,timezone) ? candidate : undefined

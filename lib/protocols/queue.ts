@@ -4,7 +4,7 @@ import type { DB } from './store'
 
 type Entry={
   id:string; revisionId:string; timezone:string; plantInstanceId:string
-  attention:string|null; updatedAt:Date; stageKey:string|null
+  status:string; attention:string|null; updatedAt:Date; stageKey:string|null
 }
 type Task={id:string;kind:string;actionKey:string;dueAt:Date;eligibleAt:Date}
 type Row=Entry&{taskId:string|null;kind:string|null;actionKey:string|null;dueAt:Date|null;eligibleAt:Date|null}
@@ -15,7 +15,7 @@ const size=250
 async function pageOfWork(db:DB,collectionId:string,ids:string[],after:string|null){
   const rows=await db.$queryRaw<Row[]>`
     WITH page AS MATERIALIZED (
-      SELECT e.id,e."revisionId",e.timezone,e."plantInstanceId",
+      SELECT e.id,e.status,e."revisionId",e.timezone,e."plantInstanceId",
         CASE WHEN e.status='ACTIVE' AND NOT ${authorizedInitiator} THEN ${authorityHold}::text ELSE e.attention END attention,
         e."updatedAt",e."collectionId"
       FROM "ProtocolEnrollment" e
@@ -25,7 +25,7 @@ async function pageOfWork(db:DB,collectionId:string,ids:string[],after:string|nu
         AND (${after}::text IS NULL OR e.id>${after}::text)
       ORDER BY e.id LIMIT ${size}
     )
-    SELECT e.id,e."revisionId",e.timezone,e."plantInstanceId",e.attention,e."updatedAt",v."stageKey",
+    SELECT e.id,e.status,e."revisionId",e.timezone,e."plantInstanceId",e.attention,e."updatedAt",v."stageKey",
       o.id AS "taskId",o.kind,o."actionKey",o."dueAt",o."eligibleAt"
     FROM page e
     LEFT JOIN "ProtocolVisit" v ON v."collectionId"=e."collectionId" AND v."enrollmentId"=e.id AND v."exitedAt" IS NULL

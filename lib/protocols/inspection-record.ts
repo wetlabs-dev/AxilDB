@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { applyCareQueueMutation, type MutationContext } from '../care-queue-mutations'
+import { completeWorkflowInspection, type MutationContext } from '../care-queue-mutations'
 import { lockEnrollment } from './engine'
 import { enrollmentAuthorized, once, type DB } from './store'
 
@@ -18,13 +18,9 @@ export async function recordInspection(db:DB,context:MutationContext,key:string,
     const visit=e.visits[0]
     if(!visit||e.status!=='ACTIVE'||e.version!==input.version||!await enrollmentAuthorized(db,e))
       throw Error('Review the current enrollment before recording an inspection.')
-    await db.protocolObligation.findFirstOrThrow({where:{collectionId,id:input.taskId,visitId:visit.id,
-      kind:input.kind,status:'PENDING',eligibleAt:{lte:now}}})
-    const form=new FormData()
-    form.set('plantInstanceId',e.plantInstanceId)
-    form.set('taskType',input.kind)
-    form.set('queueCompletion','on')
-    const result=await applyCareQueueMutation(db,context,'complete',form)
+    const task=await db.protocolObligation.findFirstOrThrow({where:{collectionId,id:input.taskId,visitId:visit.id,
+      kind:input.kind,status:'PENDING',eligibleAt:{lte:now}},select:{eligibleAt:true}})
+    const result=await completeWorkflowInspection(db,context,e.plantInstanceId,input.kind,task.eligibleAt,now)
     return {id:e.id,skipped:!!result.skipped}
   })
 }
