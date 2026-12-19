@@ -1,3 +1,4 @@
+import { ParameterValue } from '@/components/workflows/ParameterValue'
 import { Responsibility } from '../Responsibility'
 import { responsibilityLabel } from '@/lib/protocols/responsibility'
 import Link from 'next/link'
@@ -45,12 +46,17 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
     where:{collectionId,id:q.campaign,revisionId:q.revision},select:{id:true,title:true}}):null
   const revision=await prisma.protocolRevision.findFirstOrThrow({where:{collectionId,id:q.revision,protocol:{archivedAt:null}}})
   const def=validateDefinition(revision.definition)
-  const [plants,locations,tags,treatments]=await Promise.all([
+  const [plants,locations,tags,treatments,profiles,recipes]=await Promise.all([
     prisma.plantInstance.findMany({where:{collectionId,id:q.plant,status:'ACTIVE',plantId:{contains:q.search??'',mode:'insensitive'}},
       orderBy:{plantId:'asc'},take:101,select:{plantId:true,id:true,plantDefinitionId:true}}),
     prisma.location.findMany({where:{collectionId,status:'ACTIVE'},take:100,orderBy:{name:'asc'}}),
     prisma.plantTag.findMany({where:{collectionId,active:true,archivedAt:null},take:100,orderBy:{name:'asc'}}),
-    prisma.treatmentDefinition.findMany({where:{collectionId,active:true,archivedAt:null},take:250,orderBy:{name:'asc'},select:{id:true,name:true}})])
+    prisma.treatmentDefinition.findMany({where:{collectionId,active:true,archivedAt:null},take:250,orderBy:{name:'asc'},select:{id:true,name:true}}),
+    prisma.inspectionProfile.findMany({where:{collectionId,archived:false},select:{id:true,name:true},orderBy:{name:'asc'},take:250}),
+    prisma.substrateRecipeVersion.findMany({where:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null}},
+      select:{id:true,versionNumber:true,recipe:{select:{name:true}}},orderBy:{id:'asc'},take:250})])
+  const options={LOCATION:locations,TREATMENT:treatments,PROFILE:profiles,
+    SUBSTRATE:recipes.map(r=>({id:r.id,name:r.recipe.name+' v'+r.versionNumber}))}
   return <section className="space-y-4">{back}<h1 className="font-serif text-3xl">Enroll in {prose(def.name)}</h1>
     <form>{campaign&&<input type="hidden" name="campaign" value={campaign.id}/>}<input type="hidden" name="revision"  value={revision.id}/><Field name="search" label="Find accessions" defaultValue={q.search}/><Button>Search</Button></form>
     <form action={protocolAction} className="grid gap-4"><Scope slug={slug} mode="preview"/>
@@ -70,11 +76,6 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
         <label><input type="checkbox" name="descendants"/> Include child locations</label>
         <Select label="Tag" name="TAG"><option value="">Choose a tag</option>{tags.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select></>}</Card>
       {!campaign&&<Card className="grid gap-3 sm:grid-cols-2">{def.parameters.map(p=>{
-        if(p.type==='TREATMENT') return <Select key={p.key} label={p.label} name={'param.'+p.key} required defaultValue={p.default}>
-          <option value="">Choose a recipe</option>{treatments.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select>
-        const numeric=['INTEGER','DECIMAL','DURATION'].includes(p.type)
-        return <div key={p.key}>{numeric&&<input type="hidden" name={'number.'+p.key} value="true"/>}
-          <Field name={'param.'+p.key} type={numeric?'number':'text'} label={prose(p.label)+(p.unit?' · '+p.unit.toLowerCase():'')}
-            min={p.min} max={p.max} defaultValue={p.default} required={p.required}/></div>})}</Card>}
+        return <ParameterValue key={p.key} parameter={p} options={options}/>})}</Card>}
       <Button>Preview enrollment</Button></form></section>
 }

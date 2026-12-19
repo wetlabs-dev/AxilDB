@@ -1,5 +1,6 @@
 'use client'
 
+import { Parameters } from './Parameters'
 import { useState } from 'react'
 import { protocolAction } from '@/app/workflow-actions'
 import { Card,Button } from '@/components/ui'
@@ -30,15 +31,27 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
   const change=(apply:(copy:Definition)=>void)=>{const copy=structuredClone(d);apply(copy);set(copy)}
   const stage=(i:number,apply:(s:Stage)=>void)=>change(copy=>apply(copy.stages[i]))
   const action=(i:number,j:number,apply:(a:Action)=>void)=>stage(i,s=>apply(s.actions[j]))
+  const quantity=(label:string,q:number|{parameter:string},unit:string|undefined,update:(v:number|{parameter:string})=>void)=>
+    <div className="min-w-0"><label>{label} source<select className={control} value={typeof q==='number'?'':q.parameter}
+      onChange={e=>update(e.target.value?{parameter:e.target.value}:1)}>
+      <option value="">Fixed value</option>
+      {d.parameters.filter(p=>p.required&&(unit?p.type==='DURATION'&&p.unit===unit:p.type==='INTEGER')).map(p=>
+        <option key={p.key} value={p.key}>{prose(p.label)}</option>)}</select></label>
+      {typeof q==='number'&&number(label,q,update)}</div>
+  const delay=(label:string,wait:NonNullable<Stage['wait']>,update:(v:NonNullable<Stage['wait']>)=>void)=>
+    <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+      {choice(label+' unit',wait.unit,['DAY','HOUR'],unit=>update({amount:1,unit:unit as 'DAY'|'HOUR'}))}
+      {quantity(label,wait.amount,wait.unit,amount=>update({...wait,amount}))}</div>
   const destination=(value:string,select:(v:string)=>void)=><label>Continue to<select className={control} value={value} onChange={e=>select(e.target.value)}>
     <option value="complete">Finish protocol</option>
     {d.stages.map((s,i)=><option key={s.key} value={s.key}>{i+1} · {prose(s.title)}</option>)}</select></label>
+  const title=(key:string)=>key==='complete'?'Finish protocol':prose(d.stages.find(s=>s.key===key)?.title??'Missing destination')
   let message='',projection,valid=false
   try{
     validateDefinition(d)
     valid=true
     projection=simulate(d,{},new Date(start),zone)
-  }catch(error){message=error instanceof Error?error.message:'Review stage settings.'}
+  }catch(error){message=error instanceof Error&&error.name!=='ZodError'?error.message:'Check the required fields, lengths and numeric limits.'}
   return <form action={protocolAction} className="space-y-4">
     <input type="hidden" name="collectionSlug" value={slug}/><input type="hidden" name="mode" value="edit"/>
     <input type="hidden" name="id" value={id}/><input type="hidden" name="version" value={version}/>
@@ -49,12 +62,7 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
       <label>Description<textarea className={control} value={d.description} onChange={e=>set({...d,description:e.target.value})}/></label>
       <label>Expected outcome<textarea className={control} value={d.outcome} onChange={e=>set({...d,outcome:e.target.value})}/></label></Card>
     <Card><h2 className="font-serif text-xl">Parameters</h2>
-      <div className="grid gap-3 sm:grid-cols-2">{d.parameters.map((p,i)=><div key={p.key}>
-        {options[p.type]?<label>{prose(p.label)}<select className={control} value={String(p.default??'')}
-          onChange={e=>change(c=>{c.parameters[i].default=e.target.value||undefined})}>
-          <option value="">Choose at enrollment</option>{options[p.type].map(o=><option key={o.id} value={o.id}>{prose(o.name)}</option>)}</select></label>:
-          number(prose(p.label)+(p.unit?' · '+p.unit.toLowerCase():''),Number(p.default),v=>change(c=>{c.parameters[i].default=v}))}
-      </div>)}</div>
+      <Parameters definition={d} change={change} options={options}/>
     </Card>
     {d.stages.map((s,i)=><Card key={s.key} className="space-y-3">
       <h2 className="font-serif text-xl">Stage {i+1} · {prose(s.title)}</h2>
@@ -82,27 +90,40 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
           <label><input type="checkbox" checked={a.required} onChange={e=>action(i,j,b=>{b.required=e.target.checked})}/> Required</label>
           <label><input type="checkbox" checked={!!a.repeat} onChange={e=>action(i,j,b=>{b.repeat=e.target.checked?
             {count:2,interval:{amount:7,unit:'DAY'},anchor:'COMPLETION',missed:'OUTSTANDING'}:undefined})}/> Repeat after completion</label>
-          {a.repeat&&typeof a.repeat.count==='number'&&number('Occurrences',a.repeat.count,v=>action(i,j,b=>{b.repeat!.count=v}))}
-          {a.repeat&&typeof a.repeat.interval.amount==='number'&&number('Days between actions',a.repeat.interval.amount,v=>action(i,j,b=>{b.repeat!.interval.amount=v}))}
+          {a.repeat&&quantity('Occurrences',a.repeat.count,undefined,v=>action(i,j,b=>{b.repeat!.count=v}))}
+          {a.repeat&&delay('Interval',a.repeat.interval,v=>action(i,j,b=>{b.repeat!.interval=v}))}
+          <label><input type="checkbox" checked={!!a.initial} onChange={e=>action(i,j,b=>{
+            b.initial=e.target.checked?{amount:1,unit:'DAY'}:undefined})}/> Delay first action</label>
+          {a.initial&&delay('First action delay',a.initial,v=>action(i,j,b=>{b.initial=v}))}
+          {a.kind!=='TREAT'&&<label><input type="checkbox" checked={a.waivable}
+            onChange={e=>action(i,j,b=>{b.waivable=e.target.checked})}/> Allow a manager to waive this milestone</label>}
           <button type="button" onClick={()=>stage(i,t=>{t.actions.splice(j,1)})}>Remove action</button>
         </div>)}
         <Button type="button" onClick={()=>stage(i,t=>t.actions.push({kind:'MANUAL',title:'Review',key:uid(),required:true,waivable:false,recommendedSubstrate:false}))}>Add action</Button>
       </details>
       <details><summary>Temporary settings · {s.care.length}</summary>
         {s.care.map((c,j)=><div key={j} className="py-2">{c.dimension.toLowerCase().replaceAll('_',' ')}
-          {typeof c.days==='number'?number('Days',c.days,v=>stage(i,t=>{t.care[j].days=v})):c.days?d.parameters.find(p=>p.key===(c.days as {parameter:string}).parameter)?.label:
-            c.text&&text('Guidance',c.text,v=>stage(i,t=>{t.care[j].text=v}))}
+          {c.days?quantity('Days',c.days,'DAY',v=>stage(i,t=>{t.care[j].days=v})):
+            c.dimension==='GUIDANCE'&&text('Guidance',c.text??'',v=>stage(i,t=>{t.care[j].text=v}))}
+          {c.dimension==='PROFILE'&&<label>Inspection profile parameter<select className={control} value={c.reference??''}
+            onChange={e=>stage(i,t=>{t.care[j].reference=e.target.value||undefined})}>
+            <option value="">Choose a parameter</option>{d.parameters.filter(p=>p.required&&p.type==='PROFILE').map(p=>
+              <option key={p.key} value={p.key}>{prose(p.label)}</option>)}</select></label>}
           {choice('Start',c.start,['ENTRY','AFTER_ACTIONS'],v=>stage(i,t=>{t.care[j].start=v as typeof c.start}))}
           <button type="button" onClick={()=>stage(i,t=>{t.care.splice(j,1)})}>Remove setting</button></div>)}
-        <div className="flex flex-wrap gap-2">{(['WATERING','FERTILIZING','GENERAL_INSPECTION','PEST_INSPECTION','GUIDANCE'] as const)
+        <div className="flex flex-wrap gap-2">{(['WATERING','FERTILIZING','GENERAL_INSPECTION','PEST_INSPECTION','GUIDANCE','PROFILE'] as const)
           .filter(k=>!s.care.some(c=>c.dimension===k)).map(dimension=><Button type="button" key={dimension} onClick={()=>stage(i,t=>
-            t.care.push({dimension,start:'ENTRY',...(dimension==='GUIDANCE'?{text:'Review moisture'}:{days:7})}))}>Add {dimension.toLowerCase().replaceAll('_',' ')}</Button>)}</div>
+            t.care.push({dimension,start:'ENTRY',...(dimension==='GUIDANCE'?{text:'Review moisture'}:dimension==='PROFILE'?{}:{days:7})}))}>Add {dimension.toLowerCase().replaceAll('_',' ')}</Button>)}</div>
       </details>
       <details><summary>Timing and transitions</summary>
         <label><input type="checkbox" checked={!!s.wait} onChange={e=>stage(i,t=>{t.wait=e.target.checked?{amount:1,unit:'DAY'}:undefined})}/> Wait before advancing</label>
-        {s.wait&&(typeof s.wait.amount==='number'?number('Minimum days',s.wait.amount,v=>stage(i,t=>{t.wait!.amount=v})):
-          <p>Uses parameter {s.wait.amount.parameter}</p>)}
-        {choice('Start clock at',s.anchor,['ENTRY','ACTIONS','ACTIVATION'],v=>stage(i,t=>{t.anchor=v as Stage['anchor']}))}
+        {s.wait&&delay('Minimum duration',s.wait,v=>stage(i,t=>{t.wait=v}))}
+        {choice('Start clock at',s.anchor,['ENTRY','ACTIONS','ACTIVATION','DATE'],v=>stage(i,t=>{
+          t.anchor=v as Stage['anchor'];delete t.dateParameter}))}
+        {s.anchor==='DATE'&&<label>Start date parameter<select className={control} value={s.dateParameter??''}
+          onChange={e=>stage(i,t=>{t.dateParameter=e.target.value||undefined})}>
+          <option value="">Choose a date parameter</option>{d.parameters.filter(p=>p.required&&p.type==='DATE').map(p=>
+            <option key={p.key} value={p.key}>{prose(p.label)}</option>)}</select></label>}
         {choice('Transition',s.evaluation?'EVALUATION':s.manual?'MANUAL':'AUTOMATIC',['AUTOMATIC','MANUAL','EVALUATION'],v=>stage(i,t=>{
           t.manual=v==='MANUAL'
           t.next=v==='EVALUATION'?undefined:t.next??'complete'
@@ -127,7 +148,19 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
     <Card><h2 className="font-serif text-xl">Earliest schedule · {zone}</h2>
       <p>Assumes immediate action and review. Branches and delays may extend the schedule.</p>
       {message&&<p role="alert" className="whitespace-pre-wrap break-words">{message}</p>}
-      {projection?.stages.map(s=><p key={s.key}>{prose(s.title)} · {formatDateTime(s.entry,zone)} → {formatDateTime(s.earliestExit,zone)}</p>)}</Card>
+      {projection&&<div className="space-y-3 break-words">
+        <p>Earliest projected completion · {formatDateTime(projection.earliestCompletion,zone)}</p>
+        {projection.stages.map(s=><details key={s.key}>
+          <summary>{prose(s.title)} · {formatDateTime(s.entry,zone)} → {formatDateTime(s.earliestExit,zone)}</summary>
+          {s.care.map(c=><p key={c.dimension}>{c.dimension.toLowerCase().replaceAll('_',' ')} · {c.days?
+            'every '+c.days+(c.days===1?' day':' days'):c.text??d.parameters.find(p=>p.key===c.reference)?.label}
+            {c.start==='AFTER_ACTIONS'?' after required actions':' on entry'}</p>)}
+          {s.milestones.map(m=><details key={m.key}><summary>{prose(m.title)} · {m.dates.length} projected</summary>
+            <ol>{m.dates.map((date,index)=><li key={index}>{index+1} · {formatDateTime(date,zone)}</li>)}</ol></details>)}
+          {s.branches?.map(a=><p key={a.label}>{prose(a.label)} → {title(a.to)}</p>)}
+          {s.next&&<p>Continue to · {title(s.next)}</p>}
+        </details>)}
+      </div>}</Card>
     <input type="hidden" name="operation" value="SAVE"/><Button disabled={!valid}>Save draft</Button>
   </form>
 }

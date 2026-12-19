@@ -22,6 +22,7 @@ export async function reviewLegacyRun(form: FormData) {
 
 import { redirect } from 'next/navigation'
 import { editProtocol, transaction } from '@/lib/protocols/store'
+import { validateDefinition } from '@/lib/protocols/definition'
 import { activate, previewEnrollment } from '@/lib/protocols/enrollment'
 import { resolveCorrection } from '@/lib/protocols/corrections'
 import { migrate } from '@/lib/protocols/migrate'
@@ -86,8 +87,6 @@ export async function protocolAction(form:FormData) {
       const by=field('by')
       const targets=by==='ACCESSION'?{by,ids:form.getAll('plant')}:
         {by,id:field(by),...(by==='LOCATION'?{descendants:form.has('descendants')}:{})}
-      const values=Object.fromEntries([...form.entries()].filter(([k,v])=>k.startsWith('param.')&&v!=='')
-        .map(([k,v])=>[k.slice(6),form.has('number.'+k.slice(6))?Number(v):v]))
       const assigneeId=(await selectedMember())??undefined
       await transaction(prisma,async db=>{
         const campaignId=field('campaignId')||undefined
@@ -95,6 +94,16 @@ export async function protocolAction(form:FormData) {
         if(campaignId&&by!=='ACCESSION') throw Error('Check each accession to add.')
         const original=campaignId?await db.protocolCampaign.findFirstOrThrow({
           where:{id:campaignId,collectionId:collection.id,revisionId},select:{title:true,parameters:true}}):null
+        const values:Record<string,string|number|boolean>={}
+        if(!original){
+          const revision=await db.protocolRevision.findFirstOrThrow({where:{id:revisionId,collectionId:collection.id},select:{definition:true}})
+          for(const p of validateDefinition(revision.definition).parameters){
+            const raw=field('param.'+p.key)
+            if(!raw) continue
+            values[p.key]=['INTEGER','DURATION','DECIMAL'].includes(p.type)?Number(raw):
+              p.type==='BOOLEAN'&&['true','false'].includes(raw)?raw==='true':raw
+          }
+        }
         return previewEnrollment(db,actor,key,{title:original?.title??field('title'),revisionId,
           targets,values:original?original.parameters:values,assigneeId,campaignId},now)
       })

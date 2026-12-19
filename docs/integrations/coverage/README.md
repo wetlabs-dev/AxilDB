@@ -120,3 +120,7 @@ The member-only accession card reuses enrollment and obligation state. REST and 
 ### Workflow links on accession timelines
 
 The accession view attaches links only to already visible source records. It uses a bounded list of significant protocol events for members. It does not publish administrative activity as new care or change access to the underlying records. The existing scoped protocol history operation reads individual enrollments. The combined timeline and historical stage labels remain browser-only.
+
+### Typed protocol fields
+
+The editor and enrollment form use the existing protocol definition and enrollment services. External enrollment keeps the typed key and value list, including explicit false and zero. The browser’s parameter authoring controls do not expand the external draft editing contract. Interactive simulation remains a browser feature.

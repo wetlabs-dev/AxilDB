@@ -66,3 +66,9 @@ A selection expires after 15 minutes. If any participant has changed, return to 
 Active workflows shows up to six ongoing enrollments with a link to the full filtered list. Open a protocol name to inspect temporary settings, perform an eligible action or review an evaluation. Workflow history opens past participation for this plant. Paused participants retain their stage and progress while action prompts are hidden.
 
 The member timeline uses the latest 200 significant protocol records. It resolves names from recorded revision IDs and omits scheduler retries. Existing visible care records can link to multiple enrollments. A missing or hidden source record is never reconstructed from workflow metadata. Plant health metrics are calculated before adding administrative milestones.
+
+### Editing named values and stage timing
+
+In the protocol editor, expand a parameter to change its label, default or bounds. A stage can use a fixed quantity or a required parameter of the matching type and unit. Changing a bound parameter’s label retains its connections. Disconnect it from stages before changing its type or deleting it. Choose hours for elapsed time and days for calendar intervals.
+
+Open Timing and transitions to review the clock anchor and wait. Open each stage in Earliest schedule to inspect projected actions, temporary settings and alternative paths. A projection assumes immediate responses and does not record work or reserve appointments. Required inputs without defaults need values before a schedule can be calculated.
