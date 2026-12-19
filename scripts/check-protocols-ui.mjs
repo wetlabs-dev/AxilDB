@@ -298,7 +298,9 @@ try {
     await expect(page.getByText('Reason · No enclosure present')).toHaveCount(0)
     console.log('History did not borrow an evaluation or waiver reason from an unrelated source on the same task')
     console.log('Mobile evaluation retained measurement, notes and a matching visit observation')
-    const repeated=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,status:'COMPLETED',revision:{protocol:{name:'ZZ recurring evaluation'}}}})
+    // The measurement fixture has now completed this same revision after one answer.
+    const repeated=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,status:'COMPLETED',
+      plant:{plantId:'CULTURE'},revision:{protocol:{name:'ZZ recurring evaluation'}}}})
     await page.goto(path+'/accessions/'+repeated.id)
     await expect(page.getByText(/Manager review requested · Previous answers · 4/)).toBeVisible()
     await page.goto(path+'/editor/'+repeated.protocolId)

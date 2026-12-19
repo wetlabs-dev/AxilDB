@@ -612,6 +612,19 @@ async function main() {
       }
       await setGrants(grants)
     }
+    const rejectBoth=async(endpoint:string,args:Record<string,unknown>)=>{
+      const before=await previewCount()
+      const rest=await call(endpoint,{...args,idempotencyKey:randomUUID()})
+      assert(rest.status>=400&&rest.status<500,endpoint+' returned '+rest.status)
+      const tool=await sdk.callTool({name:endpoint.replaceAll('/','_'),arguments:{...args,idempotencyKey:randomUUID()}})
+      assert(tool.isError,endpoint)
+      assert(!JSON.stringify([rest,tool]).includes('Private foreign formulation'))
+      assert.equal(await previewCount(),before)
+    }
+    const foreignRecipe=await prisma.treatmentDefinition.create({data:{collectionId:other.id,
+      name:'Private foreign formulation',slug:'foreign',category:'OTHER'}})
+    await rejectBoth('care/plans/preview',{...draft,treatmentDefinitionId:foreignRecipe.id})
+    await rejectBoth('care/plans/preview',{...draft,plantInstanceId:foreign.id})
     await denyTreatmentGrants('care/plans/preview',draft)
     const propose=()=>sdk.callTool({name:'care_plans_preview',arguments:{...draft,idempotencyKey:randomUUID()}})
     await check('care/plans/preview',{...draft,repeatIntervalDays:2,idempotencyKey:randomUUID()},400)
@@ -686,11 +699,14 @@ async function main() {
     await prisma.treatmentPlan.update({where:{id:links[0].treatmentPlan!.id},data:{plantConditionId:issue.id}})
     await check(path,{...payload,idempotencyKey:randomUUID()},409)
     await prisma.plantCondition.update({where:{id:issue.id},data:{status:'OPEN',resolvedAt:null}})
-    for(const diff of [{applications:applications.map(a=>({...a,individualVolumeMl:1001}))},
+    for(const diff of [{applications:[],plantInstanceIds:[]},{plantInstanceIds:[]},
+      {plantInstanceIds:[applications[0].plantInstanceId,foreign.id]},
+      {treatmentDefinitionId:foreignRecipe.id},
+      {applications:applications.map(a=>({...a,individualVolumeMl:1001}))},
       {applications:[{...applications[0],individualVolumeMl:2000},applications[1]]},
       {applications:applications.slice(1)},{applications:applications.map(a=>({...a,version:a.version+1}))},
       {mix:{...mix,productAmount:3}},{applications:applications.map((a,i)=>({...a,stepId:applications[1-i].stepId}))}]){
-      assert((await call(path,{...payload,...diff,idempotencyKey:randomUUID()})).status>=400)
+      await rejectBoth(path,{...payload,...diff})
     }
     await check('treatments/preparation/preview',{...payload,idempotencyKey:randomUUID()},400)
     await denyTreatmentGrants(path,payload)
@@ -704,6 +720,10 @@ async function main() {
     const applyPath='treatments/regimen/commit'
     await check(applyPath,confirm,409)
     await prisma.integrationMutationPreview.update({where:{id:rxPreview},data:{approvedAt:new Date()}})
+    await rejectBoth(applyPath,{...confirm,plantInstanceIds:[]})
+    await rejectBoth(applyPath,{...confirm,applications:[],plantInstanceIds:[links[2].plantInstanceId]})
+    assert.equal(await prisma.treatmentApplication.count({where:{collectionId}}),0)
+    console.log('Both transports rejected foreign treatment inputs, empty targets and substituted participants')
     await toggleInitiator('VIEWER')
     await check(applyPath,confirm,409)
     await toggleInitiator('GARDENER')
