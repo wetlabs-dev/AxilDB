@@ -192,6 +192,10 @@ export function validateDefinition(raw: unknown): Definition {
     for (const a of s.actions) {
       if(a.phase==='EXIT'&&(!a.required||a.kind==='TREAT'))
         throw Error('Exit actions must be required. Schedule treatments from stage entry.')
+      if (a.recommendedSubstrate && (a.kind !== 'REPOT' || a.reference))
+        throw Error('Use the recommended substrate only for repotting and choose just one substrate source.')
+      if (a.reference && !['MOVE','REPOT','TREAT'].includes(a.kind))
+        throw Error('This action does not support a reference parameter.')
       if (a.kind === 'TREAT') {
         treatments++
         reference(a.reference, 'TREATMENT')

@@ -16,10 +16,10 @@ export async function recordRegimenApplication(db:DB,app:TreatmentApplication,no
   const enrollment=await db.protocolEnrollment.findFirst({where:{collectionId,treatmentPlanId},select:{id:true}})
   if(!enrollment) return
   const e=await lockEnrollment(db,collectionId,enrollment.id)
-  if(!await enrollmentAuthorized(db,e)) throw Error('Enrollment authority requires review')
   if(app.voidedAt||!appliedByUserId||e.plantInstanceId!==plantInstanceId||!app.treatmentDefinitionId||appliedAt>now)
     throw Error('Review application identity and date.')
   await authorize(db,{collectionId,userId:appliedByUserId},'GARDENER')
+  if(!await enrollmentAuthorized(db,e)) throw Error('Enrollment authority requires review')
   const plan=await db.treatmentPlan.findFirst({where:{id:treatmentPlanId,collectionId,plantInstanceId,
     plantConditionId:app.plantConditionId,...(app.plantConditionId ? {
       condition:{collectionId,plantInstanceId,status:{in:['OPEN','IMPROVING']}}

@@ -274,7 +274,13 @@ async function main(){
   assert.equal(await client.protocolEvidence.count(),1)
   assert.equal(await client.protocolObligation.count({where:{visit:{enrollmentId:two.id},status:'PENDING'}}),4)
   await assert.rejects(transaction(client,db=>decide(db,actor,'stale-test',report,now)),/updated/)
-  await transaction(client,db=>decide(db,actor,'cancel-test',{command:'CANCEL',reason:'Test',enrollmentId:one.id,version:3},now))
+  const cancellations=await Promise.allSettled(['a','b'].map(key=>transaction(client,db=>decide(db,actor,
+    'cancel-test-'+key,{command:'CANCEL',reason:'Test',enrollmentId:one.id,version:3},now))))
+  assert.equal(cancellations.filter(r=>r.status==='fulfilled').length,1)
+  assert(cancellations.some(r=>r.status==='rejected'&&/no longer active/.test(r.reason.message)))
+  assert.equal(await client.protocolHistory.count({where:{enrollmentId:one.id,kind:'CANCEL'}}),1)
+  assert.equal(await client.protocolEvidence.count(),1)
+  assert.equal(await client.protocolObligation.count({where:{visit:{enrollmentId:one.id},status:'PENDING'}}),0)
   assert.equal((await client.protocolEnrollment.findUniqueOrThrow({where:{id:two.id}})).status,'ACTIVE')
   const timed=await transaction(client,db=>editProtocol(db,actor,'fixture-clock',{operation:'CREATE',name:'Timed',kind:'BOTANICAL',
     draft:{category:'Test',description:'Test',outcome:'Review',stages:[{key:'wait',title:'Wait',wait:{amount:1,unit:'DAY'},

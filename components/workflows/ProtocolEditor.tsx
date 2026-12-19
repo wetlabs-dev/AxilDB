@@ -150,11 +150,7 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
           {text('Milestone',a.title,v=>action(i,j,b=>{b.title=v}))}
           {choice('Action',a.kind,kinds.filter(k=>d.kind==='TREATMENT'||k!=='TREAT'),v=>action(i,j,b=>{
             if(v==='TREAT') delete b.phase
-            b.kind=v as Action['kind'];delete b.reference;b.recommendedSubstrate=false
-            if(['MOVE','TREAT','REPOT'].includes(v)){
-              const key=uid()
-              b.reference=key
-            }
+            b.kind=v as Action['kind'];delete b.reference;b.recommendedSubstrate=v==='REPOT'
           }))}
           {['MOVE','TREAT','REPOT'].includes(a.kind)&&<label>Reference<select className={control} value={a.reference??''} onChange={e=>change(c=>{
             const b=c.stages[i].actions[j]

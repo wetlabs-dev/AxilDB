@@ -17,6 +17,14 @@ assert.equal(after(beforeFallback,{amount:1,unit:'DAY'},{},zone).toISOString(),'
 assert.equal(after(beforeFallback,{amount:24,unit:'HOUR'},{},zone).toISOString(),'2026-11-01T14:00:00.000Z')
 const [culture] = starters
 assert.equal(starters.length,5)
+// The editor and direct publication must agree on the source of a recipe.
+const withAction=(action:object)=>validateDefinition({...culture,stages:[{
+  key:'test',title:'Test',next:'complete',actions:[{key:'work',title:'Work',...action}]}]})
+assert.doesNotThrow(()=>withAction({kind:'REPOT',recommendedSubstrate:true}))
+assert.throws(()=>withAction({kind:'REPOT',recommendedSubstrate:true,reference:'recipe'}),/one substrate source/)
+assert.throws(()=>withAction({kind:'WATER',recommendedSubstrate:true}),/only for repotting/)
+assert.throws(()=>withAction({kind:'FERTILIZE',reference:'recipe'}),/does not support a reference/)
+assert.throws(()=>withAction({kind:'MOVE'}),/required LOCATION/)
 // Classification is descriptive. It cannot select another execution engine or
 // move botanical deadlines, even when its text resembles a treatment label.
 const baselineProjection=simulate(culture,{},start,zone)

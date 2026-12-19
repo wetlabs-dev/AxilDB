@@ -737,6 +737,8 @@ try {
   }
   await page.getByText('Actions · 0',{exact:true}).click()
   await page.getByRole('button',{name:'Add action',exact:true}).click()
+  await page.getByRole('combobox',{name:'Action',exact:true}).selectOption('REPOT')
+  await expect(page.getByRole('combobox',{name:'Reference',exact:true}).locator('option:checked')).toHaveText('Recommended substrate')
   await page.getByLabel('Action timing').selectOption('EXIT')
   await page.getByLabel('Repeat this action').check()
   await page.getByLabel('Repeat from').selectOption('SCHEDULE')
