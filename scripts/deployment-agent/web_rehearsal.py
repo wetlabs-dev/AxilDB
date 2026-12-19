@@ -92,8 +92,8 @@ def main(root, current=False):
     protocols=amd64 or sys.argv[1:]==['--workflows']
     if protocols:
         current=True
-        revision='c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7'
-        prefix='axil-operations-old:'
+        revision='a06d2c1bb892ec3596aca3c267992ff26d0c073b'
+        prefix='axil-workflows-old:'
     if amd64:
         require(REVISION != 'unknown', 'Set AXILDB_WORKFLOW_REHEARSAL to the candidate commit')
         prefix='axil-workflow-test:'+revision+'-'

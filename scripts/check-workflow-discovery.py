@@ -9,7 +9,7 @@ import tempfile
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE = 'c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7'
+BASELINE = 'a06d2c1bb892ec3596aca3c267992ff26d0c073b'
 
 
 def git(*args):
