@@ -324,6 +324,38 @@ try {
     assert.equal(await db.protocolEvidence.count({where:{collectionId,obligation:{visit:{enrollmentId:held.id}}}}),1)
     console.log('Chrome required retry before linking delayed evidence without duplicating watering')
   }
+  {
+    const editor=await ctx.newPage()
+    editor.setDefaultTimeout(10000)
+    const current=await db.plantInstance.findUniqueOrThrow({where:{id:ongoing.id}})
+    await editor.goto(instanceUrl(ongoing.id)+'/edit')
+    await expect(editor.locator('select[name=status]')).toHaveCount(0)
+    await expect(editor.getByRole('button',{name:'Restore active'})).toHaveCount(0)
+    await expect(editor.getByRole('link',{name:/Review before archiving/})).toHaveAttribute('href',/#archive-accession$/)
+    const save=editor.getByRole('button',{name:'Save changes'})
+    await editor.locator('input[name=status]').evaluate(input=>{input.value='ARCHIVED'})
+    const [rejected]=await Promise.all([
+      editor.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/edit')),
+      save.click()
+    ])
+    assert.equal(rejected.status(),500)
+    assert.deepEqual(await db.plantInstance.findUnique({where:{id:ongoing.id}}),current)
+    const former=await db.plantInstance.create({data:{collectionId:collection.id,plantDefinitionId:current.plantDefinitionId,
+      instanceType:'ACQUIRED',plantId:'ARCHIVE-EDIT',status:'ARCHIVED',archiveDate:new Date(),archiveReason:'Moved away',source:'Preserved source'}})
+    await editor.goto(instanceUrl(former.id)+'/edit')
+    await expect(editor.getByRole('button',{name:'Restore active'})).toBeVisible()
+    await editor.locator('[name=stockNumber]').fill('REVISED-001')
+    await save.click()
+    await expect(editor).toHaveURL(instanceUrl(former.id))
+    const saved=await db.plantInstance.findUniqueOrThrow({where:{id:former.id}})
+    assert.equal(saved.stockNumber,'REVISED-001')
+    assert.equal(saved.status,'ARCHIVED')
+    assert.equal(saved.source,former.source)
+    assert.equal(saved.archiveReason,former.archiveReason)
+    assert.deepEqual(saved.archiveDate,former.archiveDate)
+    await editor.close()
+    console.log('Ordinary accession edits preserved archive details and rejected a status change during active progression')
+  }
   const panel=page.locator('#active-workflows')
   await page.goto(instanceUrl(ongoing.id))
   await expect(panel).toContainText('Botanical · Wait · active')

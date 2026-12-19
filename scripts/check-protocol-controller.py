@@ -23,7 +23,13 @@ def run(container,database):
         expected=153 if database=='before_protocols' else 163
         if count!=expected:
             raise ValueError('Unexpected fixture schema')
+        original=workflow.legacy_inventory(container)
+        if database=='before_protocols' and not all(item in original for item in (
+                'Templates 2 (custom 1', 'Runs 2 (active 1, completed 1', 'Steps 2 (interrupted 1, affected runs 1')):
+            raise ValueError('Historical inventory did not match the pre-upgrade fixture')
         web.migrate_target(container,count,True)
+        if workflow.legacy_inventory(container)!=original:
+            raise ValueError('Historical inventory changed during migration')
         if web.schema(container)!=163:
             raise ValueError('Controller migration incomplete')
         if query(container, """SELECT has_column_privilege('axil_worker','"PlantHusbandryOverride"','overrideNotes','SELECT')""")!='f':

@@ -77,13 +77,15 @@ export default async function EditInstance({ params }: { params: Promise<{ id: s
             <div className="rounded-md border border-stone-300 bg-[#f5f4e8] px-3 py-2 font-normal text-stone-700">{instance.plantId}</div>
           </div>
           <PlantInstanceTypeSelect defaultValue={instance.instanceType} />
-          <label className="grid gap-1 text-sm font-medium text-stone-800">
-            Status
-            <select className={selectClass} name="status" defaultValue={instance.status}>
-              <option>ACTIVE</option>
-              <option>ARCHIVED</option>
-            </select>
-          </label>
+          <div className="grid gap-1 text-sm font-medium text-stone-800">
+            <span>Status</span>
+            <input type="hidden" name="status" value={instance.status} />
+            {instance.status === 'ACTIVE' ? (
+              <a className="underline" href={collectionPath(collection.slug, `/instances/${id}`) + '#archive-accession'}>
+                Active · Review before archiving
+              </a>
+            ) : instance.status === 'ARCHIVED' ? 'Archived' : instance.status}
+          </div>
           <LocationCompatibilitySelect
             collectionSlug={collection.slug}
             name="currentLocationId"
@@ -101,8 +103,10 @@ export default async function EditInstance({ params }: { params: Promise<{ id: s
           }} />
           <Field label="Stock number" name="stockNumber" defaultValue={instance.stockNumber} list="instance-stock-number-suggestions" />
           <div className="rounded-md border border-stone-200 bg-[#f5f4e8] px-3 py-2 text-sm lg:col-span-2"><span className="font-semibold">Acquisition details are managed separately.</span><a className="ml-2 font-semibold text-[#2f6b45] underline" href={collectionPath(collection.slug, `/instances/${instance.id}/acquisition`)}>Edit acquisition &amp; provenance</a></div>
+          {instance.status === 'ARCHIVED' && <>
           <Field label="Archive reason" name="archiveReason" defaultValue={instance.archiveReason} />
           <TextArea label="Archive notes" name="archiveNotes" defaultValue={instance.archiveNotes} wrapperClassName="lg:col-span-2" />
+          </>}
           <Button className="justify-self-start lg:col-span-4">Save changes</Button>
         </form>
       </Card>
@@ -137,14 +141,14 @@ export default async function EditInstance({ params }: { params: Promise<{ id: s
         </Card>
       )}
       <div className="grid gap-4 md:grid-cols-2">
-        <Card>
+        {instance.status === 'ARCHIVED' && <Card>
           <h3 className="font-bold">Restore</h3>
           <form action={restorePlantInstance}>
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="collectionSlug" value={collection.slug} />
             <Button>Restore active</Button>
           </form>
-        </Card>
+        </Card>}
         <Card>
           <h3 className="font-bold">Delete</h3>
           <p className="mb-3 text-sm">Deletes this physical plant record. Related blooms and sport records cascade.</p>

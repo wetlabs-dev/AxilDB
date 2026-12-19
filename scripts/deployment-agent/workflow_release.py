@@ -13,6 +13,50 @@ BLOBS = {
 }
 
 
+def legacy_inventory(db):
+    # Only fixed aggregate columns reach the owner. Never interpolate record contents.
+    result = query(db, """BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL search_path = pg_catalog, public;
+SET LOCAL statement_timeout = '30s';
+SET LOCAL lock_timeout = '2s';
+SELECT count(*) AS templates,
+       count(*) FILTER (WHERE NOT "isBuiltIn") AS custom_templates,
+       count(*) FILTER (WHERE "isArchived") AS archived_templates,
+       count(*) FILTER (WHERE "isTriggerEnabled") AS enabled_triggers
+FROM public."WorkflowTemplate";
+SELECT count(*) AS runs,
+       count(*) FILTER (WHERE status = 'ACTIVE') AS active,
+       count(*) FILTER (WHERE status = 'COMPLETED') AS completed,
+       count(*) FILTER (WHERE status = 'CANCELLED') AS cancelled,
+       count(*) FILTER (WHERE status = 'RETIRED') AS retired,
+       count(*) FILTER (WHERE status NOT IN ('ACTIVE','COMPLETED','CANCELLED','RETIRED')) AS other
+FROM public."WorkflowRun";
+SELECT count(*) AS steps,
+       count(*) FILTER (WHERE status = 'COMPLETING') AS interrupted,
+       count(DISTINCT "runId") FILTER (WHERE status = 'COMPLETING') AS runs_with_interrupted_steps,
+       count(*) FILTER (WHERE status NOT IN ('COMPLETED','COMPLETING')
+         AND ("createdRecordId" IS NOT NULL OR "outputJson" IS NOT NULL OR "completedAt" IS NOT NULL))
+         AS other_steps_with_possible_effects
+FROM public."WorkflowRunStep";
+ROLLBACK;
+""")
+    rows = [row.split('|') for row in result.splitlines()]
+    require([len(row) for row in rows] == [4, 6, 4] and
+            all(n.isascii() and n.isdecimal() and len(n) <= 19 for row in rows for n in row),
+            'Unexpected legacy inventory result')
+    templates, runs, steps = [[int(n) for n in row] for row in rows]
+    require(max(templates[1:]) <= templates[0] and sum(runs[1:]) == runs[0]
+            and steps[2] <= min(steps[1], runs[0]) and steps[1] + steps[3] <= steps[0],
+            'Inconsistent legacy inventory')
+    return (f'Templates {templates[0]} (custom {templates[1]}, archived {templates[2]}, '
+            f'enabled triggers {templates[3]}). '
+            f'Runs {runs[0]} (active {runs[1]}, completed {runs[2]}, cancelled {runs[3]}, '
+            f'retired {runs[4]}, other {runs[5]}). '
+            f'Steps {steps[0]} (interrupted {steps[1]}, affected runs {steps[2]}, '
+            f'other steps with possible effects {steps[3]}). '
+            'Review unexpected activity before approval. No checklist steps will be replayed.')
+
+
 def verify_target(git, target):
     for path, oid in BLOBS.items():
         require(git('ls-tree', target, '--', path) == f'100644 blob {oid}\t{path}',

@@ -921,7 +921,7 @@ export default async function InstanceDetail({
 
   const archiveCard = (canEditRecords || i.status !== 'ACTIVE') ? (
     <Card>
-      <h3 className="font-bold">Archive</h3>
+      <h3 id="archive-accession" className="scroll-mt-24 font-bold">Archive</h3>
       {canEditRecords && i.status === 'ACTIVE' ? (
         <form action={archivePlantInstance} className="grid max-w-2xl gap-2">
           <input type="hidden" name="id" value={id} />

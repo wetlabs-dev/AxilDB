@@ -459,3 +459,11 @@ Expand a projected stage to review the earliest dates, temporary settings, repea
 Historical steps sometimes copied staff instructions into botanical records. The accession view and public exhibits, including print and PDF, use step receipts and care origin metadata to withhold linked private text while retaining factual care history. REST and MCP care history return a null note for those linked events. Independent notes still follow normal visibility rules. The archive retains the originals. A write interrupted before either provenance marker was stored requires human review. Matching by wording alone cannot reliably establish its origin.
 
 The browser rehearsal requires Chrome and Poppler’s `pdftotext` on the test machine to verify the generated exhibit PDF.
+
+### Archiving an accession
+
+On the accession edit page, select **Active · Review before archiving**. Follow the review link in **Archive** to check active campaigns, pending evaluations, temporary settings and outstanding applications. Resolve the relevant enrollment or treatment plan before returning to archive the plant. Record why it left the collection. An ordinary edit keeps the current status. Only an archived accession offers **Restore active**.
+
+### Historical checklist preflight
+
+On the first upgrade to protocols, **Historical checklists** in Application Updates reports aggregate counts from a read-only snapshot. Built-in templates can exist without intentional use. Check for unexpected runs, interrupted steps and possible partial effects before approving. A change in these counts during the build requires a new review. The migration keeps original records and does not replay steps. Record any unresolved decision inside the protected archive. The preflight requires the reviewed Workflow controller and no separate export.

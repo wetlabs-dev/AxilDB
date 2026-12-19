@@ -2107,7 +2107,10 @@ export async function updatePlantInstance(fd: FormData) {
   const { user, collection } = await requireCollectionAdmin(await collectionSlug(fd))
   const id = val(fd, 'id')!
   await assertPlantInstanceAcceptsChanges(collection.id, id)
-  const before = await prisma.plantInstance.findFirstOrThrow({ where: { id, collectionId: collection.id }, select: { id: true, plantId: true, currentLocationId: true, instanceType: true } })
+  const before = await prisma.plantInstance.findFirstOrThrow({ where: { id, collectionId: collection.id }, select: { id: true, plantId: true, currentLocationId: true, instanceType: true, status: true } })
+  // Lifecycle changes must go through archive or restore, even from an older form.
+  if (isHistoricalConstituent(before.status) || (fd.has('status') && fd.get('status') !== before.status))
+    throw new Error('Review the accession before changing its status. Use Archive or Restore.')
   const plantDefinitionId = val(fd, 'plantDefinitionId')!
   await prisma.plantDefinition.findFirstOrThrow({
     where: {
@@ -2122,10 +2125,9 @@ export async function updatePlantInstance(fd: FormData) {
     ? await prisma.location.findFirstOrThrow({ where: { id: currentLocationId, collectionId: collection.id, status: 'ACTIVE' } })
     : null
   const instance = await prisma.$transaction(async (tx) => {
-    const updated = await tx.plantInstance.update({ where: { id }, data: {
+    const updated = await tx.plantInstance.update({ where: { id, collectionId: collection.id, status: before.status }, data: {
       plantDefinitionId,
       instanceType: plantInstanceTypeValue(val(fd, 'instanceType')),
-      status: val(fd, 'status') || 'ACTIVE',
       currentLocationId: currentLocation?.id || null,
       acquisitionDate: clearableDate(fd, 'acquisitionDate'),
       propagationDate: clearableDate(fd, 'propagationDate'),
@@ -2139,8 +2141,10 @@ export async function updatePlantInstance(fd: FormData) {
       stockNumber: clearableVal(fd, 'stockNumber'),
       acquisitionLabel: clearableVal(fd, 'acquisitionLabel'),
       purchasePrice: clearableDec(fd, 'purchasePrice') as any,
-      archiveReason: clearableVal(fd, 'archiveReason'),
-      archiveNotes: clearableVal(fd, 'archiveNotes'),
+      ...(before.status === 'ARCHIVED' && {
+        ...(fd.has('archiveReason') && { archiveReason: clearableVal(fd, 'archiveReason') }),
+        ...(fd.has('archiveNotes') && { archiveNotes: clearableVal(fd, 'archiveNotes') }),
+      }),
     } })
     await emitDomainEvent(tx, {
       eventType: 'plant.updated', collectionId: collection.id, aggregateId: id, actor: { id: user.id, role: user.role },
@@ -2319,7 +2323,7 @@ export async function restorePlantInstance(fd: FormData) {
 
   const restoredAt = new Date()
   const instance = await prisma.$transaction(async (tx) => {
-    const updated = await tx.plantInstance.update({ where: { id }, data: { status: 'ACTIVE', archiveDate: null, archiveReason: null, archiveNotes: null } })
+    const updated = await tx.plantInstance.update({ where: { id, collectionId: collection.id, status: 'ARCHIVED' }, data: { status: 'ACTIVE', archiveDate: null, archiveReason: null, archiveNotes: null } })
     await emitDomainEvent(tx, {
       eventType: 'plant.restored', collectionId: collection.id, aggregateId: id, actor: { id: user.id, role: user.role }, occurredAt: restoredAt,
       idempotencyKey: `plant:${id}:restored:${restoredAt.toISOString()}`,

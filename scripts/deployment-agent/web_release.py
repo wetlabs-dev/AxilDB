@@ -134,23 +134,28 @@ def review(old,target,actor,applied):
     check_images(old)
     if applied>=153:
         permissions(DB)
+    inventory=[]
     files=[] if applied>=153 else [dict(path=SQL,blob=git('rev-parse',target+':'+SQL),
                                     sql=migration()+'\n'+GRANTS,requiresApproval=True)]
     if git('ls-tree',target,'--',workflow.SQL):
         if applied<163:
             files.append(workflow.review_file(git,target))
+            inventory.append(dict(name='Historical checklists',ok=True,message=workflow.legacy_inventory(DB)))
         else:
             workflow.verify_target(git,target)
             workflow.verify(DB)
     else:
         require(applied<163,'Refusing a release without workflow support')
     stamp=['secure-rebuild-workflows-v1',applied,actor,old['revision'],target,files,digest(FILE),inspect(DB)['Id'],old['ids']]
+    if inventory:
+        stamp.append(inventory)
     token=hashlib.sha256(json.dumps(stamp,sort_keys=True).encode()).hexdigest()
     return dict(previous=old['revision'],revision=target,ready=True,reviewable=True,
                 migrations=[f['path'] for f in files],
                 migrationReview=dict(digest=token,requiresApproval=True,files=files),
                 checks=[dict(name='Phase II runtime, storage, schema and image identity',ok=True,
                              message='Verified. Build and scan precede downtime.'),
+                        *inventory,
                         dict(name='Owner recovery and downtime approval',ok=True,
                              message='Proceed only with a fresh verified off-host VM recovery point. Approve downtime, both image rebuilds and the displayed database changes. Image recovery retains schema changes.')])
 

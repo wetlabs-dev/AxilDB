@@ -111,6 +111,35 @@ class WebTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 review('owner')
 
+    def test_inventory_bound_to_first_protocol_review(self):
+        (self.root/'hold').mkdir()
+        manifest=self.root/'compose.json'
+        manifest.write_text('{}')
+        empty='0|0|0|0\n0|0|0|0|0|0\n0|0|0|0'
+        active='2|1|0|0\n1|1|0|0|0|0\n2|1|1|0'
+        def tree(cmd,target,separator,path):
+            return f'100644 blob {web.workflow.BLOBS[path]}\t{path}'
+        with patch.multiple(web,ACTIVE=self.root,STATE=self.root,FILE=manifest,
+                check_images=Mock(),permissions=Mock(),inspect=Mock(return_value=dict(Id='db')),git=tree), \
+                patch.object(web.shutil,'disk_usage',return_value=Mock(free=100*2**30)), \
+                patch.object(web.workflow,'query',side_effect=[empty,active,active]) as read:
+            def review():
+                return web.review(dict(revision=web.REV,ids={}),web.BASE,'owner',153)
+            first=review()
+            self.assertIn('Runs 0',first['checks'][1]['message'])
+            second=review()
+            self.assertIn('interrupted 1',second['checks'][1]['message'])
+            self.assertNotEqual(first['migrationReview']['digest'],second['migrationReview']['digest'])
+            self.assertEqual(second,review())
+            self.assertIn('READ ONLY',read.call_args.args[1])
+
+    def test_legacy_inventory_rejects_unexpected_output(self):
+        for result in ['', '0|0|0|0\n0|0|0|0|0|0\n0|0|0|private',
+                       '0|0|0|0\n0|1|0|0|0|0\n0|0|0|0']:
+            with patch.object(web.workflow,'query',return_value=result), self.assertRaises(RuntimeError) as error:
+                web.workflow.legacy_inventory('fixture')
+            self.assertNotIn('private',str(error.exception))
+
     def test_discovery(self):
         def git(*args):
             if args[:2]==('rev-parse','FETCH_HEAD'):
