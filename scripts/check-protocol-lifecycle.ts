@@ -1,3 +1,4 @@
+import { workflowTimeline } from '../lib/protocols/timeline'
 import { forecast } from '../lib/protocols/forecast'
 import { inspectionCadence, inspectionInclude } from '../lib/inspections'
 import { reviewCorrection, resolveCorrection } from '../lib/protocols/corrections'
@@ -74,6 +75,28 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     assert.equal((await read()).visits[0].stageKey,key)
   }
   await verifyCare(1,2,7)
+  // Exercise both preview directions without changing the longitudinal fixture.
+  await assert.rejects(transaction(db,async tx=>{
+    const draft=await editProtocol(tx,actor,'profile-create',{operation:'CREATE',kind:'BOTANICAL',name:'Inspection profile test',
+      draft:{category:'Inspection',description:'Check competing profile',outcome:'Review',
+        parameters:[{key:'monitoring',label:'Inspection profile',type:'PROFILE'}],
+        stages:[{key:'monitor',title:'Monitor',manual:true,next:'complete',care:[{dimension:'PROFILE',reference:'monitoring'}]}]}})
+    await editProtocol(tx,actor,'profile-publish',{operation:'PUBLISH',...draft})
+    const revision=await tx.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+    const plan={...selection,revisionId:revision.id,values:{monitoring:profile.id}}
+    const review=await previewEnrollment(tx,actor,'profile-review',plan,day(1))
+    assert.deepEqual(review.members[0].overlaps.map(c=>c.dimension),['GENERAL_INSPECTION'])
+    const blocked=await activate(tx,actor,'profile-start','profile-review',day(1))
+    assert.equal(blocked.enrollments[0].status,'BLOCKED')
+    const active=await tx.protocolEnrollment.findUniqueOrThrow({where:{id}})
+    await decide(tx,actor,'culture-end',{command:'CANCEL',enrollmentId:id,version:active.version,reason:'Resolve conflict'},day(1))
+    const other=await tx.protocolEnrollment.findUniqueOrThrow({where:{id:blocked.enrollments[0].id}})
+    await decide(tx,actor,'profile-retry',{command:'RETRY',enrollmentId:other.id,version:other.version,reason:'Reviewed'},day(1))
+    const reverse=await previewEnrollment(tx,actor,'profile-reverse',selection,day(1))
+    assert.deepEqual(reverse.members[0].overlaps.map(c=>c.dimension),['PROFILE'])
+    throw Error('Both inspection overlaps verified')
+  }),/Both inspection overlaps verified/)
+  console.log('Inspection interval and profile previews agreed with blocking and explicit resolution')
   await db.plantDefinitionCareCadence.create({data:{plantDefinitionId,activity:'WATERING',interval:10,unit:'DAY'}})
   await db.inspectionProfile.update({where:{id:profile.id},data:{health:9,version:{increment:1}}})
   await tick(28,'initial')
@@ -392,6 +415,10 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     await transaction(db,tx=>decide(tx,actor,'manual-gate',{...manual,command:'ADVANCE'},day(174)))
     assert.equal((await load()).status,'COMPLETED')
     assert.equal(await count(),before)
+    const milestones=(await workflowTimeline(db,collectionId,plantInstanceId,'/workflows',[]))
+      .filter(item=>item.href==='/workflows/accessions/'+enrollmentId&&['protocol.WAIVER','protocol.ADVANCE'].includes(item.type))
+    assert.deepEqual(milestones.map(item=>item.title).sort(),['Workflow milestone waived','Workflow transition confirmed'])
+    assert(milestones.every(item=>item.summary==='ZZ waiver review · revision 1 · Confirm readiness'))
     console.log('Manager waiver retained its reason, waited two days and required manual advancement without recording care.')
   }
   {

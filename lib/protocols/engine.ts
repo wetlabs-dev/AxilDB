@@ -384,6 +384,14 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
         sourceId:requestKey,recordedBy:userId,occurredAt,snapshot:p},now,{approval:actor.approval})
       return {id:e.id,version:saved.version}
     }
+    // Reject stale or ineligible requests before recording a decision or changing a linked plan.
+    if(p.command==='PAUSE'&&e.status!=='ACTIVE') throw Error('Only active enrollments can pause.')
+    if(p.command==='RESUME'||p.command==='RETRY') {
+      if(p.command==='RESUME') {
+        if((await resumePreview(db,collectionId,e.id,now)).digest!==p.preview) throw Error('Review the resume preview again.')
+      } else if(e.status!=='BLOCKED') throw Error('Only blocked enrollments can retry.')
+      if(!await enrollmentAuthorized(db,e)) throw Error('Enrollment authority requires review')
+    }
     if(p.command==='ASSIGN'&&p.assigneeId) await eligibleAssignee(db,collectionId,p.assigneeId)
     if(e.treatmentPlanId) {
       const status=p.command==='PAUSE'?'PAUSED':p.command==='CANCEL'?'CANCELLED':'ACTIVE'
@@ -399,14 +407,9 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
       await closeVisit(db,visit.id,now,'CANCELLED')
       await db.protocolEnrollment.update({where,data:{status:'CANCELLED',endedAt:now,nextWakeAt:null,attention:null,version:{increment:1}}})
     } else if(p.command==='PAUSE') {
-      if(e.status!=='ACTIVE') throw Error('Only active enrollments can pause.')
       await removeCare(db,visit.id,now)
       await db.protocolEnrollment.update({where,data:{status:'PAUSED',pausedAt:now,nextWakeAt:null,version:{increment:1}}})
     } else {
-      if(p.command==='RESUME') {
-        if((await resumePreview(db,collectionId,e.id,now)).digest!==p.preview) throw Error('Review the resume preview again.')
-      } else if(e.status!=='BLOCKED') throw Error('Only blocked enrollments can retry.')
-      if(!await enrollmentAuthorized(db,e)) throw Error('Enrollment authority requires review')
       await db.protocolEnrollment.update({where,data:{status:'ACTIVE',pausedAt:null,attention:null}})
       const updated=await advance(db,collectionId,e.id,userId,now)
       if(p.command==='RETRY'&&e.attention?.startsWith(conflictPrefix)&&updated.status!=='BLOCKED')

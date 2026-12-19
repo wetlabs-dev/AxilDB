@@ -33,7 +33,10 @@ export async function workflowTimeline(db:DB,collectionId:string,plantId:string,
       r.definition->>'name' name,r.number,
       (SELECT s->>'title' FROM jsonb_array_elements(r.definition->'stages') s
        WHERE s->>'key'=coalesce(h.details->>'stage',
-         CASE WHEN h.kind='TRANSITION' THEN h.details->>'from' END,h.details->>'recordedStage') LIMIT 1) stage
+         CASE WHEN h.kind='TRANSITION' THEN h.details->>'from' END,h.details->>'recordedStage',
+         -- Migration reviews snapshot visits in ordinal order. Later progression
+         -- must never change the stage displayed for a historical migration.
+         CASE WHEN h.kind='MIGRATION' THEN h.details->'visits'-> (-1) ->>'stageKey' END) LIMIT 1) stage
     FROM recent h LEFT JOIN "ProtocolRevision" r ON r."collectionId"=${collectionId}
       AND r."protocolId"=h."protocolId" AND r.id=coalesce(h.details->>'recordedRevisionId',h.details->>'revisionId')
     ORDER BY h.created,h.id`)

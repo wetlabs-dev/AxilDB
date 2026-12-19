@@ -103,6 +103,20 @@ async function individualCampaign(collectionId:string,userId:string,locationType
   assert.equal(final[1].visits.at(-1)?.stageKey,'hold')
   assert.deepEqual(final.slice(2),waiting.slice(2))
   assert.deepEqual(final.slice(0,2).map(e=>e.visits[1].obligations[0].evidence[0].snapshot).map(s=>(s as {answer:string}).answer),['Yes','No'])
+  for(const [index,e] of final.entries()){
+    const entries=(await workflowTimeline(client,collectionId,e.plantInstanceId,'/workflows',[]))
+      .filter(item=>item.href==='/workflows/accessions/'+e.id)
+    assert(entries.every(item=>item.summary.includes('Individual timing · revision 1')))
+    const seen=entries.map(item=>[item.title,item.summary.split(' · ')[2]??'']).sort()
+    const expected=[['Workflow enrollment activated',''],['Workflow stage entered','Vent']]
+    if(index<2) expected.push(['Workflow milestone reported','Vent'],['Workflow stage completed','Vent'],
+      ['Workflow stage entered','Check'],['Workflow evaluation recorded','Check'],
+      [index===0?'Workflow completed':'Workflow stage completed','Check'])
+    if(index===1) expected.push(['Workflow stage entered','Hold'])
+    if(index>=2) expected.push([index===2?'Workflow paused':'Workflow cancelled','Vent'])
+    assert.deepEqual(seen,expected.sort())
+  }
+  console.log('Verified stage and revision labels for completion, continued progression, pause and cancellation')
   console.log('One campaign retained four members through movement, different milestone dates, evaluations, care settings, pause and cancellation')
 }
 
@@ -298,15 +312,29 @@ async function main(){
     await editProtocol(db,actor,'other-publish',{operation:'PUBLISH',...rival})
     const rev=await db.protocolRevision.findFirstOrThrow({where:{protocolId:rival.id}})
     await previewEnrollment(db,actor,'other-preview',{...input,revisionId:rev.id,targets:{by:'ACCESSION',ids:[existing.plantInstanceId]}},now)
-    await activate(db,actor,'other-start','other-preview',now)
+    const competing=await activate(db,actor,'other-start','other-preview',now)
     const changed=await resumePreview(db,collectionId,enrollmentId,now)
     assert(changed.hold&&changed.care[0].conflict)
     assert.notEqual(changed.digest,initial.digest)
     await assert.rejects(decide(db,actor,'resume-stale',{command:'RESUME',enrollmentId,version:paused.version,
       preview:initial.digest},now),/Review the resume preview/)
+    assert.equal(await db.protocolHistory.count({where:{enrollmentId,kind:'RESUME'}}),0)
     await decide(db,actor,'resume-new',{command:'RESUME',enrollmentId,version:paused.version,preview:changed.digest},now)
     assert.equal((await db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})).status,'BLOCKED')
     assert.equal(await db.protocolContribution.count({where:{visit:{enrollmentId},endsAt:null}}),0)
+    const rivalState=await db.protocolEnrollment.findUniqueOrThrow({where:{id:competing.enrollments[0].id}})
+    await decide(db,actor,'end-other',{command:'CANCEL',enrollmentId:rivalState.id,version:rivalState.version,reason:'Resolve conflict'},now)
+    const blockedState=await db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})
+    await decide(db,actor,'retry-clock',{command:'RETRY',enrollmentId,version:blockedState.version,reason:'Reviewed interval'},now)
+    assert.equal((await db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})).status,'ACTIVE')
+    const events=(await workflowTimeline(db,collectionId,existing.plantInstanceId,'/workflows',[]))
+      .filter(item=>item.href==='/workflows/accessions/'+enrollmentId)
+    assert(!events.some(item=>item.type==='protocol.RETRY'))
+    for(const kind of ['PAUSE','RESUME','CONFLICT','CONFLICT_RESOLVED']){
+      const matching=events.filter(item=>item.type==='protocol.'+kind)
+      assert.equal(matching.length,1)
+      assert(matching[0].summary.includes('revision 1 · Wait'))
+    }
     throw Error('Resume conflict verified')
   }),/Resume conflict verified/)
   console.log('Competing care invalidated resume review. Fresh review blocked conflicting settings.')
@@ -515,7 +543,7 @@ async function main(){
     select:{id:true,actionKey:true,occurrence:true,status:true,dueAt:true,resolvedAt:true}}),fresh.visits[0].obligations)
   const migrationHistory=(await timeline(current.plantInstanceId)).filter(e=>e.href==='/workflows/accessions/'+current.id)
   assert(migrationHistory.some(e=>e.type==='protocol.ENTER'&&e.summary.includes('revision 1')&&e.summary.includes(originalTitle)))
-  assert(migrationHistory.some(e=>e.type==='protocol.MIGRATION'&&e.summary.includes('revision 4')&&e.summary.includes('previous revision 1')))
+  assert(migrationHistory.some(e=>e.type==='protocol.MIGRATION'&&e.summary.includes('revision 4')&&e.summary.includes(originalTitle+' · previous revision 1')))
   assert(!migrationHistory.some(e=>e.type==='protocol.RETRY'))
   console.log('Accession history kept stage entry on revision 1 and labeled the change to revision 4')
   console.log('Changed stages, incompatible parameter bounds, archived and stale migration reviews and retained deadlines passed')

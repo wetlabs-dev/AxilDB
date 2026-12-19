@@ -1,3 +1,4 @@
+import { settingsOverlap } from './care-conflict'
 import { routineContexts } from './context'
 import { Prisma } from '@prisma/client'
 import { emitDomainEvent } from '../events/emit'
@@ -71,13 +72,13 @@ export async function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
   if(rows.length>100) throw Error('Select at most 100 accessions.')
   if((targets.by==='ACCESSION'&&rows.length!==targets.ids.length)||input.exclude.some(k=>!rows.some(r=>r.id===k)))
     throw Error('The selection could not be resolved in this collection.')
-  const dimensions=new Set<string>(def.stages.flatMap(s=>s.care.map(c=>c.dimension)))
+  const dimensions=Array.from(new Set(def.stages.flatMap(s=>s.care.map(c=>c.dimension))))
   const routine=await routineContexts(db,collectionId,rows.map(r=>r.id),now,timezone)
   const members=rows.map(row=>{
     if(row.protocolEnrollments.length>20) throw Error('Review concurrent enrollments first.')
     const excluded=input.exclude.includes(row.id)?'Excluded by operator':row.status!=='ACTIVE'?'Inactive accession':
       row.protocolEnrollments.some(e=>e.protocolId===revision.protocolId)?'Already enrolled':null
-    const overlaps=row.protocolEnrollments.flatMap(e=>e.visits.flatMap(v=>v.contributions.filter(c=>dimensions.has(c.dimension))))
+    const overlaps=row.protocolEnrollments.flatMap(e=>e.visits.flatMap(v=>v.contributions.filter(c=>dimensions.some(d=>settingsOverlap(d,c.dimension)))))
     return {...row,excluded,overlaps,routine:routine.get(row.id)!}
   })
   const count=members.filter(m=>!m.excluded).length

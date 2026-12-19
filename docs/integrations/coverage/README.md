@@ -54,6 +54,8 @@ Phase V adds six approval operations for personal reminder state, treatment plan
 
 ## Longitudinal workflows
 
+Botanical enrollment previews in REST and MCP count a temporary inspection profile as overlapping an existing general or pest inspection interval. The reverse applies when the incoming protocol sets an interval. Overlap identifies settings to review. Activation checks the actual stage and blocks incompatible contributions without choosing a winning interval. The shared preview and approval inputs changed together. No new operation or permission is required.
+
 The workflow branch registers 21 default-denied protocol operations across REST and MCP. Published revisions expose the permitted evaluation answers and photo requirement. For an observation without a photo, use `protocols.evaluate.preview` and `protocols.evaluate.commit`. These reject photo IDs.
 
 All evaluation requests can include `measurement` with a finite numeric `value` and a nonblank `unit` of at most 20 characters. A zero reading is distinct from an omitted measurement. The history read returns the value and unit with the answer. It excludes observation IDs, issue notes and photo IDs.
