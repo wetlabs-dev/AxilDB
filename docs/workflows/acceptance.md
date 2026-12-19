@@ -832,3 +832,24 @@ The application candidate was `4c7640c3a958abbf9ead6d8a27b77821b93c516a` on `cod
 - The same advisory database, updated 2026-12-19 at 13:11 UTC, covered both sets. The runner, worker and backup had zero matches on each side. Both builders had 21 high and four medium matches. There were zero added and zero removed image matches by advisory, component, version, severity and fix. The overall local assessment exited 1. The production npm scan returned zero. Development, tooling and secret checks returned nonzero. The workflow-related secret match is the recovery fixture’s idempotency UUID. Other matches were in the example environment and documentation. None were suppressed.
 - The ignored local file `security-artifacts/workflow-pair-4c7640c.tar.gz` contains image IDs, package reports, SBOMs, bundle inputs and rehearsal evidence. SHA-256 `b20223bec6e5e025979dae1b11422d4950c2b69dd7e2970822ff20efb7fb26a2`.
 - Subsequent host-only hardening binds logical release to the recorded uploads destination even when checkouts share a backup root. Wrong-directory release and an unsafe journal both kept the hold intact. Correct release preserved the two marker sets, revoked the restored grant and invalidated its artifact and share. The 11 controller checks passed with the updated file pin. This change affects the host tool and eligibility pin. The application, runtime database migration and worker code are unchanged.
+
+### Native assessment and release decision
+
+[GitHub run 50518862200](https://github.com/wetlabs-dev/AxilDB/actions/runs/50518862200) covered application revision `4c7640c3a958abbf9ead6d8a27b77821b93c516a`. The native Linux amd64 images built successfully. Runtime and disposable database checks passed. The source and image gate failed with zero scanner execution failures. The report contained 1,092 matches across 441 advisory IDs, including one critical, 69 high, 952 medium and 70 low. The multiset of advisory ID, component, version, severity and fix was identical to run 50511261398. This compares two branch assessments. The separate paired rehearsal compares the six runtime images and two builders against the confirmed recovery revision.
+
+| Native image | Direct matches |
+| --- | ---: |
+| Application | 0 |
+| Phase II worker | 0 |
+| Phase II backup | 0 |
+| Builder | 25 |
+| Caddy | 3 |
+| PostgreSQL | 85 |
+| Documentation | 961 |
+| Cloudflared | 42 |
+
+The PostgreSQL image contains the critical scanner match CVE-2025-68121 on stdlib v1.24.6. The counts do not establish exploitability or owner acceptance. No result was waived. The ignored archive `security-artifacts/workflow-linux-50518862200.tar.gz` has SHA-256 `3d1054e2688f37867e473f27e9ee15e607438abf3b3299babc9dd861386dac52`.
+
+**Release remains blocked.** Offline discovery and controller checks passed after the host-only change at `b0317913480e34b38eebebffe13182d54814acfe`. That host revision was not part of the native assessment. Remote main remained `a06d2c1bb892ec3596aca3c267992ff26d0c073b`. The feature branch alone was published. The working tree also contained unrelated updater cleanup files, an earlier review and TypeScript build metadata, all excluded from the release commits.
+
+Resolve the raw assessment, complete open requirement and independent review items, and verify the installed controller’s ability to recognize the approved migration before promotion. Review the actual legacy inventory during web preflight. Owner-reported nonuse is not a database count. Keep the release unavailable if preflight cannot establish the baseline or shows unresolved activity. No production action was taken.
