@@ -4,13 +4,15 @@ import { validateDefinition, type Stage, type Values } from './definition'
 
 export const destinationHold='Conflicting workflow destinations · '
 
+export const substrateDestinationHold=destinationHold+'review the requested substrate versions.'
+
 // Check only materialized actions. An exit action can follow a different
 // destination at entry, but two open requests cannot prescribe different ones.
-export async function destinationConflict(db:DB,e:ProtocolEnrollment,visitId:string,stage:Stage){
+export async function destinationConflict(db:DB,e:ProtocolEnrollment,visitId:string,stage:Stage,omit:string[]=[]){
   const kinds=stage.actions.filter(a=>a.kind==='MOVE'||a.kind==='REPOT').map(a=>a.kind)
   if(!kinds.length) return null
   const rows=await db.protocolObligation.findMany({
-    where:{collectionId:e.collectionId,status:'PENDING',kind:{in:kinds},
+    where:{collectionId:e.collectionId,status:'PENDING',...(omit.length?{id:{notIn:omit}}:{}),kind:{in:kinds},
       visit:{exitedAt:null,enrollment:{collectionId:e.collectionId,plantInstanceId:e.plantInstanceId,
         endedAt:null,OR:[{status:'ACTIVE'},{id:e.id}]}}},
     select:{kind:true,actionKey:true,visitId:true,visit:{select:{context:true,stageKey:true,
@@ -28,7 +30,7 @@ export async function destinationConflict(db:DB,e:ProtocolEnrollment,visitId:str
     const target=action?.recommendedSubstrate?(context as {substrate?:string}).substrate:
       action?.reference?(enrollment.parameters as Values)[action.reference]:null
     if(typeof target!=='string'||(targets.has(row.kind)&&targets.get(row.kind)!==target))
-      return destinationHold+(row.kind==='MOVE'?'review the requested locations.':'review the requested substrate versions.')
+      return row.kind==='MOVE'?destinationHold+'review the requested locations.':substrateDestinationHold
     targets.set(row.kind,target)
   }
   return null

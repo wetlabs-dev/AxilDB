@@ -10,7 +10,7 @@ import { reviewMigration,migrate } from '../protocols/migrate'
 import { authorize,editProtocol,reviewPublication,enrollmentAuthorized,type DB,type Actor } from '../protocols/store'
 import { validateDefinition } from '../protocols/definition'
 import { resolve,selectionSchema,previewEnrollment,activate } from '../protocols/enrollment'
-import { decide,evaluationEvidence,recurrenceWindow,resumePreview } from '../protocols/engine'
+import { decide,evaluationEvidence,recurrenceWindow,resumePreview,reviewRepot } from '../protocols/engine'
 import { starters } from '../protocols/starters'
 import * as contracts from './protocol-contracts'
 
@@ -136,7 +136,7 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
     'protocolEvidence' in p?{...p.protocolEvidence,command:'EVALUATE' as const}:
     'protocolEvaluation' in p?{...p.protocolEvaluation,command:'EVALUATE' as const}:p.protocolControl
   const e=await db.protocolEnrollment.findFirstOrThrow({where:{id:input.enrollmentId,version:input.version,collectionId,endedAt:null},
-    include:{campaign:{select:{initiatedBy:true}},plant:{select:{plantId:true,status:true}},visits:{where:{exitedAt:null},include:{obligations:{where:{status:'PENDING'},orderBy:{id:'asc'}}}}}})
+    include:{campaign:{select:{initiatedBy:true}},plant:{select:{plantId:true,status:true,plantDefinitionId:true}},visits:{where:{exitedAt:null},include:{obligations:{where:{status:'PENDING'},orderBy:{id:'asc'}}}}}})
   if(e.treatmentPlanId) throw Error('Use native treatment review')
   if('taskId' in input&&!e.visits[0]?.obligations.some(t=>t.id===input.taskId&&t.kind===('action' in input?input.action:'EVALUATE')))
     throw Error('No matching obligation')
@@ -171,13 +171,22 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
     }else evidence=await evaluationEvidence(db,collectionId,e.plantInstanceId,visit.enteredAt,stage,input,task.eligibleAt,now)
   }
   const resume=input.command==='RESUME'?await resumePreview(db,collectionId,e.id,now):null
+  if(input.command==='RETRY'&&e.visits[0].obligations.some(t=>t.kind==='REPOT')){
+    const visit=e.visits[0]
+    const revision=await db.protocolRevision.findFirstOrThrow({where:{id:e.revisionId,collectionId}})
+    const stage=validateDefinition(revision.definition).stages.find(s=>s.key===visit.stageKey)
+    if(!stage) return fail(409,'protocol_task_unavailable')
+    const repot=await reviewRepot(db,collectionId,e.plant.plantDefinitionId,visit,stage)
+    if(repot) return {state:[e,repot],decision:input,summary:[e.plant.plantId+' · '+e.revisionId,JSON.stringify(input),
+      repot.reason??'Recommended substrate version · '+repot.substrate]}
+  }
   const decision=input.command==='REPORT'?{...input,action:undefined}:input
   if('action' in decision) delete decision.action
   return {state:evidence?[e,resume,evidence]:[e,resume],summary:[e.plant.plantId+' · '+e.revisionId,JSON.stringify(input),...(resume?[
     resume.policy,...(resume.eligibleAt?[(resume.elapsed?'Wait ended':'Waiting until')+' · '+resume.eligibleAt.toISOString()]:[]),
     ...(resume.hold?[resume.hold+' Resuming will block this workflow and leave temporary settings off.']:[]),
     ...resume.pending.map(t=>t.title+' · occurrence '+t.occurrence+(t.overdue?' · Overdue ':' · Due ')+t.due.toISOString()+
-      (t.review?' · Manager review required':'')),
+      (t.review?' · Manager review required':'')+(resume.omitted.includes(t.id)?' · Optional repotting will be skipped.':'')),
     ...resume.care.map(c=>c.dimension+' · '+c.description+' · '+(c.conflict?'Conflict':resume.hold?'On hold':c.deferred?'After required entry work':'On resume'))
   ]:[])],
     decision:resume?{...decision,preview:resume.digest}:decision}

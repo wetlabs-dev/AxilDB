@@ -8,7 +8,8 @@ import { editProtocol,transaction } from '../lib/protocols/store'
 import { previewEnrollment,activate } from '../lib/protocols/enrollment'
 import { holdRevokedEnrollments } from '../lib/protocols/worker'
 import { queueBatches,queueCareSettings } from '../lib/protocols/queue'
-import { decide } from '../lib/protocols/engine'
+import { decide, resumePreview } from '../lib/protocols/engine'
+import { workflowInsights } from '../lib/protocols/insights'
 import { reconcileProtocolEvent,resolveEvidence } from '../lib/protocols/events'
 import { openMatches,evidenceAttention,evidencePageSize } from '../lib/protocols/evidence-review'
 import { authorityHold } from '../lib/protocols/authority'
@@ -177,7 +178,9 @@ async function check(){
     }
     const active=await enroll('original',leftTarget),same=await enroll('same',leftTarget)
     assert.equal((await current(same)).status,'ACTIVE')
+    const substrateCount=(await workflowInsights(db,collectionId,now)).substrate
     const conflict=await enroll('conflict',rightTarget)
+    assert.equal((await workflowInsights(db,collectionId,now)).substrate,substrateCount+(kind==='REPOT'?1:0))
     const held=await current(conflict)
     assert.equal(held.status,'BLOCKED')
     assert.match(held.attention!,/Conflicting workflow destinations/)
@@ -201,6 +204,32 @@ async function check(){
   const optionalId=(await transaction(db,tx=>activate(tx,other,'optional-start','optional-preview',now))).enrollments[0].id
   assert.equal((await current(optionalId)).status,'COMPLETED')
   assert.equal(await db.protocolObligation.count({where:{visit:{enrollmentId:optionalId},status:'SUPERSEDED'}}),1)
+  const optionalPlant=await db.plantInstance.create({data:{collectionId,plantDefinitionId,plantId:'OPTIONAL',instanceType:'ACQUIRED'}})
+  const substrate=await db.substrateRecipeVersion.findFirstOrThrow({where:{collectionId,recipe:{name:'AA'}}})
+  const recommendation=await db.plantDefinitionSubstrateRecommendation.create({data:{
+    collectionId,plantDefinitionId,substrateRecipeVersionId:substrate.id}})
+  const plan=await transaction(db,tx=>editProtocol(tx,other,'pause-optional-create',{operation:'CREATE',
+    name:'Optional during pause',kind:'BOTANICAL',draft:{category:'Test',description:'Optional review',outcome:'Review',
+      stages:[{key:'inspect',title:'Inspect',manual:true,next:'complete',actions:[
+        {key:'repot',title:'Repot',kind:'REPOT',recommendedSubstrate:true,required:false}]}]}}))
+  await transaction(db,tx=>editProtocol(tx,other,'pause-optional-publish',{operation:'PUBLISH',...plan}))
+  const optionalRevision=await db.protocolRevision.findFirstOrThrow({where:{protocolId:plan.id}})
+  await transaction(db,tx=>previewEnrollment(tx,other,'pause-optional-preview',{title:'Paused optional',revisionId:optionalRevision.id,
+    targets:{by:'ACCESSION',ids:[optionalPlant.id]},values:{}},now))
+  const enrollment=(await transaction(db,tx=>activate(tx,other,'pause-optional-start','pause-optional-preview',now))).enrollments[0]
+  const optionalState=await current(enrollment.id)
+  const pausedPlan=await transaction(db,tx=>decide(tx,other,'optional-pause',{command:'PAUSE',enrollmentId:enrollment.id,
+    version:optionalState.version,reason:'Review optional work'},now))
+  await db.plantDefinitionSubstrateRecommendation.delete({where:{id:recommendation.id}})
+  const resume=await transaction(db,tx=>resumePreview(tx,collectionId,enrollment.id,now))
+  assert.equal(resume.hold,null)
+  assert.equal(resume.omitted.length,1)
+  await transaction(db,tx=>decide(tx,other,'optional-resume',{command:'RESUME',enrollmentId:enrollment.id,
+    version:pausedPlan.version,preview:resume.digest},now))
+  assert.equal((await current(enrollment.id)).status,'ACTIVE')
+  assert.equal((await db.protocolObligation.findUniqueOrThrow({where:{id:resume.omitted[0]}})).status,'SUPERSEDED')
+  assert.equal(await db.protocolEvidence.count({where:{obligationId:resume.omitted[0]}}),0)
+  console.log('Optional substrate removal during pause skipped only the reviewed repotting task')
   assert.equal(await db.plantLocationMove.count({where:{collectionId}}),0)
   assert.equal(await db.plantCareEvent.count({where:{collectionId,eventType:'REPOTTED'}}),0)
   const codes=Array.from({length:111},(_,i)=>'filter-'+(1000+i))

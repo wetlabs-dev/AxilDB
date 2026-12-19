@@ -313,6 +313,7 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
       <ul>{resume.pending.map(t=><li key={t.id}>
         {prose(t.title)} · occurrence {t.occurrence} · {t.overdue?'Overdue':'Due'} {formatDateTime(t.due,e.timezone)}
         {t.review&&' · Manager review required'}
+        {resume.omitted.includes(t.id)&&' · Optional repotting will be skipped because the recommendation changed or is unavailable.'}
       </li>)}</ul>
       <h3>Temporary settings for this stage</h3>
       {!resume.care.length&&<p>None</p>}

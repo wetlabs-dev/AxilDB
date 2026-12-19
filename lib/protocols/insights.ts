@@ -1,3 +1,4 @@
+import { substrateDestinationHold } from './destinations'
 import { Prisma } from '@prisma/client'
 import type { DB } from './store'
 
@@ -5,9 +6,10 @@ import type { DB } from './store'
 // contributes to overdue counts. Blocking reasons are recorded by the engine.
 export const conflictPrefix='Conflicting temporary setting · '
 export const substrateHold='Review the primary substrate recommendation and retry.'
+export const changedSubstrateHold='Recommended substrate changed. Review before repotting.'
 export const insightFilters={
   conflict:Prisma.sql`status='BLOCKED' AND starts_with(attention,${conflictPrefix})`,
-  substrate:Prisma.sql`status='BLOCKED' AND attention=${substrateHold}`,
+  substrate:Prisma.sql`status='BLOCKED' AND attention IN (${substrateHold},${changedSubstrateHold},${substrateDestinationHold})`,
   lateEvaluation:Prisma.sql`late_evaluations>0`,
   lateTreatment:Prisma.sql`late_treatments>0`,
 }

@@ -1,3 +1,6 @@
+import { inspectProtocol } from '../lib/integrations/protocols'
+import { dashboard } from '../lib/protocols/dashboard'
+import { workflowInsights, changedSubstrateHold } from '../lib/protocols/insights'
 import { getCareQueue } from '../lib/care-queue'
 import { recordInspection } from '../lib/protocols/inspection-record'
 import { workflowTimeline } from '../lib/protocols/timeline'
@@ -182,6 +185,44 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     command:'RETRY',reason:'Recommendation configured'},day(132)))
   assert.equal(((await read()).visits[0].context as {substrate:string}).substrate,version.id)
   await verifyCare(132,4,14)
+  const pauseForReview=await transaction(db,tx=>decide(tx,actor,'repot-pause',{command:'PAUSE',enrollmentId:id,
+    version:ambiguous.version+1,reason:'Check recommendation'},day(132)))
+  const reviewRepot=()=>transaction(db,tx=>resumePreview(tx,collectionId,id,day(132)))
+  const resumeRepot=(preview:string)=>transaction(db,tx=>decide(tx,actor,'repot-resume',{command:'RESUME',
+    enrollmentId:id,version:pauseForReview.version,preview},day(132)))
+  const clear=await reviewRepot()
+  assert.equal(clear.hold,null)
+  const currentRank=(rank:number)=>db.plantDefinitionSubstrateRecommendation.update({where:{id:tie.id},data:{rank}})
+  await currentRank(0)
+  const changed=await reviewRepot()
+  assert.equal(changed.hold,changedSubstrateHold)
+  assert.equal(changed.repot?.substrate,alternate.id)
+  await assert.rejects(resumeRepot(clear.digest),/Review the resume preview/)
+  assert.equal((await read()).status,'PAUSED')
+  const control=(command:'RESUME'|'RETRY',version:number)=>transaction(db,tx=>inspectProtocol(tx,actor,{
+    collectionId,idempotencyKey:randomUUID(),protocolControl:command==='RESUME'?{command,enrollmentId:id,version}:
+      {command,enrollmentId:id,version,reason:'Review the new recommendation'}}))
+  assert((await control('RESUME',pauseForReview.version)).summary.some(s=>s.includes(changedSubstrateHold)))
+  const baseline=(await workflowInsights(db,collectionId,day(132))).substrate
+  await resumeRepot(changed.digest)
+  const repotHold=await read()
+  assert.equal(repotHold.status,'BLOCKED')
+  assert.equal(repotHold.attention,changedSubstrateHold)
+  assert.equal(repotHold.visits[0].contributions.length,0)
+  assert.equal((repotHold.visits[0].context as {substrate:string}).substrate,version.id)
+  assert.equal((await workflowInsights(db,collectionId,day(132))).substrate,baseline+1)
+  assert((await dashboard(db,collectionId,userId,{attention:'substrate'},'UTC',day(132))).rows.some(r=>r.id===id))
+  const stale=await control('RETRY',repotHold.version)
+  await currentRank(2)
+  const refreshed=await control('RETRY',repotHold.version)
+  assert.notDeepEqual(stale.state,refreshed.state)
+  assert(refreshed.summary.some(s=>s.includes(version.id)))
+  await transaction(db,tx=>decide(tx,actor,'repot-retry',{command:'RETRY',enrollmentId:id,
+    version:repotHold.version,reason:'Restored the approved version'},day(132)))
+  assert.equal((await workflowInsights(db,collectionId,day(132))).substrate,baseline)
+  assert.equal(await db.plantCareEvent.count({where:{plantInstanceId,eventType:'REPOTTED'}}),0)
+  await verifyCare(132,4,14)
+  console.log('Changed recommendation invalidated resume and retry review, preserved the pinned version and surfaced a substrate hold')
   await care('REPOT',133,version.id)
   await verifyCare(133,10,9,false)
   const repotted=await db.plantCareEvent.findFirstOrThrow({where:{plantInstanceId,eventType:'REPOTTED'}})

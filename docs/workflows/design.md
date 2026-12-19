@@ -580,3 +580,9 @@ Review existing plans in Treatments. A manager can resolve an obsolete plan expl
 ### When Workflow write permissions differ
 
 If Application Updates reports Workflow write privilege drift, leave the update on hold. Compare the effective worker and backup permissions with the reviewed role script and migration, including inherited and column-level permissions. The updater makes no automatic repairs. Only the reviewed triggers project plan status and scheduled steps from Workflow transitions. An unexpected direct write or a missing required worker permission stops the migration transaction. Restore the approved role configuration through a separately reviewed security procedure and run preflight again.
+
+### Repotting after a pause
+
+Check **Substrate for this stage** against the current recommendation. A change to the recommended version invalidates the previous resume review. If the stage requires repotting, resuming with a missing or changed recommendation leaves the stage blocked and temporary settings off. A manager can restore the original selection and retry, or cancel and review a new enrollment if that version is no longer appropriate. A withdrawn optional recommendation can instead skip the optional task. Neither path records repotting.
+
+The **Substrate review** filter includes missing or tied recommendations, changes to a selected version and competing substrate destinations. Review movement conflicts separately under **Needs review**.

@@ -1,6 +1,6 @@
 import { destinationConflict,destinationHold } from './destinations'
 import { evidenceAttention, openMatches } from './evidence-review'
-import { conflictPrefix, substrateHold } from './insights'
+import { changedSubstrateHold, conflictPrefix, substrateHold } from './insights'
 import { reviewApplicationDate } from './application-review'
 import { evaluationMeasurement, evaluationLink } from './evaluation'
 import { acceptsReport } from './requirements'
@@ -109,6 +109,25 @@ export function recurrenceWindow(e:ProtocolEnrollment,visit:ProtocolVisit,task:P
     occurrence:task.occurrence,dueAt:task.dueAt,deadline,policy:action.repeat.missed}
 }
 
+// Preview and transition must resolve the same pending recommendation. A
+// stage keeps its selected version even if the definition changes later.
+export async function reviewRepot(db:DB,collectionId:string,plantDefinitionId:string,visit:ProtocolVisit,stage:Stage){
+  const keys=stage.actions.filter(a=>a.recommendedSubstrate&&a.kind==='REPOT').map(a=>a.key)
+  if(!keys.length) return null
+  const recommendations=await db.protocolObligation.findMany({
+    where:{collectionId,visitId:visit.id,status:'PENDING',actionKey:{in:keys}},
+    orderBy:{id:'asc'},select:{id:true,required:true}})
+  if(!recommendations.length) return null
+  const options=await db.plantDefinitionSubstrateRecommendation.findMany({
+    where:{collectionId,plantDefinitionId,suitability:'RECOMMENDED',
+      recipeVersion:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null},recipe:{collectionId,archivedAt:null}}},
+    orderBy:[{rank:'asc'},{id:'asc'}],take:2,select:{rank:true,substrateRecipeVersionId:true}})
+  const substrate=options.length&&options[0].rank!==options[1]?.rank?options[0].substrateRecipeVersionId:null
+  const pinned=(visit.context as {substrate?:string}).substrate??null
+  const reason=!substrate?substrateHold:pinned&&pinned!==substrate?changedSubstrateHold:null
+  return {recommendations,substrate,pinned,reason}
+}
+
 export async function advance(db:DB, collectionId:string, id:string, actorId:string, now:Date, retimeGate=false) {
   const e = await lockEnrollment(db,collectionId,id)
   if (e.status !== 'ACTIVE' || !e.activatedAt) throw Error('Enrollment is not running.')
@@ -135,18 +154,10 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
       await history(db,e,actorId,'CONFLICT',{visitId,stage:stage.key,conflict})
       return save(null,conflictPrefix+conflict)
     }
-    const recommendedKeys=stage.actions.filter(a=>a.recommendedSubstrate&&a.kind==='REPOT').map(a=>a.key)
-    const recommendations=recommendedKeys.length?await db.protocolObligation.findMany({
-      where:{visitId,status:'PENDING',actionKey:{in:recommendedKeys}},select:{id:true,required:true}}):[]
-    if(recommendations.length){
-      const options=await db.plantDefinitionSubstrateRecommendation.findMany({
-        where:{collectionId,plantDefinitionId:e.plant.plantDefinitionId,suitability:'RECOMMENDED',
-          recipeVersion:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null},recipe:{collectionId,archivedAt:null}}},
-        orderBy:[{rank:'asc'},{id:'asc'}],take:2,select:{rank:true,substrateRecipeVersionId:true}})
-      const substrate=options.length&&options[0].rank!==options[1]?.rank?options[0].substrateRecipeVersionId:null
-      const pinned=(current.context as {substrate?:string}).substrate
-      if(!substrate||(pinned&&pinned!==substrate)){
-        const reason=substrate?'Recommended substrate changed. Review before repotting.':substrateHold
+    const repot=await reviewRepot(db,collectionId,e.plant.plantDefinitionId,current,stage)
+    if(repot){
+      const {recommendations,substrate,pinned,reason}=repot
+      if(reason){
         if(recommendations.some(t=>t.required)){
           await removeCare(db,e,actorId,now,visitId)
           return save(null,reason)
@@ -347,9 +358,13 @@ export async function resumePreview(db:DB,collectionId:string,id:string,now:Date
     const {value,conflict}=compareSetting(c,values,references,existing)
     return {dimension:c.dimension,description:settingDescription(value),deferred,conflict:!deferred&&conflict}
   })
+  const repot=await reviewRepot(db,collectionId,e.plant.plantDefinitionId,visit,stage)
+  const required=repot?.recommendations.some(t=>t.required)
+  const omitted=repot?.reason&&!required?repot.recommendations.map(t=>t.id):[]
   const hold=care.some(c=>c.conflict)?'A temporary setting conflicts with another workflow.':
-    tasks.some(t=>t.review)?'A missed recurrence requires manager review.':await destinationConflict(db,e,visit.id,stage)
-  const preview={id,version:e.version,care,pending:tasks,hold,eligibleAt:visit.eligibleAt,
+    required&&repot?.reason?repot.reason:
+    tasks.some(t=>t.review)?'A missed recurrence requires manager review.':await destinationConflict(db,e,visit.id,stage,omitted)
+  const preview={id,version:e.version,care,pending:tasks,hold,repot,omitted,eligibleAt:visit.eligibleAt,
     elapsed:!!visit.eligibleAt && visit.eligibleAt<=now,
     policy:'Time continued during the pause. Existing due dates stay fixed. Resuming does not record missed work.'}
   return {...preview,digest:await reviewDigest(db,preview)}
