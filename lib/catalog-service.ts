@@ -334,8 +334,23 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
     (product.expirationDate&&product.expirationDate<=appliedAt)))) throw Error('Review the selected treatment product.')
   const shared = { doseAmount: number(fd, 'doseAmount'), doseUnit: allowed(value(fd, 'doseUnit'), treatmentDoseUnits), waterVolumeMl: number(fd, 'waterVolumeMl'), strength: optional(fd, 'strength', 160), applicationMethod: allowed(value(fd, 'applicationMethod'), treatmentApplicationMethods), targetArea: allowed(value(fd, 'targetArea'), treatmentTargetAreas), notes: optional(fd, 'notes') }
   const {volumes,doses}=checkBatchMeasurements(fd,plantIds,shared)
+  const selectedSteps = new Map(plantIds.map(id => [id, external ? reviewedSteps?.get(id) : value(fd,'planStep:'+id)]))
+  const ids = [...selectedSteps.values()].filter((id): id is string => !!id)
+  const steps = ids.length ? await db.treatmentPlanStep.findMany({
+    where:{id:{in:ids},collectionId:collection.id,treatmentDefinitionId,stepType:'APPLY_TREATMENT',
+      status:'PENDING',scheduledAt:{lte:appliedAt},plan:{collectionId:collection.id,plantInstanceId:{in:plantIds},status:'ACTIVE'}},
+    select:{id:true,plan:{select:{id:true,plantInstanceId:true,plantConditionId:true}}}
+  }) : []
+  const byStep = new Map(steps.map(step => [step.id,step]))
   const plantContexts = plants.map((plant) => {
-    const condition = plant.conditions.find((item) => treatment.conditionTypes.some((type) => type.conditionType === item.category)) || null
+    const chosen = selectedSteps.get(plant.id)
+    const pendingStep = chosen ? byStep.get(chosen) : undefined
+    if(chosen && pendingStep?.plan.plantInstanceId !== plant.id) throw Error('The selected treatment step is no longer eligible for this accession and time.')
+    const linked = pendingStep?.plan.plantConditionId
+    const condition = pendingStep
+      ? plant.conditions.find(item => item.collectionId === collection.id && item.id === linked)
+      : plant.conditions.find(item => treatment.conditionTypes.some(type => type.conditionType === item.category))
+    if(linked && !condition) throw Error('Review the linked plant condition before recording this application.')
     const plantTags = new Set(plant.plantDefinition.tags.map((assignment) => assignment.plantTagId))
     const warnings = treatmentSafetyWarnings({
       treatment,
@@ -346,7 +361,7 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
       activeQuarantine: plant.quarantines.length > 0,
       lastAppliedAt: plant.treatmentApplications[0]?.appliedAt, now: appliedAt,
     })
-    return { plant, condition, warnings }
+    return { plant, condition, warnings, pendingStep }
   })
   if (treatment.maximumApplications != null && plantContexts.some(({ plant }) => plant._count.treatmentApplications >= treatment.maximumApplications!)) {
     throw new Error('At least one selected plant has reached this treatment\'s maximum application count.')
@@ -358,12 +373,7 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
   if (hasBlockingWarnings && !intervalOverrideNote) throw new Error('Explain the early-interval override before recording this batch.')
   const batch = await withinTransaction(db, async (tx) => {
     const created = await tx.treatmentApplicationBatch.create({ data: { collectionId: collection.id, treatmentDefinitionId, createdByUserId: user.id, idempotencyKey, appliedAt, sharedValuesJson: json({...shared,requestDigest}) } })
-    for (const { plant, condition, warnings } of plantContexts) {
-      const chosen=external?reviewedSteps?.get(plant.id):value(fd,'planStep:'+plant.id)
-      const pendingStep=chosen?await tx.treatmentPlanStep.findFirstOrThrow({where:{id:chosen,
-        collectionId:collection.id,treatmentDefinitionId,stepType:'APPLY_TREATMENT',status:'PENDING',
-        scheduledAt:{lte:appliedAt},plan:{collectionId:collection.id,plantInstanceId:plant.id,status:'ACTIVE'}},
-        include:{plan:{select:{id:true}}}}):null
+    for (const { plant, condition, warnings, pendingStep } of plantContexts) {
       if(pendingStep&&!checked(fd,'physicallyApplied')) throw Error('Confirm the selected applications actually occurred.')
       const item = await tx.treatmentApplicationBatchItem.create({ data: { collectionId: collection.id, batchId: created.id, plantInstanceId: plant.id, plantConditionId: condition?.id || null, treatmentPlanStepId: pendingStep?.id || null, status: 'COMPLETED', warningSnapshotJson: json(warnings) } })
       const perPlantDose = doses.get(plant.id)

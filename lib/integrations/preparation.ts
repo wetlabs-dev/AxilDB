@@ -80,6 +80,7 @@ export async function reviewPreparation(
   const warnings = [
     'Product consumption is counted once. Individual amounts, remaining solution and discarded volume are unknown.',
   ]
+  const linkedConditions = new Map<string,string|null>()
   if ('applications' in p) {
     await authorize(db,{collectionId,userId:ctx.user.id},'GARDENER')
     const targets=new Map(p.applications.map(link=>[link.plantInstanceId,link]))
@@ -100,13 +101,14 @@ export async function reviewPreparation(
     const steps=await db.treatmentPlanStep.findMany({where:{collectionId,id:{in:p.applications.map(a=>a.stepId)},
       treatmentDefinitionId,stepType:'APPLY_TREATMENT',status:'PENDING',scheduledAt:{lte:at},
       plan:{collectionId,status:'ACTIVE',plantInstanceId:{in:plantInstanceIds}}},
-      orderBy:{id:'asc'},select:{id:true,scheduledAt:true,plan:{select:{id:true,plantInstanceId:true,
+      orderBy:{id:'asc'},select:{id:true,scheduledAt:true,plan:{select:{id:true,plantInstanceId:true,plantConditionId:true,
         plantInstance:{select:{plantId:true,collectionId:true}},protocolEnrollment:{select:{id:true,version:true,collectionId:true,
           plantInstanceId:true,status:true,timezone:true,context:true,revisionId:true,visits:{where:{exitedAt:null},select:{obligations:{
             where:{collectionId,kind:'TREAT',status:'PENDING',eligibleAt:{lte:at}},select:{id:true,occurrence:true,dueAt:true}}}}}}}}}})
     if(steps.length!==targets.size) return fail(409,'unavailable_regimen_steps')
     for(const step of steps){
       const plan=step.plan
+      linkedConditions.set(plan.plantInstanceId,plan.plantConditionId)
       const link=targets.get(plan.plantInstanceId)
       const e=plan.protocolEnrollment
       const task=e?.visits[0]?.obligations.find(t=>t.id===step.id)
@@ -140,7 +142,7 @@ export async function reviewPreparation(
       applicationMethod: mix.applicationMethod,
       notes: '',
       idempotencyKey: p.idempotencyKey,
-    }, 'applications' in p)
+    }, 'applications' in p ? linkedConditions : undefined)
     summary.push(...child.plants.map((t) => t.plantId + ' (' + t.id + ')'))
     state.push(child.hash)
     warnings.push(...child.warnings)

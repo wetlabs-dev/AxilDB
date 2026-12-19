@@ -473,6 +473,11 @@ async function main() {
     const payload={collectionId,treatmentDefinitionId:recipe.id,preparedAndApplied:true,
       appliedAt:new Date(Date.now()-60000).toISOString(),mix,applications,plantInstanceIds:applications.map(a=>a.plantInstanceId)}
     const path='treatments/regimen/preview'
+    const issue=await prisma.plantCondition.create({data:{collectionId,plantInstanceId:links[0].plantInstanceId,
+      category:'OTHER',status:'RESOLVED',resolvedAt:new Date()}})
+    await prisma.treatmentPlan.update({where:{id:links[0].treatmentPlan!.id},data:{plantConditionId:issue.id}})
+    await check(path,{...payload,idempotencyKey:randomUUID()},409)
+    await prisma.plantCondition.update({where:{id:issue.id},data:{status:'OPEN',resolvedAt:null}})
     for(const diff of [{applications:applications.map(a=>({...a,individualVolumeMl:1001}))},
       {applications:[{...applications[0],individualVolumeMl:2000},applications[1]]},
       {applications:applications.slice(1)},{applications:applications.map(a=>({...a,version:a.version+1}))},
@@ -498,6 +503,7 @@ async function main() {
     const applied=await prisma.treatmentApplication.findMany({where:{collectionId,batchItem:{batchId:result.id}}})
     assert.equal(applied.length,2)
     for(const application of applied){
+      assert.equal(application.plantConditionId,application.plantInstanceId===issue.plantInstanceId?issue.id:null)
       const recorded=await prisma.protocolHistory.findFirstOrThrow({where:{collectionId,kind:'TreatmentApplication',
         details:{path:['sourceId'],equals:application.id}}})
       const details=recorded.details as {approval:{previewId:string;approvedBy:string};performedBy?:string}

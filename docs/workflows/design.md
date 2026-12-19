@@ -398,3 +398,9 @@ The standard treatment editor offers two independent choices.
 - **Require a follow-up evaluation** keeps the enrollment open after the series for an observation. When disabled, the final recorded application can finish the regimen. An assessment made before treatment cannot establish a response to treatment. Neither setting resolves a linked issue automatically.
 
 A treatment preview assumes an immediate positive readiness assessment when projecting the earliest dates. Review the actual question and branches before activation. The editor stores these choices as ordinary versioned stages and obligations. It leaves custom stage rules in the advanced editor. The dedicated external care plan operation still supports only the reviewed standard series with follow-up.
+
+### Keeping treatment records linked
+
+A scheduled treatment uses the condition selected on the plan. If the plan has no linked condition, the recorder leaves the application unlinked even when another issue has a matching category. If a linked condition is no longer open or improving, review the regimen before continuing. Cancellation preserves the existing application history. Recording the last application neither closes the condition nor releases the plant from quarantine.
+
+A correction to an individual application removes that application from the shared preparation’s plant count. The original prepared quantity remains a fact about the mixture. It does not establish how much was applied to each plant or how much remained.

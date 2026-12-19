@@ -506,7 +506,7 @@ async function main(){
   const regimen=await transaction(client,db=>editProtocol(db,actor,'fixture-regimen',{operation:'STARTER',index:4}))
   await transaction(client,db=>editProtocol(db,actor,'fixture-publish-regimen',{operation:'PUBLISH',...regimen}))
   const rx=await client.protocolRevision.findFirstOrThrow({where:{protocolId:regimen.id}})
-  await assert.rejects(transaction(client,async db=>{
+  for(const finish of ['cancel','apply','closed']) await assert.rejects(transaction(client,async db=>{
     const definition=treatmentExample(false)
     definition.stages[0].actions[0].initial={unit:'DAY',amount:2}
     definition.stages.unshift(...readinessStages('Is the plant ready?',3))
@@ -514,9 +514,12 @@ async function main(){
     await editProtocol(db,actor,'assess-publish',{operation:'PUBLISH',...draft})
     const revision=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
     const target=await db.plantInstance.create({data:{collectionId,plantDefinitionId,plantId:'ASSESS',instanceType:'ACQUIRED'}})
-    const proposal={title:'Pre-treatment check',revisionId:revision.id,
-      targets:{by:'ACCESSION',ids:[target.id]},values:{recipe:recipe.id,count:1}}
     const at=(days:number)=>new Date(Date.UTC(2025,1,1+days,12))
+    const issue=await db.plantCondition.create({data:{collectionId,plantInstanceId:target.id,category:'OTHER'}})
+    const quarantine=await db.plantQuarantine.create({data:{collectionId,plantInstanceId:target.id,
+      reason:'Fixture observation',createdByUserId:userId,startDate:at(0),targetReleaseDate:at(30)}})
+    const proposal={title:'Pre-treatment check',revisionId:revision.id,singlePlan:{conditionId:issue.id},
+      targets:{by:'ACCESSION',ids:[target.id]},values:{recipe:recipe.id,count:1}}
     await previewEnrollment(db,actor,'assess-preview',proposal,at(0))
     const result=await activate(db,actor,'assess-activate','assess-preview',at(0))
     const enrollmentId=result.enrollments[0].id
@@ -529,7 +532,8 @@ async function main(){
       const command={command:'EVALUATE',enrollmentId,version:current.version,taskId:task.id,answer,observedAt:at(days).toISOString()}
       for(let retry=0;retry<2;retry++) await decide(db,actor,'assess-'+days,command,at(days))
     }
-    const duplicate=()=>previewEnrollment(db,actor,'assess-other',{...proposal,revisionId:rx.id},at(0))
+    const duplicate=()=>previewEnrollment(db,actor,'assess-other',{...proposal,singlePlan:undefined,revisionId:rx.id},at(0))
+    await assert.rejects(previewEnrollment(db,actor,'assess-same-issue',proposal,at(0)),/ongoing plan for this condition/)
     assert.equal((await state()).treatmentPlan!.steps.length,0)
     await assert.rejects(duplicate(),/existing treatment plans/)
     for(const [day,answer] of [[0,'Uncertain'],[3,'Not ready']] as const){
@@ -545,16 +549,50 @@ async function main(){
     const ready=await state()
     assert.equal(ready.treatmentPlan!.steps.length,1)
     assert.equal(+ready.treatmentPlan!.steps[0].scheduledAt,+at(8))
-    await decide(db,actor,'assess-cancel',{command:'CANCEL',enrollmentId,version:ready.version,reason:'Stop before application'},at(7))
-    const stopped=await state()
-    assert.equal(stopped.treatmentPlan!.status,'CANCELLED')
-    assert.equal(stopped.treatmentPlan!.steps[0].status,'CANCELLED')
-    assert.equal(await db.treatmentApplication.count({where:{plantInstanceId:target.id}}),0)
+    assert.equal(ready.treatmentPlan!.plantConditionId,issue.id)
+    if(finish==='cancel'){
+      await decide(db,actor,'assess-cancel',{command:'CANCEL',enrollmentId,version:ready.version,reason:'Stop before application'},at(7))
+      const stopped=await state()
+      assert.equal(stopped.treatmentPlan!.status,'CANCELLED')
+      assert.equal(stopped.treatmentPlan!.steps[0].status,'CANCELLED')
+      assert.equal(await db.treatmentApplication.count({where:{plantInstanceId:target.id}}),0)
+      assert.equal((await duplicate()).count,1)
+    }else{
+      const form=new FormData()
+      for(const [key,value] of Object.entries({plantInstanceId:target.id,treatmentDefinitionId:recipe.id,
+        doseAmount:'1',doseUnit:'ML',waterVolumeMl:'1000',applicationMethod:'OTHER',
+        physicallyApplied:'on',timingReviewed:'on',acknowledgeWarnings:'on',
+        appliedAt:at(9).toISOString().slice(0,16),idempotencyKey:'assess-application'})) form.set(key,value)
+      form.set('planStep:'+target.id,ready.treatmentPlan!.steps[0].id)
+      const user=await db.user.findUniqueOrThrow({where:{id:userId}})
+      const collection=await db.collection.findUniqueOrThrow({where:{id:collectionId}})
+      if(finish==='closed'){
+        await db.plantCondition.update({where:{id:issue.id},data:{status:'RESOLVED',resolvedAt:at(8)}})
+        await assert.rejects(recordBatchTreatmentApplicationsService(db,{user,collection},form),/linked plant condition/)
+        assert.equal(await db.treatmentApplication.count({where:{plantInstanceId:target.id}}),0)
+        assert.deepEqual(await state(),ready)
+        throw Error('Discard pre-treatment assessment fixture')
+      }
+      for(let retry=0;retry<2;retry++) await recordBatchTreatmentApplicationsService(db,{user,collection},form)
+      const completed=await state()
+      assert.equal(completed.status,'COMPLETED')
+      assert.equal(completed.visits.length,0)
+      assert.equal(completed.treatmentPlan!.status,'COMPLETED')
+      assert.equal(completed.treatmentPlan!.finalOutcome,null)
+      assert.equal(completed.treatmentPlan!.steps[0].status,'COMPLETED')
+      const applications=await db.treatmentApplication.findMany({where:{plantInstanceId:target.id},include:{outcomes:true}})
+      assert.equal(applications.length,1)
+      assert.equal(applications[0].plantConditionId,issue.id)
+      assert.equal((await db.treatmentApplicationBatchItem.findUniqueOrThrow({
+        where:{id:applications[0].treatmentApplicationBatchItemId!}})).plantConditionId,issue.id)
+      assert.equal(applications[0].outcomes.length,0)
+    }
+    assert.deepEqual(await db.plantCondition.findUniqueOrThrow({where:{id:issue.id}}),issue)
+    assert.deepEqual(await db.plantQuarantine.findUniqueOrThrow({where:{id:quarantine.id}}),quarantine)
     assert.equal(await db.protocolEvidence.count({where:{obligation:{visit:{enrollmentId}},sourceType:'EVALUATE'}}),3)
-    assert.equal((await duplicate()).count,1)
     throw Error('Discard pre-treatment assessment fixture')
   }),/Discard pre-treatment assessment fixture/)
-  console.log('Readiness, repeated deferral, delayed first step, duplicate-plan rejection and early cancellation passed')
+  console.log('Readiness, repeated deferral, delayed first step, duplicate-plan rejection, cancellation and completion without inferring outcome or releasing quarantine passed')
   await checkTreatmentSafety(client,actor,rx.id,plantDefinitionId)
   for(const [field,value,error] of [['interval',5,/minimum/],['count',4,/application limit/]] as const){
     const unsafe=migrationDefinition(rx.definition)

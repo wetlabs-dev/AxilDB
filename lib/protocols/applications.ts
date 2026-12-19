@@ -19,6 +19,11 @@ export async function recordRegimenApplication(db:DB,app:TreatmentApplication,no
   if(app.voidedAt||!appliedByUserId||e.plantInstanceId!==plantInstanceId||!app.treatmentDefinitionId||appliedAt>now)
     throw Error('Review application identity and date.')
   await authorize(db,{collectionId,userId:appliedByUserId},'GARDENER')
+  const plan=await db.treatmentPlan.findFirst({where:{id:treatmentPlanId,collectionId,plantInstanceId,
+    plantConditionId:app.plantConditionId,...(app.plantConditionId ? {
+      condition:{collectionId,plantInstanceId,status:{in:['OPEN','IMPROVING']}}
+    } : {})},select:{id:true}})
+  if(!plan) throw Error('Review the linked plant condition before recording this application.')
   const task=await db.protocolObligation.findFirstOrThrow({where:{collectionId,id:treatmentPlanStepId,visitId:e.visits[0].id,
     kind:'TREAT',status:'PENDING',eligibleAt:{lte:appliedAt}}})
   const stage=validateDefinition(e.revision.definition).stages.find(s=>s.key===e.visits[0].stageKey)!

@@ -38,7 +38,7 @@ export async function queue(db: Prisma.TransactionClient, context: IntegrationCo
   const items=await getCareQueue(db,{collectionId,collectionSlug:collection.slug,userId:context.user.id,timezone,persistQuietPlan:false})
   return {items,timezone}
 }
-export async function previewState(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, data: Care|Treatment, linkedRegimen=false) {
+export async function previewState(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, data: Care|Treatment, linkedRegimen?:ReadonlyMap<string,string|null>) {
   await db.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${data.collectionId + ':catalog'}, 0))`
   const {actor,plants,ids}=await workflowTargets(db,context,op,data)
   const warnings:string[]=[]
@@ -87,7 +87,10 @@ export async function previewState(db: Prisma.TransactionClient, context: Integr
         db.plantDefinition.findUnique({where:{id:plant.plantDefinitionId},select:{tags:true}}),
         db.treatmentApplication.aggregate({where:{voidedAt:null,plantInstanceId:plant.id,collectionId:data.collectionId,treatmentDefinitionId:treatment.id},_count:true,_max:{appliedAt:true,updatedAt:true}}),
       ])
-      const condition=conditions.find(c=>treatment.conditionTypes.some(t=>t.conditionType===c.category))
+      const linked=linkedRegimen?.get(plant.id)
+      const condition=linkedRegimen ? conditions.find(c=>c.id===linked)
+        : conditions.find(c=>treatment.conditionTypes.some(t=>t.conditionType===c.category))
+      if(linked&&!condition)return fail(409,'review_linked_condition')
       const plantWarnings=treatmentSafetyWarnings({treatment,conditionCategory:condition?.category,applicableConditionTypes:treatment.conditionTypes.map(c=>c.conditionType),tagCautions:treatment.cautionTags.filter(c=>tags?.tags.some(t=>t.plantTagId===c.plantTagId)),activeBloom:!!blooms.length,activeQuarantine:!!quarantines.length,lastAppliedAt:applications._max.appliedAt??undefined,now:new Date(data.appliedAt)})
       if(plantWarnings.some(w=>w.severity==='BLOCKING')||(treatment.maximumApplications!=null&&applications._count>=treatment.maximumApplications))return fail(422,'treatment_safety_conflict')
       for(const warning of plantWarnings)warnings.push(`${plant.plantId}: ${warning.message}`)

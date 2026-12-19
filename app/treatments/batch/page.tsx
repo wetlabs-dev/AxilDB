@@ -17,7 +17,9 @@ export default async function BatchTreatmentPage({ searchParams }: { searchParam
   const preparations = await prisma.treatmentApplicationBatch.findMany({
     where:{collectionId:collection.id,createdByUserId:user.id,idempotencyKey:{startsWith:'shared-preparation:'}},
     orderBy:[{appliedAt:'desc'},{id:'desc'}],take:10,
-    select:{id:true,sharedValuesJson:true,appliedAt:true,_count:{select:{items:true}},
+    select:{id:true,sharedValuesJson:true,appliedAt:true,_count:{select:{items:{where:{
+      collectionId:collection.id,status:'COMPLETED',application:{collectionId:collection.id,voidedAt:null}
+    }}}},
       items:{take:1,where:{collectionId:collection.id,application:{collectionId:collection.id}},select:{application:{select:{productNameSnapshot:true}}}}}
   })
   const sp = await searchParams
