@@ -1,14 +1,19 @@
-# Keep browser and @playwright/test versions aligned; apply Ubuntu security backports.
-FROM mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
-# Manual screenshots use Chromium only. Remove the optional WebKit multimedia plugins.
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
-    && DEBIAN_FRONTEND=noninteractive apt-get purge -y gstreamer1.0-plugins-bad libgstreamer-plugins-bad1.0-0 \
-    && rm -rf /var/lib/apt/lists/*
-RUN npm install --global npm@11.20.0 \
-    && cp -a "$(npm root -g)/npm" /opt/npm-security
+# Use the supported glibc Node runtime and the same isolated npm dependency
+# graph as the application builder, without retaining Playwright's Node 24.
+FROM node:22.24.0-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS toolchain
+RUN npm install --global npm@11.20.0 && cp -a "$(npm root -g)/npm" /opt/npm-security
 COPY docker/security/npm/package*.json /opt/npm-security/
 COPY docker/security/npm/adapt-build.cjs /opt/adapt-build.cjs
 RUN npm ci --prefix /opt/npm-security --ignore-scripts --omit=dev --no-audit \
-    && node /opt/adapt-build.cjs /opt/npm-security && rm /opt/adapt-build.cjs \
-    && npm_root="$(npm root -g)" && rm -rf "$npm_root/npm" \
-    && mv /opt/npm-security "$npm_root/npm" && npm --version
+    && node /opt/adapt-build.cjs /opt/npm-security
+
+FROM mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
+# Manual screenshots use Chromium only. Remove optional WebKit multimedia plugins.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get purge -y nodejs gstreamer1.0-plugins-bad libgstreamer-plugins-bad1.0-0 \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=toolchain /usr/local/bin/node /usr/local/bin/node
+COPY --from=toolchain /opt/npm-security /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && test "$(node -v)" = v22.24.0 && test "$(npm --version)" = 11.20.0

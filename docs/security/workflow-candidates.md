@@ -7,8 +7,8 @@
 - **Database.** Keep PostgreSQL 16.16, the pinned Alpine base and data layout. Apply signed Alpine updates. The Dockerfile checks the exact upstream entrypoint before substituting Alpine’s su-exec for its single gosu privilege drop. This removes the affected Go runtime from the final filesystem. Verify the PID 1 user, clean shutdown, initialization, use of an older data volume, restore and rollback. The smoke fixture operates on generated volumes and no production data. The separate Phase II rehearsal checks roles, worker startup, hold, backup, signing state and recovery.
 - **Caddy.** Keep the v2.11.9 server, existing Caddyfile and modules. The certificate library and its crypto dependency both need releases using go-jose v4. Check the resulting binary’s inventory for v3 and exercise HTTPS with a disposable CA. The loopback fixture checks method, host, forwarded scheme and paths for readiness, OAuth and MCP. It does not contact the public tunnel or prove external certificate renewal.
 - **Tunnel.** Test the digest-pinned Cloudflared 2026.12.2 in the security workflow. The candidate uses the existing non-root account and supports the token environment option. Only version and local configuration compatibility are tested here. Live token use, routing and sustained connectivity require an authorized maintenance window.
-- **Build tools.** tar 8 consumes an input or file and returns a promise. The repository’s npm 11.20.0 expects the older writable stream. The adapter checks the exact source hashes and stages each package in a private temporary directory until npm finishes verifying its integrity. It preserves pacote’s entry filtering and installation options. The node-gyp download path passes the checksummed stream as an input. Use this toolchain only for the locked repository install, build and pruning commands. Unrelated npm publishing, pack, diff and source builds of native addons are outside this validation. The application lockfile does not change.
-- **Manual screenshots.** Remove the optional GStreamer bad plugins from the Playwright image. The manual uses Chromium. Do not rely on this image for WebKit multimedia tests.
+- **Build tools.** tar 8 consumes an input or file and returns a promise. The repository’s npm 11.20.0 expects the older writable stream. The adapter checks the exact source hashes and stages each package in a private temporary directory until npm finishes verifying its integrity. It preserves pacote’s entry filtering and installation options. The node-gyp download path passes the checksummed stream as an input. Use this toolchain only for the locked repository install, build and pruning commands. Unrelated npm publishing, pack, diff and source builds of native addons are outside this validation. The only application lockfile changes update three development-only semver 6.3.1 copies to 6.3.2. npm regenerated their integrity values. No production dependency changed.
+- **Manual screenshots.** Use the pinned Node 22.24.0 runtime in place of the Playwright image’s unsupported Node 24 and remove the optional GStreamer bad plugins. The manual uses Chromium. Do not rely on this image for WebKit multimedia tests.
 
 ## Reproduction and evidence
 
@@ -21,3 +21,23 @@ The root assessment retains the original database and connector pins. The separa
 The installed web controller checks the Dockerfile hash and requires identical incoming and recovery recipes. This branch changes that recipe and its npm inputs. It cannot be delivered directly by the installed controller. Do not change its hash check in place, authorize arbitrary build input, or move this branch onto main.
 
 Before releasing these fixes, prepare and review the exact replacement build inputs for both the baseline and target. Rehearse both image sets through the paired upgrade and rollback path, including both scans and database recovery. Any controller or infrastructure change needs separate owner authorization, a fresh verified recovery point and rollback using the actual retained assets. The database, Caddy and connector remain independently managed. Do not run a project-wide Compose replacement. Verify existing services, TLS, sign-in, OAuth, MCP, worker activity and a new restorable backup before closing the security hold. Leave the Workflow application upgrade to the web interface after clearance.
+
+## Targeted validation
+
+The local Linux amd64 image checks on December 19 used the same database timestamp as the native Workflow rehearsal. Direct and component-inventory results agreed. The patched PostgreSQL and Caddy images had zero matches. Alpine reported BusyBox 1.38.0-r13 and su-exec 0.3-r0 in the database, and BusyBox 1.37.0-r35 in the proxy. The proxy inventory contained go-jose v4.1.9 with no v3 entry. PostgreSQL startup, old-volume reuse, dump restoration and image rollback passed. The isolated Caddy test passed with a locally trusted certificate and synthetic endpoints.
+
+The tunnel candidate had five medium and eight low matches. Medium cases were CVE-2026-145112, CVE-2026-146837, CVE-2026-146838 and CVE-2026-148716 on libc6 and CVE-2026-95690 on libssl3t64. No fixed versions were listed. The earlier owner decision was tied to a different digest and offers no approval for this candidate.
+
+The first candidate scan [50534390416](https://github.com/wetlabs-dev/AxilDB/actions/runs/50534390416) flagged 25 potential secrets. Manual inspection of the reported source locations found the following.
+
+| Count | Location | Finding |
+| ---: | --- | --- |
+| 21 | Historical December 12 JSON assessment | Adjacent Kerberos package names in component arrays |
+| 1 | .env.example | Two consecutive empty credential fields |
+| 1 | QR scanner assessment | Printed label test instructions |
+| 1 | Collection management guide | Example idempotency key |
+| 1 | Protocol API test | Synthetic request identifier reused across a restore |
+
+No usable credentials were identified in these matches. Do not remove historical evidence or suppress these rules. Review any changes in subsequent results. This source review does not address credentials shared outside the repository.
+
+An independent read-only review identified that the initial Chromium fixture used host dependencies. The revised test installs the real lock with the documentation image’s npm, checks integrity rejection, generates the manual and captures a synthetic page without live credentials. The review also identified the remaining limitations on npm commands outside the locked build path. Keep these images private to that purpose.

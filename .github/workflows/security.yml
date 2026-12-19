@@ -68,18 +68,7 @@ jobs:
           docker pull "$TUNNEL"
           docker run --rm --network none "$TUNNEL" --version | grep -F 'version 2026.12.2 '
           test "$(docker image inspect --format '{{.Config.User}}' "$TUNNEL")" = 65532:65532
-          docker run --rm --network none --init -v "$PWD/node_modules:/app/node_modules:ro" -w /app axildb-security-docs:ci node -e '
-            const { chromium } = require("@playwright/test")
-            async function verify() {
-              const browser = await chromium.launch()
-              try {
-                const page = await browser.newPage()
-                await page.setContent("<h1>Workflow documentation</h1>")
-                if (!(await page.screenshot()).length) throw Error("Empty screenshot")
-              } finally { await browser.close() }
-            }
-            verify().catch(error => { console.error(error); process.exitCode = 1 })
-          '
+          sh scripts/security/test-docs-refresh.sh
       - name: Native amd64 runtime and disposable database checks
         if: github.event_name != 'pull_request'
         run: |
