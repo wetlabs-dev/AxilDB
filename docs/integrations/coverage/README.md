@@ -108,3 +108,7 @@ The browser groups enrollments by campaign and distinguishes enrollment totals f
 ### Existing campaign participation
 
 The campaign view links current and historical participants, shows activation dates in the viewer’s timezone and groups stages by each participant’s pinned revision. Gardeners use explicit accession checkboxes and the existing enrollment preview and activation services. The server reloads the original campaign parameters and title, and activation rechecks the selection. REST and MCP progress can filter by campaign ID. To add explicit participants to a botanical campaign, pass campaignId in enrollProtocol alongside the original revisionId, title and values. Browser approval and exact participant checks still apply. Treatment enrollment requires native safety review. Aggregate campaign summaries remain browser-only.
+
+### Campaign administration
+
+Browser selections use an actor-bound review and a single transaction for up to 25 explicitly selected enrollments. Pause uses gardener authority. Cancellation and assignment require manager authority. Existing individual REST and MCP controls retain their own preview, scope and approval checks. The multi-enrollment administrative review is not yet available externally. No permission has been expanded.

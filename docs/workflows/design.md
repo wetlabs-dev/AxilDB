@@ -54,3 +54,9 @@ Both scheduled and event-driven progression check the initiator’s current coll
 Open Workflows, then select a campaign heading. The overview covers the whole campaign, including past participants. The list below it reflects the selected filters. Open **Stage and activation distributions** to drill into a stage on a specific revision. Activation dates use the viewer’s timezone. A completed application records an action and does not establish a treatment outcome.
 
 To extend an existing campaign, choose **Add accessions**, check the individual plants and preview the selection. Review the original settings, exclusions, temporary care overlaps and any treatment warnings before activation. Published revisions can diverge after enrollment. Adding a participant uses the original campaign revision and leaves existing enrollments in place. An archived protocol cannot accept new participants.
+
+### Managing selected participants
+
+On a campaign’s current participant list, check up to 25 individual enrollments on the page. Gardeners can review a pause for active participants. Managers can also review cancellation or reassignment. Enter a reason for a pause or cancellation. Review the accession identifiers, current stages, linked plans and affected temporary settings before confirming.
+
+A selection expires after 15 minutes. If any participant has changed, return to the campaign and review a fresh selection. The change applies to all reviewed rows in one transaction. Retrying a saved confirmation returns the original per-accession results. No administrative action records physical care or advances a participant to a later stage.

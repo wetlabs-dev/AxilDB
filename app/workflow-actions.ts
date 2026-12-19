@@ -1,5 +1,6 @@
 'use server'
 
+import { previewBulk,commitBulk } from '@/lib/protocols/bulk'
 import { responsibleMembers } from '@/lib/protocols/responsibility'
 import { revalidatePath } from 'next/cache'
 import { workflowMember } from '@/lib/protocols/access'
@@ -48,6 +49,30 @@ export async function protocolAction(form:FormData) {
   }
   let destination=root
   switch(field('mode')){
+    case 'bulkPreview':
+    case 'bulkCommit': {
+      const options=form.getAll('enrollmentChoice')
+      try {
+        if(field('mode')==='bulkPreview'){
+          const command=field('command')
+          const targets=options.map(t=>JSON.parse(String(t)))
+          const input={campaignId:field('campaign'),targets,command,
+            ...(command==='ASSIGN'?{assigneeId:await selectedMember()}:{reason:field('reason')})}
+          await transaction(prisma,db=>previewBulk(db,actor,key,input,now))
+          destination=root+'?review='+encodeURIComponent(key)
+        }else{
+          if(field('confirm')!=='on') throw Error('Review required.')
+          await transaction(prisma,db=>commitBulk(db,actor,field('review'),now))
+          destination=root+'?review='+encodeURIComponent(field('review'))
+        }
+      }catch(error){
+        const code=field('mode')!=='bulkPreview'?'changed':!options.length?'empty':
+          field('command')!=='ASSIGN'&&!field('reason').trim()?'reason':'changed'
+        console.warn('Campaign change rejected',code,error instanceof Error?error.name:'unknown')
+        destination=root+'?campaign='+encodeURIComponent(field('campaign'))+'&selectionError='+code
+      }
+      break
+    }
     case 'edit': {
       const operation=field('operation')
       const input=operation==='STARTER'?{operation,index:Number(field('index'))}:

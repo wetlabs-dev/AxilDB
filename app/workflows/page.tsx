@@ -1,3 +1,4 @@
+import { BulkControls,BulkReview } from './Bulk'
 import { Campaign } from './Campaign'
 import Link from 'next/link'
 import { dashboard,dateBounds,pageSize } from '@/lib/protocols/dashboard'
@@ -59,6 +60,9 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
   }
   const zone=timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:user.id},select:{timezone:true}}))
   const history=tab==='history'
+  if(q.review) return <section className="space-y-4">{header}<BulkReview slug={slug} root={root}
+    collectionId={collectionId} userId={user.id} reviewKey={q.review}/></section>
+  const bulk=q.campaign&&!history&&collectionRoleAtLeast(role,'GARDENER')
   const valid=dateBounds(q,zone)
   const result=valid?await dashboard(prisma,collectionId,user.id,q,zone):null
   const options=(name:string,label:string,values:Record<string,string>)=>
@@ -104,11 +108,13 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
         <div className="flex items-center gap-4"><Button>Filter</Button><Link className="underline" href={root+'?tab='+tab}>Clear filters</Link></div>
       </form>
     </Card>
+    {q.selectionError&&<p role="alert"> {q.selectionError==='empty'?'Select at least one enrollment.':q.selectionError==='reason'?'Enter a reason for pausing or cancelling.':'Change unavailable. Check permissions and review the selected versions again. Only active enrollments can pause.'}</p>}
     {result&&!result.rows.length&&<p>No matching enrollments on this page.</p>}
     {result?.rows.map((e,i)=>
       <section key={e.id}>{result.rows[i-1]?.campaignId!==e.campaignId&&
         <h2 className="mb-2 font-serif text-xl font-semibold"><Link href={root+'?tab='+tab+'&campaign='+encodeURIComponent(e.campaignId)}>{prose(e.campaign)}</Link></h2>}
-        <Card><Link className="font-semibold underline" href={root+'/accessions/'+e.id}>{e.accession} · {prose(e.name)}</Link>
+        <Card>{bulk&&<label className="block"><input type="checkbox" name="enrollmentChoice" form="campaign-selection"
+          value={JSON.stringify({id:e.id,version:e.version})}/> Select {e.accession}</label>}<Link className="font-semibold underline"  href={root+'/accessions/'+e.id}>{e.accession} · {prose(e.name)}</Link>
           <p>{prose(e.stage??'Pending')} · {e.status.toLowerCase()} · revision {e.revision}</p>
           {e.entered!=null&&<p>Entered stage · {formatDateTime(new Date(e.entered),zone)}</p>}
           <p>{e.unavailable?'Assignee unavailable':e.member?(e.mine?'You · ':'Member · ')+e.member:'Unassigned'}</p>
@@ -117,5 +123,6 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
           {(e.overdue>0||e.evaluations>0)&&<p>{e.overdue} overdue tasks · {e.evaluations} evaluations due</p>}
           {e.next!=null&&<p>Next milestone · {formatDateTime(new Date(e.next),zone)}</p>}
         </Card></section>)}
+    {bulk&&!!result?.rows.length&&<BulkControls slug={slug} campaign={q.campaign} collectionId={collectionId} userId={user.id} manager={manager}/>}
     {result&&pagination(result.total-page*pageSize)}</section>
 }

@@ -5,7 +5,7 @@ import type { DB } from './store'
 
 export type DashboardQuery = Record<string,string>
 export type DashboardRow = {
-  id:string; campaignId:string; campaign:string; accession:string; name:string; revision:number
+  id:string; version:number; campaignId:string; campaign:string; accession:string; name:string; revision:number
   status:string; stage:string|null; entered:number|null; next:number|null; overdue:number
   evaluations:number; attention:string|null; member:string|null; mine:boolean; unavailable:boolean
   completed:number; planned:number|null
@@ -72,7 +72,7 @@ export async function dashboard(db:DB,collectionId:string,userId:string,q:Dashbo
   if(q.attention==='clear') filters.push(Prisma.sql`NOT needs_review`)
   const [result]=await db.$queryRaw<Dashboard[]>(Prisma.sql`
     WITH scoped AS (
-      SELECT e.id,e."campaignId",c.title campaign,i.id plant_id,i."plantId" accession,e.status,e."activatedAt" started,
+      SELECT e.id,e.version,e."campaignId",c.title campaign,i.id plant_id,i."plantId" accession,e.status,e."activatedAt" started,
         r.definition->>'name' name,r.number revision,stage.title stage,v."enteredAt" entered_at,
         e.attention,e."assigneeId"=${userId} AS mine,right(m.id,10) member,
         (e."assigneeId" IS NOT NULL AND (m.id IS NULL OR u.id IS NULL)) unavailable,
@@ -122,7 +122,7 @@ export async function dashboard(db:DB,collectionId:string,userId:string,q:Dashbo
       coalesce(sum(overdue),0)::int overdue,coalesce(sum(evaluations),0)::int evaluations,
       coalesce(sum(future),0)::int upcoming,
       (SELECT coalesce(jsonb_agg(jsonb_build_object(
-        'id',id,'campaignId',"campaignId",'campaign',campaign,'accession',accession,'status',status,
+        'id',id,'version',version,'campaignId',"campaignId",'campaign',campaign,'accession',accession,'status',status,
         'name',name,'revision',revision,'stage',stage,'entered',extract(epoch FROM entered_at)*1000,
         'next',extract(epoch FROM next_at)*1000,'overdue',overdue,'evaluations',evaluations,
         'attention',attention,'member',member,'mine',coalesce(mine,false),'unavailable',unavailable,

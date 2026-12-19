@@ -46,7 +46,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 38. Transactional integrity and recovery | PARTIAL | store.ts, engine.ts | Concurrent replay and downgraded membership tested |
 | ☐ | 39. Progress reporting | PARTIAL | workflows/page.tsx, protocols/dashboard.ts | Restricted PostgreSQL counts and Chrome mobile campaign filters passed. Full filter matrix and performance review pending |
 | ☐ | 40. Workflow dashboard | PARTIAL | workflows/page.tsx, protocols/dashboard.ts | Restricted PostgreSQL counts and Chrome mobile campaign filters passed. Full filter matrix and performance review pending |
-| ☐ | 41. Campaign detail | PARTIAL | Campaign.tsx, campaign.ts, enrollment and integration services | Summary, explicit participant addition and approval replay passed. Bulk control, richer outcomes and aggregate API review pending. |
+| ☐ | 41. Campaign detail | PARTIAL | Campaign.tsx, campaign.ts, enrollment and integration services | Summary, explicit participant addition and approval replay passed. Bulk pause passed in Chrome. Broader reassignment, treatment cases, richer outcomes and aggregate API review pending. |
 | ☐ | 42. Accession detail integration | PARTIAL | — | — |
 | ☐ | 43. Accession history integration | PARTIAL | — | — |
 | ☐ | 44. Workflow editor redesign | PARTIAL | — | — |
@@ -289,3 +289,13 @@ The 68-accession treatment campaign returned pages of 25, 25 and 18 unique enrol
 The disposable PostgreSQL fixture rejected cross-collection summary access and separated cancelled and active participants. A treatment campaign counted 68 completed applications across 68 accessions. The production Chrome test opened the stage distribution and added one checked participant, preserving the original pair of accession IDs expected after addition and the campaign revision. MCP proposed an addition. REST rejected the commit without approval and replayed the approved result without duplicating membership. The API fixture sets the approval timestamp directly. It does not exercise the browser approval screen for this operation.
 
 The production build, type checks, integration inventory, typography, workflow tests, restricted upgrade and restore rehearsal passed locally. The campaign overview reports counts for the entire campaign separately from filtered results. Conflict counts currently use the engine’s temporary-setting message prefix. Other blocked reasons remain visible on individual enrollments.
+
+### Bulk campaign review
+
+The restricted database fixture enrolled three accessions. Duplicate IDs and mismatched campaign IDs failed. An expired review and a changed assignment prevented the pause. Two concurrent confirmations returned the same results with exactly two pause history entries. A demoted manager could not cancel the selected pair. With authority restored, the selected two ended and the third remained active. The original browser test failed to submit the pause review, prompting a dedicated operation selector and clearer validation messages.
+
+The revised production build passed Chrome selection, preview, confirmation and per-accession results. Both participants remained active at preview and both were paused after confirmation. TypeScript, typography, integration coverage, workflow, upgrade and restore checks passed.
+
+### Linux assessment at 462d148
+
+[Native Linux validation](https://github.com/wetlabs-dev/AxilDB/actions/runs/50419390909) passed the runtime and disposable database stage. The security assessment failed with 1,072 candidates. Comparing advisory ID, component, version and severity with run 50417172361 found no additions or removals. This predates dashboard and campaign work. No findings were waived.

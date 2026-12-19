@@ -1,3 +1,4 @@
+import {previewBulk,commitBulk} from '../lib/protocols/bulk'
 import { campaignSummary } from '../lib/protocols/campaign'
 import { dashboard, dateBounds } from '../lib/protocols/dashboard'
 import { spawnSync } from 'node:child_process'
@@ -598,6 +599,38 @@ async function main(){
   proposed.stages[1].wait={amount:32,unit:'DAY'}
   await changeTemplate('SAVE',10)
   await changeTemplate('PUBLISH',11)
+  {
+    const ids=await Promise.all(['BULK1','BULK2','BULK3'].map(async name=>(await plant(name)).id))
+    await transaction(client,db=>previewEnrollment(db,actor,'bulk-seed',{...input,revisionId:clockRevision.id,
+      targets:{by:'ACCESSION',ids}},now))
+    const group=await transaction(client,db=>activate(db,actor,'bulk-start','bulk-seed',now))
+    const list=()=>client.protocolEnrollment.findMany({where:{campaignId:group.campaignId},orderBy:{id:'asc'}})
+    const select=async()=> (await list()).slice(0,2).map(({id,version})=>({id,version}))
+    const targets=await select()
+    const review=(key:string,params:object)=>transaction(client,db=>previewBulk(db,actor,key,
+      {campaignId:group.campaignId,targets,command:'PAUSE',reason:'Test pause',...params},now))
+    const commit=(key:string,when=now)=>transaction(client,db=>commitBulk(db,actor,key,when))
+    await assert.rejects(review('bulk-other',{campaignId:enrolled.campaignId}))
+    await assert.rejects(review('bulk-duplicate',{targets:[targets[0],targets[0]]}))
+    await review('bulk-stale',{})
+    await assert.rejects(commit('bulk-stale',new Date(+now+900001)),/expired/)
+    await transaction(client,db=>decide(db,actor,'bulk-drift',{command:'ASSIGN',assigneeId:userId,
+      enrollmentId:targets[1].id,version:targets[1].version},now))
+    await assert.rejects(commit('bulk-stale'),/Review/)
+    assert.deepEqual((await list()).map(r=>r.status),['ACTIVE','ACTIVE','ACTIVE'])
+    await review('bulk-pause',{targets:await select()})
+    const results=await Promise.all([commit('bulk-pause'),commit('bulk-pause')])
+    assert.deepEqual(results[0],results[1])
+    assert.equal(await client.protocolHistory.count({where:{enrollmentId:{in:targets.map(t=>t.id)},kind:'PAUSE'}}),2)
+    assert.deepEqual((await list()).map(r=>r.status),['PAUSED','PAUSED','ACTIVE'])
+    await review('bulk-cancel',{command:'CANCEL',targets:await select()})
+    await client.collectionMembership.updateMany({where:actor,data:{role:'GARDENER'}})
+    await assert.rejects(commit('bulk-cancel'),/membership/)
+    await client.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
+    await commit('bulk-cancel')
+    assert.deepEqual((await list()).map(r=>r.status),['CANCELLED','CANCELLED','ACTIVE'])
+    console.log('Campaign bulk selection, expiry, stale versions, concurrent replay, revocation and untouched participant passed')
+  }
   await client.collectionMembership.updateMany({where:actor,data:{role:'VIEWER'}})
   await assert.rejects(retire(),/membership/)
   await assert.rejects(record(),/membership/)
