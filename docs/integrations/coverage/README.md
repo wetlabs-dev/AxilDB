@@ -96,3 +96,7 @@ Revision migration previews use the same stage mapping, visit history and parame
 ### Reviewing a protocol migration
 
 A manager opens the approval link issued for the requesting account. The review identifies the accession, old and proposed protocol names, revision numbers, stage mappings and existing obligations. The complete review remains available under **Exact migration details**. A changed accession identifier or template version requires a fresh preview. Opening the page requires current collection authority and two-factor authentication. Approval and commit each recheck the live authorization and reviewed state. Approval alone leaves the enrollment unchanged. A migration never attests to a physical action.
+
+### Responsibility changes
+
+Use the existing manager-only protocol control preview and commit with the ASSIGN command. Supply the eligible member’s user ID, or null to remove responsibility. The preview checks current collection membership, account availability and role. Membership changes invalidate the review, even if the original role is restored. The approval identifies the accession and a collection member code. A manager can match codes in Collection Members without putting staff email addresses in connector summaries. Assignment changes no permission or membership. Enrollment through the website also supports selecting responsibility up front. External enrollment and assignment remain separate operations.

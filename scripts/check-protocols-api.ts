@@ -203,6 +203,25 @@ async function main() {
     assert.equal(await verifyRevision(),latest)
     assert.equal(await prisma.protocolHistory.count({where:{enrollmentId:selected.enrollmentId,kind:'MIGRATION'}}),1)
     console.log('MCP migration review, stale publication, REST approval gate and idempotent migration passed')
+    const helper=await prisma.user.create({data:{email:'helper-'+suffix+'@example.test',passwordHash:'disabled'}})
+    const assign={protocolControl:{command:'ASSIGN',enrollmentId:selected.enrollmentId,
+      version:(await prisma.protocolEnrollment.findUniqueOrThrow({where:{id:selected.enrollmentId}})).version,assigneeId:helper.id}}
+    const assignPreview=()=>({...assign,collectionId,idempotencyKey:randomUUID()})
+    await prisma.collectionMembership.create({data:{collectionId:other.id,userId:helper.id,status:'ACTIVE',role:'MANAGER'}})
+    await check('protocols/control/preview',assignPreview(),409)
+    const membership=await prisma.collectionMembership.create({data:{collectionId,userId:helper.id,status:'ACTIVE',role:'GARDENER'}})
+    const assignmentReview=await check('protocols/control/preview',assignPreview())
+    assert(!JSON.stringify(assignmentReview).includes(helper.email))
+    await prisma.integrationMutationPreview.update({where:{id:assignmentReview.previewId},data:{approvedAt:new Date()}})
+    await prisma.collectionMembership.update({where:{id:membership.id},data:{role:'VIEWER'}})
+    const assignCommit={collectionId,previewId:assignmentReview.previewId,idempotencyKey:randomUUID()}
+    await check('protocols/control/commit',assignCommit,409)
+    await prisma.collectionMembership.update({where:{id:membership.id},data:{role:'GARDENER'}})
+    await check('protocols/control/commit',assignCommit,409)
+    await run('control',assign)
+    assert.equal((await prisma.protocolEnrollment.findUniqueOrThrow({where:{id:selected.enrollmentId}})).assigneeId,helper.id)
+    assert.equal((await prisma.collectionMembership.findUniqueOrThrow({where:{id:membership.id}})).role,'GARDENER')
+    console.log('Out-of-scope, demoted and stale assignees rejected. Fresh reassignment preserved role.')
     const photoTemplate=await transaction(prisma,db=>editProtocol(db,actor,'photo-api-create',{operation:'CREATE',
       kind:'BOTANICAL',name:'Photo evaluation',draft:{category:'Fixture',description:'Photo test',outcome:'Review',
         stages:[{key:'inspect',title:'Inspect',evaluation:{question:'Roots?',photo:'REQUIRED',

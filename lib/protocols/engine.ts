@@ -1,3 +1,4 @@
+import { eligibleAssignee } from './responsibility'
 import { z } from 'zod'
 import type { ProtocolEnrollment, ProtocolObligation, ProtocolVisit } from '@prisma/client'
 import { after, anchorDate, quantityOf, validateDefinition, type Stage, type Values } from './definition'
@@ -177,11 +178,6 @@ export const decisionSchema = z.discriminatedUnion('command',[
   z.strictObject({...base,command:z.literal('ASSIGN'),assigneeId:id.nullable()}),
 ])
 
-export async function eligibleAssignee(db:DB, collectionId:string,userId:string) {
-  const member=await db.collectionMembership.findFirst({where:{collectionId,userId,status:'ACTIVE',role:{in:['GARDENER','ADMIN','MANAGER','OWNER']}, user:{disabledAt:null}}})
-  if (!member) throw Error('Select an active gardener or manager.')
-}
-
 export async function resumePreview(db:DB,collectionId:string,id:string,now:Date) {
   const e=await lockEnrollment(db,collectionId,id)
   if(e.status!=='PAUSED') throw Error('Only paused enrollments can resume.')
@@ -235,14 +231,14 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
         sourceId:requestKey,recordedBy:userId,occurredAt,snapshot:p},now)
       return {id:e.id,version:saved.version}
     }
+    if(p.command==='ASSIGN'&&p.assigneeId) await eligibleAssignee(db,collectionId,p.assigneeId)
     if(e.treatmentPlanId) {
       const status=p.command==='PAUSE'?'PAUSED':p.command==='CANCEL'?'CANCELLED':'ACTIVE'
       await db.treatmentPlan.update({where:{collectionId,id:e.treatmentPlanId},
         data:p.command==='ASSIGN'?{assignedToUserId:p.assigneeId}:{status,cancelledAt:status==='CANCELLED'?now:null}})
     }
-    await history(db,e,userId,p.command,p)
+    await history(db,e,userId,p.command,p.command==='ASSIGN'?{...p,previousAssigneeId:e.assigneeId}:p)
     if(p.command==='ASSIGN') {
-      if(p.assigneeId) await eligibleAssignee(db,collectionId,p.assigneeId)
       await db.protocolEnrollment.update({where,data:{assigneeId:p.assigneeId,version:{increment:1}}})
     } else if(p.command==='CANCEL') {
       if(e.treatmentPlanId) await db.treatmentPlanStep.updateMany({

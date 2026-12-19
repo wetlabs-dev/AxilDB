@@ -26,7 +26,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 18. Enrollment campaigns and individual accession state | PARTIAL | enrollment.ts | Restricted two-accession fixture and stale location preview passed |
 | ☐ | 19. Enrollment target selection | PARTIAL | enrollment.ts | Restricted two-accession fixture and stale location preview passed |
 | ☐ | 20. Enrollment lifecycle | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
-| ☐ | 21. Enrollment assignment and responsibility | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
+| ☐ | 21. Enrollment assignment and responsibility | PARTIAL | responsibility.ts, Responsibility.tsx, enrollment.ts, engine.ts | Native assignment, removal and history passed. External scope, demotion, stale approval and replay passed. Full actor attribution remains open. |
 | ☐ | 22. Concurrent Workflows | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
 | ☐ | 23. Temporary husbandry configuration | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
 | ☐ | 24. Restoration of normal care | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
@@ -253,3 +253,9 @@ The reports list 1,062 and 1,072 candidates respectively, spanning 420 and 441 d
 The browser fixture also requested a typed deflasking report for a disposable accession. The browser rejected an attempt with only the record approval and guidance boxes checked. A separate physical confirmation permitted approval. The evidence table stayed empty until the HTTP commit. Replay left one entry with the reported timestamp and actor.
 
 The full browser run failed on an intermittent React 418 error. Rapid navigation reproduced the mismatch on the historical archive and once in the external review. An instrumented temporary build traced the mismatch to the page wrapper and its first child. Removing nested main landmarks improved the HTML structure but did not resolve the race. Route loading boundaries and full browser navigation also reproduced the failure and were discarded. Reproduce with PROTOCOL_NAV_STRESS=1 and PROTOCOL_UI_BUILD pointing to the standalone production build when running scripts/check-protocol-upgrade.sh. The error assertion remains enabled. Review remains open.
+
+### Assignment and authority
+
+The browser now selects an eligible responsible member at enrollment, reviews the assignment and opens the campaign returned by activation. A manager removed responsibility. The audit retained the previous assignee, new null assignment and actor. No evidence of physical work appeared. The assignment selector uses member codes, with a separate lookup on the manager-only members page. The code lookup for more than 100 eligible members still needs exercise.
+
+The disposable REST fixture rejected an out-of-collection target and a demoted assignee with HTTP 409. Restoration of the same role did not revive the stale approval. A fresh preview and replay assigned the member without changing privileges. TypeScript, workflow checks, integration inventory, coverage, typography and production build passed. The full Chrome run failed its error assertion for React 418 on the archive after passing the assignment assertions. Isolating sidebar rendering passed one 36-navigation stress test but failed the second. That layout experiment was reverted.

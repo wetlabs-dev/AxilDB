@@ -1,3 +1,5 @@
+import { Responsibility } from '../Responsibility'
+import { responsibilityLabel } from '@/lib/protocols/responsibility'
 import Link from 'next/link'
 import { workflowMember } from '@/lib/protocols/access'
 import { collectionPath } from '@/lib/collections'
@@ -21,6 +23,7 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
     if(p.type!=='ENROLL'||p.expiresAt<=Date.now()) return <section>{back}<p>Preview expired. Select accessions again.</p></section>
     return <section className="space-y-4">{back}<h1 className="font-serif text-3xl">Review {prose(p.input.title)}</h1>
       <Card><h2>{p.count} selected · revision {p.revision}</h2>
+        <p>Responsible member · {p.assignee?responsibilityLabel(p.assignee,user.id):'Unassigned'}</p>
         {p.members.map(m=><p key={m.id}>{m.plantId} · {m.excluded??'Included'} · {m.protocolEnrollments.length} existing enrollments
           {m.overlaps.length>0&&' · Review overlapping settings for '+m.overlaps.map(c=>c.dimension).join(', ')}</p>)}</Card>
       {p.regimen&&<Card><h2>Safety review · {prose(p.regimen.recipe.name)}</h2>
@@ -51,6 +54,7 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
     <form action={protocolAction} className="grid gap-4"><Scope slug={slug} mode="preview"/>
       <input type="hidden" name="revisionId" value={revision.id}/>
       <Field name="title" required label="Campaign name" defaultValue={def.name}/>
+      <Responsibility collectionId={collectionId} viewerId={user.id}/>
       <Card className="space-y-3"><Select name="by" label="Select by">
         <option value="ACCESSION">Checked accessions</option><option value="DEFINITION">Same definition as an accession</option>
         <option value="LOCATION">Location</option><option value="TAG">Tag</option></Select>

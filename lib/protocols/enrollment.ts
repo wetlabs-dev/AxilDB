@@ -2,7 +2,8 @@ import { regimenReview } from './regimen'
 import { z } from 'zod'
 import { timeZoneForPreference } from '../time'
 import { parameters, validateDefinition } from './definition'
-import { advance, eligibleAssignee, history } from './engine'
+import { eligibleAssignee } from './responsibility'
+import { advance, history } from './engine'
 import { simulate } from './simulate'
 import { digest, json, once, validateReferences, type Actor, type DB } from './store'
 
@@ -33,7 +34,7 @@ export async function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
     const original=await db.protocolCampaign.findFirstOrThrow({where:{id:campaignId,collectionId,revisionId}})
     if(digest(original.parameters)!==digest(values)||input.title!==original.title) throw Error('Campaign settings changed.')
   }
-  if(assigneeId) await eligibleAssignee(db,collectionId,assigneeId)
+  const assignee=assigneeId?await eligibleAssignee(db,collectionId,assigneeId):null
   const timezone=timeZoneForPreference(await db.emailPreference.findUnique({where:{userId},select:{timezone:true}}))
   const locations=new Set<string>()
   if(targets.by==='LOCATION'){
@@ -70,14 +71,14 @@ export async function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
   const count=members.filter(m=>!m.excluded).length
   if(!count) throw Error('No eligible accessions selected.')
   const regimen=await regimenReview(db,collectionId,def,values,members.filter(m=>!m.excluded).map(m=>m.id),now)
-  return {regimen,input,values,timezone,references,members,count,protocolId:revision.protocolId,revision:revision.number,def}
+  return {regimen,input,values,timezone,references,members,count,assignee,protocolId:revision.protocolId,revision:revision.number,def}
 }
 
 export async function previewEnrollment(db:DB,actor:Actor,key:string,raw:unknown,now:Date) {
   const input=selectionSchema.parse(raw)
   return once(db,actor,key,{preview:input},'GARDENER',async()=>{
     const plan=await resolve(db,actor,input,now)
-    return {type:'ENROLL',input,hash:digest(plan),count:plan.count,members:plan.members,timezone:plan.timezone,
+    return {type:'ENROLL',input,assignee:plan.assignee,hash:digest(plan),count:plan.count,members:plan.members,timezone:plan.timezone,
       regimen:plan.regimen,references:plan.references,revision:plan.revision,expiresAt:+now+900000,
       projection:simulate(plan.def,plan.values,now,plan.timezone)}
   })

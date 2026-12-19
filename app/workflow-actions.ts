@@ -1,5 +1,6 @@
 'use server'
 
+import { responsibleMembers } from '@/lib/protocols/responsibility'
 import { revalidatePath } from 'next/cache'
 import { workflowMember } from '@/lib/protocols/access'
 import { acknowledgeInterruption, retireLegacyRun } from '@/lib/protocols/legacy'
@@ -33,6 +34,18 @@ export async function protocolAction(form:FormData) {
   const root=collectionPath(collection.slug,'/workflows')
   const key=field('requestKey')
   const now=new Date()
+  async function selectedMember(){
+    const selected=field('assigneeId')
+    if(selected==='unassigned') return null
+    if(!selected) throw Error('Choose a responsible member or explicitly select Unassigned.')
+    if(selected!=='code') return selected
+    const code=field('memberCode').trim()
+    if(!/^[a-zA-Z0-9]{10}$/.test(code)) throw Error('Enter a complete member code.')
+    const matches=await prisma.collectionMembership.findMany({where:{...responsibleMembers(collection.id),
+      id:{endsWith:code}},select:{userId:true},take:2})
+    if(matches.length!==1) throw Error('Select a unique eligible member.')
+    return matches[0].userId
+  }
   let destination=root
   switch(field('mode')){
     case 'edit': {
@@ -50,8 +63,9 @@ export async function protocolAction(form:FormData) {
         {by,id:field(by),...(by==='LOCATION'?{descendants:form.has('descendants')}:{})}
       const values=Object.fromEntries([...form.entries()].filter(([k,v])=>k.startsWith('param.')&&v!=='')
         .map(([k,v])=>[k.slice(6),form.has('number.'+k.slice(6))?Number(v):v]))
+      const assigneeId=(await selectedMember())??undefined
       await transaction(prisma,db=>previewEnrollment(db,actor,key,{title:field('title'),revisionId:field('revisionId'),
-        targets,values,assigneeId:field('assigneeId')||undefined,campaignId:field('campaignId')||undefined},now))
+        targets,values,assigneeId,campaignId:field('campaignId')||undefined},now))
       destination=root+'/enroll?preview='+encodeURIComponent(key)
       break
     }
@@ -88,7 +102,7 @@ export async function protocolAction(form:FormData) {
         ...(command==='REPORT'?{physicallyCompleted:form.has('confirmed'),performedAt:now.toISOString()}:{}),
         ...(command==='EVALUATE'?{answer:field('answer'),photoId:field('photoId')||undefined,observedAt:now.toISOString(),notes:field('notes')||undefined}:{}),
         ...(command==='RESUME'?{preview:field('preview')}:{}),
-        ...(command==='ASSIGN'?{assigneeId:field('assigneeId')||null}:{})}
+        ...(command==='ASSIGN'?{assigneeId:await selectedMember()}:{})}
       const result=await transaction(prisma,db=>decide(db,actor,key,input,now))
       destination=root+'/accessions/'+encodeURIComponent(result.id)
       break

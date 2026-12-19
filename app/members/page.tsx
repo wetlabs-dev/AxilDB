@@ -1,3 +1,4 @@
+import { memberCode } from '@/lib/protocols/responsibility'
 import { addCollectionMember, approveMembership, inviteCollectionMember, rejectMembership, removeMembership, updateMembershipRole } from '@/app/collection-actions'
 import { ConfirmDeleteButton } from '@/components/ConfirmDeleteButton'
 import { Button, Card, Field, Select } from '@/components/ui'
@@ -54,6 +55,7 @@ export default async function CollectionMembersPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="font-bold">{member.user.email}</p>
+                <p className="text-sm">Member code · <code>{memberCode(member.id)}</code></p>
                 <p className="text-sm text-stone-600">
                   {member.status.toLowerCase()} · collection {member.role.toLowerCase()} · site {member.user.role.toLowerCase()}
                 </p>

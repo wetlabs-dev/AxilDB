@@ -1,3 +1,5 @@
+import { fail } from './contracts'
+import { findAssignee, responsibilityLabel } from '../protocols/responsibility'
 import { regimenTotal } from '../protocols/progress'
 import { reviewMigration,migrate } from '../protocols/migrate'
 import { authorize,editProtocol,type DB,type Actor } from '../protocols/store'
@@ -109,6 +111,13 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
   if(e.treatmentPlanId) throw Error('Use native treatment review')
   if('taskId' in input&&!e.visits[0]?.obligations.some(t=>t.id===input.taskId&&t.kind===('action' in input?input.action:'EVALUATE')))
     throw Error('No matching obligation')
+  if(input.command==='ASSIGN'){
+    const member=input.assigneeId?await findAssignee(db,collectionId,input.assigneeId):null
+    if(input.assigneeId&&!member) return fail(409,'assignee_unavailable')
+    return {state:[e,member],summary:['Accession · '+e.plant.plantId,
+      member?'Assign responsibility to '+responsibilityLabel(member,actor.userId):'Remove assignment',
+      'This does not change collection permissions.',JSON.stringify(input)],decision:input}
+  }
   let photo=null
   if(input.command==='EVALUATE'){
     const visit=e.visits[0]

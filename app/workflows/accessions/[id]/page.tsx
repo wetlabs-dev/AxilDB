@@ -1,3 +1,5 @@
+import { Responsibility } from '../../Responsibility'
+import { responsibilityLabel, responsibleMembers } from '@/lib/protocols/responsibility'
 import { RegimenProgress } from '@/components/RegimenProgress'
 import { PlantPhotoUploadForm } from '@/components/PlantPhotoUploadForm'
 import { PlantImage } from '@/components/PlantImage'
@@ -52,11 +54,20 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     where:{collectionId,protocolId:e.protocolId,number:{gt:e.revision.number},protocol:{archivedAt:null}},orderBy:{number:'desc'}}):null
   const migration=target?await prisma.$transaction(db=>reviewMigration(db,{collectionId,userId:viewer.id},
     {enrollmentId:id,version:e.version,revisionId:target.id})).catch(()=>null):null
+  const responsible=e.assigneeId?await prisma.collectionMembership.findFirst({where:{
+    ...responsibleMembers(collectionId),userId:e.assigneeId},select:{id:true,userId:true,role:true}}):null
   const plant=collectionPath(slug,'/instances/'+e.plantInstanceId)
   return <section className="space-y-4">
     <Link className="underline" href={collectionPath(slug,'/workflows')}>Workflows</Link>
     <h1 className="font-serif text-3xl"><Link href={plant}>{e.plant.plantId}</Link> · {prose(def.name)}</h1>
     <p>{prose(e.campaign.title)} · Revision {e.revision.number} · {e.status.toLowerCase()}</p>
+    <p>Responsible member · {responsible?responsibilityLabel(responsible,viewer.id):e.assigneeId?'Needs reassignment':'Unassigned'}</p>
+    {edit&&role==='MANAGER'&&<details><summary>Change responsibility</summary>
+      <form action={protocolAction} className="grid gap-3">{scope()}
+        <input type="hidden" name="command" value="ASSIGN"/>
+        <Responsibility collectionId={collectionId} viewerId={viewer.id} current={e.assigneeId}/>
+        <Button>Save assignment</Button>
+      </form></details>}
     {e.treatmentPlanId&&<RegimenProgress collectionId={collectionId} enrollmentId={id} planId={e.treatmentPlanId}/>}
     {e.attention&&<p role="alert">{prose(e.attention)}</p>}
     {!!disputed.length&&<Card className="space-y-3">
