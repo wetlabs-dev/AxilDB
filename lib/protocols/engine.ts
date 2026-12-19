@@ -211,7 +211,8 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
 }
 
 export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:ProtocolObligation,
-  record:{ sourceType:string;sourceId:string;occurredAt:Date;recordedBy:string;snapshot:object }, now:Date) {
+  record:{ sourceType:string;sourceId:string;occurredAt:Date;recordedBy:string;snapshot:object }, now:Date,
+  provenance:{approval?:Actor['approval'];executor?:string;performedBy?:string}={}) {
   if (task.status!=='PENDING' || record.occurredAt < task.eligibleAt || record.occurredAt>now ||
       e.status!=='ACTIVE' || task.collectionId!==e.collectionId) throw Error('This occurrence is not eligible.')
   const { collectionId } = e
@@ -240,9 +241,9 @@ export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:Prot
     await db.protocolObligation.create({data:{collectionId,visitId:task.visitId,actionKey:task.actionKey,
       kind:task.kind,required:task.required,occurrence:task.occurrence+1,eligibleAt:at,dueAt:at}})
   }
-  await history(db,e,record.recordedBy,record.sourceType,{taskId:task.id,stage:stage.key,sourceId:record.sourceId,at:record.occurredAt,
+  await history(db,e,record.recordedBy,record.sourceType,{taskId:task.id,stage:stage.key,sourceId:record.sourceId,at:record.occurredAt,...provenance,
     ...(['WAIVER','ADVANCE'].includes(record.sourceType)?{title:action?.title??stage.title,occurrence:task.occurrence}:{})})
-  return advance(db,collectionId,e.id,record.recordedBy,now)
+  return advance(db,collectionId,e.id,provenance.executor??record.recordedBy,now)
 }
 
 const id = z.string().min(1).max(100)
@@ -365,7 +366,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
         if(!stage.actions.some(a=>a.key===t.actionKey&&a.waivable)) throw Error('This milestone cannot be waived.')
       } else if(!['ADVANCE','MANUAL'].includes(t.kind)) throw Error('A factual record or evaluation is required.')
       const saved=await satisfy(db,e,stage,t,{sourceType:p.command==='WAIVE'?'WAIVER':p.command,
-        sourceId:requestKey,recordedBy:userId,occurredAt,snapshot:p},now)
+        sourceId:requestKey,recordedBy:userId,occurredAt,snapshot:p},now,{approval:actor.approval})
       return {id:e.id,version:saved.version}
     }
     if(p.command==='ASSIGN'&&p.assigneeId) await eligibleAssignee(db,collectionId,p.assigneeId)
@@ -374,7 +375,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
       await db.treatmentPlan.update({where:{collectionId,id:e.treatmentPlanId},
         data:p.command==='ASSIGN'?{assignedToUserId:p.assigneeId}:{status,cancelledAt:status==='CANCELLED'?now:null}})
     }
-    await history(db,e,userId,p.command,p.command==='ASSIGN'?{...p,previousAssigneeId:e.assigneeId}:p)
+    await history(db,e,userId,p.command,{...p,approval:actor.approval,...(p.command==='ASSIGN'?{previousAssigneeId:e.assigneeId}:{})})
     if(p.command==='ASSIGN') {
       await db.protocolEnrollment.update({where,data:{assigneeId:p.assigneeId,version:{increment:1}}})
     } else if(p.command==='CANCEL') {

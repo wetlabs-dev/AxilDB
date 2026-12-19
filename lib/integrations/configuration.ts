@@ -421,10 +421,12 @@ async function apply(
   db: DB,
   p: Change,
   ctx: IntegrationContext,
-  previewId: string
+  previewId: string,
+  approvedAt: Date
 ) {
-  if(isProtocol(p)) return applyProtocol(db,{collectionId:p.collectionId,userId:ctx.user.id},p,previewId)
-  if ('preparedAndApplied' in p) return commitPreparation(db, ctx, p, previewId)
+  if(isProtocol(p)) return applyProtocol(db,{collectionId:p.collectionId,userId:ctx.user.id,
+    approval:{previewId,approvedBy:ctx.user.id,approvedAt:approvedAt.toISOString()}},p,previewId)
+  if ('preparedAndApplied' in p) return commitPreparation(db, ctx, p, previewId, approvedAt)
   if ('children' in p) return recordGroup(db, ctx, p, previewId)
   const userId = ctx.user.id
   if (
@@ -633,7 +635,7 @@ export async function configuration(
       row.expiresAt <= new Date()
     )
       return fail(409, 'approval_required')
-    const applied = await apply(db, p, ctx, previewId)
+    const applied = await apply(db, p, ctx, previewId, row.approvedAt)
     await db.integrationMutationPreview.update({
       where: { id: previewId },
       data: { consumedAt: new Date() },

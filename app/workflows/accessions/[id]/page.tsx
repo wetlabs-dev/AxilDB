@@ -44,7 +44,8 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
   const people=[e.revision.protocol.createdBy,e.campaign.initiatedBy,e.revision.publishedBy,initiator,
     ...evaluations.map(r=>r.recordedBy),...history.items.flatMap(h=>{
       const assignment=h.kind==='ASSIGN'?h.details as {previousAssigneeId?:string;assigneeId?:string}:{}
-      return [h.actorId,assignment.previousAssigneeId,assignment.assigneeId]
+      const trace=h.details as {approval?:{approvedBy?:string};executor?:string}
+      return [h.actorId,assignment.previousAssigneeId,assignment.assigneeId,trace?.approval?.approvedBy,trace?.executor]
     })].filter((value):value is string=>typeof value==='string'&&!!value)
   const members=showActors?await prisma.collectionMembership.findMany({where:{
     ...responsibleMembers(collectionId),userId:{in:[...new Set(people)]}},select:{id:true,userId:true,role:true}}):[]
@@ -293,9 +294,22 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
     <Card><h2 id="history" className="scroll-mt-24 text-xl font-semibold">Workflow history</h2>
       {!history.items.length&&<p>No history on this page.</p>}
       {history.items.map(h=>{
+      const trace=h.details as {approval?:{approvedBy:string;approvedAt:string};executor?:string;performedBy?:string;at?:string}
+      const approved=trace?.approval
       const date=[formatDateTime(h.createdAt,e.timezone),h.visitNumber&&'Visit '+h.visitNumber,
         h.stageTitle&&prose(h.stageTitle),h.revisionNumber&&'Revision '+h.revisionNumber,
-        showActors&&h.actorId.startsWith('system:protocol-')&&actorLabel(h.actorId)].filter(Boolean).join(' · ')
+        showActors&&h.actorId.startsWith('system:protocol-')&&actorLabel(h.actorId),
+        showActors&&approved&&'Record change approved by · '+actorLabel(approved.approvedBy)+' · '+formatDateTime(new Date(approved.approvedAt),e.timezone)].filter(Boolean).join(' · ')
+      if(showActors&&h.evidenceId&&['REPORT','TreatmentApplication','PlantCareEvent','PlantLocationMove','Photo'].includes(h.kind)){
+        const description=h.kind==='REPORT'?'Physical action reported':h.kind==='TreatmentApplication'?'Treatment application':
+          h.kind==='PlantCareEvent'?'Care record':h.kind==='PlantLocationMove'?'Movement record':'Photo'
+        return <div key={h.id} className="break-words">
+          <p>{date} · {description}</p>
+          {trace.at&&<p>Occurred · {formatDateTime(new Date(trace.at),e.timezone)}</p>}
+          <p>{h.kind==='TreatmentApplication'&&trace.performedBy===h.actorId?'Applied by':h.kind==='REPORT'?'Reported by':'Recorded by'} · {actorLabel(h.actorId)}</p>
+          {trace.executor&&<p>Evidence linked by · {actorLabel(trace.executor)}</p>}
+        </div>
+      }
       if(showActors&&h.kind==='ASSIGN'){
         const change=h.details as {previousAssigneeId?:string;assigneeId?:string}
         return <div key={h.id} className="break-words">

@@ -474,6 +474,14 @@ async function main() {
     assert.deepEqual(await check(applyPath,confirm),result)
     const applied=await prisma.treatmentApplication.findMany({where:{collectionId,batchItem:{batchId:result.id}}})
     assert.equal(applied.length,2)
+    for(const application of applied){
+      const recorded=await prisma.protocolHistory.findFirstOrThrow({where:{collectionId,kind:'TreatmentApplication',
+        details:{path:['sourceId'],equals:application.id}}})
+      const details=recorded.details as {approval:{previewId:string;approvedBy:string};performedBy?:string}
+      assert.equal(details.approval.previewId,rxPreview)
+      assert.equal(details.approval.approvedBy,recorded.actorId)
+      assert.equal(details.performedBy,undefined)
+    }
     assert(applied.every(a=>a.doseAmount===null&&a.waterVolumeMl===null&&applications.some(t=>
       t.plantInstanceId===a.plantInstanceId&&t.stepId===a.treatmentPlanStepId)))
     assert.equal(await prisma.protocolEvidence.count({where:{collectionId,sourceType:'TreatmentApplication'}}),2)

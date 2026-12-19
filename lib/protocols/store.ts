@@ -7,7 +7,8 @@ import { validateDefinition, type Definition, type Values } from './definition'
 import { starters } from './starters'
 
 export type DB = Prisma.TransactionClient
-export type Actor = { userId: string; collectionId: string }
+// Internal provenance from the locked integration preview. Never read this from a command payload.
+export type Actor = { userId: string; collectionId: string; approval?:{previewId:string;approvedAt:string;approvedBy:string} }
 export const json = (input: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(input))
 // Bind approvals only. Record digests and committed retry keys must survive a restore.
 export async function reviewDigest(db:DB,input:unknown) {
@@ -151,7 +152,7 @@ export async function editProtocol(db: DB, actor: Actor, requestKey: string, raw
     }
     const saved = await apply()
     await db.auditLog.create({data: { collectionId,userId, entityId:saved.id, entityType:'Protocol',
-      action:input.operation, metadata:JSON.stringify({version:saved.version,published:saved.published}) }})
+      action:input.operation, metadata:JSON.stringify({version:saved.version,published:saved.published,approval:actor.approval}) }})
     return { id:saved.id, version:saved.version }
   })
 }

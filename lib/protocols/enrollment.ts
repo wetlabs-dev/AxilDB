@@ -90,7 +90,13 @@ export async function previewEnrollment(db:DB,actor:Actor,key:string,raw:unknown
   const input=selectionSchema.parse(raw)
   return once(db,actor,key,{preview:input},'GARDENER',async()=>{
     const plan=await resolve(db,actor,input,now)
-    return {type:'ENROLL',input,assignee:plan.assignee,hash:await reviewDigest(db,plan),count:plan.count,members:plan.members,timezone:plan.timezone,
+    const hash=await reviewDigest(db,plan)
+    await db.auditLog.create({data:{collectionId:actor.collectionId,userId:actor.userId,entityType:'ProtocolRevision',
+      entityId:input.revisionId,action:'PREVIEW_ENROLLMENT',metadata:JSON.stringify({
+        hash,by:input.targets.by,selected:plan.count,excluded:plan.members.length-plan.count,
+        campaignId:input.campaignId,approval:actor.approval
+      })}})
+    return {type:'ENROLL',input,assignee:plan.assignee,hash,count:plan.count,members:plan.members,timezone:plan.timezone,
       condition:plan.condition,regimen:plan.regimen,references:plan.references,revision:plan.revision,expiresAt:+now+900000,
       projection:simulate(plan.def,plan.values,now,plan.timezone, plan.regimen?.recipe.safety.minimumIntervalDays)}
   })
@@ -132,7 +138,7 @@ export async function activate(db:DB,actor:Actor,key:string,previewKey:string,no
       const e=await db.protocolEnrollment.create({data:{collectionId,protocolId,revisionId,campaignId,
         plantInstanceId:member.id,treatmentPlanId,context:json({routine:member.routine,initiatedBy:userId,regimen:regimen?{recipe:regimen.recipe,count:regimen.count}:null,references,plantId:member.plantId,location:member.currentLocationId}),
         parameters:json(values),timezone,assigneeId,status:'ACTIVE',activatedAt:now}})
-      await history(db,e,userId,'ACTIVATE',{previewKey,revisionId,assigneeId,at:now})
+      await history(db,e,userId,'ACTIVATE',{previewKey,revisionId,assigneeId,at:now,approval:actor.approval})
       const state=await advance(db,collectionId,e.id,userId,now)
       if(treatmentPlanId&&regimen){
         if(input.singlePlan) planId=treatmentPlanId
@@ -147,6 +153,9 @@ export async function activate(db:DB,actor:Actor,key:string,previewKey:string,no
       }
       enrollments.push({id:e.id,status:state.status})
     }
+    await db.auditLog.create({data:{collectionId,userId,entityType:'ProtocolCampaign',entityId:campaignId,
+      action:'ACTIVATE_ENROLLMENT',metadata:JSON.stringify({hash:preview.hash,revisionId,
+        added:enrollments.length,existingCampaign:!!preview.input.campaignId,approval:actor.approval})}})
     return {campaignId,enrollments,...(planId?{planId}:{})}
   })
 }

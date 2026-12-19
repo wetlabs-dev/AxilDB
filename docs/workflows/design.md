@@ -371,3 +371,13 @@ Use **Select by** to switch from checked accessions to a location or tag. Compar
 ### Checking responsibility
 
 On an accession’s Workflow page, gardeners and managers can expand **Workflow participants** to compare the creator, revision publisher, campaign starter and the person who enrolled that accession. The last two can differ for later additions. Member codes identify current eligible members without publishing contact details. A role describes current access. An unavailable member label never transfers credit to the current assignee. Assignment history records who changed responsibility and shows the previous and new assignments. Clock and event worker labels identify automated entries where the history explicitly records a worker.
+
+### Reading evidence and approval history
+
+A manager who chooses which obligation a watering record satisfies can be different from the member who recorded the watering. **Recorded by** identifies the source recorder. **Evidence linked by** identifies the deciding manager or event worker. Automatic transitions following the link use that execution identity. The original care record and its date remain unchanged.
+
+**Reported by** identifies the person who submitted the physical report. It makes no assumption about who carried out the work. **Applied by** requires a personal application confirmation in the native form. Integration confirmations and older applications without that evidence show **Recorded by**. An assignment alone establishes neither role.
+
+For a Workflow enrollment, migration, evaluation, physical report or control committed through an integration, the history retains the approval time and member from the locked preview alongside the decision. The same account may have multiple roles. Approval alone cannot create physical evidence. History without recorded approval data is left unlabeled. The internal preview reference stays out of the history display and external history response.
+
+Enrollment review writes a **PREVIEW_ENROLLMENT** audit entry with the revision, selection method, included and excluded counts and review hash. **ACTIVATE_ENROLLMENT** records the campaign, revision, number added and matching hash after activation. The review hash identifies a set of reviewed inputs. Identical reviews can share a hash. The original receipt and per-accession activation history retain the exact linkage. Failed activations roll back with their audit entries. A retry with the same request key reuses its receipt.

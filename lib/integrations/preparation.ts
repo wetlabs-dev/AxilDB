@@ -151,7 +151,8 @@ export async function commitPreparation(
   db: DB,
   ctx: IntegrationContext,
   p: Input,
-  previewId: string
+  previewId: string,
+  approvedAt: Date
 ) {
   const actor = await collectionContext(db, ctx, p.collectionId, 'GARDENER')
   const fd = new FormData()
@@ -186,7 +187,8 @@ export async function commitPreparation(
     actor,
     fd,
     true,
-    links
+    links,
+    { previewId, approvedAt: approvedAt.toISOString(), approvedBy: ctx.user.id }
   )
   const rows = await db.treatmentApplication.findMany({
     where: { collectionId: p.collectionId, batchItem: { batchId: batch.id } },

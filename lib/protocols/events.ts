@@ -105,7 +105,7 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
       for(const {task,e,stage} of eligible.sort((a,b)=>a.e.id.localeCompare(b.e.id))){
         const locked=await lockEnrollment(db,collectionId,e.id)
         await satisfy(db,locked,stage,task,{sourceType,sourceId,occurredAt,recordedBy:actorUserId,
-          snapshot:{eventId:event.id,kind,reference:fact.reference,shared:true}},now)
+          snapshot:{eventId:event.id,kind,reference:fact.reference,shared:true}},now,{executor:'system:protocol-events'})
       }
       return
     }
@@ -138,7 +138,7 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
       }
     }
     return satisfy(db,locked,stage,task,{sourceType,sourceId,occurredAt,recordedBy:actorUserId,
-      snapshot:{eventId:event.id,kind,reference:fact.reference}},now)
+      snapshot:{eventId:event.id,kind,reference:fact.reference}},now,{executor:choice?.userId??'system:protocol-events'})
 }
 
 // Moderation may finish after the upload event has already been processed.

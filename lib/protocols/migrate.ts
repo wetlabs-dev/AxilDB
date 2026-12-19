@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { authorize, digest, reviewDigest, json, once, validateReferences, type Actor, type DB } from './store'
+import { authorize, digest, reviewDigest, once, validateReferences, type Actor, type DB } from './store'
 import { parameters, validateDefinition } from './definition'
 import { history, lockEnrollment } from './engine'
 
@@ -51,7 +51,7 @@ export async function migrate(db:DB,actor:Actor,key:string,raw:unknown,hash:stri
     if(review.hash!==hash||!review.compatible) throw Error('Keep the current revision or explicitly cancel and re-enroll.')
     const e=await db.protocolEnrollment.update({where:{id:p.enrollmentId,collectionId:actor.collectionId,version:p.version},
       data:{revisionId:p.revisionId,version:{increment:1}}})
-    await history(db,e,actor.userId,'MIGRATION',json(review))
+    await history(db,e,actor.userId,'MIGRATION',{...review,approval:actor.approval})
     return {id:e.id,version:e.version}
   })
 }

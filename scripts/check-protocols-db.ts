@@ -202,11 +202,23 @@ async function main(){
   await client.location.update({where:{id:currentLocationId},data:{name:'Updated room'}})
   await assert.rejects(transaction(client,db=>activate(db,actor,'location-stale','preview-location',now)),/changed/)
   await client.location.update({where:{id:currentLocationId},data:{name:'Room'}})
-  assert.equal((await preview('preview-2')).count,2)
+  const enrollmentReview=await preview('preview-2')
+  assert.equal(enrollmentReview.count,2)
+  assert.equal((await preview('preview-2')).hash,enrollmentReview.hash)
+  const previews=await client.auditLog.findMany({where:{collectionId,userId,entityType:'ProtocolRevision',
+    entityId:revision.id,action:'PREVIEW_ENROLLMENT'}})
+  assert.equal(previews.length,3)
+  assert(previews.some(entry=>entry.metadata===JSON.stringify({hash:enrollmentReview.hash,by:'LOCATION',selected:2,excluded:0})))
+  assert.equal(await client.auditLog.count({where:{collectionId,userId,action:'ACTIVATE_ENROLLMENT'}}),0)
   const enroll=()=>transaction(client,db=>activate(db,actor,'activate-2','preview-2',now))
   const enrolled=await enroll()
   assert.deepEqual(await enroll(),enrolled)
   await assert.rejects(transaction(client,db=>activate(db,actor,'different-key','preview-2',now)),/already activated/)
+  const activations=await client.auditLog.findMany({where:{collectionId,userId,entityType:'ProtocolCampaign',
+    entityId:enrolled.campaignId,action:'ACTIVATE_ENROLLMENT'}})
+  assert.equal(activations.length,1)
+  assert.deepEqual(JSON.parse(activations[0].metadata!),{hash:enrollmentReview.hash,revisionId:revision.id,added:2,existingCampaign:false})
+  console.log('Preview and activation audit matched the reviewed selection without a duplicate or stale activation')
   const [one,two]=enrolled.enrollments
   const task=await client.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId:one.id},kind:'DEFLASK'}})
   const report={command:'REPORT',performedAt:now.toISOString(),physicallyCompleted:true,taskId:task.id,enrollmentId:one.id,version:2}
@@ -319,6 +331,9 @@ async function main(){
     await reconcileProtocolEvent(worker,event,occurredAt)
     await reconcileProtocolEvent(worker,event,occurredAt)
     assert.equal(await client.protocolEvidence.count({where:{sourceId:fact.id}}),1)
+    const linked=await client.protocolHistory.findFirstOrThrow({where:{collectionId,kind:'PlantCareEvent',details:{path:['sourceId'],equals:fact.id}}})
+    assert.equal(linked.actorId,userId)
+    assert.equal((linked.details as {executor:string}).executor,'system:protocol-events')
     const next=new Date(+now+36*3600000)
     assert.equal((await tickProtocols(worker,now)).advanced,0)
     const due=await client.protocolEnrollment.findFirstOrThrow({where:{revisionId:clockRevision.id,plantInstanceId}})
@@ -812,11 +827,19 @@ async function main(){
     assert.equal(tasks.length,2)
     const {version}=await client.protocolEnrollment.findUniqueOrThrow({where:{id:paired.id}})
     const choice={version,enrollmentId:paired.id,eventId:ambiguousEvent.id,taskId:tasks[1].id}
-    await assert.rejects(transaction(client,db=>resolveEvidence(db,actor,'pair-stale',{...choice,version:version-1},now)))
-    for(let i=0;i<2;i++) await transaction(client,db=>resolveEvidence(db,actor,'pair-resolve',choice,now))
+    await assert.rejects(transaction(client,db=>resolveEvidence(db,reviewer,'pair-stale',{...choice,version:version-1},now)))
+    for(let i=0;i<2;i++) await transaction(client,db=>resolveEvidence(db,reviewer,'pair-resolve',choice,now))
     await reconcileProtocolEvent(clockClient,ambiguousEvent,now)
     assert.equal(await client.protocolObligation.count({where:{...matching,status:'PENDING',id:tasks[0].id}}),1)
     assert.equal(await client.protocolEvidence.count({where:{sourceId:fact.id,obligationId:tasks[1].id}}),1)
+    const manualLink=await client.protocolHistory.findFirstOrThrow({where:{collectionId,enrollmentId:paired.id,
+      kind:'PlantCareEvent',details:{path:['sourceId'],equals:fact.id}}})
+    assert.notEqual(reviewer.userId,actor.userId)
+    assert.equal(manualLink.actorId,actor.userId)
+    assert.equal((manualLink.details as {executor:string}).executor,reviewer.userId)
+    assert.equal(await client.protocolHistory.count({where:{collectionId,enrollmentId:paired.id,
+      kind:'EVIDENCE_SELECTED',actorId:reviewer.userId}}),1)
+    console.log('Separate manager linked the original member’s care record once without taking credit for it')
     const afterRevocation=await client.plantCareEvent.create({data:{collectionId,plantInstanceId:ambiguous.id,userId,
       eventType:'WATERED',performedAt:now}})
     const delayedEvent=await client.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',

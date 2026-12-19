@@ -96,6 +96,11 @@ try {
     }
     assert.deepEqual(await db.workflowRun.findUniqueOrThrow({where:{id:archived.id},include:{steps:true}}),archived)
     console.log('Legacy templates stayed private and read only. All obsolete photo completion fields rejected.')
+    const automatic=await db.protocolHistory.findFirstOrThrow({where:{collectionId,kind:'PlantCareEvent',
+      details:{path:['executor'],equals:'system:protocol-events'}}})
+    await page.goto(path+'/accessions/'+automatic.enrollmentId)
+    await expect(page.getByText('Evidence linked by · Workflow event worker').first()).toBeVisible()
+    await expect(page.getByText(/^Recorded by · Workflow event worker/)).toHaveCount(0)
     const waived=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,revision:{protocol:{name:'ZZ waiver review'}}}})
     await page.goto(path+'/accessions/'+waived.id)
     await expect(page.getByText(/Waived without recording work · Vent enclosure · occurrence 1/)).toBeVisible()
@@ -1013,6 +1018,17 @@ try {
   assert.equal(facts.length,1)
   assert.equal(facts[0].occurredAt.toISOString(),performedAt)
   assert.equal(facts[0].recordedBy,pending.userId)
+  const reportApproval=await db.integrationMutationPreview.findUniqueOrThrow({where:{id:previewId}})
+  for(const [kind,row] of [['REPORT',reportApproval],['MIGRATION',await readApproval()]]){
+    const entries=await db.protocolHistory.findMany({where:{enrollmentId,kind,details:{path:['approval','previewId'],equals:row.id}}})
+    assert.equal(entries.length,1)
+    assert.deepEqual(entries[0].details.approval,{approvedBy:pending.userId,previewId:row.id,approvedAt:row.approvedAt.toISOString()})
+  }
+  const sourceCollection=await db.collection.findUniqueOrThrow({where:{id:pending.collectionId}})
+  await page.goto(base+'/c/'+sourceCollection.slug+'/workflows/accessions/'+enrollmentId)
+  await expect(page.getByText(/Record change approved by · You · manager.*Physical action reported/)).toBeVisible()
+  await expect(page.getByText(/^Reported by · You · manager/).first()).toBeVisible()
+  assert(!(await page.locator('main').innerText()).includes(previewId))
   console.log('Physical report required separate browser attestation and committed the reported time exactly once')
   {
     // Switch back from the separate integration approval account to the fixture manager.
@@ -1078,6 +1094,8 @@ try {
     await page.goto(path+'/accessions/'+before.protocolEnrollment.id)
     await expect(card).toContainText('1 of 3 applications completed')
     await expect(card).toContainText('Outcome unknown')
+    await expect(page.getByText(/^Applied by · You · manager/)).toBeVisible()
+    await expect(page.getByText(/Record change approved by/)).toHaveCount(0)
     console.log('Individual plan application required attestation and linked one fact, one event and one safely timed next step')
   }
   assert.deepEqual(errors,[])
