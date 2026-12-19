@@ -17,6 +17,26 @@ assert.equal(after(beforeFallback,{amount:1,unit:'DAY'},{},zone).toISOString(),'
 assert.equal(after(beforeFallback,{amount:24,unit:'HOUR'},{},zone).toISOString(),'2026-11-01T14:00:00.000Z')
 const [culture] = starters
 assert.equal(starters.length,5)
+// Classification is descriptive. It cannot select another execution engine or
+// move botanical deadlines, even when its text resembles a treatment label.
+const baselineProjection=simulate(culture,{},start,zone)
+for (const category of ['Acclimatization','Establishment','Propagation','Germination','Rehabilitation',
+  'Quarantine','Dormancy','Environmental transition','Botanical evaluation','Other','Treatment','Local trial']){
+  const classified=validateDefinition({...culture,category})
+  assert.equal(classified.category,category)
+  assert.equal(classified.kind,'BOTANICAL')
+  assert.deepEqual(simulate(classified,{},start,zone).stages,baselineProjection.stages)
+}
+assert.throws(()=>validateDefinition({...culture,kind:'CUSTOM'}))
+assert.throws(()=>validateDefinition({...culture,kind:'TREATMENT'}),/Treatment actions/)
+assert.throws(()=>validateDefinition({...treatmentExample(),kind:'BOTANICAL'}),/Treatment actions/)
+for(const change of [{waivable:true},{required:false},{phase:'EXIT'},
+    {repeat:{...treatmentExample().stages[0].actions[0].repeat,anchor:'SCHEDULE'}}]){
+  const unsafe=treatmentExample(false)
+  Object.assign(unsafe.stages[0].actions[0],change)
+  assert.throws(()=>validateDefinition(unsafe),/Treatment requires|Schedule treatments/)
+}
+console.log('Botanical classifications preserved scheduling and treatment validation rejected unsafe type combinations')
 assert(requirements(culture).some(s=>s.includes('indefinitely')))
 for(const reviewEvery of [0,1.5,1001]){
   assert.throws(()=>validateDefinition({...culture,stages:culture.stages.map(s=>s.evaluation?

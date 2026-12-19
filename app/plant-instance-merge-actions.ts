@@ -1,6 +1,6 @@
 'use server'
 
-import { lockMergeSelection } from '@/lib/protocols/retention'
+import { lockMergeSelection, WorkflowHistoryConflict } from '@/lib/protocols/retention'
 import { Prisma } from '@prisma/client'
 import { redirect } from 'next/navigation'
 import { audit } from '@/lib/auth'
@@ -22,6 +22,7 @@ export async function mergePlantInstances(formData: FormData) {
   const mergeDateValue = value(formData, 'mergeDate')
   const mergeDate = mergeDateValue ? new Date(`${mergeDateValue}T12:00:00`) : new Date()
 
+  if (formData.get('confirmMerge') !== 'on') throw new Error('Confirm the permanent merge first.')
   if (selectedIds.length < 2) throw new Error('Select at least two active plant instances to merge.')
   if (!selectedIds.includes(survivingPlantInstanceId)) throw new Error('The surviving plant must be one of the selected specimens.')
   if (!plantInstanceMergeReasonValues.has(reason as never)) throw new Error('Choose a valid merge reason.')
@@ -30,6 +31,13 @@ export async function mergePlantInstances(formData: FormData) {
 
   const selectionFields = ['instanceType', 'currentLocationId', 'source', 'distributor', 'stockNumber', 'acquisitionLabel', 'purchasePrice', 'substrate', 'husbandry'] as const
   const selections = Object.fromEntries(selectionFields.map((field) => [field, value(formData, `${field}SourceId`) || survivingPlantInstanceId]))
+
+  function reviewSelection(review: 'sources' | 'required'): never {
+    const search = new URLSearchParams({ review })
+    for (const id of selectedIds) search.append('ids', id)
+    redirect(collectionPath(collection.slug, `/instances/merge?${search}`))
+  }
+  if (selectionFields.some(field => !selectedIds.includes(selections[field]))) reviewSelection('sources')
 
   const result = await prisma.$transaction(async (tx) => {
     await lockMergeSelection(tx,collection.id,selectedIds,survivingPlantInstanceId)
@@ -47,7 +55,9 @@ export async function mergePlantInstances(formData: FormData) {
     const survivor = byId.get(survivingPlantInstanceId)
     if (!survivor) throw new Error('The selected survivor is unavailable.')
     const constituentPlants = instances.filter((instance) => instance.id !== survivor.id)
-    const selected = (field: typeof selectionFields[number]) => byId.get(selections[field]) || survivor
+    const selected = (field: typeof selectionFields[number]) => byId.get(selections[field])!
+    if ((selections.substrate !== survivor.id && !selected('substrate').currentSubstrate) ||
+        (selections.husbandry !== survivor.id && !selected('husbandry').husbandryOverride)) reviewSelection('sources')
 
     await tx.plantInstance.update({
       where: { id: survivor.id },
@@ -199,7 +209,10 @@ export async function mergePlantInstances(formData: FormData) {
       })
     }
     return { merge, survivor, constituentPlants }
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10_000, timeout: 20_000 })
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10_000, timeout: 20_000 }).catch(error => {
+    if (!(error instanceof WorkflowHistoryConflict)) throw error
+    return reviewSelection('required')
+  })
 
   await audit(user, 'MERGE', 'PLANT_INSTANCE', result.survivor.id, `Merged ${result.constituentPlants.map((plant) => plant.plantId).join(', ')} into ${result.survivor.plantId}`, {
     mergeId: result.merge.id,

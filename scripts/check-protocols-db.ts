@@ -1229,7 +1229,10 @@ async function main(){
     const sender={id:userId,email:'protocol@example.invalid',role:'USER'}
     const connection=await client.collectionTransferConnection.create({data:{sourceCollectionId:collectionId,
       targetCollectionId:target.id,status:'ACTIVE',requestedById:userId}})
+    const noteScope={collectionId,entityId:moving.id,entityType:'PLANT_INSTANCE'}
+    const originalNote=await client.note.create({data:{...noteScope,note:'Independent transfer observation'}})
     const previewSnapshot=await buildPlantTransferPreview(collectionId,moving.id)
+    assert.equal(previewSnapshot.counts.noteCount,1)
     const request=await client.plantTransferRequest.create({data:{connectionId:connection.id,sourceCollectionId:collectionId,
       sourcePlantInstanceId:moving.id,targetCollectionId:target.id,requestedById:userId,previewSnapshot}})
     const accept=()=>acceptPlantTransferPackage({requestId:request.id,reviewedBy:sender})
@@ -1272,6 +1275,12 @@ async function main(){
       finalNotes:'Cancelled before transfer'}})
     await guardAccessions(client,collectionId,[moving.id])
     await assert.rejects(guardAccessions(client,collectionId,[moving.id],true),/retains treatment history/)
+    const internalNote=await client.note.create({data:{...noteScope,note:'Internal transfer instructions'}})
+    await client.workflowRun.create({data:{collectionId,startedByUserId:userId,status:'COMPLETED',title:'Former checklist',
+      steps:{create:{collectionId,title:'Previous notes',stepType:'ADD_NOTE',status:'COMPLETED',
+        outputJson:{createdRecords:[{id:internalNote.id,type:'NOTE'}]}}}}})
+    assert.equal((await buildPlantTransferPreview(collectionId,moving.id)).counts.noteCount,1)
+    await assert.rejects(guardAccessions(client,collectionId,[moving.id],true),/retains workflow history/)
     const draft=await transaction(client,db=>editProtocol(db,actor,'moving-draft',{operation:'STARTER',index:3}))
     await transaction(client,db=>editProtocol(db,actor,'moving-publish',{operation:'PUBLISH',...draft}))
     const botanical=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
@@ -1322,6 +1331,11 @@ async function main(){
     assert.equal(await client.treatmentPlanStep.count({where:{treatmentPlanId:second.treatmentPlanId!,status:'PENDING'}}),0)
     assert.equal(await client.treatmentApplication.count({where:{plantInstanceId:moving.id}}),0)
     assert.equal(accepted.targetInstance.collectionId,target.id)
+    const receivedNotes=await client.note.findMany({where:{collectionId:target.id,entityId:accepted.targetInstance.id}})
+    assert.equal(receivedNotes.filter(n=>n.note===originalNote.note).length,1)
+    assert(!receivedNotes.some(n=>n.note.includes(internalNote.note)))
+    assert.deepEqual(await client.note.findUnique({where:{id:internalNote.id}}),internalNote)
+    console.log('Transfer preserved original checklist text at source and copied only the independent observation')
     assert.equal(await client.protocolEnrollment.count({where:{plantInstanceId:accepted.targetInstance.id}}),0)
     assert.equal(await client.plantInstance.count({where:{id:moving.id,status:'ARCHIVED'}}),1)
     assert.equal(await client.protocolEnrollment.count({where:{plantInstanceId:moving.id,status:'CANCELLED'}}),2)
@@ -1331,6 +1345,25 @@ async function main(){
     await assert.rejects(transaction(client,db=>deleteAccessionRecords(db,collectionId,'INSTANCE',moving.id)),/retains/)
     await assert.rejects(transaction(client,db=>deleteAccessionRecords(db,collectionId,'DEFINITION',plantDefinitionId)),/retains/)
     assert.equal(await client.note.count({where:preserved}),notes)
+    for(const origin of ['receipt','metadata']){
+      const definition=await client.plantDefinition.create({data:{collectionId,genus:'Historical'+origin}})
+      const unlisted=await client.plantInstance.create({data:{collectionId,plantDefinitionId:definition.id,
+        plantId:'UNLISTED-'+origin,instanceType:'ACQUIRED'}})
+      const output=await client.note.create({data:{...preserved,entityId:unlisted.id,note:'Preserved '+origin}})
+      if(origin==='receipt'){
+        await client.workflowRun.create({data:{collectionId,startedByUserId:userId,status:'COMPLETED',title:'Unlisted target',
+          steps:{create:{collectionId,stepType:'ADD_NOTE',status:'COMPLETED',title:'Bulk note',
+            outputJson:{createdRecords:[{type:'NOTE',id:output.id}]}}}}})
+      }else{
+        await client.plantCareEvent.create({data:{collectionId,plantInstanceId:unlisted.id,userId,
+          eventType:'WATERED',metadata:{workflowRunStepId:'interrupted-step'}}})
+      }
+      assert.equal(await client.workflowRunPlant.count({where:{plantInstanceId:unlisted.id}}),0)
+      await assert.rejects(transaction(client,db=>deleteAccessionRecords(db,collectionId,'INSTANCE',unlisted.id)),/retains workflow history/)
+      await assert.rejects(transaction(client,db=>deleteAccessionRecords(db,collectionId,'DEFINITION',definition.id)),/retains workflow history/)
+      assert.deepEqual(await client.note.findUnique({where:{id:output.id}}),output)
+    }
+    console.log('Receipt and interrupted care independently protected unlisted accessions and parent definitions')
     const disposable=await plant('DELETE-TEST')
     const note=await client.note.create({data:{...preserved,entityId:disposable.id,note:'Rollback fixture'}})
     await assert.rejects(transaction(client,async db=>{

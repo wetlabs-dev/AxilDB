@@ -1,4 +1,7 @@
+import { retainsLegacyEffects } from './legacy-outputs'
 import type { DB } from './store'
+
+export class WorkflowHistoryConflict extends Error {}
 
 // Lock the entire selection before reading the merge snapshot. Enrollment takes
 // shared locks in the same order. The survivor retains its own active workflows.
@@ -15,9 +18,10 @@ export async function lockMergeSelection(db:DB,collectionId:string,ids:string[],
 export async function guardWorkflowHistory(db:DB,collectionId:string,ids:string[],deleting=false,receiving=false){
   if(!ids.length) return
   const scope={collectionId,plantInstanceId:{in:ids}}
-  if(await db.protocolEnrollment.findFirst({where:{...scope,...(deleting?{}:{endedAt:null})},select:{id:true}})||
+  if((deleting && await retainsLegacyEffects(db,collectionId,ids)) ||
+    await db.protocolEnrollment.findFirst({where:{...scope,...(deleting?{}:{endedAt:null})},select:{id:true}})||
     await db.workflowRunPlant.findFirst({where:{...scope,...(deleting?{}:{run:{status:'ACTIVE'}})},select:{id:true}}))
-    throw Error(receiving?'The source collection needs to review this transfer.':deleting?'This accession retains workflow history. Archive it instead.':'Review active enrollments and historical checklists before changing accession status.')
+    throw new WorkflowHistoryConflict(receiving?'The source collection needs to review this transfer.':deleting?'This accession retains workflow history. Archive it instead.':'Review active enrollments and historical checklists before changing accession status.')
 }
 
 export async function guardAccessions(db:DB,collectionId:string,ids:string[],deleting=false,receiving=false){

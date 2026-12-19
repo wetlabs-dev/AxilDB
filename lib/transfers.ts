@@ -1,3 +1,4 @@
+import { legacyOutputIds } from './protocols/legacy-outputs'
 import { activeParent } from './botanical-lifecycle'
 import { guardAccessions } from './protocols/retention'
 import { constants, copyFile, mkdir, stat, unlink } from 'fs/promises'
@@ -413,18 +414,19 @@ export async function buildPlantTransferPreview(sourceCollectionId: string, sour
   await guardAccessions(prisma,sourceCollectionId,[sourcePlantInstanceId])
   const blooms = await prisma.bloomEvent.findMany({ where: { collectionId: sourceCollectionId, plantInstanceId: instance.id }, select: { id: true } })
   const bloomIds = blooms.map((bloom) => bloom.id)
-  const [photoCount, bloomPhotoCount, noteCount, propagationAsParent, propagationAsChild, sportRecordCount] = await Promise.all([
+  const [photoCount, bloomPhotoCount, noteIds, propagationAsParent, propagationAsChild, sportRecordCount] = await Promise.all([
     prisma.photo.count({ where: { collectionId: sourceCollectionId, entityType: 'PLANT_INSTANCE', entityId: instance.id } }),
     bloomIds.length ? prisma.photo.count({ where: { collectionId: sourceCollectionId, entityType: 'BLOOM_EVENT', entityId: { in: bloomIds } } }) : Promise.resolve(0),
-    prisma.note.count({ where: { collectionId: sourceCollectionId, entityType: 'PLANT_INSTANCE', entityId: instance.id } }),
+    prisma.note.findMany({ where: { collectionId: sourceCollectionId, entityType: 'PLANT_INSTANCE', entityId: instance.id }, select: { id: true } }),
     prisma.parentageLink.count({ where: { parentPlantInstanceId: instance.id } }),
     prisma.propagationChild.count({ where: { childPlantInstanceId: instance.id } }),
     prisma.sportStabilityRecord.count({ where: { plantInstanceId: instance.id } }),
   ])
+  const internal = await legacyOutputIds(prisma, sourceCollectionId, noteIds.map(note => note.id))
   return buildPreview(instance, {
     photoCount,
     bloomCount: blooms.length,
-    noteCount,
+    noteCount: noteIds.filter(note => !internal.has(note.id)).length,
     bloomPhotoCount,
     propagationContextCount: propagationAsParent + propagationAsChild,
     sportRecordCount,
@@ -616,7 +618,11 @@ export async function acceptPlantTransferPackage(options: {
       })
     }
 
+    // A copied note gets a new ID and loses the source collection’s checklist provenance.
+    const internalNotes = await legacyOutputIds(tx, sourceCollectionId,
+      [...instanceNotes, ...bloomNotes].map(note => note.id))
     for (const note of instanceNotes) {
+      if (internalNotes.has(note.id)) continue
       await tx.note.create({
         data: {
           collectionId: targetCollectionId,
@@ -685,6 +691,7 @@ export async function acceptPlantTransferPackage(options: {
     }
 
     for (const note of bloomNotes) {
+      if (internalNotes.has(note.id)) continue
       const targetBloomId = bloomIdMap.get(note.entityId)
       if (!targetBloomId) continue
       await tx.note.create({

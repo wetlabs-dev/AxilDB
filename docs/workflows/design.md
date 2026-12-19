@@ -467,3 +467,11 @@ On the accession edit page, select **Active · Review before archiving**. Follow
 ### Historical checklist preflight
 
 On the first upgrade to protocols, **Historical checklists** in Application Updates reports aggregate counts from a read-only snapshot. Built-in templates can exist without intentional use. Check for unexpected runs, interrupted steps and possible partial effects before approving. A change in these counts during the build requires a new review. The migration keeps original records and does not replay steps. Record any unresolved decision inside the protected archive. The preflight requires the reviewed Workflow controller and no separate export.
+
+### Potting together and transfer
+
+**Pot together** starts with the specimens you selected. A specimen with active work can survive the merge. To merge it into another specimen, first review its active work on the accession page. The panel links to active historical checklists as well as current protocol enrollments. A manager must explicitly retire an active historical checklist. Resolve the remaining work on the original accession before trying again.
+
+Current values default to the survivor. Choose another selected specimen to supply a particular field. A source outside the selection stops the merge. For substrate and local husbandry, only specimens with recorded settings can supply a replacement. Confirm again after reviewing changed choices. Historical care stays on the original accession. The original accession link opens its read-only record and links to the survivor.
+
+Transfers exclude receipt-linked checklist notes from the receiving collection. The source retains the originals. Deletion checks inspect actual effects as well as enrollment and participant lists because earlier checklists could target plants outside those lists. An interrupted care write can retain its origin even if no step receipt was saved.

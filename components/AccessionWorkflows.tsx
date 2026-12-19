@@ -30,6 +30,10 @@ export async function AccessionWorkflows({collectionId,slug,plantId,zone,canEnro
       kind:{in:['TREAT','EVALUATE']},status:{in:['PENDING','REVIEW']}},
     select:{kind:true,visit:{select:{enrollmentId:true}}}
   }) : []
+  const legacy=await prisma.workflowRunPlant.findMany({
+    where:{collectionId,plantInstanceId:plantId,run:{collectionId,status:'ACTIVE'}},
+    select:{run:{select:{id:true,title:true}}},orderBy:{runId:'asc'},take:6
+  })
   const standalone=canEnroll&&canViewTreatmentRecords?await prisma.treatmentPlan.findMany({
     where:{collectionId,plantInstanceId:plantId,protocolEnrollment:null,status:{notIn:['COMPLETED','CANCELLED']}},
     select:{id:true,title:true,_count:{select:{steps:{where:{status:'PENDING'}}}}},
@@ -44,6 +48,12 @@ export async function AccessionWorkflows({collectionId,slug,plantId,zone,canEnro
       </nav>
     </div>
     {!rows.length&&<p className="text-sm">No ongoing enrollments.</p>}
+    {legacy.length>0&&<div className="space-y-1 text-sm">
+      <p>Ask a manager to review active historical checklists before archiving, transferring or merging this plant into another.</p>
+      {legacy.slice(0,5).map(({run})=><Link className="block underline" key={run.id}
+        href={root+'/runs/'+encodeURIComponent(run.id)}>{prose(run.title)}</Link>)}
+      {legacy.length>5&&<Link className="block underline" href={root+'/archive'}>All historical checklists</Link>}
+    </div>}
     {standalone.length>0&&<details className="text-sm">
       <summary className="cursor-pointer underline">Review {standalone.length} earlier treatment {standalone.length===1?'plan':'plans'} before archive or transfer</summary>
       <p>Cancel any plan that will stop. Only mark completed work as done.</p>
