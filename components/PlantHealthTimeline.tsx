@@ -156,12 +156,15 @@ function EventDetails({
     </>
   )
 
-  if (!event.href || event.relatedPlantLinks?.length) return content
-  return (
+  const primary=!event.href || event.relatedPlantLinks?.length ? content : (
     <Link href={event.href} className="block rounded-md transition hover:bg-[var(--ax-primary-wash)]">
       {content}
     </Link>
   )
+  return <>{primary}{event.workflowLinks?.map(link=>
+    <Link key={link.href} className="mt-1 block break-words text-sm underline" href={link.href}>
+      Workflow · {formatTypography(link.label)}
+    </Link>)}</>
 }
 
 export function PlantHealthTimeline({

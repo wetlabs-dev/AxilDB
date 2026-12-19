@@ -112,3 +112,11 @@ The campaign view links current and historical participants, shows activation da
 ### Campaign administration
 
 Browser selections use an actor-bound review and a single transaction for up to 25 explicitly selected enrollments. Pause uses gardener authority. Cancellation and assignment require manager authority. Existing individual REST and MCP controls retain their own preview, scope and approval checks. The multi-enrollment administrative review is not yet available externally. No permission has been expanded.
+
+### Accession workflow summary
+
+The member-only accession card reuses enrollment and obligation state. REST and MCP clients can filter protocol progress by plantInstanceId. The UI links to existing enrollment and history controls without introducing additional permissions or write paths.
+
+### Workflow links on accession timelines
+
+The accession view attaches links only to already visible source records. It uses a bounded list of significant protocol events for members. It does not publish administrative activity as new care or change access to the underlying records. The existing scoped protocol history operation reads individual enrollments. The combined timeline and historical stage labels remain browser-only.

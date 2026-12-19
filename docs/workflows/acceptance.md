@@ -47,8 +47,8 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 39. Progress reporting | PARTIAL | workflows/page.tsx, protocols/dashboard.ts | Restricted PostgreSQL counts and Chrome mobile campaign filters passed. Full filter matrix and performance review pending |
 | ☐ | 40. Workflow dashboard | PARTIAL | workflows/page.tsx, protocols/dashboard.ts | Restricted PostgreSQL counts and Chrome mobile campaign filters passed. Full filter matrix and performance review pending |
 | ☐ | 41. Campaign detail | PARTIAL | Campaign.tsx, campaign.ts, enrollment and integration services | Summary, explicit participant addition and approval replay passed. Bulk pause passed in Chrome. Broader reassignment, treatment cases, richer outcomes and aggregate API review pending. |
-| ☐ | 42. Accession detail integration | PARTIAL | — | — |
-| ☐ | 43. Accession history integration | PARTIAL | — | — |
+| ☐ | 42. Accession detail integration | PARTIAL | AccessionWorkflows.tsx and instances/[id]/page.tsx | Production Chrome verified public exclusion, timed stage, concurrent and paused enrollment display, and history navigation. Treatment progress and overflow cases pending. |
+| ☐ | 43. Accession history integration | PARTIAL | protocols/timeline.ts, PlantHealthTimeline.tsx, engine.ts | Shared care links, stage identity and cancellation tested. Broader source mapping and post-migration labels pending. |
 | ☐ | 44. Workflow editor redesign | PARTIAL | — | — |
 | ☐ | 45. Protocol simulation and preview | PARTIAL | starters.ts, simulate.ts | Structure and projected timing passed, full execution pending |
 | ☐ | 46. Treatment Workflow editor | PARTIAL | — | — |
@@ -299,3 +299,7 @@ The revised production build passed Chrome selection, preview, confirmation and 
 ### Linux assessment at 462d148
 
 [Native Linux validation](https://github.com/wetlabs-dev/AxilDB/actions/runs/50419390909) passed the runtime and disposable database stage. The security assessment failed with 1,072 candidates. Comparing advisory ID, component, version and severity with run 50417172361 found no additions or removals. This predates dashboard and campaign work. No findings were waived.
+
+### Accession context and workflow history
+
+The restricted PostgreSQL fixture used the actual plant timeline collector. Two inspection records remained two factual events, each linked to both protocols. The fixture verified two workflow completions, the stage revision label, absence of links for missing facts and collection isolation. The first browser run checked for an enrollment link while the old timeline still contained several links. The corrected test waits for the scoped history route and unmount of the original panel. The complete run passed including public exclusion, concurrent enrollments and suppressed paused actions. The production build, TypeScript, typography, workflow and integration checks passed. The timeline limits protocol context to 200 significant records and calculates plant metrics before enrichment.

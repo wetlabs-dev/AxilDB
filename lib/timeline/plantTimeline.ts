@@ -21,6 +21,7 @@ export type PlantTimelineEvent = {
   sourceModel: string
   sourceId: string
   thumbnailUrl?: string | null
+  workflowLinks?: Array<{href:string;label:string}>
   relatedPlantLinks?: Array<{ id: string; plantId: string; href: string }>
   metadata?: Record<string, string | number | boolean | null>
 }

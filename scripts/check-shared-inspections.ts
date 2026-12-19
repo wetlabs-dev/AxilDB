@@ -1,3 +1,5 @@
+import { collectPlantTimelineEvents } from '../lib/timeline/plantTimeline'
+import { workflowTimeline } from '../lib/protocols/timeline'
 import { decide } from '../lib/protocols/engine'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -93,6 +95,15 @@ export async function sharedInspectionFixture(db:PrismaClient,worker:PrismaClien
     assert.equal(await db.protocolEvidence.count({where:{sourceType:'PlantCareEvent',sourceId:fact.id}}),2)
   }
   assert.equal(await db.protocolEnrollment.count({where:{id:{in:ids},status:'COMPLETED'}}),2)
+  const originals=await collectPlantTimelineEvents(db,{collectionId,collectionSlug:collection.slug,plantInstanceId})
+  const linked=await workflowTimeline(db,collectionId,plantInstanceId,'/workflows',originals)
+  assert.equal(linked.filter(e=>e.sourceModel==='PlantCareEvent').length,2)
+  assert(linked.filter(e=>e.sourceModel==='PlantCareEvent').every(e=>e.workflowLinks?.length===2))
+  assert.equal(linked.filter(e=>e.title==='Workflow completed').length,2)
+  assert(linked.some(e=>e.title==='Workflow stage entered'&&e.summary.includes('revision 1')))
+  assert.deepEqual(await workflowTimeline(db,'outside',plantInstanceId,'/workflows',[]),[])
+  assert(!(await workflowTimeline(db,collectionId,plantInstanceId,'/workflows',[])).some(e=>e.workflowLinks))
+  console.log('Two visible care facts linked to four workflow outcomes without duplicate timeline records')
   assert.equal(await read('GENERAL_INSPECTION'),12)
   assert.equal(await read('WATERING'),8)
   const deferredPlant=await db.plantInstance.create({data:{collectionId,plantId:'DEFER',instanceType:'PLANT',

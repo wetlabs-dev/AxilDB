@@ -60,3 +60,9 @@ To extend an existing campaign, choose **Add accessions**, check the individual 
 On a campaign’s current participant list, check up to 25 individual enrollments on the page. Gardeners can review a pause for active participants. Managers can also review cancellation or reassignment. Enter a reason for a pause or cancellation. Review the accession identifiers, current stages, linked plans and affected temporary settings before confirming.
 
 A selection expires after 15 minutes. If any participant has changed, return to the campaign and review a fresh selection. The change applies to all reviewed rows in one transaction. Retrying a saved confirmation returns the original per-accession results. No administrative action records physical care or advances a participant to a later stage.
+
+### Following one accession
+
+Active workflows shows up to six ongoing enrollments with a link to the full filtered list. Open a protocol name to inspect temporary settings, perform an eligible action or review an evaluation. Workflow history opens past participation for this plant. Paused participants retain their stage and progress while action prompts are hidden.
+
+The member timeline uses the latest 200 significant protocol records. It resolves names from recorded revision IDs and omits scheduler retries. Existing visible care records can link to multiple enrollments. A missing or hidden source record is never reconstructed from workflow metadata. Plant health metrics are calculated before adding administrative milestones.

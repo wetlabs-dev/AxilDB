@@ -5,7 +5,10 @@ import { after, anchorDate, quantityOf, validateDefinition, type Stage, type Val
 import { digest, enrollmentAuthorized, json, once, type Actor, type DB } from './store'
 
 export async function history(db: DB, e: ProtocolEnrollment, actorId: string, kind: string, details: unknown) {
-  await db.protocolHistory.create({ data: { collectionId: e.collectionId, enrollmentId:e.id, actorId,kind,details:json(details) } })
+  await db.protocolHistory.create({ data: { collectionId: e.collectionId, enrollmentId:e.id, actorId,kind,details:json({
+    ...details as object,recordedRevisionId:e.revisionId,
+    recordedStage:(e as ProtocolEnrollment & {visits?:ProtocolVisit[]}).visits?.[0]?.stageKey
+  }) } })
 }
 
 export async function lockEnrollment(db: DB, collectionId: string, id: string) {
@@ -86,7 +89,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
     const conflict = await applyCare(db,e,current,stage,!open,now)
     if (conflict) {
       await removeCare(db,visitId,now)
-      await history(db,e,actorId,'CONFLICT',{visitId,conflict})
+      await history(db,e,actorId,'CONFLICT',{visitId,stage:stage.key,conflict})
       return save(null,'Conflicting temporary setting · '+conflict)
     }
     if(open&&stage.actions.some(a=>a.recommendedSubstrate&&a.kind==='REPOT')){
@@ -159,7 +162,7 @@ export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:Prot
     await db.protocolObligation.create({data:{collectionId,visitId:task.visitId,actionKey:task.actionKey,
       kind:task.kind,required:task.required,occurrence:task.occurrence+1,eligibleAt:at,dueAt:at}})
   }
-  await history(db,e,record.recordedBy,record.sourceType,{taskId:task.id,sourceId:record.sourceId,at:record.occurredAt})
+  await history(db,e,record.recordedBy,record.sourceType,{taskId:task.id,stage:stage.key,sourceId:record.sourceId,at:record.occurredAt})
   return advance(db,collectionId,e.id,record.recordedBy,now)
 }
 
@@ -255,7 +258,9 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
       } else if(e.status!=='BLOCKED') throw Error('Only blocked enrollments can retry.')
       if(!await enrollmentAuthorized(db,e)) throw Error('Enrollment authority requires review')
       await db.protocolEnrollment.update({where,data:{status:'ACTIVE',pausedAt:null,attention:null}})
-      await advance(db,collectionId,e.id,userId,now)
+      const updated=await advance(db,collectionId,e.id,userId,now)
+      if(p.command==='RETRY'&&e.attention?.startsWith('Conflicting temporary setting · ')&&updated.status!=='BLOCKED')
+        await history(db,e,userId,'CONFLICT_RESOLVED',{visitId:visit.id})
     }
     return {id:e.id,version:e.version+1}
   })

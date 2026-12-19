@@ -35,8 +35,32 @@ try {
     const body=await response.text()
     assert(!body.includes(archived.title)&&!body.includes(archived.steps[0].notes))
   }
+  const instanceUrl=id=>base+'/c/protocol-fixture/instances/'+id
+  const bulkPlants=await db.plantInstance.findMany({where:{collectionId:collection.id,plantId:{in:['BULK1','BULK2','BULK3']}},
+    select:{id:true,protocolEnrollments:{select:{status:true,id:true}}}})
+  const ongoing=bulkPlants.find(p=>p.protocolEnrollments.some(e=>e.status==='ACTIVE'))
+  const ended=bulkPlants.find(p=>p.protocolEnrollments.some(e=>e.status==='CANCELLED'))
+  assert(ongoing&&ended)
+  const anonymous=await page.goto(instanceUrl(ongoing.id))
+  assert(anonymous.ok())
+  const html=await anonymous.text()
+  assert(!html.includes('active-workflows')&&!html.includes(ongoing.protocolEnrollments[0].id))
   await ctx.addCookies([{name:'axildb_session',value:token,url:base}])
   await page.setViewportSize({width:390,height:950})
+  const panel=page.locator('#active-workflows')
+  await page.goto(instanceUrl(ongoing.id))
+  await expect(panel).toContainText('Botanical · Wait · active')
+  await expect(panel).toContainText('Stage check')
+  await expect(panel.getByText('Enroll in a protocol')).toHaveAttribute('href',/plant=/)
+  await page.goto(instanceUrl(ended.id))
+  await expect(panel).toContainText('No ongoing enrollments.')
+  assert((await page.locator('main').innerText()).includes('Workflow cancelled')||
+    await page.getByText('Workflow cancelled',{exact:true}).count()>0)
+  await panel.getByText('Workflow history').click()
+  await page.waitForURL(url=>url.searchParams.get('tab')==='history'&&url.searchParams.get('plant')===ended.id)
+  await expect(panel).toHaveCount(0)
+  await expect(page.locator('a[href$="/accessions/'+ended.protocolEnrollments[0].id+'"]')).toBeVisible()
+  console.log('Public exclusion, active accession timing and separate cancelled history passed')
   const moving=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId:collection.id,
     revision:{number:4},status:'ACTIVE',campaign:{title:'Test'}}})
   await page.goto(path+'?campaign='+moving.campaignId)
@@ -280,6 +304,13 @@ try {
   assert.equal(await db.protocolEnrollment.count({where:{campaignId,status:'PAUSED'}}),2)
   await expect(page.getByText(/Pause · saved version/)).toHaveCount(2)
   console.log('Campaign review and two confirmed per-accession outcomes passed')
+  await page.goto(instanceUrl(assigned.plantInstanceId))
+  await expect(panel).toContainText('Monitor establishment · paused')
+  const pausedCard=panel.locator('article').filter({hasText:'Bare-Root Establishment'})
+  await expect(pausedCard).toHaveCount(1)
+  assert(!/Next action|Stage check|Upcoming/.test(await pausedCard.innerText()))
+  assert(await panel.locator('article').count()>1)
+  console.log('Concurrent workflows remain visible without suggesting paused actions')
   const pending=await db.integrationMutationPreview.findFirstOrThrow({where:{
     operation:'protocols.migrate.commit',approvedAt:null,deniedAt:null,consumedAt:null}})
   const approvalUrl=base+'/account/integrations/review/'+pending.id

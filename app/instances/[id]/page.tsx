@@ -1,3 +1,6 @@
+import { workflowTimeline } from '@/lib/protocols/timeline'
+import { AccessionWorkflows } from '@/components/AccessionWorkflows'
+import { collectionRoleAtLeast } from '@/lib/roles'
 import { treatmentProgress } from '@/lib/protocols/progress'
 import { resolveCalendarPlan } from '@/lib/care-calendar-store'
 import { forecastConfiguration } from '@/lib/care-forecast-service'
@@ -61,7 +64,7 @@ import { PlantEnvironmentRequirementsForm } from '@/components/PlantEnvironmentR
 import { PlantLocationCompatibilityPanel } from '@/components/PlantLocationCompatibilityPanel'
 import { savePlantInstanceEnvironmentRequirements } from '@/app/location-environment-actions'
 import { getCurrentUser } from '@/lib/auth'
-import { canCreateInCollection, canEditInCollection, canManageCollection, collectionPath, requireCollectionViewer } from '@/lib/collections'
+import { canCreateInCollection, canEditInCollection, canManageCollection, collectionPath, membershipRole, requireCollectionViewer } from '@/lib/collections'
 import { isQuarantineLocation, quarantineChecklistItems } from '@/lib/locations'
 import { evaluatePlantLocationCompatibility, getEffectiveLocationEnvironment, getEffectivePlantEnvironmentRequirements } from '@/lib/location-compatibility'
 import { expectedPlantIdForInstance } from '@/lib/plant-id'
@@ -72,7 +75,7 @@ import { recurrenceLabel, reminderCategories, reminderCategoryLabel, reminderRec
 import { hasHusbandryData, husbandryFieldNames, mergeHusbandryValues } from '@/lib/husbandry'
 import { isServerAdminRole } from '@/lib/roles'
 import { sunshineCounts, sunshineKey, sunshineStateForUser } from '@/lib/sunshine'
-import { addCalendarDays, calendarDayIndexInTimeZone, dateInputValue, formatDateTime, startOfDayInTimeZone } from '@/lib/time'
+import { timeZoneForPreference, addCalendarDays, calendarDayIndexInTimeZone, dateInputValue, formatDateTime, startOfDayInTimeZone } from '@/lib/time'
 import { collectPlantTimelineEvents, getPlantTimelineMetrics } from '@/lib/timeline/plantTimeline'
 import { allowedEventVisibilities } from '@/lib/events/visibility'
 import { dateInput, fmtDate, plantName, plantNeedsIdentification, taxonomyLabel } from '@/lib/utils'
@@ -575,17 +578,14 @@ export default async function InstanceDetail({
     </Card>
   )
 
-  const enrollments=context.membership?.status==='ACTIVE'?await prisma.protocolEnrollment.findMany({
-    where:{collectionId:collection.id,plantInstanceId:id},orderBy:{createdAt:'desc'},take:6,
-    select:{id:true,status:true,campaign:{select:{title:true}},history:{orderBy:{createdAt:'desc'},take:1,select:{kind:true}}}
-  }):[]
+  const workflowRole=membershipRole(context)
+  const elevated=collectionRoleAtLeast(workflowRole,'GARDENER')
+  const showWorkflows=!!user&&!!workflowRole&&(!elevated||!!user.twoFactorVerifiedAt&&
+    !!(await prisma.userTwoFactor.findUnique({where:{userId:user.id},select:{enabledAt:true}}))?.enabledAt)
+  const visibleTimeline=showWorkflows?await workflowTimeline(prisma,collection.id,id,
+    collectionPath(collection.slug,'/workflows'),timelineEvents):timelineEvents
   const careCard = (
     <Card id="care-history">
-      {context.membership?.status==='ACTIVE'&&<details className="mb-3"><summary>Workflow history</summary>
-        {enrollments.map(e=><Link className="block py-2 underline" href={collectionPath(collection.slug,'/workflows/accessions/'+e.id)} key={e.id}>
-          {e.campaign.title} · {e.status.toLowerCase()} · {e.history[0]?.kind.toLowerCase()}</Link>)}
-        {canEditRecords&&<Link className="underline" href={collectionPath(collection.slug,'/workflows?tab=library&plant='+id)}>Enroll in a protocol</Link>}
-      </details>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-bold">Care</h3>
@@ -1118,12 +1118,14 @@ export default async function InstanceDetail({
         {photosCard}
 
         <div className="xl:col-span-2">
-          <PlantHealthTimeline events={timelineEvents} metrics={timelineMetrics} timezone={timezone} collectionSlug={collection.slug} />
+          <PlantHealthTimeline events={visibleTimeline} metrics={timelineMetrics} timezone={timezone} collectionSlug={collection.slug} />
         </div>
 
         <div className="xl:col-span-2">{quarantineCard}</div>
 
 
+        {showWorkflows&&<AccessionWorkflows collectionId={collection.id} slug={collection.slug} plantId={id}
+          zone={timeZoneForPreference(preferences)} canEnroll={elevated&&canEditRecords&&i.status==='ACTIVE'&&collection.status==='ACTIVE'}/>}
         <div className="xl:col-span-2">{careCard}</div>
 
         <Card id="husbandry" className="xl:order-4">
