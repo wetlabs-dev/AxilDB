@@ -5,6 +5,7 @@ import contextlib
 import fcntl
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -42,9 +43,50 @@ def invalidate_external_credentials(db):
       ELSIF to_regclass('public."IntegrationAuthorization"') IS NOT NULL THEN
         UPDATE "IntegrationAuthorization" SET "revokedAt"=NOW(), "tokenHash"=NULL, version=version+1;
       END IF;
+      IF to_regclass('public."IntegrationMutationPreview"') IS NOT NULL THEN
+        UPDATE public."IntegrationMutationPreview" SET "deniedAt"=NOW()
+          WHERE operation='documents.share.commit' AND "deniedAt" IS NULL;
+      END IF;
     END $$""")
     if 'OAuthSecret' in db.tables():
         db.sql((Path(__file__).resolve().parents[1] / 'oauth' / 'database-role.sql').read_text())
+
+
+def preserve_revocations(uploads, job):
+    # Merge only opaque denials after archive verification, before removing the hold.
+    previous = uploads.with_name('.migration-old-' + job['id'] + '-uploads')
+    if not any(m['from'] == str(uploads) and m['to'] == str(previous)
+               for m in job['fileMoves']):
+        return  # No prior uploads on a fresh destination.
+    for root in (previous, uploads):
+        if root.is_symlink() or not root.is_dir():
+            raise ValueError('Cannot verify restore media for exhibit revocations')
+    source = previous / '.exhibit-revocations'
+    target = uploads / '.exhibit-revocations'
+    if source.is_symlink() or target.is_symlink():
+        raise ValueError('Unsafe exhibit revocation directory')
+    try:
+        markers = list(source.iterdir())
+    except FileNotFoundError:
+        return
+    target.mkdir(mode=0o700, exist_ok=True)
+    # Retain the local journal writer across a root-operated restore.
+    owner = source.stat()
+    if target.stat().st_uid != owner.st_uid or target.stat().st_gid != owner.st_gid:
+        os.chown(target, owner.st_uid, owner.st_gid)
+    target.chmod(0o700)
+    sync_directory(uploads)
+    for marker in markers:
+        if not re.fullmatch('[0-9a-f]{64}', marker.name) or marker.is_symlink() or not marker.is_file():
+            raise ValueError('Invalid exhibit revocation marker')
+        dest = target / marker.name
+        try:
+            with dest.open('xb') as handle:
+                os.fsync(handle.fileno())
+        except FileExistsError:
+            if dest.is_symlink() or not dest.is_file():
+                raise ValueError('Unsafe restored revocation marker')
+    sync_directory(target)
 
 
 def restart_services(job):
@@ -264,6 +306,8 @@ def main():
             if job['status'] not in ('SUCCEEDED','RECOVERED','FAILED_RECOVERED'): raise ValueError('Only verified or recovered operations can be released')
             if job.get('command') == 'restore':
                 # Restoring an old snapshot must not resurrect revoked external credentials.
+                if job['status'] == 'SUCCEEDED':
+                    preserve_revocations(engine.uploads, job)
                 invalidate_external_credentials(engine.db)
             (engine.control / 'outbound-hold.json').unlink(missing_ok=True)
             restart_services(job)

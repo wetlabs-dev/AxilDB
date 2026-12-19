@@ -99,9 +99,11 @@ archive() {
     SELECT to_jsonb(r) FROM "DomainEvent" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;'
 }
 archive axildb_integrations >"$temp/original"
+python3 -IB scripts/check-protocol-release-gate.py "$db" seed
 snapshot before_protocols
 archive before_protocols | diff "$temp/original" -
 python3 -IB scripts/check-protocol-controller.py "$db" before_protocols
+python3 -IB scripts/check-protocol-release-gate.py "$db" verify
 archive before_protocols | diff "$temp/original" -
 DATABASE_URL="postgresql://axil_migrate:$POSTGRES_PASSWORD@127.0.0.1:55445/axildb_integrations" node_modules/.bin/prisma migrate deploy
 archive axildb_integrations | diff "$temp/original" -

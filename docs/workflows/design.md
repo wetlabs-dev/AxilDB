@@ -540,3 +540,11 @@ Review past applications on the accession before starting a plan. A first single
 Read **Workflow guidance** on the watering task before watering. It describes what the operator should check. It cannot establish current soil moisture, supply a sensor reading or record watering. Identical concurrent contributions share the same guidance. The current visit shows the source and removal condition.
 
 A temporary feeding interval still needs an active recipe assigned to the accession or its plant definition. **Review fertilization** appears in the Care Queue when a recipe is unavailable or feeding is paused. Follow the accession link, compare its active workflows and check the permanent feeding settings. Resolve the recipe assignment or review the pause with the responsible manager. Do not feed solely because a review is due. Once the assignment is usable the normal feeding task uses the current interval. Ending the workflow leaves the underlying assignment and pause unchanged.
+
+### Access after logical recovery
+
+Keep writers and public routing stopped while verifying a restored archive. The full-instance migration tool checks the archive before merging the destination’s retained exhibit denials into the restored journal. Preserve the previous uploads directory until release succeeds. A missing recorded directory, unsafe journal or failed credential reset requires investigation with the hold intact. Never remove the hold by hand.
+
+Release revokes restored integration authorizations, discards OAuth artifacts and consents, and denies restored temporary document shares even if a user later reconnects. Reauthorize integrations and issue new temporary shares after review. Ordinary web upgrades and image rollback keep the current database and journal. A whole-machine recovery returns all local state to the snapshot boundary. Reconcile later revocations before reopening access. A raw database import alone does not perform the logical release checks.
+
+The disposable upgrade test seeds a grant, an OAuth artifact and a consumed share before the backup, then revokes them on the source. It verifies that the restored copy still has the older state, interrupts release with an unsafe marker, and retries after correcting the journal. It checks both sets of denial markers and the restored access records before considering release successful.
