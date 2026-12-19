@@ -1,7 +1,7 @@
 import { Prisma, type ProtocolHistory } from '@prisma/client'
 import type { DB } from './store'
 
-type HistoryRow=Pick<ProtocolHistory,'id'|'createdAt'|'kind'|'details'> & {
+type HistoryRow=Pick<ProtocolHistory,'id'|'createdAt'|'kind'|'details'|'actorId'> & {
   visitNumber:number|null
   stageTitle:string|null
   revisionNumber:number|null
@@ -22,12 +22,12 @@ export async function historyPage(db:DB,collectionId:string,enrollmentId:string,
       WHERE a."collectionId"=${collectionId} AND a."enrollmentId"=${enrollmentId} AND a.id=${anchor})`:Prisma.empty
   const rows=await db.$queryRaw<HistoryRow[]>(Prisma.sql`
     WITH page AS MATERIALIZED (
-      SELECT h.id,h."createdAt",h.kind,h.details
+      SELECT h.id,h."createdAt",h.kind,h.details,h."actorId"
       FROM "ProtocolHistory" h
       WHERE h."collectionId"=${collectionId} AND h."enrollmentId"=${enrollmentId} ${boundary}
       ORDER BY h."createdAt" ${order},h.id ${order} LIMIT ${limit+1} OFFSET ${offset}
     )
-    SELECT h.id,h."createdAt",h.kind,h.details,ev.id AS "evidenceId",v.ordinal AS "visitNumber",r.number AS "revisionNumber",
+    SELECT h.id,h."createdAt",h.kind,h.details,h."actorId",ev.id AS "evidenceId",v.ordinal AS "visitNumber",r.number AS "revisionNumber",
       (SELECT s->>'title' FROM jsonb_array_elements(r.definition->'stages') s
         WHERE s->>'key'=v."stageKey" LIMIT 1) AS "stageTitle",
       CASE WHEN ev."sourceType"='EVALUATE' THEN jsonb_strip_nulls(jsonb_build_object(
@@ -51,7 +51,8 @@ export async function historyPage(db:DB,collectionId:string,enrollmentId:string,
 // Keep a single accession read independent of campaign membership and past visits.
 export function enrollmentDetail(db:DB,collectionId:string,id:string){
   return db.protocolEnrollment.findFirstOrThrow({where:{id,collectionId},include:{
-    campaign:{select:{title:true}},plant:{select:{plantId:true,plantDefinitionId:true}},revision:true,
+    campaign:{select:{title:true,initiatedBy:true}},plant:{select:{plantId:true,plantDefinitionId:true}},
+    revision:{include:{protocol:{select:{createdBy:true}}}},
     visits:{orderBy:{ordinal:'desc'},take:1,include:{obligations:{where:{status:'PENDING'},orderBy:[{dueAt:'asc'},{id:'asc'}]},
       contributions:{where:{endsAt:null}}}}}})
 }

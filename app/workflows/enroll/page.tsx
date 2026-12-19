@@ -15,7 +15,7 @@ import { formatTypography as prose } from '@/lib/typography'
 import { formatDateTime } from '@/lib/time'
 import { validateDefinition } from '@/lib/protocols/definition'
 import type { previewEnrollment } from '@/lib/protocols/enrollment'
-import { Card,Button,Field,Select } from '@/components/ui'
+import { Card,Button,Field } from '@/components/ui'
 import { protocolAction } from '@/app/workflow-actions'
 import { Scope } from '../fields'
 
@@ -101,8 +101,8 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
   const [plants,locations,tags,treatments,profiles,recipes]=await Promise.all([
     prisma.plantInstance.findMany({where:{collectionId,id:target,status:'ACTIVE',plantId:{contains:q.search??'',mode:'insensitive'}},
       orderBy:{plantId:'asc'},take:101,select:{plantId:true,id:true,plantDefinitionId:true}}),
-    prisma.location.findMany({where:{collectionId,status:'ACTIVE'},take:100,orderBy:{name:'asc'}}),
-    prisma.plantTag.findMany({where:{collectionId,active:true,archivedAt:null},take:100,orderBy:{name:'asc'}}),
+    prisma.location.findMany({where:{collectionId,status:'ACTIVE'},take:101,orderBy:[{name:'asc'},{id:'asc'}],select:{id:true,name:true,code:true}}),
+    prisma.plantTag.findMany({where:{collectionId,active:true,archivedAt:null},take:101,orderBy:[{name:'asc'},{id:'asc'}],select:{id:true,name:true,slug:true}}),
     prisma.treatmentDefinition.findMany({where:{collectionId,active:true,archivedAt:null},take:250,orderBy:{name:'asc'},select:{id:true,name:true}}),
     prisma.inspectionProfile.findMany({where:{collectionId,archived:false},select:{id:true,name:true},orderBy:{name:'asc'},take:250}),
     prisma.substrateRecipeVersion.findMany({where:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null}},
@@ -127,11 +127,7 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
         <Field name="description" label="Plan description" maxLength={2000}/>
       </Card>:<Card className="space-y-3">
         <Accessions key={JSON.stringify([slug,revision.id,campaign?.id,q.plant,q.search])}
-          slug={slug} initial={plants} target={q.plant} search={q.search} campaign={!!campaign} location={<>
-        <Select label="Location" name="LOCATION"><option value="">Choose a location</option>{locations.map(l=><option key={l.id} value={l.id}>{prose(l.name)}</option>)}</Select>
-        <label><input type="checkbox" name="descendants"/> Include child locations</label></>} tag={
-        <Select label="Tag" name="TAG"><option value="">Choose a tag</option>{tags.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select>
-        }/></Card>}
+          slug={slug} initial={plants} target={q.plant} search={q.search} campaign={!!campaign} locations={locations} tags={tags}/></Card>}
       {!campaign&&<Card className="grid gap-3 sm:grid-cols-2">
         {def.parameters.length>0&&<p className="sm:col-span-2">Blank optional fields use the revision’s default when available. Review the resolved settings before activation.</p>}
         {def.parameters.map(p=>{

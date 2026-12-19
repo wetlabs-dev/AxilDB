@@ -388,6 +388,7 @@ async function main() {
     assert(!older.isError,JSON.stringify(older))
     const olderRow=(older.structuredContent as {items:unknown[]}).items[0]
     assert.deepEqual(olderRow,results.items[1])
+    assert(!JSON.stringify([results,older.structuredContent]).includes('"actorId"'))
     assert.equal(results.items[1].kind,'EVALUATE')
     assert.equal(results.items[1].visitNumber,1)
     assert.equal(results.items[1].stageTitle,'Inspect')

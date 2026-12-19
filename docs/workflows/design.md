@@ -363,3 +363,11 @@ If the form flags a selection, assignment or interval problem, correct it and pr
 For a treatment, compare the saved reference dose and volume with the approved recipe and current product label. The reference describes a preparation. The quantity actually applied to any one plant must be recorded separately if known. **Recipe at enrollment** preserves the reference used when starting the plan. Later restrictions still apply. The application check reads the current recipe, product and plant tag cautions. An interval override note cannot lift a blocking plant tag on a linked plan. Leave the step pending and review the restriction.
 
 Only confirm **I applied this treatment to the selected plant** for an application that occurred. The application record supplies evidence for that step and the next interval is calculated from the recorded time. Review any delay before submitting. A completed step alone provides no evidence that the plant recovered.
+
+### Choosing an enrollment group
+
+Use **Select by** to switch from checked accessions to a location or tag. Compare the location code or tag slug when names look alike. **Next page** and **Previous page** show up to 100 choices at a time. Changing pages clears the choice. Select **Include child locations** only when the whole active subtree is intended. The preview resolves at most 100 accessions and rejects larger groups. It never enrolls the first 100 on your behalf. Later moves and tag edits do not add campaign participants.
+
+### Checking responsibility
+
+On an accession’s Workflow page, gardeners and managers can expand **Workflow participants** to compare the creator, revision publisher, campaign starter and the person who enrolled that accession. The last two can differ for later additions. Member codes identify current eligible members without publishing contact details. A role describes current access. An unavailable member label never transfers credit to the current assignee. Assignment history records who changed responsibility and shows the previous and new assignments. Clock and event worker labels identify automated entries where the history explicitly records a worker.

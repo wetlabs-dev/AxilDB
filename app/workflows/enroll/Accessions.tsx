@@ -1,13 +1,14 @@
 'use client'
 
-import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { Button, Select } from '@/components/ui'
-import { findEnrollmentAccessions } from '@/app/workflow-actions'
+import { formatTypography } from '@/lib/typography'
+import { enrollmentFilterPage, findEnrollmentAccessions } from '@/app/workflow-actions'
 
 type Plant = { id: string; plantId: string; plantDefinitionId: string }
 
-export function Accessions({slug, initial, target, search, campaign, location, tag}:{
-  slug:string; initial:Plant[]; target?:string; search?:string; campaign:boolean; location:ReactNode; tag:ReactNode
+export function Accessions({slug, initial, target, search, campaign, locations, tags}:{
+  slug:string; initial:Plant[]; target?:string; search?:string; campaign:boolean; locations:Option[]; tags:Option[]
 }) {
   const [by,setBy]=useState('ACCESSION')
   const [rows,setRows]=useState(initial)
@@ -50,7 +51,7 @@ export function Accessions({slug, initial, target, search, campaign, location, t
         <option value="ACCESSION">Checked accessions</option><option value="DEFINITION">Same definition as an accession</option>
         <option value="LOCATION">Location</option><option value="TAG">Tag</option>
       </Select>}
-    {by==='LOCATION'?location:by==='TAG'?tag:<>
+    {by==='LOCATION'||by==='TAG'?<Filter key={by} slug={slug} kind={by} initial={by==='LOCATION'?locations:tags}/>:<>
     <label className="block">Find accessions
       <input type="search" className="ax-control block w-full rounded-md border px-2.5 py-1.5" value={term} maxLength={160} readOnly={busy}
         onKeyDown={onKey} onChange={event=>setTerm(event.target.value)}/>
@@ -69,5 +70,47 @@ export function Accessions({slug, initial, target, search, campaign, location, t
     <div className="max-h-64 overflow-auto">{visible.map(choice)}</div>
     </>}
     </>}
+  </>
+}
+
+type Option = {id:string;name:string} & ({code:string}|{slug:string})
+
+function Filter({slug,kind,initial}:{slug:string;kind:'LOCATION'|'TAG';initial:Option[]}){
+  const [pages,setPages]=useState([initial])
+  const [busy,setBusy]=useState(false)
+  const [failed,setFailed]=useState(false)
+  const current=pages[pages.length-1]
+  const label=kind==='LOCATION'?'Location':'Tag'
+  async function next(){
+    if(busy||current.length<=100) return
+    setBusy(true)
+    setFailed(false)
+    try {
+      const {name,id}=current[99]
+      const result=await enrollmentFilterPage(slug,kind,{name,id})
+      setPages([...pages,result])
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <>
+    <Select key={pages.length} name={kind} label={label} required disabled={busy} defaultValue="">
+      <option value="">{kind==='LOCATION'?'Choose a location':'Choose a tag'}</option>
+      {current.slice(0,100).map(row=><option key={row.id} value={row.id}>
+        {formatTypography(row.name)} · {'code' in row?row.code:row.slug}
+      </option>)}
+    </Select>
+    {(pages.length>1||current.length>100)&&<div className="flex flex-wrap items-center gap-2">
+      <Button type="button" disabled={busy||pages.length===1} onClick={()=>{
+        setFailed(false)
+        setPages(pages.slice(0,-1))
+      }}>Previous page</Button>
+      <span role="status">{busy?'Loading…':'Page '+pages.length}</span>
+      <Button type="button" disabled={busy||current.length<=100} onClick={next}>Next page</Button>
+    </div>}
+    {failed&&<p role="alert">Could not load the next page. Try again.</p>}
+    {kind==='LOCATION'&&<label><input type="checkbox" name="descendants"/> Include child locations</label>}
   </>
 }

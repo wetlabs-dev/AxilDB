@@ -39,8 +39,21 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
     where:{collectionId,sourceType:'EVALUATE',id:{in:evaluationIds},obligation:{visit:{enrollmentId:id}}},
     select:{id:true,snapshot:true,occurredAt:true,recordedBy:true}
   }):[]
-  const evaluators=evaluations.length?await prisma.collectionMembership.findMany({where:{
-    ...responsibleMembers(collectionId),userId:{in:evaluations.map(r=>r.recordedBy)}},select:{id:true,userId:true,role:true}}):[]
+  const showActors=collectionRoleAtLeast(role,'GARDENER')
+  const initiator=(e.context as {initiatedBy?:string}).initiatedBy
+  const people=[e.revision.protocol.createdBy,e.campaign.initiatedBy,e.revision.publishedBy,initiator,
+    ...evaluations.map(r=>r.recordedBy),...history.items.flatMap(h=>{
+      const assignment=h.kind==='ASSIGN'?h.details as {previousAssigneeId?:string;assigneeId?:string}:{}
+      return [h.actorId,assignment.previousAssigneeId,assignment.assigneeId]
+    })].filter((value):value is string=>typeof value==='string'&&!!value)
+  const members=showActors?await prisma.collectionMembership.findMany({where:{
+    ...responsibleMembers(collectionId),userId:{in:[...new Set(people)]}},select:{id:true,userId:true,role:true}}):[]
+  function actorLabel(userId?:string){
+    if(userId==='system:protocol-clock') return 'Workflow clock worker'
+    if(userId==='system:protocol-events') return 'Workflow event worker'
+    const member=members.find(m=>m.userId===userId)
+    return member?responsibilityLabel(member,viewer.id):'Member label unavailable'
+  }
   const linkedIds=evaluations.flatMap(r=>(r.snapshot as {observationId?:string}).observationId??[])
   const linked=linkedIds.length?await prisma.issueObservation.findMany({where:{id:{in:linkedIds},
     issue:{plantInstanceId:e.plantInstanceId,plant:{collectionId}}},
@@ -102,6 +115,14 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
     <h1 className="font-serif text-3xl"><Link href={plant}>{e.plant.plantId}</Link> · {prose(def.name)}</h1>
     <p>{prose(e.campaign.title)} · Revision {e.revision.number} · {e.status.toLowerCase()}</p>
     <p>Responsible member · {responsible?responsibilityLabel(responsible,viewer.id):e.assigneeId?'Needs reassignment':'Unassigned'}</p>
+    {showActors&&<details>
+      <summary>Workflow participants</summary>
+      <p>Protocol creator · {actorLabel(e.revision.protocol.createdBy)}</p>
+      <p>Revision publisher · {actorLabel(e.revision.publishedBy)}</p>
+      <p>Campaign started by · {actorLabel(e.campaign.initiatedBy)}</p>
+      <p>Accession enrolled by · {actorLabel(initiator)}</p>
+      <p>Member roles reflect current access. Assignment does not grant permissions or confirm physical care.</p>
+    </details>}
     {routine&&<details><summary>Compare normal care settings</summary>
       <p>These values exclude workflow changes. A repotting stage checks the recommendation again at entry.</p>
       <div className="grid gap-3 md:grid-cols-2">
@@ -273,16 +294,24 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
       {!history.items.length&&<p>No history on this page.</p>}
       {history.items.map(h=>{
       const date=[formatDateTime(h.createdAt,e.timezone),h.visitNumber&&'Visit '+h.visitNumber,
-        h.stageTitle&&prose(h.stageTitle),h.revisionNumber&&'Revision '+h.revisionNumber].filter(Boolean).join(' · ')
+        h.stageTitle&&prose(h.stageTitle),h.revisionNumber&&'Revision '+h.revisionNumber,
+        showActors&&h.actorId.startsWith('system:protocol-')&&actorLabel(h.actorId)].filter(Boolean).join(' · ')
+      if(showActors&&h.kind==='ASSIGN'){
+        const change=h.details as {previousAssigneeId?:string;assigneeId?:string}
+        return <div key={h.id} className="break-words">
+          <p>{date} · Assignment changed by · {actorLabel(h.actorId)}</p>
+          <p>Previous · {change.previousAssigneeId?actorLabel(change.previousAssigneeId):'Unassigned'}</p>
+          <p>New · {change.assigneeId?actorLabel(change.assigneeId):'Unassigned'}</p>
+        </div>
+      }
       if(h.kind==='EVALUATE'){
         const record=evaluations.find(r=>r.id===h.evidenceId)
         if(!record) return <p key={h.id}>{date} · Evaluation recorded</p>
         const snapshot=record.snapshot as {answer:string;notes?:string;measurement?:{value:number;unit:string};observationId?:string}
-        const member=evaluators.find(m=>m.userId===record.recordedBy)
         const o=linked.find(item=>item.id===snapshot.observationId)
         return <details className="break-words" key={h.id}>
           <summary>{date} · Evaluation · {prose(snapshot.answer)}</summary>
-          <p>Observed {formatDateTime(record.occurredAt,e.timezone)} · {member?responsibilityLabel(member,viewer.id):'Member label unavailable'}</p>
+          <p>Observed {formatDateTime(record.occurredAt,e.timezone)} · Recorded by · {actorLabel(record.recordedBy)}</p>
           {snapshot.measurement&&<p>Measurement · {formatMeasurement(snapshot.measurement.value+' '+snapshot.measurement.unit)}</p>}
           {snapshot.notes&&<p>{prose(snapshot.notes)}</p>}
           {snapshot.observationId&&(o?<p>Linked observation · {prose(o.issue.title)} · {formatDateTime(o.observedAt,e.timezone)} · {o.severity} · {o.trend}</p>:<p>Linked observation unavailable</p>)}

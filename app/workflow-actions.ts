@@ -18,6 +18,17 @@ export async function findEnrollmentAccessions(slug:string, term:string){
   })
 }
 
+export async function enrollmentFilterPage(slug:string, kind:'LOCATION'|'TAG', after:{name:string;id:string}){
+  if(typeof slug!=='string'||!slug||(kind!=='LOCATION'&&kind!=='TAG')||
+    typeof after?.name!=='string'||typeof after.id!=='string'||!after.id) throw Error('Invalid enrollment filter')
+  const {collection}=await workflowMember('GARDENER',slug)
+  const where={collectionId:collection.id,OR:[{name:{gt:after.name}},{name:after.name,id:{gt:after.id}}]}
+  const orderBy=[{name:'asc' as const},{id:'asc' as const}]
+  return kind==='LOCATION'
+    ?prisma.location.findMany({where:{...where,status:'ACTIVE'},orderBy,take:101,select:{id:true,name:true,code:true}})
+    :prisma.plantTag.findMany({where:{...where,active:true,archivedAt:null},orderBy,take:101,select:{id:true,name:true,slug:true}})
+}
+
 export async function reviewLegacyRun(form: FormData) {
   const { collection, user } = await workflowMember('MANAGER', String(form.get('collectionSlug')))
   const runId = String(form.get('runId'))
