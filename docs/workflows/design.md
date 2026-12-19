@@ -132,6 +132,10 @@ An event committed after the backup can be missing even if the plant was watered
 
 Open Workflows → Historical checklists → Needs review. Inspect the original accession records before repeating any work. A manager can retire an active run or acknowledge an interrupted step on a closed run. Both actions require a review note and confirmation. Acknowledgment retains the original run status, timestamps, step details and linked records. It removes the run from Needs review while preserving the link in All runs. Neither action confirms an uncertain physical event. Enter any missing facts separately through the applicable care, movement or treatment record.
 
+Open **All runs** and select the checklist to see the review date. Managers can also see the original review note. A missing, repeated or unknown decision is rejected. An unverified manager session must sign in again and complete two-factor verification before continuing. A server administrator needs active collection membership to open the archive.
+
+Legacy checklists sometimes copied step notes into care records, specimen notes, movement and quarantine history. The public view checks primary and secondary receipt references and the origin fields saved with care events. It retains the botanical facts while omitting linked notes. Do not infer origin from matching text, dates or plant names. For interrupted steps without provenance, inspect the underlying records before sharing a collection or enabling exhibit notes. Review earlier exports separately because a new display rule cannot recall a downloaded copy.
+
 ### Enrollment authority
 
 Both scheduled and event-driven progression check the initiator’s current collection membership, role, account state and MFA. If authority has lapsed, the worker blocks progression and ends temporary configuration. The underlying botanical event remains intact. Restore legitimate authority before retrying. A manager may cancel the enrollment instead. Reviewing a block cannot confer the initiator’s former permissions on another user.
@@ -449,3 +453,9 @@ The worker reserves each channel on the member’s preference row before deliver
 In the editor, review the test values and select **Check references and conflicts**. Leave the accession blank to try a hypothetical enrollment. Supply the exact accession identifier to check current treatment plans, existing enrollment, temporary care conflicts and the preferred substrate. A tie for the primary substrate requires review. The simulation never selects one arbitrarily.
 
 Expand a projected stage to review the earliest dates, temporary settings, repeated obligations and possible branches. The minimum duration assumes immediate responses and the earliest available path. An uncertain evaluation may extend the process. A treatment projection uses the recipe’s minimum interval and never proves that any application took place. Publication and enrollment recheck the relevant constraints.
+
+### Historical text and public displays
+
+Historical steps sometimes copied staff instructions into botanical records. The accession view and public exhibits, including print and PDF, use step receipts and care origin metadata to withhold linked private text while retaining factual care history. REST and MCP care history return a null note for those linked events. Independent notes still follow normal visibility rules. The archive retains the originals. A write interrupted before either provenance marker was stored requires human review. Matching by wording alone cannot reliably establish its origin.
+
+The browser rehearsal requires Chrome and Poppler’s `pdftotext` on the test machine to verify the generated exhibit PDF.

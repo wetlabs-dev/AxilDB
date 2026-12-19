@@ -196,3 +196,9 @@ The response records the comparison time in `asOf`. Each measure counts enrollme
 For a shared regimen preparation, REST and MCP review each selected plan’s linked condition. An application for a plan with no condition stays unlinked. A closed or unavailable linked condition requires review before recording. The application and its batch item retain the same condition as the plan. Finishing a regimen leaves the condition and quarantine unchanged.
 
 The signed-in Care Queue and weekly checklist display Workflow eligibility times. Browser forecast and checklist reads require active membership for Workflow data. These display changes add no external operation or grant. Integration clients must still use the scoped protocol and treatment operations to review obligations and submit evidence.
+
+### Historical checklist review
+
+Archive reads and manager decisions stay in the signed-in application. REST and MCP grant no operation to run an old step, retire a historical run, acknowledge an interruption or read a manager’s review note. The protocol history operation covers longitudinal enrollments only. Publishing an exhibit does not grant access to checklist notes copied into botanical records. Existing collection membership, MFA and review requirements apply even when a user follows an old link. These safeguards add no external permission.
+
+The existing `care.history.read` operation returns the event type, time and identity within its approved plant scope. Both REST and MCP return `notes: null` for records identified as legacy checklist outputs. Independent care notes and pagination keep their existing behavior. An absent note does not imply that no observation was recorded.

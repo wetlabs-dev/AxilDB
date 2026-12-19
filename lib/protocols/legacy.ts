@@ -1,6 +1,32 @@
 import type { Prisma } from '@prisma/client'
 import { authorize } from './store'
 
+export function legacyReviewRequest(form:FormData){
+  function field(name:string){
+    const entries=form.getAll(name)
+    if(entries.length!==1||typeof entries[0]!=='string'||!entries[0].trim())
+      throw Error('Review the original checklist and submit one decision.')
+    return entries[0]
+  }
+  const disposition=field('disposition')
+  if(disposition!=='retire'&&disposition!=='acknowledge') throw Error('Choose a checklist decision.')
+  if(field('reviewed')!=='on') throw Error('Review the original evidence first.')
+  const stamp=field('updatedAt')
+  const updatedAt=new Date(stamp)
+  if(!Number.isFinite(+updatedAt)||updatedAt.toISOString()!==stamp) throw Error('Refresh the original checklist.')
+  return {collectionSlug:field('collectionSlug'),disposition,runId:field('runId'),updatedAt,reason:field('reason')}
+}
+
+export function legacyReviewNote(metadata:string|null){
+  if(!metadata) return null
+  try{
+    const note=JSON.parse(metadata)?.reason
+    return typeof note==='string'&&note.length<=1000?note:null
+  }catch{
+    return null
+  }
+}
+
 export async function retireLegacyRun(db: Prisma.TransactionClient, input: {
   collectionId: string; userId: string; runId: string; updatedAt: Date; reason: string
 }) {

@@ -5,7 +5,7 @@ import { previewBulk,commitBulk } from '@/lib/protocols/bulk'
 import { responsibleMembers } from '@/lib/protocols/responsibility'
 import { revalidatePath } from 'next/cache'
 import { workflowMember } from '@/lib/protocols/access'
-import { acknowledgeInterruption, retireLegacyRun } from '@/lib/protocols/legacy'
+import { acknowledgeInterruption, legacyReviewRequest, retireLegacyRun } from '@/lib/protocols/legacy'
 import { prisma } from '@/lib/prisma'
 import { collectionPath } from '@/lib/collections'
 
@@ -30,13 +30,11 @@ export async function enrollmentFilterPage(slug:string, kind:'LOCATION'|'TAG', a
 }
 
 export async function reviewLegacyRun(form: FormData) {
-  const { collection, user } = await workflowMember('MANAGER', String(form.get('collectionSlug')))
-  const runId = String(form.get('runId'))
-  if (form.get('reviewed') !== 'on') throw Error('Review the original evidence first.')
-  const review = form.get('disposition') === 'acknowledge' ? acknowledgeInterruption : retireLegacyRun
+  const {collectionSlug,disposition,...request}=legacyReviewRequest(form)
+  const { collection, user } = await workflowMember('MANAGER', collectionSlug)
+  const review = disposition === 'acknowledge' ? acknowledgeInterruption : retireLegacyRun
   await prisma.$transaction(tx => review(tx, {
-    collectionId: collection.id, userId: user.id, runId, reason: String(form.get('reason') ?? ''),
-    updatedAt: new Date(String(form.get('updatedAt'))),
+    collectionId: collection.id, userId: user.id, ...request,
   }), { isolationLevel: 'Serializable' })
   revalidatePath(collectionPath(collection.slug, '/workflows'), 'layout')
 }

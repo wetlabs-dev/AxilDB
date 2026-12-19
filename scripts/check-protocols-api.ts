@@ -629,6 +629,34 @@ async function main() {
     assert(!pendingEdit.isError)
     const pendingId=(pendingEdit.structuredContent as {previewId:string}).previewId
     await prisma.integrationMutationPreview.update({where:{id:pendingId},data:{approvedAt:new Date()}})
+    {
+      const plant=await prisma.plantInstance.create({data:{collectionId,plantDefinitionId:definition.id,
+        plantId:'HISTORY-PRIVACY',instanceType:'ACQUIRED'}})
+      const query={collectionId,plantInstanceId:plant.id}
+      const fact={...query,eventType:'WATERED',userId:user.id}
+      const original=await prisma.plantCareEvent.create({data:{...fact,notes:'Ordinary care note'}})
+      const copied=await prisma.plantCareEvent.create({data:{...fact,notes:'Private historical instruction',
+        metadata:{source:'WORKFLOW',workflowRunId:'earlier-run'}}})
+      const linked=await prisma.plantCareEvent.create({data:{...fact,notes:'Private historical result'}})
+      await prisma.workflowRun.create({data:{collectionId,title:'Archived procedure',status:'COMPLETED',startedByUserId:user.id,
+        steps:{create:{collectionId,stepType:'WATER',title:'Historical step',status:'COMPLETED',
+          outputJson:{createdRecords:[{type:'PLANT_CARE_EVENT',id:linked.id}]}}}}})
+      const path='care/history?'+new URLSearchParams(query)
+      const history=await check(path,undefined)
+      const result=await sdk.callTool({name:'care_history_read',arguments:query})
+      assert(!result.isError,JSON.stringify(result))
+      assert.deepEqual(result.structuredContent,history)
+      assert.equal(history.items.length,3)
+      for(const event of [original,copied,linked]){
+        const item=history.items.find((row:{id:string})=>row.id===event.id)
+        assert.equal(item.eventType,event.eventType)
+        assert.equal(item.performedAt,event.performedAt.toISOString())
+        assert.equal(item.notes,event===original?original.notes:null)
+      }
+      assert(!JSON.stringify(result).includes('Private historical'))
+      assert.equal((await check(path+'&limit=1',undefined)).hasMore,true)
+      console.log('REST and MCP retained ordinary care notes, withheld archived instructions and preserved care facts')
+    }
     await sdk.close()
     console.log('REST, MCP, explicit attestation, approval, stale decision and grant revocation passed')
   } finally { await prisma.$disconnect() }

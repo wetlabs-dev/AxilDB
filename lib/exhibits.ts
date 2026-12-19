@@ -1,3 +1,4 @@
+import { legacyOutputIds } from './protocols/legacy-outputs'
 import { exhibitKeyAllowed, publicationKey } from './exhibit-revocations'
 import { createHash, randomBytes } from 'crypto'
 import type { CollectionExhibit, PrismaClient } from '@prisma/client'
@@ -230,9 +231,9 @@ export async function loadExhibitForDisplay(prisma: PrismaClient, slug: string) 
                 take: 1,
               },
               blooms: { orderBy: { bloomStartDate: 'desc' }, take: 8 },
-              conditions: { orderBy: { observedAt: 'desc' }, take: 8 },
-              careEvents: { orderBy: { performedAt: 'desc' }, take: 8 },
-              quarantines: { orderBy: { startDate: 'desc' }, take: 4 },
+              conditions: { orderBy: { observedAt: 'desc' }, take: 8, select: { id:true, status:true, category:true, severity:true, observedAt:true } },
+              careEvents: { orderBy: { performedAt: 'desc' }, take: 8, select: { id:true, performedAt:true, eventType:true, notes:true } },
+              quarantines: { orderBy: { startDate: 'desc' }, take: 4, select: { id:true, startDate:true, status:true, reason:true } },
               parentLinks: { include: { propagationEvent: true, parentPlantInstance: { select: { id: true, plantId: true, plantDefinitionId: true } } } },
               childLinks: { include: { propagationEvent: true, childPlantInstance: { select: { id: true, plantId: true, plantDefinitionId: true } } } },
             },
@@ -304,8 +305,23 @@ export async function loadExhibitForDisplay(prisma: PrismaClient, slug: string) 
     list.push(photo)
     typePhotosByDefinition.set(photo.entityId, list)
   }
+  // The display model backs HTML, print and PDF. An exhibit's note settings
+  // do not grant access to the original checklist or its copied instructions.
+  const privateOutputs=await legacyOutputIds(prisma,exhibit.collectionId,[
+    ...notes.map(n=>n.id),
+    ...exhibit.plants.flatMap(({plantInstance:p})=>[...p.careEvents,...p.quarantines].map(r=>r.id)),
+  ])
+  for(const {plantInstance} of exhibit.plants){
+    for(const event of plantInstance.careEvents){
+      if(!settings.careNotes||privateOutputs.has(event.id)) event.notes=null
+    }
+    for(const quarantine of plantInstance.quarantines){
+      if(privateOutputs.has(quarantine.id)) quarantine.reason='Quarantine'
+    }
+  }
   const notesByPlant = new Map<string, typeof notes>()
   for (const note of notes) {
+    if(privateOutputs.has(note.id)) continue
     const list = notesByPlant.get(note.entityId) || []
     list.push(note)
     notesByPlant.set(note.entityId, list)

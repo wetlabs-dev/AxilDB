@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import {randomBytes,createHash} from 'node:crypto'
 import {PrismaClient} from '@prisma/client'
@@ -130,13 +131,37 @@ try {
   const home=base+'/c/protocol-fixture'
   const quarantine=await db.plantQuarantine.create({data:{collectionId:collection.id,plantInstanceId:ongoing.id,
     createdByUserId:user.id,reason:'Workflow navigation fixture',targetReleaseDate:new Date(Date.now()+86400000)}})
+  const noteData={collectionId:collection.id,entityType:'PLANT_INSTANCE',entityId:ongoing.id}
+  const copied=await db.note.create({data:{...noteData,note:'Confidential archived note copy'}})
+  const independent=await db.note.create({data:{...noteData,note:'Public growth observation'}})
+  const careCopy=await db.plantCareEvent.create({data:{collectionId:collection.id,plantInstanceId:ongoing.id,
+    eventType:'WATERED',userId:user.id,notes:'Confidential interrupted care copy',metadata:{workflowRunId:archived.id}}})
+  await db.workflowRun.create({data:{collectionId:collection.id,title:'Historical outputs',status:'COMPLETED',
+    startedByUserId:user.id,steps:{create:{collectionId:collection.id,stepType:'ADD_NOTE',title:'Earlier outputs',
+      status:'COMPLETED',createdRecordId:quarantine.id,createdRecordType:'PLANT_QUARANTINE',
+      outputJson:{createdRecords:[{type:'PLANT_QUARANTINE',id:quarantine.id},{type:'NOTE',id:copied.id}]}}}}})
+  const privateText=[copied.note,careCopy.notes,quarantine.reason]
   const publicHome=await page.request.get(home)
   assert(publicHome.ok()&&!(await publicHome.text()).includes('Blocked workflows'))
   const anonymous=await page.goto(instanceUrl(ongoing.id))
   assert(anonymous.ok())
   const html=await anonymous.text()
+  assert(html.includes(independent.note)&&html.includes(careCopy.id))
+  for(const value of privateText) assert(!html.includes(value),'Public accession exposed '+value)
   assert(!html.includes(standalone.title)&&!html.includes(standalone.id))
   assert(!html.includes('active-workflows')&&!html.includes(ongoing.protocolEnrollments[0].id))
+  const exhibit=await db.collectionExhibit.create({data:{collectionId:collection.id,slug:'archive-privacy',
+    title:'Public exhibit fixture',status:'PUBLISHED',accessMode:'PUBLIC',settingsJson:{notes:true,careNotes:true,quarantineStatus:true},
+    plants:{create:{plantInstanceId:ongoing.id}}}})
+  for(const route of ['/exhibit/'+exhibit.slug,'/exhibit/'+exhibit.slug+'/print','/api/exhibits/'+exhibit.slug+'/pdf']){
+    const response=await page.request.get(base+route)
+    assert(response.ok(),route+' '+response.status())
+    const display=route.endsWith('/pdf')?
+      execFileSync('pdftotext',['-','-'],{input:await response.body(),encoding:'utf8'}).replace(/\s+/g,' '):await response.text()
+    assert(display.includes(independent.note)&&display.toLowerCase().includes('watered'),route+' missing public history')
+    for(const value of privateText) assert(!display.includes(value),route+' exposed archived text')
+  }
+  console.log('Public exhibit, print and PDF retained ordinary notes and watering while excluding archived free text')
   await ctx.addCookies([{name:'axildb_session',value:token,url:base}])
   await page.setViewportSize({width:390,height:950})
   {
@@ -147,7 +172,11 @@ try {
     await expect(review).toHaveAttribute('href','/c/protocol-fixture/workflows?status=BLOCKED')
     await review.click()
     await expect(page.locator('select[name=status]')).toHaveValue('BLOCKED')
-    await page.goto(instanceUrl(ongoing.id))
+    const memberResponse=await page.goto(instanceUrl(ongoing.id))
+    const memberBody=await memberResponse.text()
+    for(const value of privateText) assert(memberBody.includes(value),'Member lost '+value)
+    assert.deepEqual(await db.plantCareEvent.findUnique({where:{id:careCopy.id}}),careCopy)
+    console.log('Public timeline retained care and independent notes without disclosing copied legacy details')
     const active=ongoing.protocolEnrollments.find(e=>e.status==='ACTIVE')
     const link=page.locator('#quarantine').getByRole('link',{name:'View this accession’s active workflow'})
     await expect(link).toHaveAttribute('href','/c/protocol-fixture/workflows/accessions/'+active.id)
@@ -398,6 +427,62 @@ try {
   await page.getByRole('checkbox',{name:/I reviewed the original/}).check()
   await page.getByRole('button',{name:'Acknowledge interruption'}).click()
   await expect(page.getByText(/Interrupted steps reviewed on/)).toBeVisible()
+  const reviewText='Verified the original record. No care inferred.'
+  await expect(page.getByText(reviewText,{exact:true})).toBeVisible()
+  await page.reload()
+  await expect(page.getByText(reviewText,{exact:true})).toBeVisible()
+  {
+    const collectionId=collection.id
+    const reader=await db.user.create({data:{email:'archive-reader@example.invalid',passwordHash:'disabled',emailVerifiedAt:new Date()}})
+    await db.userTwoFactor.create({data:{userId:reader.id,enabledAt:new Date(),secretCiphertext:'fixture'}})
+    const key=randomBytes(32).toString('hex')
+    const session=await db.session.create({data:{userId:reader.id,tokenHash:createHash('sha256').update(key).digest('hex'),
+      expiresAt:new Date(Date.now()+3600000),twoFactorVerifiedAt:new Date()}})
+    const archiveContext=await browser.newContext()
+    await archiveContext.addCookies([{name:'axildb_session',value:key,url:base}])
+    const read=async(route)=>await (await archiveContext.request.get(path+route)).text()
+    const retired=await db.workflowRun.findFirstOrThrow({where:{collectionId,status:'RETIRED',title:'Unfinished'}})
+    const check=async(allowed)=>{
+      for(const [route,label] of [
+        ['/archive?view=runs',archived.title],['/archive?view=templates',archivedTemplate.name],
+        ['/templates/'+archivedTemplate.id,archivedTemplate.steps[0].title],
+        ['/runs/'+archived.id,archived.steps[0].notes],['/runs/'+retired.id,'Check prior work']]){
+        const html=await read(route)
+        assert.equal(html.includes(label),allowed,route)
+        for(const hidden of [reviewText,'Reviewed original work','Manager review note','Retire checklist','Acknowledge interruption',user.email]){
+          assert(!html.includes(hidden),route+' leaked '+hidden)
+        }
+      }
+    }
+    try{
+      await check(false)
+      await db.user.update({where:{id:reader.id},data:{role:'SERVER_ADMIN'}})
+      await check(false)
+      await db.user.update({where:{id:reader.id},data:{role:'USER'}})
+      const member=await db.collectionMembership.create({data:{collectionId,userId:reader.id,role:'VIEWER',status:'ACTIVE'}})
+      for(const role of ['VIEWER','LOGGER','GARDENER']){
+        await db.collectionMembership.update({where:{id:member.id},data:{role}})
+        await check(true)
+      }
+      await db.collectionMembership.update({where:{id:member.id},data:{role:'MANAGER',status:'PENDING'}})
+      await check(false)
+      await db.collectionMembership.update({where:{id:member.id},data:{status:'ACTIVE'}})
+      const details=await read('/runs/'+retired.id)
+      assert(details.includes('Reviewed original work')&&details.includes('Checklist retired on'))
+      await db.session.update({where:{id:session.id},data:{twoFactorVerifiedAt:null}})
+      await check(false)
+      const expired=await archiveContext.request.get(path+'/runs/'+archived.id)
+      assert.equal(new URL(expired.url()).pathname,'/login')
+      assert.equal(new URL(expired.url()).searchParams.get('next'),new URL(path+'/runs/'+archived.id).pathname)
+      assert((await expired.text()).includes('Your two-factor verification expired'))
+    }finally{
+      await archiveContext.close()
+      await db.session.deleteMany({where:{id:session.id}})
+      await db.collectionMembership.deleteMany({where:{collectionId,userId:reader.id}})
+    }
+    assert.equal(await templateCount(),beforeArchive)
+    console.log('Archive membership, administrator isolation, session MFA, read-only roles and manager-only reviews passed')
+  }
   await page.goto(path+'/archive')
   await expect(page.getByRole('heading',{name:'Historical checklists'})).toBeVisible()
   await expect(page.getByRole('link',{name:/Interrupted private checklist/})).toHaveCount(0)

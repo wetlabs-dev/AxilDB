@@ -9,7 +9,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   const sp = await searchParams
   const next = safeNextPath(sp.next)
   const user = await getCurrentUser()
-  if (user) redirect(next)
+  // A protected route can require a new challenge while the session is still valid.
+  if (user && (user.twoFactorVerifiedAt || sp.twoFactor !== 'expired')) redirect(next)
 
   return (
     <div className="mx-auto max-w-md space-y-6">

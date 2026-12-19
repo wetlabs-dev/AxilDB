@@ -1,3 +1,4 @@
+import { legacyOutputIds } from '@/lib/protocols/legacy-outputs'
 import { workflowTimeline } from '@/lib/protocols/timeline'
 import { AccessionWorkflows } from '@/components/AccessionWorkflows'
 import { collectionRoleAtLeast } from '@/lib/roles'
@@ -129,6 +130,10 @@ export default async function InstanceDetail({
   const canCreateRecordsForRole = canCreateInCollection(user, context)
   const canEditRecordsForRole = canEditInCollection(user, context)
   const canManageRecordsForRole = canManageCollection(user, context)
+  const workflowRole=membershipRole(context)
+  const elevated=collectionRoleAtLeast(workflowRole,'GARDENER')
+  const showWorkflows=!!user&&!!workflowRole&&(!elevated||!!user.twoFactorVerifiedAt&&
+    !!(await prisma.userTwoFactor.findUnique({where:{userId:user.id},select:{enabledAt:true}}))?.enabledAt)
   const canViewTreatmentRecords = Boolean(user && (context.membership?.status === 'ACTIVE' || isServerAdminRole(user.role)))
   const preferences = user
     ? await prisma.emailPreference.findUnique({ where: { userId: user.id } })
@@ -311,7 +316,7 @@ export default async function InstanceDetail({
       select: { id: true },
     }),
     canViewTreatmentRecords ? prisma.treatmentPlan.findMany({
-      where: { collectionId: collection.id, plantInstanceId: id },
+      where: { collectionId: collection.id, plantInstanceId: id, ...(!showWorkflows?{protocolEnrollment:null}:{}) },
       include: { protocolEnrollment:{select:{context:true}}, steps: true, condition: true },
       orderBy: { updatedAt: 'desc' },
       take: 12,
@@ -354,12 +359,20 @@ export default async function InstanceDetail({
   const nextWatering = cadenceDates.get('WATERING')
   const greenThumbUsedToday = !!greenThumbToday
   const canUseGreenThumb = canCreateRecords && !!user && (collection.aiFeaturesEnabled || isServerAdminRole(user.role))
-  const timelineEvents = await collectPlantTimelineEvents(prisma, {
+  const originalTimeline = await collectPlantTimelineEvents(prisma, {
     collectionId: collection.id,
     collectionSlug: collection.slug,
     plantInstanceId: id,
     visibleEventVisibilities: allowedEventVisibilities({ siteRole: user?.role, collectionRole: context.membership?.role, publicCollection: collection.visibility === 'PUBLIC' }),
   })
+  const privateOutputs=showWorkflows?new Set<string>():await legacyOutputIds(prisma,collection.id,[
+    ...originalTimeline.map(event=>event.sourceId), ...careEvents.map(event=>event.id),
+    ...careConditions.map(condition=>condition.id), ...notes.map(note=>note.id),
+    ...quarantineHistory.map(record=>record.id), ...(activeQuarantine?[activeQuarantine.id]:[]),
+  ])
+  const timelineEvents=showWorkflows?originalTimeline:originalTimeline
+    .filter(event=>!privateOutputs.has(event.sourceId)||!['Note','Reminder'].includes(event.sourceModel))
+    .map(event=>privateOutputs.has(event.sourceId)?{...event,summary:'',metadata:undefined}:event)
   const timelineMetrics = getPlantTimelineMetrics(timelineEvents, i)
 
   const follows = user
@@ -578,10 +591,6 @@ export default async function InstanceDetail({
     </Card>
   )
 
-  const workflowRole=membershipRole(context)
-  const elevated=collectionRoleAtLeast(workflowRole,'GARDENER')
-  const showWorkflows=!!user&&!!workflowRole&&(!elevated||!!user.twoFactorVerifiedAt&&
-    !!(await prisma.userTwoFactor.findUnique({where:{userId:user.id},select:{enabledAt:true}}))?.enabledAt)
   const visibleTimeline=showWorkflows?await workflowTimeline(prisma,collection.id,id,
     collectionPath(collection.slug,'/workflows'),timelineEvents):timelineEvents
   const careCard = (
@@ -646,7 +655,7 @@ export default async function InstanceDetail({
         <div className="mt-4 grid gap-2">
           <p className="text-sm font-semibold">Conditions</p>
           {careConditions.map((condition) => (
-            canCreateRecords ? (
+            canCreateRecords && !privateOutputs.has(condition.id) ? (
               <form key={condition.id} action={updatePlantCondition} className="grid gap-2 rounded-lg border border-stone-200 bg-white/60 p-3 text-sm md:grid-cols-[1fr_10rem_10rem_auto]">
                 <input type="hidden" name="id" value={condition.id} />
                 <input type="hidden" name="collectionSlug" value={collection.slug} />
@@ -669,7 +678,7 @@ export default async function InstanceDetail({
               <div key={condition.id} className="rounded-lg border border-stone-200 bg-white/60 p-3 text-sm">
                 <p className="font-medium">{condition.category.replaceAll('_', ' ').toLowerCase()} · {condition.severity.toLowerCase()} · {condition.status.toLowerCase()}</p>
                 <p className="text-xs text-stone-600">Observed {fmtDate(condition.observedAt, timezone)}</p>
-                {condition.notes && <p className="mt-1 whitespace-pre-wrap text-stone-700">{formatTypography(condition.notes)}</p>}
+                {!privateOutputs.has(condition.id) && condition.notes && <p className="mt-1 whitespace-pre-wrap text-stone-700">{formatTypography(condition.notes)}</p>}
               </div>
             )
           ))}
@@ -737,7 +746,7 @@ export default async function InstanceDetail({
                   </form>
                 )}
               </div>
-              {event.notes && <p className="mt-1 whitespace-pre-wrap text-stone-700">{formatTypography(event.notes)}</p>}
+              {!privateOutputs.has(event.id) && event.notes && <p className="mt-1 whitespace-pre-wrap text-stone-700">{formatTypography(event.notes)}</p>}
             </div>
           )
         })}
@@ -796,7 +805,7 @@ export default async function InstanceDetail({
       {activeQuarantine ? (
         <div className="mt-4 grid gap-3 lg:grid-cols-2">
           <div className="rounded-lg border border-stone-200 bg-white/60 p-3 text-sm">
-            <p><span className="font-semibold">Reason:</span> {formatTypography(activeQuarantine.reason)}</p>
+            {!privateOutputs.has(activeQuarantine.id) && <p><span className="font-semibold">Reason:</span> {formatTypography(activeQuarantine.reason)}</p>}
             <p><span className="font-semibold">Risk:</span> {activeQuarantine.riskLevel}</p>
             <p><span className="font-semibold">Started:</span> {fmtDate(activeQuarantine.startDate, timezone)}</p>
             <p>
@@ -808,7 +817,7 @@ export default async function InstanceDetail({
               )}
             </p>
             <p><span className="font-semibold">Location:</span> {activeQuarantine.quarantineLocation ? `${activeQuarantine.quarantineLocation.code} · ${activeQuarantine.quarantineLocation.name}` : i.currentLocation ? `${i.currentLocation.code} · ${i.currentLocation.name}` : 'Not set'}</p>
-            {activeQuarantine.notes && <p className="mt-2 whitespace-pre-wrap text-stone-700">{formatTypography(activeQuarantine.notes)}</p>}
+            {!privateOutputs.has(activeQuarantine.id) && activeQuarantine.notes && <p className="mt-2 whitespace-pre-wrap text-stone-700">{formatTypography(activeQuarantine.notes)}</p>}
             {quarantineEnrollments.length > 0 && (
               <Link className="mt-2 inline-block underline" href={quarantineEnrollments.length === 1
                 ? collectionPath(collection.slug, '/workflows/accessions/' + encodeURIComponent(quarantineEnrollments[0].id))
@@ -818,7 +827,7 @@ export default async function InstanceDetail({
             )}
           </div>
 
-          {canEditRecords && (
+          {canEditRecords && !privateOutputs.has(activeQuarantine.id) && (
             <form action={updatePlantQuarantine} className="grid gap-2 rounded-lg border border-stone-200 bg-white/60 p-3">
               <input type="hidden" name="id" value={activeQuarantine.id} />
               <input type="hidden" name="collectionSlug" value={collection.slug} />
@@ -901,7 +910,7 @@ export default async function InstanceDetail({
           <div className="mt-2 grid gap-2">
             {quarantineHistory.map((entry) => (
               <p key={entry.id} className="rounded-md border border-stone-200 bg-white/60 p-2">
-                {entry.status.toLowerCase()} · {fmtDate(entry.updatedAt, timezone)} · {formatTypography(entry.reason)}
+                {entry.status.toLowerCase()} · {fmtDate(entry.updatedAt, timezone)}{!privateOutputs.has(entry.id) && <> · {formatTypography(entry.reason)}</>}
               </p>
             ))}
           </div>
@@ -1329,7 +1338,7 @@ export default async function InstanceDetail({
             <Button>Add note</Button>
           </form>}
 
-          {notes.map((n) => (
+          {notes.filter(n=>!privateOutputs.has(n.id)).map((n) => (
             <p className="mt-3 border-t pt-3 text-sm" key={n.id}>
               {formatDateTime(n.createdAt, timezone)}
               <br />

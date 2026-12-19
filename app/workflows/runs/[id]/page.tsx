@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { legacyReviewNote } from '@/lib/protocols/legacy'
 import { workflowMember } from '@/lib/protocols/access'
 import { collectionPath } from '@/lib/collections'
 import { prisma } from '@/lib/prisma'
@@ -29,10 +30,11 @@ export default async function ArchivedRun({ params, searchParams }: {
   const interrupted = !active && run.status !== 'RETIRED' && await prisma.workflowRunStep.count({
     where: { collectionId, runId: id, status: 'COMPLETING' },
   })
-  const reviewed = interrupted ? await prisma.auditLog.findFirst({
-    where: { collectionId, entityType: 'WorkflowRun', entityId: id, action: 'REVIEW_LEGACY_INTERRUPTION' },
-    select: { createdAt: true },
+  const reviewed = interrupted || run.status === 'RETIRED' ? await prisma.auditLog.findFirst({
+    where: { collectionId, entityType: 'WorkflowRun', entityId: id, action: interrupted ? 'REVIEW_LEGACY_INTERRUPTION' : 'RETIRE_LEGACY_RUN' },
+    select: { createdAt: true, metadata: role === 'MANAGER' },
   }) : null
+  const reviewNote = reviewed && role === 'MANAGER' ? legacyReviewNote(reviewed.metadata) : null
   return <section className="space-y-4 break-words">
     <Link className="underline" href={collectionPath(collection.slug, '/workflows/archive')}>Historical checklists</Link>
     <h1 className="font-serif text-3xl font-semibold">{formatTypography(run.title)}</h1>
@@ -49,7 +51,11 @@ export default async function ArchivedRun({ params, searchParams }: {
     </Card>)}
     {offset > 0 && <Link className="mr-6 underline" href={`?page=${offset-1}`}>Previous</Link>}
     {Math.max(run.steps.length, run.plants.length) > 50 && <Link className="underline" href={`?page=${offset+1}`}>Next</Link>}
-    {reviewed && <p>Interrupted steps reviewed on {reviewed.createdAt.toISOString()}. Original results preserved.</p>}
+    {reviewed && <Card>
+      <p>{interrupted ? 'Interrupted steps reviewed on' : 'Checklist retired on'} {reviewed.createdAt.toISOString()}. Original results preserved.</p>
+      {reviewNote && <><h2 className="font-semibold">Manager review note</h2>
+        <p className="whitespace-pre-wrap">{formatTypography(reviewNote)}</p></>}
+    </Card>}
     {role === 'MANAGER' && (active || Boolean(interrupted)) && !reviewed && collection.status === 'ACTIVE' &&
       <form action={reviewLegacyRun} className="grid gap-3">
         <input type="hidden" name="collectionSlug" value={collection.slug} />

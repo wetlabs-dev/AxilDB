@@ -21,7 +21,7 @@ import {sharedInspectionFixture} from './check-shared-inspections'
 import {sendCareQueueDigestAlerts, type CareQueueDigest} from '../lib/email-alerts'
 import { voidRegimenApplication } from '../lib/protocols/void-application'
 import { starters, treatmentExample } from '../lib/protocols/starters'
-import { acknowledgeInterruption, pendingLegacyReviews, retireLegacyRun } from '../lib/protocols/legacy'
+import { acknowledgeInterruption, legacyReviewRequest, legacyReviewNote, pendingLegacyReviews, retireLegacyRun } from '../lib/protocols/legacy'
 import { historyPage } from '../lib/protocols/history'
 import { lifecycle } from "./check-protocol-lifecycle"
 import { reviewMigration, migrate } from '../lib/protocols/migrate'
@@ -1114,6 +1114,43 @@ async function main(){
     include:{steps:true}})
   const acknowledge=(r=interrupted)=>transaction(client,tx=>acknowledgeInterruption(tx,{...actor,runId:r.id,
     updatedAt:r.updatedAt,reason:'Checked the linked record'}))
+  {
+    const form=new FormData()
+    for(const [key,value] of Object.entries({collectionSlug:'protocol-fixture',runId:run.id,updatedAt:run.updatedAt.toISOString(),
+      disposition:'retire',reviewed:'on',reason:'Checked existing records'})) form.set(key,value)
+    assert.equal(legacyReviewRequest(form).disposition,'retire')
+    form.set('disposition','acknowledge')
+    assert.equal(legacyReviewRequest(form).disposition,'acknowledge')
+    for(const key of [...form.keys()]){
+      const value=String(form.get(key))
+      form.append(key,value)
+      assert.throws(()=>legacyReviewRequest(form))
+      form.delete(key)
+      assert.throws(()=>legacyReviewRequest(form))
+      form.set(key,value)
+    }
+    form.set('disposition','unknown')
+    assert.throws(()=>legacyReviewRequest(form))
+    assert.equal(legacyReviewNote('invalid'),null)
+    assert.equal(legacyReviewNote('{"reason":42}'),null)
+    const staff=await client.user.findUniqueOrThrow({where:{email:'protocol-reviewer@example.invalid'}})
+    const member=await client.collectionMembership.findFirstOrThrow({where:{collectionId,userId:staff.id}})
+    const where={id:member.id}
+    try{
+      for(const role of ['VIEWER','LOGGER','GARDENER','MANAGER']){
+        await client.collectionMembership.update({where,data:{role,status:role==='MANAGER'?'PENDING':'ACTIVE'}})
+        for(const [decision,original] of [[retireLegacyRun,run],[acknowledgeInterruption,interrupted]] as const){
+          await assert.rejects(transaction(client,tx=>decision(tx,{collectionId,userId:staff.id,runId:original.id,
+            updatedAt:original.updatedAt,reason:'Not authorized'})),/Active membership/)
+        }
+      }
+    }finally{
+      await client.collectionMembership.update({where,data:{role:member.role,status:member.status}})
+    }
+    assert.equal(await client.auditLog.count({where:{entityId:{in:[run.id,interrupted.id]},
+      action:{in:['RETIRE_LEGACY_RUN','REVIEW_LEGACY_INTERRUPTION']}}}),0)
+    console.log('Explicit archive decisions required. Nonmanagers and inactive managers could not change historical runs.')
+  }
   const pendingIds=async()=> (await pendingLegacyReviews(client,collectionId,0)).map(row=>row.id)
   assert.ok((await pendingIds()).includes(interrupted.id))
   await assert.rejects(acknowledge({...interrupted,updatedAt:new Date(0)}),/changed/)
