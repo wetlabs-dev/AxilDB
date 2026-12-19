@@ -35,6 +35,7 @@ const contribution = z.strictObject({
   start: z.enum(['ENTRY','AFTER_ACTIONS']).default('ENTRY'),
 })
 const evaluation = z.strictObject({
+  reviewEvery: z.number().int().min(1).max(1000).optional(),
   question: label, photo: z.enum(['NONE','OPTIONAL','REQUIRED']).default('OPTIONAL'),
   answers: z.array(z.strictObject({ label, to: key })).min(2).max(10),
 })
@@ -158,6 +159,7 @@ export function validateDefinition(raw: unknown): Definition {
   let treatments = 0
   for (const s of def.stages) {
     if (Boolean(s.evaluation) === Boolean(s.next)) throw Error('Choose a next stage or evaluation branches')
+    if (s.manual && s.evaluation) throw Error('Choose either a manual transition or an evaluation')
     if (s.evaluation) {
       unique(s.evaluation.answers.map(a => a.label.toLowerCase()), 'answer')
       if (!s.evaluation.answers.some(a => a.label.toLowerCase() === 'uncertain')) throw Error('Include an uncertain result')

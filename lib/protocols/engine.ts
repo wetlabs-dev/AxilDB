@@ -173,6 +173,18 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
       if (!gate) {
         await db.protocolObligation.create({data:{collectionId,visitId,kind,required:true,actionKey:'_'+kind,
           occurrence:1,eligibleAt,dueAt:eligibleAt}})
+        // Create the gate and the hold together. Manager retry reuses this
+        // pending gate without answering it or raising the same hold twice.
+        const interval=stage.evaluation?.reviewEvery
+        if(interval){
+          const answers=await db.protocolObligation.count({where:{collectionId,kind:'EVALUATE',status:'DONE',
+            visit:{enrollmentId:id,revisionId:e.revisionId,stageKey:stage.key}}})
+          if(answers>0&&answers%interval===0){
+            await removeCare(db,visitId,now)
+            await history(db,e,actorId,'EVALUATION_REVIEW',{visitId,stage:stage.key,answers,interval})
+            return save(null,'Manager review required before another evaluation. Previous answers · '+answers)
+          }
+        }
         return save(wake)
       }
       if (gate.status!=='DONE') return save(wake)
@@ -222,7 +234,8 @@ export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:Prot
     await db.protocolObligation.create({data:{collectionId,visitId:task.visitId,actionKey:task.actionKey,
       kind:task.kind,required:task.required,occurrence:task.occurrence+1,eligibleAt:at,dueAt:at}})
   }
-  await history(db,e,record.recordedBy,record.sourceType,{taskId:task.id,stage:stage.key,sourceId:record.sourceId,at:record.occurredAt})
+  await history(db,e,record.recordedBy,record.sourceType,{taskId:task.id,stage:stage.key,sourceId:record.sourceId,at:record.occurredAt,
+    ...(['WAIVER','ADVANCE'].includes(record.sourceType)?{title:action?.title??stage.title,occurrence:task.occurrence}:{})})
   return advance(db,collectionId,e.id,record.recordedBy,now)
 }
 

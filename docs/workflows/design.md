@@ -207,3 +207,9 @@ Choose **Action timing** in the advanced editor. Entry actions open when the sta
 Exit actions are required. To offer optional work, use an entry action and clear **Required**. Unfinished optional actions become superseded when the stage advances. Treatments use the treatment schedule from stage entry. A stage anchored to completed actions needs at least one required entry action. No exit action can start its own waiting period.
 
 If a corrected watering date would have moved the opening of exit actions later, review the dependent work before retiring the enrollment. A date correction cannot silently leave an exit action open early.
+
+### Manual progression and repeated evaluations
+
+Choose **Manual** under **Timing and transitions** to require confirmation after the stage prerequisites, wait and exit actions. Use a separate stage if a manual confirmation must follow an evaluation. A manager can waive an eligible milestone with a reason only when the editor allowed it. Treatments always require an application. The waiver resolves one occurrence without recording physical work. A wait anchored to required actions includes the time of that decision. Managers can read the reason in the accession’s recent history. Other readers see the milestone and occurrence only.
+
+For a question that can repeat, set a manager review interval of 1–1,000 answers or leave it blank. For example, with an interval of two, if the same accession returns to the question after two answers on that revision, the next evaluation waits for review. A final answer that exits the loop needs no further review. While blocked, temporary settings are withdrawn. A manager can cancel or retry with a reason. Retry checks for conflicts and reopens the same question without answering it.

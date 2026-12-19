@@ -1487,6 +1487,11 @@
                       "question": {
                         "type": "string"
                       },
+                      "reviewEvery": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
                       "photo": {
                         "type": "string",
                         "enum": [

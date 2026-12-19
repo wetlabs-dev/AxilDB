@@ -54,6 +54,22 @@ try {
   await page.setViewportSize({width:390,height:950})
   {
     const collectionId=collection.id
+    const waived=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,revision:{protocol:{name:'ZZ waiver review'}}}})
+    await page.goto(path+'/accessions/'+waived.id)
+    await expect(page.getByText(/Waived without recording work · Vent enclosure · occurrence 1/)).toBeVisible()
+    await expect(page.getByText('Reason · No enclosure present')).toBeVisible()
+    await expect(page.getByText(/Administrative step confirmed · Confirm readiness/)).toBeVisible()
+    const repeated=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,revision:{protocol:{name:'ZZ recurring evaluation'}}}})
+    await page.goto(path+'/accessions/'+repeated.id)
+    await expect(page.getByText(/Manager review requested · Previous answers · 4/)).toBeVisible()
+    await page.goto(path+'/editor/'+repeated.protocolId)
+    await page.getByText('Timing and transitions',{exact:true}).click()
+    await expect(page.getByText(/This evaluation can repeat indefinitely/)).toBeVisible()
+    const interval=page.getByLabel(/Manager review after this many answers/)
+    await expect(interval).toHaveValue('2')
+    await interval.fill('3')
+    await expect(interval).toHaveValue('3')
+    console.log('Waiver reason, manual confirmation, recurring review history and editor interval visible on mobile')
     const blocked=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,status:'BLOCKED',plant:{plantId:'REPOT-REVIEW'}},
       include:{plant:true}})
     const route=path+'/accessions/'+blocked.id

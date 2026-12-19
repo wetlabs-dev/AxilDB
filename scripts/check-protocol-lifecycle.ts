@@ -262,4 +262,86 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     assert.equal(await db.protocolHistory.count({where:{enrollmentId,kind:'MISSED_WINDOW'}}),1)
     console.log('Late entry completion and worker delay postponed exit work. Optional observations superseded without evidence.')
   }
+  {
+    const draft=await transaction(db,tx=>editProtocol(tx,actor,'waive-create',{operation:'CREATE',kind:'BOTANICAL',name:'ZZ waiver review',
+      draft:{description:'Check administrative gates',category:'Review',outcome:'Reviewed',stages:[{
+        key:'hold',title:'Confirm readiness',anchor:'ACTIONS',wait:{unit:'DAY',amount:2},manual:true,next:'complete',
+        actions:[{key:'vent',kind:'VENT',title:'Vent enclosure',waivable:true}]}]}}))
+    await transaction(db,tx=>editProtocol(tx,actor,'waive-publish',{operation:'PUBLISH',...draft}))
+    const rev=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+    await transaction(db,tx=>previewEnrollment(tx,actor,'waive-preview',{...selection,revisionId:rev.id},day(170)))
+    const activated=await transaction(db,tx=>activate(tx,actor,'waive-start','waive-preview',day(170)))
+    const enrollmentId=activated.enrollments[0].id
+    const load=()=>db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})
+    const task=(kind:string)=>db.protocolObligation.findFirst({where:{visit:{enrollmentId},kind}})
+    const count=()=>db.plantCareEvent.count({where:{collectionId,plantInstanceId}})
+    const before=await count()
+    const params={enrollmentId,version:(await load()).version,taskId:(await task('VENT'))!.id}
+    const waiver={...params,command:'WAIVE',reason:'No enclosure present'}
+    const submit=(data:object)=>transaction(db,tx=>decide(tx,actor,'waive-request',data,day(171)))
+    await assert.rejects(submit({...params,command:'ADVANCE'}),/factual record/)
+    await assert.rejects(submit({...waiver,reason:'  '}))
+    await db.collectionMembership.updateMany({where:actor,data:{role:'GARDENER'}})
+    await assert.rejects(submit(waiver),/Active membership/)
+    await db.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
+    assert.deepEqual(await submit(waiver),await submit(waiver))
+    assert.equal((await task('VENT'))?.status,'WAIVED')
+    const audit=await db.protocolHistory.findMany({where:{enrollmentId,kind:'WAIVER'}})
+    assert.equal(audit.length,1)
+    assert.equal(audit[0].actorId,userId)
+    const records=await db.protocolEvidence.findMany({where:{obligationId:params.taskId}})
+    assert.deepEqual(records.map(r=>r.sourceType),['WAIVER'])
+    assert.equal((records[0].snapshot as {reason:string}).reason,waiver.reason)
+    await tickProtocols(worker,day(172))
+    assert.equal(await task('ADVANCE'),null)
+    await tickProtocols(worker,day(174))
+    assert.equal((await load()).status,'ACTIVE')
+    const gate=(await task('ADVANCE'))!
+    assert.equal(+gate.eligibleAt,+day(173))
+    const manual={enrollmentId,version:(await load()).version,taskId:gate.id}
+    await assert.rejects(transaction(db,tx=>decide(tx,actor,'waive-gate',{...waiver,...manual},day(174))),/cannot be waived/)
+    await transaction(db,tx=>decide(tx,actor,'manual-gate',{...manual,command:'ADVANCE'},day(174)))
+    assert.equal((await load()).status,'COMPLETED')
+    assert.equal(await count(),before)
+    console.log('Manager waiver retained its reason, waited two days and required manual advancement without recording care.')
+  }
+  {
+    const draft=await transaction(db,tx=>editProtocol(tx,actor,'review-create',{operation:'CREATE',kind:'BOTANICAL',name:'ZZ recurring evaluation',
+      draft:{description:'Manager review interval',category:'Review',outcome:'Ready',stages:[{
+        key:'check',title:'Readiness',wait:{unit:'DAY',amount:1},evaluation:{question:'Ready?',reviewEvery:2,
+          answers:[{label:'Yes',to:'complete'},{label:'Uncertain',to:'check'}]}}]}}))
+    await transaction(db,tx=>editProtocol(tx,actor,'review-publish',{operation:'PUBLISH',...draft}))
+    const rev=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+    await transaction(db,tx=>previewEnrollment(tx,actor,'review-preview',{...selection,revisionId:rev.id},day(180)))
+    const activated=await transaction(db,tx=>activate(tx,actor,'review-start','review-preview',day(180)))
+    const enrollmentId=activated.enrollments[0].id
+    const load=()=>db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})
+    const answer=async(n:number,answer:string)=>{
+      const version=(await load()).version
+      const task=await db.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId},kind:'EVALUATE',status:'PENDING'}})
+      return transaction(db,tx=>decide(tx,actor,randomUUID(),{command:'EVALUATE',enrollmentId,version,
+        taskId:task.id,observedAt:day(n).toISOString(),answer},day(n)))
+    }
+    for(const n of [181,182,183,184,185]){
+      await tickProtocols(worker,day(n))
+      const e=await load()
+      if(n===183||n===185){
+        assert.equal(e.status,'BLOCKED')
+        assert.match(e.attention!,/Manager review required/)
+        await assert.rejects(answer(n,'Yes'),/not eligible/)
+        const retry=()=>transaction(db,tx=>decide(tx,actor,'eval-retry-'+n,{command:'RETRY',enrollmentId,
+          version:e.version,reason:'Continue monitoring'},day(n)))
+        await db.collectionMembership.updateMany({where:actor,data:{role:'GARDENER'}})
+        await assert.rejects(retry(),/Active membership/)
+        await db.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
+        await retry()
+      }
+      assert.equal((await load()).status,'ACTIVE')
+      await answer(n,n===185?'Yes':'Uncertain')
+    }
+    assert.equal((await load()).status,'COMPLETED')
+    assert.equal(await db.protocolHistory.count({where:{enrollmentId,kind:'EVALUATION_REVIEW'}}),2)
+    assert.equal(await db.protocolEvidence.count({where:{obligation:{visit:{enrollmentId}},sourceType:'EVALUATE'}}),5)
+    console.log('Review required after answers two and four. Only the fifth explicit answer completed the workflow.')
+  }
 }

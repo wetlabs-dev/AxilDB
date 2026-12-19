@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { protocolAction } from '@/app/workflow-actions'
 import { Card,Button } from '@/components/ui'
 import { type Definition,type Stage,type Action,editorDraftSchema,validateDefinition } from '@/lib/protocols/definition'
+import { canRepeat } from '@/lib/protocols/requirements'
 import { simulate } from '@/lib/protocols/simulate'
 import { formatDateTime } from '@/lib/time'
 import { formatTypography as prose } from '@/lib/typography'
@@ -190,6 +191,14 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
             {label:'Yes',to:'complete'},{label:'No',to:'complete'},{label:'Uncertain',to:'complete'}]}:undefined
         }))}
         {s.evaluation?<>{text('Question',s.evaluation.question,v=>stage(i,t=>{t.evaluation!.question=v}))}
+          {canRepeat(d,s.key)&&<>
+            <p>This evaluation can repeat indefinitely. Leave the interval blank to continue without a manager review.</p>
+            <label>Manager review after this many answers, repeated at the same interval
+              <input type="number" className={control} min={1} max={1000} value={s.evaluation.reviewEvery??''}
+                onChange={e=>stage(i,t=>{t.evaluation!.reviewEvery=e.target.value?Number(e.target.value):undefined})}/>
+            </label>
+            <p>Review is required only if this accession returns to the question.</p>
+          </>}
           {choice('Photo evidence',s.evaluation.photo,['NONE','OPTIONAL','REQUIRED'],v=>stage(i,t=>{t.evaluation!.photo=v as 'NONE'|'OPTIONAL'|'REQUIRED'}))}
           {s.evaluation.answers.map((a,j)=><div className="grid gap-2 sm:grid-cols-2" key={j}>
             {text('Answer',a.label,v=>stage(i,t=>{t.evaluation!.answers[j].label=v}))}

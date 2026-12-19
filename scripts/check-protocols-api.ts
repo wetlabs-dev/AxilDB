@@ -252,11 +252,12 @@ async function main() {
     console.log('Out-of-scope, demoted and stale assignees rejected. Fresh reassignment preserved role.')
     const photoTemplate=await transaction(prisma,db=>editProtocol(db,actor,'photo-api-create',{operation:'CREATE',
       kind:'BOTANICAL',name:'Photo evaluation',draft:{category:'Fixture',description:'Photo test',outcome:'Review',
-        stages:[{key:'inspect',title:'Inspect',evaluation:{question:'Roots?',photo:'REQUIRED',
+        stages:[{key:'inspect',title:'Inspect',evaluation:{question:'Roots?',photo:'REQUIRED',reviewEvery:3,
           answers:[{label:'Yes',to:'complete'},{label:'Uncertain',to:'complete'}]}}]}}))
     await run('publish',{protocolPublish:{id:photoTemplate.id,version:1}})
     const published=(await check('protocols/templates/read',{collectionId,protocolId:photoTemplate.id})).items[0]
     assert.equal(published.stages[0].photo,'REQUIRED')
+    assert.equal(published.stages[0].reviewEvery,3)
     assert.deepEqual(published.stages[0].answers,['Yes','Uncertain'])
     const campaignId=await run('enroll',{enrollProtocol:{revisionId:published.revisionId,title:'Photo evaluation',
       values:[],plantInstanceIds:[plants[0].id]}})

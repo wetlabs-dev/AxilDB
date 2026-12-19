@@ -10,7 +10,7 @@ export const library=z.strictObject({more:z.boolean(),items:z.array(z.strictObje
   protocolId:id,revisionId:id,number:z.number(),current:z.boolean(),name:z.string(),kind:z.string(),category:z.string(),
   parameters:z.array(z.strictObject({key:id,label:z.string(),type:z.string(),required:z.boolean(),unit:z.string().optional(),
     min:z.number().optional(),max:z.number().optional(),default:z.union([z.string(),z.number(),z.boolean()]).optional(),choices:z.array(z.string()).optional()})),
-  stages:z.array(z.strictObject({key:id,title:z.string(),actions:z.array(z.string()),question:z.string().optional(),photo:z.enum(['NONE','OPTIONAL','REQUIRED']).optional(),answers:z.array(z.string()).optional()}))
+  stages:z.array(z.strictObject({key:id,title:z.string(),actions:z.array(z.string()),question:z.string().optional(),reviewEvery:z.number().int().min(1).max(1000).optional(),photo:z.enum(['NONE','OPTIONAL','REQUIRED']).optional(),answers:z.array(z.string()).optional()}))
 }))})
 export const progress=scope.extend({...page,enrollmentId:id.optional(),plantInstanceId:id.optional(),campaignId:id.optional(),
   status:z.enum(['ACTIVE','COMPLETED','PAUSED','CANCELLED','BLOCKED']).optional()})

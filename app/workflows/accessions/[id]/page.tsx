@@ -28,6 +28,11 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     campaign:true,plant:{select:{plantId:true,plantDefinitionId:true}},revision:true,history:{orderBy:{createdAt:'desc'},take:50},
     visits:{orderBy:{ordinal:'desc'},take:1,include:{obligations:{where:{status:'PENDING'},orderBy:{dueAt:'asc'}},
       contributions:{where:{endsAt:null}}}}}})
+  const waiverIds=e.history.filter(h=>h.kind==='WAIVER').map(h=>(h.details as {taskId:string}).taskId)
+  const waivers=role==='MANAGER'&&waiverIds.length?await prisma.protocolEvidence.findMany({
+    where:{collectionId,sourceType:'WAIVER',obligationId:{in:waiverIds},obligation:{visit:{enrollmentId:id}}},
+    select:{obligationId:true,snapshot:true}
+  }):[]
   const def=validateDefinition(e.revision.definition)
   const visit=e.visits[0]
   const stage=def.stages.find(s=>s.key===visit?.stageKey)
@@ -176,7 +181,7 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
                 <Link className="underline" href={t.kind==='TREAT'&&e.treatmentPlanId?collectionPath(slug,'/treatments/plans/'+e.treatmentPlanId):plant}>Open the record to log the actual work</Link>}
           </form>
           {role==='MANAGER'&&action?.waivable&&<form action={protocolAction}>{scope()}<input type="hidden" name="taskId" value={t.id}/>
-            <Field required name="reason" label="Reason to waive"/><input type="hidden" name="command" value="WAIVE"/><Button>Waive without recording work</Button></form>}
+            <Field required maxLength={1000} name="reason" label="Reason to waive"/><input type="hidden" name="command" value="WAIVE"/><Button>Waive without recording work</Button></form>}
         </>}
       </Card>})}
     {resume&&<Card><p>{resume.policy}</p><p>{resume.pending.filter(t=>t.overdue).length} overdue · {resume.elapsed?'Time gate elapsed':'Time gate unchanged'}</p>
@@ -208,6 +213,19 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     </details>}
     <Card><h2>Recent history</h2>{e.history.map(h=>{
       const date=formatDateTime(h.createdAt,e.timezone)
+      if(h.kind==='WAIVER'||h.kind==='ADVANCE'){
+        const decision=h.details as {taskId:string;title?:string;stage:string;occurrence?:number}
+        const waiver=waivers.find(w=>w.obligationId===decision.taskId)?.snapshot as {reason:string}|undefined
+        return <div className="break-words" key={h.id}>
+          <p>{date} · {h.kind==='WAIVER'?'Waived without recording work':'Administrative step confirmed'} · {prose(decision.title??decision.stage)}
+            {decision.occurrence&&h.kind==='WAIVER'&&<> · occurrence {decision.occurrence}</>}</p>
+          {waiver&&<p>Reason · {prose(waiver.reason)}</p>}
+        </div>
+      }
+      if(h.kind==='EVALUATION_REVIEW'){
+        const review=h.details as {answers:number}
+        return <p key={h.id}>{date} · Manager review requested · Previous answers · {review.answers}</p>
+      }
       if(h.kind==='MISSED_WINDOW'){
         const missed=h.details as {title:string;occurrence:number;dueAt:string}
         return <p key={h.id}>{date} · Missed window · {prose(missed.title)} · occurrence {missed.occurrence} · due {formatDateTime(missed.dueAt,e.timezone)}</p>

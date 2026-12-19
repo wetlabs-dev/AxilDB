@@ -13,6 +13,12 @@ const start = new Date('2026-02-01T15:00:00Z')
 const zone = 'America/New_York'
 const [culture] = starters
 assert.equal(starters.length,5)
+assert(requirements(culture).some(s=>s.includes('indefinitely')))
+for(const reviewEvery of [0,1.5,1001]){
+  assert.throws(()=>validateDefinition({...culture,stages:culture.stages.map(s=>s.evaluation?
+    {...s,evaluation:{...s.evaluation,reviewEvery}}:s)}))
+}
+assert.throws(()=>validateDefinition({...culture,stages:culture.stages.map(s=>s.evaluation?{...s,manual:true}:s)}),/manual transition/)
 assert.equal(acceptsReport('VENT'),true)
 for(const kind of ['TREAT','MOVE','WATER','PHOTO','MANUAL','unknown']) assert.equal(acceptsReport(kind),false)
 assert(requirements(culture).some(line=>line.includes('physical milestones')))

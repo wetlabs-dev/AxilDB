@@ -20,7 +20,7 @@ export async function protocolRead(db:DB,actor:Actor,id:string,raw:unknown){
       const {name,kind,category,parameters,stages}=validateDefinition(r.definition)
       return {name,kind,category,parameters,protocolId:r.protocolId,revisionId:r.id,number:r.number,
         current:r.number===r.protocol.published,stages:stages.map(s=>({key:s.key,title:s.title,
-          actions:s.actions.map(a=>a.kind),question:s.evaluation?.question,photo:s.evaluation?.photo,answers:s.evaluation?.answers.map(a=>a.label)}))}
+          actions:s.actions.map(a=>a.kind),question:s.evaluation?.question,reviewEvery:s.evaluation?.reviewEvery,photo:s.evaluation?.photo,answers:s.evaluation?.answers.map(a=>a.label)}))}
     })}
   }
   if(id==='protocols.history.read'){

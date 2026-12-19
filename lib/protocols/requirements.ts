@@ -18,6 +18,20 @@ const records:Record<Exclude<Action['kind'],typeof reportKinds[number]>,string> 
   TREAT:'Record the actual treatment application against the linked plan.',
 }
 
+// Check reachability even while a draft has missing destinations.
+export function canRepeat(definition:Definition,key:string){
+  const stages=new Map(definition.stages.map(s=>[s.key,s]))
+  const seen=new Set<string>()
+  function returns(from:string):boolean{
+    const stage=stages.get(from)
+    if(!stage||seen.has(from)) return false
+    seen.add(from)
+    const destinations=stage.evaluation?.answers.map(a=>a.to)??[stage.next]
+    return destinations.some(to=>!!to&&(to===key||returns(to)))
+  }
+  return returns(key)
+}
+
 export function requirements(definition:Definition){
   const needs = new Set<string>()
   for(const stage of definition.stages){
@@ -30,6 +44,10 @@ export function requirements(definition:Definition){
     if(stage.manual) needs.add('Confirm stage progression manually.')
     if(stage.evaluation){
       needs.add('Submit an evaluation to choose the next stage.')
+      if(canRepeat(definition,stage.key)){
+        needs.add('Repeated evaluations can continue indefinitely.')
+        if(stage.evaluation.reviewEvery) needs.add('A manager must review recurring evaluations at the configured interval.')
+      }
       if(stage.evaluation.photo==='REQUIRED') needs.add('Provide a photo of this accession for evaluation.')
     }
     if(stage.care.length) needs.add('Review temporary care settings before enrollment.')
