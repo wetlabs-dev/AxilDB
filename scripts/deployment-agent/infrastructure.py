@@ -95,6 +95,7 @@ from web_release import schema, permissions
 ACTIVE = STATE/PROJECT
 PLAN = STATE/'state.json'
 AREA = STATE/'infra-e584e88'
+AREA_FOLDER = None
 MARK = ACTIVE/'hold'/'infrastructure'
 FILES = {'db': ACTIVE/'compose.json', 'caddy': FIRST/'new.json', 'cloudflared': OVERLAY}
 
@@ -237,6 +238,14 @@ def resolved(name, ref, *, running=True):
             volumes[source]=data['volumes'][source]
     networks = {n:data['networks'][n] for n in svc['networks']}
     secrets_config = {v['source']:data['secrets'][v['source']] for v in svc.get('secrets',[])}
+    if name=='db':
+        require(set(svc)<=set('image networks environment secrets volumes healthcheck restart'.split())
+                and set(volumes)=={'pg'} and volumes['pg']['name']==PROJECT+'_pg'
+                and len(svc['volumes'])==1 and svc['volumes'][0]['target']=='/var/lib/postgresql/data'
+                and set(secrets_config)=={'admin'}, 'Unexpected database service settings')
+    if name=='caddy':
+        require(not any(svc.get(k) for k in ('privileged','devices','cap_add','pid','ipc','security_opt','volumes_from'))
+                and len(svc.get('volumes',[]))==3, 'Unexpected proxy privileges or mounts')
     if name=='cloudflared':
         token = svc.get('environment',{}).get('TUNNEL_TOKEN')
         require(set(svc)<=set('image restart command networks environment entrypoint'.split())
@@ -372,6 +381,10 @@ def prepare():
     plan = live(revision=REV)
     public()
     identity = database()
+    for name,ref in OLD.items():
+        require(image(ref)==BASE_IDS[name], 'Unexpected source image '+name)
+        runtime(name,ref)
+        resolved(name,ref)
     require(shutil.disk_usage(STATE).free > 32*2**30,'Need over 32 GiB before building')
     folder = AREA/secrets.token_hex(8)
     folder.mkdir()
@@ -496,6 +509,7 @@ def change(record,name,undo):
     check_app(ACTIVE)
     public()
     live(revision=REV)
+    require(not inspect(container(name))['RestartCount'],'Unstable replacement')
     service_checks(name,record['services'][name],undo)
 
 
@@ -558,6 +572,8 @@ def execute(record,name,undo):
         require(time.time()<record['expires'] and image(item['ref'])==item['id'] and
                 inspect(container(name))['Id']==item['container'],'Expired or changed candidate')
         verify(record)
+        require(allowed(name,findings(AREA_FOLDER/record.get('assessment','.'),record)[name]),
+                'Assessment changed during review')
         require(shutil.disk_usage(STATE).free>24*2**30,'Disk reserve too low')
         saved=AREA_FOLDER/(name+'.original')
         if not saved.exists():

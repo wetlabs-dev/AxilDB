@@ -41,7 +41,7 @@ def fixture(root):
     config = manifest(active/'credentials')
     db = config['services']['db']
     db['restart']='unless-stopped'
-    sleeper=dict(image=original['db'],networks=['data'],entrypoint=['sleep','infinity'])
+    sleeper=dict(init=True,stop_signal="SIGTERM",image=original['db'],networks=['data'],entrypoint=['sleep','infinity'])
     m.write(files['db'],dict(services=dict(db=db,app=sleeper,events=sleeper),
         secrets=dict(admin=dict(file=str(admin))),volumes=dict(pg={}),networks=dict(data=dict(internal=True))))
     plan = root/'state.json'
