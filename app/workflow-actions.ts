@@ -57,6 +57,7 @@ const previewMessages=new Set([
   'Check the documented minimum application interval.',
   'This regimen exceeds the configured application limit.',
   'Review instructions, method and active products before enrollment.',
+  'Review the documented dose, product quantity and reference volume before enrollment.',
   'Review existing treatment plans.',
   'Resolve blocking treatment warnings before activation.',
   'No eligible accessions selected.',
@@ -165,6 +166,9 @@ export async function protocolAction(form:FormData) {
         if(operation!=='PUBLISH'||!(error instanceof Error)) throw error
         if(error.message==='This regimen exceeds the configured application limit.') destination+='&publication=count'
         else if(error.message==='Check the documented minimum application interval.') destination+='&publication=interval'
+        else if(error.message.startsWith('Unavailable collection reference for ')) destination+='&publication=reference'
+        else if(error.message==='Review the documented dose, product quantity and reference volume before enrollment.') destination+='&publication=dose'
+        else if(error.message==='Review instructions, method and active products before enrollment.') destination+='&publication=product'
         else throw error
       }
       break

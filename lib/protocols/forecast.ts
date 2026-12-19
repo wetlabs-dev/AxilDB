@@ -50,10 +50,8 @@ export async function forecast(db:DB,actor:Actor,protocolId:string,accession:str
   const regimen=await regimenReview(db,collectionId,def,values,plant?[plant.id]:[],now)
   if(regimen){
     resolved.push(regimen.recipe.name+' · '+regimen.count+' projected applications')
-    resolved.push('Application method · '+regimen.recipe.defaults.applicationMethod?.toLowerCase().replaceAll('_',' '))
-    if(regimen.recipe.instructions) resolved.push(regimen.recipe.instructions)
     if(!plant) warnings.push('Select an accession to check treatment history and plant-specific warnings.')
     for(const review of regimen.reviews) warnings.push(...review.warnings.map(w=>w.message))
   }
-  return {minimumDays:regimen?.recipe.safety.minimumIntervalDays,subject:plant?.plantId??'Hypothetical accession',resolved,warnings}
+  return {recipe:regimen?.recipe,minimumDays:regimen?.recipe.safety.minimumIntervalDays,subject:plant?.plantId??'Hypothetical accession',resolved,warnings}
 }

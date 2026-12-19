@@ -1,3 +1,4 @@
+import { recipeDraft } from '../lib/protocols/recipe-draft'
 import { checkQueuePages } from './check-protocol-queue'
 import { workflowInsights } from '../lib/protocols/insights'
 import { checkTreatmentSafety } from './check-protocol-safety'
@@ -115,6 +116,27 @@ async function main(){
   const {id:locationTypeId}=await client.locationType.create({data:{collectionId,name:'Room',abbreviation:'RM'}})
   const {id:currentLocationId}=await client.location.create({data:{collectionId,locationTypeId,name:'Room',code:'RM'}})
   const plant=(plantId:string)=>client.plantInstance.create({data:{collectionId,plantDefinitionId,plantId,currentLocationId,instanceType:'PLANT'}})
+  await assert.rejects(transaction(client,async db=>{
+    const recipe=await db.treatmentDefinition.create({data:{collectionId,name:'Access fixture',slug:'access-fixture',
+      category:'OTHER',instructions:'Test only',applicationMethod:'OTHER',minimumIntervalDays:7,
+      defaultRepeatCount:2,defaultRepeatIntervalDays:7,defaultFollowUpDays:8,
+      defaultDoseAmount:1,defaultDoseUnit:'ML',defaultWaterVolumeMl:1000}})
+    const attempt=()=>recipeDraft(db,actor,'draft-permission',recipe.id)
+    await db.collectionMembership.updateMany({where:actor,data:{role:'GARDENER'}})
+    await assert.rejects(attempt(),/Active membership/)
+    await db.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
+    await db.treatmentDefinition.update({where:{id:recipe.id},data:{archivedAt:now}})
+    await assert.rejects(attempt(),{code:'P2025'})
+    await db.treatmentDefinition.update({where:{id:recipe.id},data:{archivedAt:null,active:false}})
+    await assert.rejects(attempt(),{code:'P2025'})
+    assert.equal(await db.protocol.count({where:{collectionId}}),0)
+    await db.treatmentDefinition.update({where:{id:recipe.id},data:{active:true}})
+    const draft=await attempt()
+    assert.deepEqual(await attempt(),draft)
+    assert.equal(await db.protocol.count({where:{collectionId,published:null}}),1)
+    throw Error('Discard recipe authorization fixture')
+  }),/Discard recipe authorization fixture/)
+  console.log('Recipe drafts required an active recipe and manager membership, and retried without duplication')
   await checkQueuePages(client,actor,plantDefinitionId,now)
   await plant('A')
   {

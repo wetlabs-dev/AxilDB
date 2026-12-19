@@ -54,14 +54,21 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
   const [pending,setPending]=useState(false)
   const [checked,setChecked]=useState<{key:string;response:Awaited<ReturnType<typeof checkDraft>>}>()
   const scenario=JSON.stringify([d,accession,test])
+  const generation=useRef(0)
+  useEffect(()=>{
+    generation.current++
+    setChecked(undefined)
+  },[scenario])
   const response=checked?.key===scenario?checked.response:undefined
   async function review(){
+    const request=generation.current
+    setChecked(undefined)
     setPending(true)
     try{
       const response=await checkDraft(slug,id,accession,d,test)
-      setChecked({key:scenario,response})
+      if(request===generation.current) setChecked({key:scenario,response})
     }catch{
-      setChecked({key:scenario,response:{error:'Unable to check the draft. Please try again.'}})
+      if(request===generation.current) setChecked({key:scenario,response:{error:'Unable to check the draft. Please try again.'}})
     }finally{setPending(false)}
   }
   const change=(apply:(copy:Definition)=>void)=>{const copy=structuredClone(d);apply(copy)
@@ -107,6 +114,7 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
 
     projection=simulate(d,test,new Date(start),zone,response?.result?.minimumDays)
   }catch(error){message=error instanceof Error&&error.name!=='ZodError'?error.message:'Check the required fields, lengths and numeric limits.'}
+  const showSchedule=d.kind!=='TREATMENT'||!!response?.result
   return <form action={protocolAction} className="space-y-4">
     <input type="hidden" name="collectionSlug" value={slug}/><input type="hidden" name="mode" value="edit"/>
     <input type="hidden" name="id" value={id}/><input type="hidden" name="version" value={version}/>
@@ -124,7 +132,7 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
     <ProtocolRequirements definition={d}/>
     {simple&&<Button type="button" onClick={()=>setAdvanced(!advanced)}>{advanced?'Use schedule editor':'Edit advanced stages'}</Button>}
     {simple&&!advanced?<RegimenEditor d={d} change={change} options={options} zone={zone}
-      dates={Object.keys(test).length?[]:projection?.stages[0]?.milestones[0]?.dates??[]}/>:<>
+      dates={!showSchedule||Object.keys(test).length?[]:projection?.stages[0]?.milestones[0]?.dates??[]}/>:<>
     <Card><h2 className="font-serif text-xl">Parameters</h2>
       <Parameters definition={d} change={change} options={options}/>
     </Card>
@@ -271,6 +279,11 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
           {response?.result&&<>
             <p className="font-semibold">Simulation · {response.result.subject}</p>
             {response.result.resolved.map((line,i)=><p key={i}>{prose(line)}</p>)}
+            {response.recipePanel&&<section className="my-3 space-y-2 rounded-md border p-3">
+              <h3 className="font-semibold">Recipe used for this simulation</h3>
+              {response.recipePanel}
+              <p>The reference dose describes a preparation. Individual applications are recorded separately.</p>
+            </section>}
             {response.result.warnings.map((line,i)=><p key={i}>{prose(line)}</p>)}
             {!response.result.warnings.length&&<p>No conflicts detected in the checked settings.</p>}
             <p>Enrollment checks the current settings again.</p>
@@ -278,10 +291,9 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
         </div>
       </div>
       {message&&<p role="alert"  className="whitespace-pre-wrap break-words">{message}</p>}
-      {projection&&<div className="space-y-3 break-words">
-        {d.kind==='TREATMENT'&&<p>{response?.result?.minimumDays
-          ? 'Dates include the minimum elapsed interval from the reviewed recipe.'
-          : 'Check references to apply the recipe’s minimum interval to these projected dates.'}</p>}
+      {projection&&!showSchedule&&<p>Check references and conflicts to see dates based on the current recipe.</p>}
+      {projection&&showSchedule&&<div className="space-y-3 break-words">
+        {d.kind==='TREATMENT'&&response?.result?.minimumDays!=null&&<p>Dates include the minimum elapsed interval from the reviewed recipe.</p>}
         <p>Minimum projected duration · {elapsed(start,projection.earliestCompletion)}</p>
         <p>Earliest projected completion · {formatDateTime(projection.earliestCompletion,zone)}</p>
         {projection.stages.map(s=><details key={s.key}>

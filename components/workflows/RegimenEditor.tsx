@@ -36,7 +36,7 @@ export function RegimenEditor({d,change,options,dates,zone}:{
         onChange={e=>change(c=>{c.stages[1].evaluation!.question=e.target.value})}/></label>
     </div>
     <p>{initial?'First application after the selected delay.':'First application eligible at activation.'} Repeat intervals start at each recorded application. Follow-up starts after the last recorded application.</p>
-    <p>The selected recipe determines the application method and dose or concentration. Check references before publishing and review the current label before applying.</p>
+    <p>The selected recipe determines the application method and dose or concentration. Use Check references and conflicts below to review the formulation and dates. Review the current label before applying.</p>
     <label className="block">Application instructions and reasons to stop early
       <textarea className={control} maxLength={2000} value={a.instructions??''}
         onChange={e=>change(c=>{c.stages[0].actions[0].instructions=e.target.value||undefined})}/></label>

@@ -1,3 +1,4 @@
+import { treatmentExample } from '../lib/protocols/starters'
 import { PrismaClient } from '@prisma/client'
 import { reconcileProtocolEvent } from '../lib/protocols/events'
 import { dateInputValue } from '../lib/time'
@@ -408,6 +409,23 @@ async function main() {
       plantDefinitionId:definition.id,currentLocationId:source.id,instanceType:'ACQUIRED',status:'ACTIVE'}})
     const draft={collectionId,plantInstanceId:single.id,treatmentDefinitionId:recipe.id,revisionId:regimen.id,
       startDate:dateInputValue(new Date(),'America/New_York'),repeatCount:2,repeatIntervalDays:7,followUpDays:3}
+    const schedule=treatmentExample()
+    schedule.stages[0].actions[0].instructions='Stop and review if the test plant declines.'
+    schedule.stages[1].evaluation!.question='Has the fixture changed?'
+    const custom=await transaction(prisma,db=>editProtocol(db,actor,'custom-series-create',{
+      operation:'CREATE',kind:'TREATMENT',name:'Custom series',draft:schedule}))
+    await transaction(prisma,db=>editProtocol(db,actor,'custom-series-publish',{operation:'PUBLISH',...custom}))
+    const customRevision=await prisma.protocolRevision.findFirstOrThrow({where:{protocolId:custom.id}})
+    const original=await check('care/plans/preview',{...draft,idempotencyKey:randomUUID()})
+    assert(original.summary.includes('Follow-up question · What response did you observe?'))
+    draft.revisionId=customRevision.id
+    schedule.stages[1].evaluation!.answers[0].label='Different outcome'
+    const changed=await transaction(prisma,db=>editProtocol(db,actor,'changed-series-create',{
+      operation:'CREATE',kind:'TREATMENT',name:'Changed series',draft:schedule}))
+    await transaction(prisma,db=>editProtocol(db,actor,'changed-series-publish',{operation:'PUBLISH',...changed}))
+    const incompatible=await prisma.protocolRevision.findFirstOrThrow({where:{protocolId:changed.id}})
+    const rejected=await check('care/plans/preview',{...draft,revisionId:incompatible.id,idempotencyKey:randomUUID()},409)
+    assert(JSON.stringify(rejected).includes('incompatible_treatment_schedule'))
     const propose=()=>sdk.callTool({name:'care_plans_preview',arguments:{...draft,idempotencyKey:randomUUID()}})
     await check('care/plans/preview',{...draft,repeatIntervalDays:2,idempotencyKey:randomUUID()},400)
     await check('care/plans/preview',{...draft,startDate:'2099-01-01',idempotencyKey:randomUUID()},409)
@@ -421,6 +439,8 @@ async function main() {
     assert(!offered.isError,JSON.stringify(offered))
     const review=offered.structuredContent as {previewId:string,summary:string[]}
     assert(review.summary.includes('Reviewed fixture instructions'))
+    assert(review.summary.includes('Protocol instructions · Stop and review if the test plant declines.'))
+    assert(review.summary.includes('Follow-up question · Has the fixture changed?'))
     const planRequest={collectionId,previewId:review.previewId,idempotencyKey:randomUUID()}
     await check('care/plans/commit',planRequest,409)
     await prisma.integrationMutationPreview.update({where:{id:planRequest.previewId},data:{approvedAt:new Date()}})
@@ -431,7 +451,10 @@ async function main() {
     const saved=await check('care/plans/commit',planRequest)
     assert.deepEqual(await check('care/plans/commit',planRequest),saved)
     const linked=await prisma.treatmentPlan.findUniqueOrThrow({where:{id:saved.id},include:{protocolEnrollment:true,steps:true}})
-    assert.equal(linked.protocolEnrollment?.revisionId,regimen.id)
+    assert.equal(linked.protocolEnrollment?.revisionId,customRevision.id)
+    const activation=await prisma.protocolHistory.findFirstOrThrow({where:{collectionId,
+      enrollmentId:linked.protocolEnrollment!.id,kind:'ACTIVATE'}})
+    assert.equal((activation.details as {approval:{previewId:string}}).approval.previewId,review.previewId)
     assert.equal(linked.steps.length,1)
     assert.equal(await prisma.domainEvent.count({where:{eventType:'treatment.plan_started',aggregateId:saved.id}}),1)
     await check('care/plans/control/preview',{collectionId,planId:saved.id,reason:'Wrong engine',

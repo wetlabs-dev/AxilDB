@@ -128,6 +128,12 @@ export async function preparePlan(db: DB, ctx: IntegrationContext, p: Plan) {
   const plan = await resolve(db, actor, input, now).catch(() => fail(409, 'review_treatment_schedule'))
   // This contract approves exactly one series and a follow-up, with no additional effects.
   const standard = treatmentExample()
+  // The schedule editor lets a manager customize these two text fields.
+  // Compare the full remaining structure, including routing, gates and effects.
+  const instructions = plan.def.stages[0].actions[0]?.instructions
+  const question = plan.def.stages[1]?.evaluation?.question
+  if (instructions) standard.stages[0].actions[0].instructions = instructions
+  if (question) standard.stages[1].evaluation!.question = question
   const initial = plan.def.stages[0].actions[0]?.initial
   if (initial?.unit === 'DAY' && typeof initial.amount === 'number')
     standard.stages[0].actions[0].initial = initial
@@ -148,6 +154,8 @@ export async function preparePlan(db: DB, ctx: IntegrationContext, p: Plan) {
       'Projected applications · ' + dates.join(', '), 'Projected assessment · ' + followUp,
       'Interval after each application · ' + p.repeatIntervalDays + ' days',
       'Assessment after final application · ' + p.followUpDays + ' days',
+      instructions ? 'Protocol instructions · ' + instructions : '',
+      'Follow-up question · ' + question,
       snapshot.instructions || '', snapshot.manufacturerDoseText || '',
       JSON.stringify(snapshot.defaults), JSON.stringify(snapshot.products), JSON.stringify(snapshot.safety),
     ].filter(Boolean),
@@ -158,8 +166,9 @@ export async function preparePlan(db: DB, ctx: IntegrationContext, p: Plan) {
   }
 }
 
-export async function startPlan(db: DB, ctx: IntegrationContext, p: Plan, previewId: string) {
-  const { actor, input, now } = await preparePlan(db, ctx, p)
+export async function startPlan(db: DB, ctx: IntegrationContext, p: Plan, previewId: string, approvedAt: Date) {
+  const { actor: requester, input, now } = await preparePlan(db, ctx, p)
+  const actor = { ...requester, approval: { previewId, approvedAt: approvedAt.toISOString(), approvedBy: requester.userId } }
   const key = 'integration.' + previewId
   await previewEnrollment(db, actor, key + '.preview', input, now)
   const result = await activate(db, actor, key, key + '.preview', now)

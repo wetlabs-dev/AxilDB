@@ -381,3 +381,11 @@ A manager who chooses which obligation a watering record satisfies can be differ
 For a Workflow enrollment, migration, evaluation, physical report or control committed through an integration, the history retains the approval time and member from the locked preview alongside the decision. The same account may have multiple roles. Approval alone cannot create physical evidence. History without recorded approval data is left unlabeled. The internal preview reference stays out of the history display and external history response.
 
 Enrollment review writes a **PREVIEW_ENROLLMENT** audit entry with the revision, selection method, included and excluded counts and review hash. **ACTIVATE_ENROLLMENT** records the campaign, revision, number added and matching hash after activation. The review hash identifies a set of reviewed inputs. Identical reviews can share a hash. The original receipt and per-accession activation history retain the exact linkage. Failed activations roll back with their audit entries. A retry with the same request key reuses its receipt.
+
+### Checking a treatment draft
+
+In Treatment Management, choose **Create treatment protocol** on an active recipe. Managers can edit the initial delay, application count, interval, follow-up question and instructions. Include reasons to stop early in the instructions. Stopping requires an explicit decision. The recipe supplies the method and reference formulation.
+
+Choose **Check references and conflicts** to see the recipe, its precautions and the projected dates. An unchecked or rejected treatment schedule shows no dates. Changing a field or test value clears the previous check, even if you later restore its original value. Use an accession ID to include plant-specific cautions. Publishing and enrollment each recheck the current records. If the recipe is archived or its dose is incomplete, review the draft before publishing again.
+
+**Duplicate** creates a separate unpublished draft. Changing its timing leaves the original revision and enrolled plants unchanged. A single-accession external care plan can use the ordinary series with customized instructions and follow-up question. Review the full wording when approving the plan. The external operation still requires the standard application sequence, evaluation choices and completion routes.
