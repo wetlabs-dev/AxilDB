@@ -23,7 +23,7 @@ export async function tickProtocols(client:PrismaClient, now=new Date()) {
         let attention=e.plant.status==='ACTIVE'?null:'Accession inactive'
         if(!await enrollmentAuthorized(db,e)) attention=authorityHold
         if(attention){
-          for(const v of e.visits) await removeCare(db,v.id,now)
+          for(const v of e.visits) await removeCare(db,e,system,now,v.id)
           await db.protocolEnrollment.update({where,data:{status:'BLOCKED',attention,nextWakeAt:null,version:{increment:1}}})
           await history(db,e,system,'BLOCKED',{attention})
         } else await advance(db,collectionId,id,system,now)
@@ -41,7 +41,7 @@ export async function tickProtocols(client:PrismaClient, now=new Date()) {
           nextWakeAt:blocked?null:new Date(+now+60000*2**attempts),status:blocked?'BLOCKED':'ACTIVE',
           attention:'Automatic transition failed'}})
         if(!result.count) return
-        if(blocked) await db.protocolContribution.updateMany({where:{endsAt:null,visit:{enrollmentId:id}},data:{endsAt:now}})
+        if(blocked) await removeCare(db,e,system,now)
         await history(db,e,system,'CLOCK_FAILED',{attempts,blocked})
       })
     }
@@ -68,7 +68,7 @@ export async function holdRevokedEnrollments(client:PrismaClient,now=new Date())
         const e=await db.protocolEnrollment.findFirstOrThrow({where:{id,collectionId,version},
           include:{campaign:{select:{initiatedBy:true}}}})
         if(await enrollmentAuthorized(db,e)) return false
-        await db.protocolContribution.updateMany({where:{collectionId,endsAt:null,visit:{enrollmentId:id}},data:{endsAt:now}})
+        await removeCare(db,e,system,now)
         await db.protocolEnrollment.update({where:{id,collectionId,version,status:'ACTIVE'},
           data:{status:'BLOCKED',attention:authorityHold,nextWakeAt:null,version:{increment:1}}})
         await history(db,e,system,'BLOCKED',{attention:authorityHold,at:now})

@@ -93,7 +93,7 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
       const attention='Enrollment authority requires review'
       await db.protocolEnrollment.update({where:{id:e.id,collectionId,version:e.version,status:'ACTIVE'},
         data:{status:'BLOCKED',attention,nextWakeAt:null,version:{increment:1}}})
-      await removeCare(db,task.visitId,now)
+      await removeCare(db,e,'system:protocol-events',now,task.visitId)
       await history(db,e,'system:protocol-events','BLOCKED',{attention,eventId:event.id})
     }
     if(blocked.size===checked.size) return

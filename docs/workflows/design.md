@@ -554,3 +554,9 @@ The disposable upgrade test seeds a grant, an OAuth artifact and a consumed shar
 On the accession’s evaluation form, select an existing note created during the visit or an active quarantine for that accession. The choices show up to 24 records of each kind. A saved evaluation identifies the records and their versions at that time. If a record changed, refresh the form and review it again. To enter or release a quarantine, use the accession’s own quarantine controls. An evaluation never starts or ends quarantine.
 
 The history keeps the note’s date, the quarantine start date and its status at evaluation, together with the source identities and version times. It does not copy private notes, reasons or checklists. Later changes to the source cannot rewrite the original evaluation. These links are optional context. Neither one satisfies a required photo or attests to an application.
+
+### Temporary care audit
+
+A visit records TEMPORARY_CARE_STARTED when it adds settings and TEMPORARY_CARE_ENDED when it closes them. Each entry identifies the enrollment, visit, revision, stage, effective time, actor and affected contribution IDs and dimensions. Resolve private values through the retained contribution. The history does not duplicate instructions. A second check with no change produces no entry.
+
+The actor is the person or process that changed the setting. A care event may have been recorded by a gardener and processed later by a worker. The evidence retains the gardener’s identity and the original occurrence time. The administrative entry identifies the worker that applied or removed the temporary care. Neither entry records additional physical care.

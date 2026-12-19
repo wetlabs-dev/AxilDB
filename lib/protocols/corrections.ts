@@ -26,7 +26,7 @@ export async function reviewCorrection(db:DB,collectionId:string,actorId:string,
     const attention='Historical evidence corrected · review dependent work'
     const dependencies=await db.protocolVisit.findMany({where:{collectionId,enrollmentId:e.id,ordinal:{gte:task.visit.ordinal}},
       orderBy:{ordinal:'asc'},select:{id:true,ordinal:true,stageKey:true,exitedAt:true}})
-    for(const v of dependencies) if(!v.exitedAt) await removeCare(db,v.id,now)
+    for(const v of dependencies) if(!v.exitedAt) await removeCare(db,e,actorId,now,v.id)
     await db.protocolObligation.update({where:{id:task.id},data:{status:'REVIEW'}})
     if(e.treatmentPlanId){
       const prior=await db.treatmentPlan.findFirstOrThrow({where:{collectionId,id:e.treatmentPlanId},
@@ -104,7 +104,7 @@ export async function resolveCorrection(db:DB,actor:Actor,key:string,raw:unknown
           await db.treatmentPlanStep.update({where:{id:task.id,treatmentPlanId:e.treatmentPlanId,status:'REVIEW'},
             data:{status:'DISPUTED'}})
       }
-      for(const visit of e.visits) await closeVisit(db,visit.id,now,'RETIRED')
+      for(const visit of e.visits) await closeVisit(db,e,userId,visit.id,now,'RETIRED')
       if(e.treatmentPlanId){
         await db.treatmentPlanStep.updateMany({where:{collectionId,treatmentPlanId:e.treatmentPlanId,status:'PENDING'},
           data:{status:'CANCELLED'}})

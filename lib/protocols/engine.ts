@@ -49,11 +49,25 @@ export async function enter(db: DB, e: ProtocolEnrollment, stage: Stage, ordinal
   return visit
 }
 
-export async function removeCare(db: DB, visitId: string, now: Date) {
-  await db.protocolContribution.updateMany({where:{visitId,endsAt:null},data:{endsAt:now}})
+// Audit only rows changed in this transaction. Keep the private instructions
+// on the contribution itself, referenced by ID rather than copied to history.
+const careIdentity={id:true,dimension:true,visitId:true} as const
+export async function removeCare(db:DB,e:ProtocolEnrollment,actorId:string,now:Date,visitId?:string) {
+  const ended=await db.$queryRaw<{id:string;dimension:string;visitId:string;stageKey:string}[]>`
+    UPDATE "ProtocolContribution" c SET "endsAt"=${now}
+    FROM "ProtocolVisit" v
+    WHERE c."visitId"=v.id AND c."collectionId"=${e.collectionId} AND v."collectionId"=c."collectionId"
+      AND v."enrollmentId"=${e.id} AND (${visitId??null}::text IS NULL OR v.id=${visitId??null}::text)
+      AND c."endsAt" IS NULL
+    RETURNING c.id,c.dimension,c."visitId",v."stageKey"`
+  for(const id of new Set(ended.map(row=>row.visitId))){
+    const rows=ended.filter(row=>row.visitId===id)
+    await history(db,e,actorId,'TEMPORARY_CARE_ENDED',{visitId:id,stage:rows[0].stageKey,at:now,
+      contributions:rows.map(({id,dimension,visitId})=>({id,dimension,visitId}))})
+  }
 }
 
-async function applyCare(db: DB,e: ProtocolEnrollment,visit: ProtocolVisit,stage: Stage,ready:boolean,now:Date) {
+async function applyCare(db: DB,e: ProtocolEnrollment,visit: ProtocolVisit,stage: Stage,ready:boolean,now:Date,actorId:string) {
   const desired = stage.care.filter(c=>ready || c.start==='ENTRY')
   if (!desired.length) return
   const existing = await db.protocolContribution.findMany({
@@ -72,11 +86,14 @@ async function applyCare(db: DB,e: ProtocolEnrollment,visit: ProtocolVisit,stage
       startsAt:now,policy:'IDENTICAL_ONLY',
     })
   }
-  if (pending.length) await db.protocolContribution.createMany({data:pending})
+  if (pending.length) {
+    const contributions=await db.protocolContribution.createManyAndReturn({data:pending,select:careIdentity})
+    await history(db,e,actorId,'TEMPORARY_CARE_STARTED',{visitId:visit.id,stage:visit.stageKey,at:now,contributions})
+  }
 }
 
-export async function closeVisit(db:DB,visitId:string,at:Date,reason:string) {
-  await removeCare(db,visitId,at)
+export async function closeVisit(db:DB,e:ProtocolEnrollment,actorId:string,visitId:string,at:Date,reason:string) {
+  await removeCare(db,e,actorId,at,visitId)
   await db.protocolObligation.updateMany({where:{visitId,status:'PENDING'},
     data:{status:reason==='CANCELLED'?'CANCELLED':'SUPERSEDED',resolvedAt:at}})
   await db.protocolVisit.update({where:{id:visitId,exitedAt:null},data:{exitedAt:at,exitReason:reason}})
@@ -112,9 +129,9 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
     const exits=stage.actions.filter(a=>a.phase==='EXIT')
     const exitKeys=exits.map(a=>a.key)
     const exitStarted=exits.length>0&&await db.protocolObligation.count({where:{visitId,actionKey:{in:exitKeys}}})>0
-    const conflict = await applyCare(db,e,current,stage,!open||exitStarted,now)
+    const conflict = await applyCare(db,e,current,stage,!open||exitStarted,now,actorId)
     if (conflict) {
-      await removeCare(db,visitId,now)
+      await removeCare(db,e,actorId,now,visitId)
       await history(db,e,actorId,'CONFLICT',{visitId,stage:stage.key,conflict})
       return save(null,conflictPrefix+conflict)
     }
@@ -131,7 +148,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
       if(!substrate||(pinned&&pinned!==substrate)){
         const reason=substrate?'Recommended substrate changed. Review before repotting.':substrateHold
         if(recommendations.some(t=>t.required)){
-          await removeCare(db,visitId,now)
+          await removeCare(db,e,actorId,now,visitId)
           return save(null,reason)
         }
         // A missing optional target must neither block exit nor invite an unverified repot.
@@ -146,7 +163,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
     }
     const destination=await destinationConflict(db,e,visitId,stage)
     if(destination){
-      await removeCare(db,visitId,now)
+      await removeCare(db,e,actorId,now,visitId)
       await history(db,e,actorId,'CONFLICT',{visitId,stage:stage.key,conflict:destination})
       return save(null,destination)
     }
@@ -175,7 +192,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
       }
       if(changed) await db.protocolVisit.update({where:{id:visitId},data:{context:json({...context,missedWindows:flagged})}})
       if(review){
-        await removeCare(db,visitId,now)
+        await removeCare(db,e,actorId,now,visitId)
         return save(null,missedReviewAttention)
       }
     }
@@ -217,7 +234,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
           const answers=await db.protocolObligation.count({where:{collectionId,kind:'EVALUATE',status:'DONE',
             visit:{enrollmentId:id,revisionId:e.revisionId,stageKey:stage.key}}})
           if(answers>0&&answers%interval===0){
-            await removeCare(db,visitId,now)
+            await removeCare(db,e,actorId,now,visitId)
             await history(db,e,actorId,'EVALUATION_REVIEW',{visitId,stage:stage.key,answers,interval})
             return save(null,'Manager review required before another evaluation. Previous answers · '+answers)
           }
@@ -231,7 +248,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
       }
     }
     if (!next) throw Error('Missing transition')
-    await closeVisit(db,visitId,now,next==='complete'?'COMPLETED':'ADVANCED')
+    await closeVisit(db,e,actorId,visitId,now,next==='complete'?'COMPLETED':'ADVANCED')
     await history(db,e,actorId,'TRANSITION',{visitId,from:stage.key,to:next,at:now})
     if (next==='complete') {
       return save(null,null,true)
@@ -444,10 +461,10 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
     } else if(p.command==='CANCEL') {
       if(e.treatmentPlanId) await db.treatmentPlanStep.updateMany({
         where:{collectionId,treatmentPlanId:e.treatmentPlanId,status:'PENDING'},data:{status:'CANCELLED'}})
-      await closeVisit(db,visit.id,now,'CANCELLED')
+      await closeVisit(db,e,userId,visit.id,now,'CANCELLED')
       await db.protocolEnrollment.update({where,data:{status:'CANCELLED',endedAt:now,nextWakeAt:null,attention:null,version:{increment:1}}})
     } else if(p.command==='PAUSE') {
-      await removeCare(db,visit.id,now)
+      await removeCare(db,e,userId,now,visit.id)
       await db.protocolEnrollment.update({where,data:{status:'PAUSED',pausedAt:now,nextWakeAt:null,version:{increment:1}}})
     } else {
       await db.protocolEnrollment.update({where,data:{status:'ACTIVE',pausedAt:null}})

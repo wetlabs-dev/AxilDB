@@ -1191,6 +1191,18 @@ async function main(){
       await tickProtocols(clockClient,nextDay)
     })
     const raceCancelled=await raceCapture(raceSecond.id)
+    for(const [record,executor] of [[raceCommitted,'system:protocol-clock'],[raceCancelled,userId]] as const){
+      const visit=record.visits[0]
+      assert(visit.contributions.length)
+      for(const [kind,expected] of [['TEMPORARY_CARE_STARTED',userId],['TEMPORARY_CARE_ENDED',executor]]){
+        const entries=record.history.filter(row=>row.kind===kind)
+        assert.equal(entries.length,1)
+        assert.equal(entries[0].actorId,expected)
+        const details=entries[0].details as {visitId:string;contributions:{id:string;dimension:string;visitId:string}[]}
+        assert.equal(details.visitId,visit.id)
+        assert.deepEqual(details.contributions,visit.contributions.map(({id,dimension,visitId})=>({id,dimension,visitId})))
+      }
+    }
     assert.equal(raceCancelled.status,'CANCELLED')
     assert.equal(raceCancelled.visits.length,1)
     assert(raceCancelled.visits[0].contributions.every(c=>c.endsAt))
