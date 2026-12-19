@@ -1,3 +1,4 @@
+import { authorizedInitiator,authorityHold } from './authority'
 import { validateDefinition,type Definition } from './definition'
 import type { DB } from './store'
 
@@ -14,7 +15,9 @@ const size=250
 async function pageOfWork(db:DB,collectionId:string,ids:string[],after:string|null){
   const rows=await db.$queryRaw<Row[]>`
     WITH page AS MATERIALIZED (
-      SELECT e.id,e."revisionId",e.timezone,e."plantInstanceId",e.attention,e."updatedAt",e."collectionId"
+      SELECT e.id,e."revisionId",e.timezone,e."plantInstanceId",
+        CASE WHEN e.status='ACTIVE' AND NOT ${authorizedInitiator} THEN ${authorityHold}::text ELSE e.attention END attention,
+        e."updatedAt",e."collectionId"
       FROM "ProtocolEnrollment" e
       JOIN "PlantInstance" p ON p.id=e."plantInstanceId" AND p."collectionId"=e."collectionId"
       WHERE e."collectionId"=${collectionId} AND e."plantInstanceId"=ANY(${ids}::text[]) AND p.status='ACTIVE'
@@ -83,6 +86,7 @@ export async function queueCareSettings(db:DB,collectionId:string,now:Date){
     JOIN "PlantInstance" p ON p.id=e."plantInstanceId" AND p."collectionId"=e."collectionId"
     WHERE c."collectionId"=${collectionId} AND c."endsAt" IS NULL AND c."startsAt"<=${now}
       AND v."exitedAt" IS NULL AND e."endedAt" IS NULL AND e.status='ACTIVE' AND p.status='ACTIVE'
+      AND ${authorizedInitiator}
     ORDER BY c."startsAt", c.id`
   const byPlant=new Map<string,Setting[]>()
   for(const row of settings){

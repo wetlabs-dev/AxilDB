@@ -1,3 +1,4 @@
+import { authorizedInitiator,authorityHold } from './authority'
 import type { PrismaClient } from '@prisma/client'
 import { advance, history, removeCare } from './engine'
 import { enrollmentAuthorized, transaction } from './store'
@@ -20,7 +21,7 @@ export async function tickProtocols(client:PrismaClient, now=new Date()) {
           visits:{where:{exitedAt:null},select:{id:true}}}})
         if(!e) return false
         let attention=e.plant.status==='ACTIVE'?null:'Accession inactive'
-        if(!await enrollmentAuthorized(db,e)) attention='Enrollment authority requires review'
+        if(!await enrollmentAuthorized(db,e)) attention=authorityHold
         if(attention){
           for(const v of e.visits) await removeCare(db,v.id,now)
           await db.protocolEnrollment.update({where,data:{status:'BLOCKED',attention,nextWakeAt:null,version:{increment:1}}})
@@ -46,4 +47,35 @@ export async function tickProtocols(client:PrismaClient, now=new Date()) {
     }
   }
   return {advanced,failed}
+}
+
+// An enrollment waiting for physical work may never have a wake time.
+// Select only revoked enrollments, so valid rows cannot starve later pages.
+// Lock and recheck the original actor separately for each candidate.
+export async function holdRevokedEnrollments(client:PrismaClient,now=new Date()){
+  const candidates=await client.$queryRaw<{id:string;collectionId:string;version:number}[]>`
+    SELECT e.id,e."collectionId",e.version FROM "ProtocolEnrollment" e
+    WHERE e.status='ACTIVE' AND e."endedAt" IS NULL AND NOT ${authorizedInitiator}
+    ORDER BY e."updatedAt",e.id LIMIT 25`
+  let blocked=0,failed=0
+  for(const {id,collectionId,version} of candidates){
+    try{
+      const changed=await transaction(client,async db=>{
+        const locked=await db.$queryRaw<{id:string}[]>`SELECT id FROM "ProtocolEnrollment"
+          WHERE id=${id} AND "collectionId"=${collectionId} AND version=${version}
+          AND status='ACTIVE' AND "endedAt" IS NULL FOR UPDATE SKIP LOCKED`
+        if(!locked.length) return false
+        const e=await db.protocolEnrollment.findFirstOrThrow({where:{id,collectionId,version},
+          include:{campaign:{select:{initiatedBy:true}}}})
+        if(await enrollmentAuthorized(db,e)) return false
+        await db.protocolContribution.updateMany({where:{collectionId,endsAt:null,visit:{enrollmentId:id}},data:{endsAt:now}})
+        await db.protocolEnrollment.update({where:{id,collectionId,version,status:'ACTIVE'},
+          data:{status:'BLOCKED',attention:authorityHold,nextWakeAt:null,version:{increment:1}}})
+        await history(db,e,system,'BLOCKED',{attention:authorityHold,at:now})
+        return true
+      })
+      if(changed) blocked++
+    }catch{failed++}
+  }
+  return {blocked,failed}
 }

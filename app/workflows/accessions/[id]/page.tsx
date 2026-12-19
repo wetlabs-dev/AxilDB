@@ -1,3 +1,4 @@
+import { openMatches,evidencePageSize } from '@/lib/protocols/evidence-review'
 import { VisitProgress } from '@/components/workflows/VisitProgress'
 import { enrollmentDetail } from '@/lib/protocols/history'
 import { enrollmentAuthorized } from '@/lib/protocols/store'
@@ -27,7 +28,7 @@ import { protocolAction } from '@/app/workflow-actions'
 import { historyPage } from '@/lib/protocols/history'
 import { Scope } from '../../fields'
 
-export default async function Enrollment({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{inspection?:string;resume?:string;schedule?:string;older?:string;newer?:string}>}){
+export default async function Enrollment({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{matches?:string;inspection?:string;resume?:string;schedule?:string;older?:string;newer?:string}>}){
   const {collection:{id:collectionId,slug},role,user:viewer}=await workflowMember()
   const {id}=await params
   const e=await enrollmentDetail(prisma,collectionId,id)
@@ -88,16 +89,15 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
     ?await wateringSuccessor(prisma,e,issue,stage,corrected.performedAt):null
   const canResumeCorrection=successor&&!successor.blocked&&await enrollmentAuthorized(prisma,e)
   const edit=!disputed.length&&collectionRoleAtLeast(role,'GARDENER')&&!e.endedAt
-  const candidates=role==='MANAGER'&&edit&&visit?await prisma.protocolHistory.findMany({
-    where:{collectionId,enrollmentId:id,kind:'AMBIGUOUS',OR:visit.obligations.map(t=>({details:{path:['taskId'],equals:t.id}}))},
-    select:{details:true}}):[]
-  const links=candidates.map(row=>row.details as {sourceId:string;sourceType:string;eventId:string;taskId:string;occurredAt:string;deferred?:boolean})
-    .filter(row=>row.sourceId&&row.occurredAt)
-  const used=links.length?await prisma.protocolEvidence.findMany({where:{collectionId,
-    OR:links.map(({sourceType,sourceId})=>({sourceType,sourceId}))},select:{sourceType:true,sourceId:true}}):[]
+  const initiatorActive=!!e.endedAt||await enrollmentAuthorized(prisma,e)
+  const canProgress=edit&&initiatorActive
+  const reviewPage=typeof query.matches==='string'&&/^\d{1,6}$/.test(query.matches)?Number(query.matches):0
+  const showMatches=role==='MANAGER'&&canProgress&&visit
+  const candidates=showMatches?await openMatches(prisma,collectionId,id,reviewPage):[]
+  const links=candidates.slice(0,evidencePageSize)
   const scope=()=> <Scope slug={slug} mode="decision" id={id} version={e.version}/>
   const now=new Date()
-  const evaluating=edit&&e.status==='ACTIVE'&&stage?.evaluation&&
+  const evaluating=canProgress&&e.status==='ACTIVE'&&stage?.evaluation&&
     visit?.obligations.some(t=>t.kind==='EVALUATE'&&t.eligibleAt<=now)
   const observations=evaluating?await prisma.issueObservation.findMany({where:{
     issue:{plantInstanceId:e.plantInstanceId,plant:{collectionId,status:'ACTIVE'}},
@@ -107,8 +107,8 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
   const photos=photoQuestion?await prisma.photo.findMany({where:{collectionId,entityType:'PLANT_INSTANCE',
     entityId:e.plantInstanceId,createdAt:{gte:visit.enteredAt,lte:now},moderationStatus:'APPROVED',nsfwFlagged:false},
     orderBy:[{createdAt:'desc'},{id:'desc'}],take:24,select:{id:true,path:true,caption:true,createdAt:true}}):[]
-  const resume=edit&&e.status==='PAUSED'?await prisma.$transaction(db=>resumePreview(db,collectionId,id,now)):null
-  const target=role==='MANAGER'&&edit&&e.status!=='BLOCKED'?await prisma.protocolRevision.findFirst({
+  const resume=canProgress&&e.status==='PAUSED'?await prisma.$transaction(db=>resumePreview(db,collectionId,id,now)):null
+  const target=role==='MANAGER'&&canProgress&&e.status!=='BLOCKED'?await prisma.protocolRevision.findFirst({
     where:{collectionId,protocolId:e.protocolId,number:{gt:e.revision.number},protocol:{archivedAt:null}},orderBy:{number:'desc'}}):null
   const migration=target?await prisma.$transaction(db=>reviewMigration(db,{collectionId,userId:viewer.id},
     {enrollmentId:id,version:e.version,revisionId:target.id})).catch(()=>null):null
@@ -117,7 +117,7 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
   const captured=(e.context as {routine?:RoutineContext}).routine
   const routine=collectionRoleAtLeast(role,'GARDENER')?
     (await routineContexts(prisma,collectionId,[e.plantInstanceId],now,e.timezone)).get(e.plantInstanceId):null
-  const repot=edit&&visit?.obligations.some(t=>t.kind==='REPOT'&&stage?.actions.some(a=>a.key===t.actionKey&&a.recommendedSubstrate))
+  const repot=canProgress&&visit?.obligations.some(t=>t.kind==='REPOT'&&stage?.actions.some(a=>a.key===t.actionKey&&a.recommendedSubstrate))
   const pinned=repot?(visit?.context as {substrate?:string})?.substrate:undefined
   const version=pinned?await prisma.substrateRecipeVersion.findFirst({where:{collectionId,id:pinned,recipe:{collectionId}},
     select:{versionNumber:true,recipe:{select:{name:true}}}}):null
@@ -149,6 +149,7 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
         <Button>Save assignment</Button>
       </form></details>}
     {e.treatmentPlanId&&<RegimenProgress userId={viewer.id} collectionId={collectionId} enrollmentId={id} planId={e.treatmentPlanId}/>}
+    {edit&&!canProgress&&<p role="alert">Progression is on hold. Check the initiating member’s access and two-factor authentication. A manager can cancel this enrollment.</p>}
     {e.attention&&<p role="alert">{prose(e.attention)}</p>}
     {repot&&<Card>
       <h2>Substrate for this stage</h2>
@@ -192,7 +193,11 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
       <p>Entered {formatDateTime(visit.enteredAt,e.timezone)}</p>
       <VisitProgress visit={visit} stage={stage} definition={def} values={e.parameters as Values} zone={e.timezone} now={now} status={e.status}/>
       {e.nextWakeAt&&<p>Next review · {formatDateTime(e.nextWakeAt,e.timezone)}</p>}
-      {visit.contributions.map(c=><p key={c.id}>{c.dimension.toLowerCase().replaceAll('_',' ')} · {prose(settingDescription(c.value))}</p>)}</Card>}
+      {initiatorActive&&visit.contributions.map(c=><p key={c.id}>{c.dimension.toLowerCase().replaceAll('_',' ')} · {prose(settingDescription(c.value))}</p>)}</Card>}
+    {showMatches&&(reviewPage>0||candidates.length>evidencePageSize)&&<nav aria-label="Matching records" className="flex flex-wrap gap-3">
+      {reviewPage>0&&<Link className="underline" href={historyPath+'?matches='+(reviewPage-1)}>Previous matching records</Link>}
+      {candidates.length>evidencePageSize&&<Link className="underline" href={historyPath+'?matches='+(reviewPage+1)}>More matching records</Link>}
+    </nav>}
     {visit?.obligations.map(t=>{
       const action=stage?.actions.find(a=>a.key===t.actionKey)
       const question=stage?.evaluation
@@ -205,7 +210,7 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
         {nominal&&+nominal<+t.eligibleAt&&<p>Originally scheduled for <time dateTime={nominal.toISOString()}>{formatDateTime(nominal,e.timezone)}</time>.
           {' '}The previous occurrence finished late. This one requires a separate record after that completion.</p>}
         {action?.repeat&&<p>{action.repeat.anchor==='SCHEDULE'?'Repeats from the scheduled date.':'Repeats from actual completion.'} {action.repeat.missed==='REVIEW'?'A missed interval requires manager review.':'Missed work stays outstanding.'}</p>}
-        {edit&&role==='MANAGER'&&t.kind==='TREAT'&&e.status==='ACTIVE'&&e.treatmentPlanId&&<details>
+        {canProgress&&role==='MANAGER'&&t.kind==='TREAT'&&e.status==='ACTIVE'&&e.treatmentPlanId&&<details>
           <summary>Postpone this application</summary>
           <form action={protocolAction} className="mt-2 grid gap-3">{scope()}
             <input type="hidden" name="taskId" value={t.id}/>
@@ -217,10 +222,10 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
           </form>
         </details>}
         {action?.instructions&&<p>{prose(action.instructions)}</p>}
-        {e.status==='BLOCKED'&&links.some(l=>l.deferred&&l.taskId===t.id&&!used.some(u=>u.sourceType===l.sourceType&&u.sourceId===l.sourceId))&&
+        {e.status==='BLOCKED'&&links.some(l=>l.deferred&&l.taskId===t.id)&&
           <p>A matching record arrived during review. Retry the enrollment to review the existing record before logging new work.</p>}
-        {edit&&e.status==='ACTIVE'&&t.eligibleAt<=now&&<>
-          {links.filter(l=>l.taskId===t.id&&!used.some(u=>u.sourceType===l.sourceType&&u.sourceId===l.sourceId)).map(l=>
+        {canProgress&&e.status==='ACTIVE'&&t.eligibleAt<=now&&<>
+          {links.filter(l=>l.taskId===t.id).map(l=>
             <form key={l.eventId} action={protocolAction} className="grid gap-2">
               <Scope slug={slug} mode="linkEvidence" id={id} version={e.version}/>
               <input type="hidden" name="taskId" value={t.id}/>
@@ -294,7 +299,7 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
       </li>)}</ul>
       <form action={protocolAction}>{scope()}<input type="hidden" name="preview" value={resume.digest}/><input type="hidden" name="command" value="RESUME"/><Button>Resume</Button></form></Card>}
     {edit&&<details><summary>Manage enrollment</summary>
-      {[...(e.status==='ACTIVE'?['PAUSE']:[]),...(role==='MANAGER'&&e.status==='BLOCKED'?['RETRY']:[]),...(role==='MANAGER'?['CANCEL']:[])].map(command=>
+      {[...(e.status==='ACTIVE'?['PAUSE']:[]),...(canProgress&&role==='MANAGER'&&e.status==='BLOCKED'?['RETRY']:[]),...(role==='MANAGER'?['CANCEL']:[])].map(command=>
         <form key={command} action={protocolAction} className="flex flex-wrap items-end gap-3">{scope()}
           <input type="hidden" name="command" value={command}/><Field required name="reason" label={'Reason to '+command.toLowerCase()}/>
           <Button>{command[0]+command.slice(1).toLowerCase()} enrollment</Button></form>)}</details>}

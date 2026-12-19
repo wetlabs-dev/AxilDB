@@ -1,3 +1,4 @@
+import { evidenceAttention, openMatches } from './evidence-review'
 import { conflictPrefix, substrateHold } from './insights'
 import { reviewApplicationDate } from './application-review'
 import { evaluationMeasurement } from './evaluation'
@@ -96,9 +97,12 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
   const def = validateDefinition(e.revision.definition)
   const values = e.parameters as Values
   let current = e.visits[0] ?? await enter(db,e,def.stages[0],1,now,actorId)
-  const save = (nextWakeAt:Date|null, attention:string|null=null, complete=false) =>
-    db.protocolEnrollment.update({where:{id,version:e.version},data:{ version:{increment:1},
-      nextWakeAt,attention,attempts:0,status:complete?'COMPLETED':attention?'BLOCKED':'ACTIVE',endedAt:complete?now:null }})
+  const save = async (nextWakeAt:Date|null, attention:string|null=null, complete=false) => {
+    const unresolved=!complete&&!attention&&(e.attention||retimeGate)&&
+      (await openMatches(db,collectionId,id,0,true)).length>0
+    return db.protocolEnrollment.update({where:{id,version:e.version},data:{ version:{increment:1},
+      nextWakeAt,attention:unresolved?evidenceAttention:attention,attempts:0,status:complete?'COMPLETED':attention?'BLOCKED':'ACTIVE',endedAt:complete?now:null }})
+  }
   for (let hop=0;hop<def.stages.length;hop++) {
     const stage = def.stages.find(s=>s.key===current.stageKey)
     if (!stage) throw Error('Unmapped stage')
@@ -348,9 +352,10 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
       throw Error('Resolve corrected evidence before continuing.')
     const where={id:e.id,version:p.version}
     if('taskId' in p) {
+      if(!await enrollmentAuthorized(db,e)) throw Error('Enrollment authority requires review')
       const t=await db.protocolObligation.findFirstOrThrow({where:{id:p.taskId,collectionId,visitId:visit.id,status:'PENDING'}})
       if(p.command==='POSTPONE'){
-        if(e.status!=='ACTIVE'||!e.treatmentPlanId||t.kind!=='TREAT'||!await enrollmentAuthorized(db,e))
+        if(e.status!=='ACTIVE'||!e.treatmentPlanId||t.kind!=='TREAT')
           throw Error('Review the active treatment plan.')
         const next=postponedTime(p.localTime,e.timezone)
         if(next<=now||next<=t.dueAt) throw Error('Choose a later treatment time.')
@@ -414,7 +419,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
       await removeCare(db,visit.id,now)
       await db.protocolEnrollment.update({where,data:{status:'PAUSED',pausedAt:now,nextWakeAt:null,version:{increment:1}}})
     } else {
-      await db.protocolEnrollment.update({where,data:{status:'ACTIVE',pausedAt:null,attention:null}})
+      await db.protocolEnrollment.update({where,data:{status:'ACTIVE',pausedAt:null}})
       const updated=await advance(db,collectionId,e.id,userId,now)
       if(p.command==='RETRY'&&e.attention?.startsWith(conflictPrefix)&&updated.status!=='BLOCKED')
         await history(db,e,userId,'CONFLICT_RESOLVED',{visitId:visit.id})

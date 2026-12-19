@@ -54,6 +54,8 @@ Phase V adds six approval operations for personal reminder state, treatment plan
 
 ## Longitudinal workflows
 
+The shared progression service checks the enrollment initiator’s continuing authority independently of REST and MCP caller permissions. An approved request cannot override a hold. Resolving competing evidence stays in the manager interface. A connector cannot select among ambiguous records or grant itself authority to retry a blocked enrollment.
+
 Botanical enrollment previews in REST and MCP count a temporary inspection profile as overlapping an existing general or pest inspection interval. The reverse applies when the incoming protocol sets an interval. Overlap identifies settings to review. Activation checks the actual stage and blocks incompatible contributions without choosing a winning interval. The shared preview and approval inputs changed together. No new operation or permission is required.
 
 The workflow branch registers 22 default-denied protocol operations across REST and MCP. Published revisions expose the permitted evaluation answers and photo requirement. For an observation without a photo, use `protocols.evaluate.preview` and `protocols.evaluate.commit`. These reject photo IDs.

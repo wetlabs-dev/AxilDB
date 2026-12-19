@@ -113,6 +113,8 @@ if [[ "${PROTOCOL_SCALE:-}" == 1 ]]; then
   snapshot protocol_scale
   DATABASE_URL="${DATABASE_URL%/*}/protocol_scale" node --import tsx scripts/check-protocol-scale.ts
 fi
+snapshot protocol_authority
+DATABASE_URL="${DATABASE_URL%/*}/protocol_authority" node --import tsx scripts/check-protocol-authority.ts
 snapshot protocol_moderation
 mkdir -p "$temp/moderation/public/uploads"
 DATABASE_URL="${DATABASE_URL%/*}/protocol_moderation" node --import tsx scripts/check-protocol-moderation.ts "$temp/moderation"

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { authorize, digest, reviewDigest, once, validateReferences, type Actor, type DB } from './store'
+import { authorize, enrollmentAuthorized, digest, reviewDigest, once, validateReferences, type Actor, type DB } from './store'
 import { parameters, validateDefinition } from './definition'
 import { history, lockEnrollment } from './engine'
 
@@ -10,6 +10,7 @@ export async function reviewMigration(db:DB,actor:Actor,raw:unknown) {
   const p=migration.parse(raw)
   const {collectionId}=actor
   const e=await lockEnrollment(db,collectionId,p.enrollmentId)
+  if(!await enrollmentAuthorized(db,e)) throw Error('Enrollment authority requires review')
   if(e.version!==p.version||e.status==='BLOCKED') throw Error('Review the current state first.')
   const target=await db.protocolRevision.findFirstOrThrow({where:{collectionId,protocolId:e.protocolId,id:p.revisionId,
     number:{gt:e.revision.number},protocol:{archivedAt:null}},include:{protocol:{select:{version:true}}}})

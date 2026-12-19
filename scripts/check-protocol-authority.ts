@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict'
+import { PrismaClient } from '@prisma/client'
+import { editProtocol,transaction } from '../lib/protocols/store'
+import { previewEnrollment,activate } from '../lib/protocols/enrollment'
+import { holdRevokedEnrollments } from '../lib/protocols/worker'
+import { queueBatches,queueCareSettings } from '../lib/protocols/queue'
+import { decide } from '../lib/protocols/engine'
+import { reconcileProtocolEvent,resolveEvidence } from '../lib/protocols/events'
+import { openMatches,evidenceAttention,evidencePageSize } from '../lib/protocols/evidence-review'
+import { authorityHold } from '../lib/protocols/authority'
+import { reviewMigration } from '../lib/protocols/migrate'
+
+const url=new URL(process.env.DATABASE_URL!)
+assert(url.hostname==='127.0.0.1'&&url.pathname==='/protocol_authority'&&url.username==='axil_app')
+const db=new PrismaClient()
+url.username='axil_worker'
+const worker=new PrismaClient({datasourceUrl:url.href})
+
+async function check(){
+  const now=new Date()
+  const {id:collectionId}=await db.collection.create({data:{slug:'authority-fixture',name:'Authority'}})
+  async function manager(name:string){
+    const {id:userId}=await db.user.create({data:{email:name+'@example.invalid',passwordHash:'disabled'}})
+    await db.userTwoFactor.create({data:{userId,enabledAt:now,secretCiphertext:'fixture'}})
+    await db.collectionMembership.create({data:{collectionId,userId,status:'ACTIVE',role:'MANAGER'}})
+    return {collectionId,userId}
+  }
+  const original=await manager('original'),other=await manager('other')
+  const {id:plantDefinitionId}=await db.plantDefinition.create({data:{collectionId,genus:'Fixture'}})
+  const ids=Array.from({length:28},(_,i)=>'idle-'+i)
+  await db.plantInstance.createMany({data:ids.map(id=>({id,plantId:id,collectionId,plantDefinitionId,instanceType:'ACQUIRED'}))})
+  const draft=await transaction(db,tx=>editProtocol(tx,original,'idle-draft',{operation:'CREATE',
+    name:'Await ventilation',kind:'BOTANICAL',draft:{category:'Test',description:'Idle stage',outcome:'Review',
+      stages:[{key:'open',title:'Ventilate',actions:[{key:'vent',kind:'VENT',title:'Ventilate'}],
+        care:[{dimension:'WATERING',days:3}],next:'complete'}]}}))
+  await transaction(db,tx=>editProtocol(tx,original,'idle-publish',{operation:'PUBLISH',...draft}))
+  const {id:revisionId}=await db.protocolRevision.findFirstOrThrow({where:{collectionId,protocolId:draft.id}})
+  async function enroll(actor:typeof original,selected:string[],campaignId?:string){
+    await transaction(db,tx=>previewEnrollment(tx,actor,'idle-preview',{revisionId,campaignId,title:'Air',
+      targets:{by:'ACCESSION',ids:selected},values:{}},now))
+    return transaction(db,tx=>activate(tx,actor,'idle-start','idle-preview',now))
+  }
+  const {campaignId}=await enroll(original,ids.slice(0,27))
+  await enroll(other,ids.slice(27),campaignId)
+  const read=()=>db.protocolEnrollment.findFirstOrThrow({where:{collectionId,plantInstanceId:ids[0]}})
+  const count=()=>queueCareSettings(worker,collectionId,now).then(result=>result.size)
+  assert.equal(await db.protocolEnrollment.count({where:{campaignId,nextWakeAt:null}}),28)
+  assert.equal(await count(),28)
+  await db.userTwoFactor.update({where:{userId:original.userId},data:{enabledAt:null}})
+  assert.equal(await count(),1)
+  await db.userTwoFactor.update({where:{userId:original.userId},data:{enabledAt:now}})
+  await db.user.update({where:{id:original.userId},data:{disabledAt:now}})
+  assert.equal(await count(),1)
+  await db.user.update({where:{id:original.userId},data:{disabledAt:null}})
+  await db.collectionMembership.updateMany({where:original,data:{role:'LOGGER'}})
+  assert.equal(await count(),1)
+  for await(const batch of queueBatches(worker,collectionId,ids)){
+    assert.equal(batch.filter(row=>row.e.attention===authorityHold).length,27)
+    assert.equal(batch.find(row=>row.e.plantInstanceId===ids[27])?.e.attention,null)
+  }
+  const before=await read()
+  const task=await db.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId:before.id}}})
+  await assert.rejects(transaction(db,tx=>decide(tx,other,'idle-report',{command:'REPORT',enrollmentId:before.id,
+    version:before.version,taskId:task.id,performedAt:now.toISOString(),physicallyCompleted:true},now)),/authority/)
+  await assert.rejects(transaction(db,tx=>reviewMigration(tx,other,{version:before.version,enrollmentId:before.id,revisionId})),/authority/)
+  assert.equal(await db.protocolEvidence.count({where:{collectionId}}),0)
+  assert.deepEqual(await holdRevokedEnrollments(worker,now),{blocked:25,failed:0})
+  const rest=await Promise.all([holdRevokedEnrollments(worker,now),holdRevokedEnrollments(worker,now)])
+  assert.equal(rest[0].blocked+rest[1].blocked,2)
+  assert.equal(rest[0].failed+rest[1].failed,0)
+  assert.equal(await db.protocolHistory.count({where:{collectionId,kind:'BLOCKED',actorId:'system:protocol-clock'}}),27)
+  assert.equal(await db.protocolContribution.count({where:{collectionId,endsAt:null}}),1)
+  assert.equal(await db.protocolEnrollment.count({where:{campaignId,status:'BLOCKED',attention:authorityHold}}),27)
+  const held=await read()
+  const retry=()=>transaction(db,tx=>decide(tx,other,'idle-retry',{command:'RETRY',enrollmentId:held.id,
+    version:held.version,reason:'Access restored'},now))
+  await assert.rejects(retry(),/authority/)
+  await db.collectionMembership.updateMany({where:original,data:{role:'GARDENER'}})
+  assert.equal(await count(),1)
+  await retry()
+  assert.equal(await count(),2)
+  assert.deepEqual(await holdRevokedEnrollments(worker,now),{blocked:0,failed:0})
+  assert.equal(await db.protocolEvidence.count({where:{collectionId}}),0)
+  console.log('Idle authority checked MFA, role, account, independent additions, concurrent holds and reviewed retry')
+
+  const {id:plantInstanceId}=await db.plantInstance.create({data:{plantId:'review',collectionId,plantDefinitionId,instanceType:'ACQUIRED'}})
+  async function overlapping(name:string){
+    const setup=await transaction(db,tx=>editProtocol(tx,other,'review-create-'+name,{operation:'CREATE',
+      name,kind:'BOTANICAL',draft:{category:'Test',description:'Match records',outcome:'Review',
+        stages:[{key:'water',title:'Water',actions:[{key:'first',kind:'WATER',title:'First'},
+          {key:'second',kind:'WATER',title:'Second'}],next:'complete'}]}}))
+    await transaction(db,tx=>editProtocol(tx,other,'review-publish-'+name,{operation:'PUBLISH',...setup}))
+    const rev=await db.protocolRevision.findFirstOrThrow({where:{collectionId,protocolId:setup.id}})
+    await transaction(db,tx=>previewEnrollment(tx,other,'review-preview-'+name,{revisionId:rev.id,title:name,
+      targets:{by:'ACCESSION',ids:[plantInstanceId]},values:{}},now))
+    const result=await transaction(db,tx=>activate(tx,other,'review-start-'+name,'review-preview-'+name,now))
+    return result.enrollments[0].id
+  }
+  const first=await overlapping('First'),second=await overlapping('Second')
+  const events:string[]=[]
+  async function water(){
+    const fact=await db.plantCareEvent.create({data:{collectionId,userId:other.userId,plantInstanceId,eventType:'WATERED',performedAt:now}})
+    const event=await db.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',
+      aggregateId:fact.id,actorUserId:other.userId,occurredAt:now,visibility:'COLLECTION_MEMBER',payloadJson:{},
+      idempotencyKey:'overlap-'+fact.id}})
+    events.push(event.id)
+    await reconcileProtocolEvent(worker,event,now)
+  }
+  for(let index=0;index<14;index++) await water()
+  const candidates=await openMatches(worker,collectionId,first)
+  const restPage=await openMatches(worker,collectionId,first,1)
+  assert.equal(candidates.length,evidencePageSize+1)
+  assert.equal(restPage.length,3)
+  assert.deepEqual(candidates[evidencePageSize],restPage[0])
+  assert.equal(await openMatches(db,'foreign',first).then(rows=>rows.length),0)
+  const current=(id:string)=>db.protocolEnrollment.findUniqueOrThrow({where:{id}})
+  async function link(enrollmentId:string,eventId:string){
+    const {version}=await current(enrollmentId)
+    const task=await db.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId},status:'PENDING'}})
+    await transaction(db,tx=>resolveEvidence(tx,other,'link-'+eventId,{enrollmentId,version,taskId:task.id,eventId},now))
+  }
+  await link(first,events[0])
+  for(const id of [first,second]){
+    const e=await current(id)
+    assert.equal(e.status,'ACTIVE')
+    assert.equal(e.attention,evidenceAttention)
+    assert(!(await openMatches(db,collectionId,id)).some(row=>row.eventId===events[0]))
+  }
+  assert.equal((await openMatches(db,collectionId,first)).length,13)
+  await link(first,events[1])
+  assert.equal((await current(first)).status,'COMPLETED')
+  assert.equal((await current(first)).attention,null)
+  assert.equal((await current(second)).attention,evidenceAttention)
+  assert.equal((await openMatches(db,collectionId,second)).length,24)
+  await link(second,events[2])
+  await link(second,events[3])
+  assert.equal((await current(second)).attention,null)
+  assert.equal(await db.protocolEvidence.count({where:{collectionId}}),4)
+  const left=await overlapping('Single-left'),right=await overlapping('Single-right')
+  await water()
+  for(const id of [left,right]) assert.equal((await current(id)).attention,evidenceAttention)
+  await link(left,events.at(-1)!)
+  for(const id of [left,right]){
+    const e=await current(id)
+    assert.equal(e.status,'ACTIVE')
+    assert.equal(e.attention,null)
+    assert.equal(await db.protocolObligation.count({where:{visit:{enrollmentId:id},status:'PENDING'}}),id===left?1:2)
+  }
+  assert.equal(await db.protocolEvidence.count({where:{collectionId}}),5)
+  console.log('Independent review alerts survived partial resolution and bounded pages excluded claimed evidence')
+}
+check().finally(async()=>{await worker.$disconnect();await db.$disconnect()})

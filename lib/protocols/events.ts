@@ -1,3 +1,4 @@
+import { evidenceAttention, clearResolvedAlerts } from './evidence-review'
 import { sharedInspection } from './shared-care'
 import type { DomainEvent, PrismaClient } from '@prisma/client'
 import { validateDefinition, type Values } from './definition'
@@ -135,7 +136,7 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
           sourceType,sourceId,occurredAt:occurredAt.toISOString(),reference:fact.reference,deferred:e.status==='BLOCKED'})
         if(e.attention) continue
         await db.protocolEnrollment.updateMany({where:{id:e.id,version:e.version},
-          data:{attention:'Review ambiguous evidence',version:{increment:1}}})
+          data:{attention:evidenceAttention,version:{increment:1}}})
       }
       return
     }
@@ -150,14 +151,13 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
          snapshot.sourceType!==sourceType||snapshot.occurredAt!==occurredAt.toISOString()||
          snapshot.reference!==fact.reference) return
       await history(db,e,choice.userId,'EVIDENCE_SELECTED',{eventId:event.id,taskId:task.id})
-      for(const other of new Set(prior.map(row=>row.enrollmentId))){
-        if(other===e.id) continue
-        await db.protocolEnrollment.updateMany({where:{collectionId,id:other,attention:'Review ambiguous evidence'},
-          data:{attention:null,version:{increment:1}}})
-      }
     }
-    return satisfy(db,locked,stage,task,{sourceType,sourceId,occurredAt,recordedBy:actorUserId,
+    const saved=await satisfy(db,locked,stage,task,{sourceType,sourceId,occurredAt,recordedBy:actorUserId,
       snapshot:{eventId:event.id,kind,reference:fact.reference}},now,{executor:choice?.userId??'system:protocol-events'})
+    // Only after the evidence is linked can we tell which other enrollments
+    // have no unresolved candidates left. Preserve independent review alerts.
+    if(choice) await clearResolvedAlerts(db,collectionId,[...new Set(prior.map(row=>row.enrollmentId))].filter(id=>id!==e.id))
+    return saved
 }
 
 // Moderation may finish after the upload event has already been processed.

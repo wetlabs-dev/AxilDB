@@ -3,7 +3,7 @@ import { applicationDelay } from './treatment-timing'
 import type { TreatmentApplication } from '@prisma/client'
 import { validateDefinition } from './definition'
 import { lockEnrollment, satisfy } from './engine'
-import { authorize, type Actor, type DB } from './store'
+import { authorize, enrollmentAuthorized, type Actor, type DB } from './store'
 
 import { checkPreparation } from './concentration'
 
@@ -16,6 +16,7 @@ export async function recordRegimenApplication(db:DB,app:TreatmentApplication,no
   const enrollment=await db.protocolEnrollment.findFirst({where:{collectionId,treatmentPlanId},select:{id:true}})
   if(!enrollment) return
   const e=await lockEnrollment(db,collectionId,enrollment.id)
+  if(!await enrollmentAuthorized(db,e)) throw Error('Enrollment authority requires review')
   if(app.voidedAt||!appliedByUserId||e.plantInstanceId!==plantInstanceId||!app.treatmentDefinitionId||appliedAt>now)
     throw Error('Review application identity and date.')
   await authorize(db,{collectionId,userId:appliedByUserId},'GARDENER')
