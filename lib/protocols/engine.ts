@@ -31,7 +31,7 @@ export async function enter(db: DB, e: ProtocolEnrollment, stage: Stage, ordinal
   const visit = await db.protocolVisit.create({ data: {
     collectionId:e.collectionId,protocolId:e.protocolId,enrollmentId:e.id,revisionId:e.revisionId,
     ordinal,stageKey:stage.key,enteredAt:now,context:json(e.context),
-    obligations: { create: stage.actions.map(action => {
+    obligations: { create: stage.actions.filter(a=>a.phase!=='EXIT').map(action => {
       const dueAt = after(now,action.initial,values,e.timezone)
       return {actionKey:action.key,kind:action.kind,occurrence:1,
         required:action.required,eligibleAt:dueAt,dueAt}
@@ -88,13 +88,17 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
     if (!stage) throw Error('Unmapped stage')
     const visitId = current.id
     const open = await db.protocolObligation.count({where:{visitId,status:'PENDING',required:true,kind:{notIn:['EVALUATE','ADVANCE']}}})
-    const conflict = await applyCare(db,e,current,stage,!open,now)
+    const exits=stage.actions.filter(a=>a.phase==='EXIT')
+    const exitKeys=exits.map(a=>a.key)
+    const exitStarted=exits.length>0&&await db.protocolObligation.count({where:{visitId,actionKey:{in:exitKeys}}})>0
+    const conflict = await applyCare(db,e,current,stage,!open||exitStarted,now)
     if (conflict) {
       await removeCare(db,visitId,now)
       await history(db,e,actorId,'CONFLICT',{visitId,stage:stage.key,conflict})
       return save(null,'Conflicting temporary setting · '+conflict)
     }
-    if(open&&stage.actions.some(a=>a.recommendedSubstrate&&a.kind==='REPOT')){
+    const recommendedKeys=stage.actions.filter(a=>a.recommendedSubstrate&&a.kind==='REPOT').map(a=>a.key)
+    if(recommendedKeys.length&&await db.protocolObligation.count({where:{visitId,status:'PENDING',required:true,actionKey:{in:recommendedKeys}}})){
       const options=await db.plantDefinitionSubstrateRecommendation.findMany({
         where:{collectionId,plantDefinitionId:e.plant.plantDefinitionId,suitability:'RECOMMENDED',
           recipeVersion:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null}}},
@@ -139,16 +143,29 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
       }
     }
     if (open) return save(wake)
-    const latest = await db.protocolObligation.findFirst({where:{visitId,required:true,status:{in:['DONE','WAIVED']},
+    const latest = await db.protocolObligation.findFirst({where:{visitId,required:true,actionKey:{notIn:exitKeys},status:{in:['DONE','WAIVED']},
       kind:{notIn:['EVALUATE','ADVANCE']}},orderBy:{resolvedAt:'desc'}})
     const anchorAt = anchorDate(stage,current.enteredAt,e.activatedAt,latest?.resolvedAt ?? current.enteredAt,values,e.timezone)
     const due = after(anchorAt,stage.wait,values,e.timezone)
-    const eligibleAt = new Date(Math.max(+due,+current.enteredAt,+(latest?.resolvedAt ?? current.enteredAt)))
+    const lastExit=exitStarted?await db.protocolObligation.findFirst({where:{visitId,actionKey:{in:exitKeys},
+      status:{in:['DONE','WAIVED']}},orderBy:{resolvedAt:'desc'}}):null
+    const eligibleAt = new Date(Math.max(+due,+current.enteredAt,+(latest?.resolvedAt ?? current.enteredAt),
+      +(lastExit?.resolvedAt??current.enteredAt)))
     await db.protocolVisit.update({where:{id:visitId},data:{anchorAt,eligibleAt}})
     if(retimeGate&&(stage.evaluation||stage.manual)) await db.protocolObligation.updateMany({
       where:{visitId,status:'PENDING',kind:{in:['EVALUATE','ADVANCE']}},
       data:{eligibleAt,dueAt:eligibleAt}})
     if (eligibleAt>now) return save(wake&&wake<eligibleAt?wake:eligibleAt)
+    if(exits.length&&!exitStarted){
+      // Use the actual opening time. A delayed clock must not count earlier work.
+      await db.protocolObligation.createMany({data:exits.map(action=>{
+        const dueAt=after(now,action.initial,values,e.timezone)
+        return {collectionId,visitId,actionKey:action.key,kind:action.kind,occurrence:1,required:true,eligibleAt:dueAt,dueAt}
+      })})
+      await history(db,e,actorId,'EXIT_ACTIONS_OPENED',{visitId,stage:stage.key,at:now,actions:exitKeys})
+      // All exit actions are required. The next pass stops at the open actions.
+      return advance(db,collectionId,id,actorId,now)
+    }
     let next = stage.next
     if (stage.evaluation || stage.manual) {
       const kind = stage.evaluation ? 'EVALUATE':'ADVANCE'

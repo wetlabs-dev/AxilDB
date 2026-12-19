@@ -1,3 +1,4 @@
+import { reviewCorrection, resolveCorrection } from '../lib/protocols/corrections'
 import { PrismaClient } from '@prisma/client'
 import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -211,4 +212,54 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     aggregateId:delayed.id,actorUserId:userId,occurredAt:day(151),visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'held-browser-water'}})
   await reconcileProtocolEvent(worker,delayedEvent,day(152))
   console.log('Held care event retained for manager selection, linked once and scheduled from the actual care date')
+
+  {
+    const draft=await transaction(db,tx=>editProtocol(tx,actor,'exit-create',{operation:'CREATE',kind:'BOTANICAL',name:'ZZ exit work',
+      draft:{description:'Review after waiting',category:'Review',outcome:'Opened',stages:[{key:'hold',title:'Wait',
+        anchor:'ACTIONS',wait:{unit:'DAY',amount:2},next:'complete',actions:[
+          {key:'water',kind:'WATER',title:'Water'},
+          {key:'extra',kind:'OBSERVE',title:'Optional observations',required:false,
+            repeat:{count:3,interval:{unit:'DAY',amount:1},anchor:'COMPLETION',missed:'OUTSTANDING'}},
+          {key:'uncover',kind:'UNCOVER',title:'Remove cover',phase:'EXIT',initial:{unit:'DAY',amount:1}}]}]}}))
+    await transaction(db,tx=>editProtocol(tx,actor,'exit-publish',{operation:'PUBLISH',...draft}))
+    const rev=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+    const preview=await transaction(db,tx=>previewEnrollment(tx,actor,'exit-preview',{...selection,revisionId:rev.id},day(160)))
+    assert.equal(preview.projection.earliestCompletion,day(163).toISOString())
+    const activated=await transaction(db,tx=>activate(tx,actor,'exit-start','exit-preview',day(160)))
+    const enrollmentId=activated.enrollments[0].id
+    const load=()=>db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})
+    const task=(kind:string)=>db.protocolObligation.findFirst({where:{visit:{enrollmentId},kind}})
+    const report=async(kind:string,n:number)=>{
+      const version=(await load()).version,taskId=(await task(kind))!.id
+      return transaction(db,tx=>decide(tx,actor,randomUUID(),{command:'REPORT',enrollmentId,version,taskId,
+        physicallyCompleted:true,performedAt:day(n).toISOString()},day(n)))
+    }
+    assert.equal(await task('UNCOVER'),null)
+    const watering=await db.plantCareEvent.create({data:{collectionId,plantInstanceId,userId,eventType:'WATERED',performedAt:day(161)}})
+    const watered=await db.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',
+      aggregateId:watering.id,actorUserId:userId,occurredAt:day(161),visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'exit-water'}})
+    await reconcileProtocolEvent(worker,watered,day(161))
+    await tickProtocols(worker,day(162))
+    assert.equal(await task('UNCOVER'),null)
+    await tickProtocols(worker,day(164))
+    const exit=await task('UNCOVER')
+    assert.equal(+exit!.eligibleAt,+day(165))
+    await assert.rejects(transaction(db,async tx=>{
+      await tx.plantCareEvent.update({where:{id:watering.id},data:{performedAt:day(163)}})
+      await reviewCorrection(tx,collectionId,userId,'PlantCareEvent',watering.id,'Corrected date',day(164))
+      const disputed=await tx.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})
+      const evidence=await tx.protocolEvidence.findFirstOrThrow({where:{sourceId:watering.id}})
+      await resolveCorrection(tx,actor,'exit-unsafe',{enrollmentId,version:disputed.version,decision:'ACCEPT_DATE',
+        reason:'Test conflicting correction',evidenceId:evidence.id,performedAt:day(163).toISOString()},day(164))
+    }),/conflicts with exit work/)
+    await assert.rejects(report('UNCOVER',164),/not eligible/)
+    assert.equal((await load()).status,'ACTIVE')
+    await report('UNCOVER',165)
+    assert.equal((await load()).status,'COMPLETED')
+    const optional=await task('OBSERVE')
+    assert.equal(optional?.status,'SUPERSEDED')
+    assert.equal(await db.protocolEvidence.count({where:{obligationId:optional!.id}}),0)
+    assert.equal(await db.protocolHistory.count({where:{enrollmentId,kind:'MISSED_WINDOW'}}),1)
+    console.log('Late entry completion and worker delay postponed exit work. Optional observations superseded without evidence.')
+  }
 }

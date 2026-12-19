@@ -170,3 +170,5 @@ The enrollment approval comparison includes assigned inspection profile identifi
 Recurring protocol obligations use the same server-side timing and evidence checks for native and connected reports. A new request key does not make a previous timestamp eligible for the next occurrence. A missed-window review leaves the task outstanding. Manager review does not attest to physical work. No connector grants were added.
 
 Matching events delivered during a missed-window hold remain candidates for explicit manager selection after retry. The connector cannot convert a retry into approval of that evidence. This uses the existing native evidence selection service and does not grant an external link operation.
+
+Exit actions are authored in the browser and stored on the published definition. Existing stage reporting, authorization and evidence rules apply after a task opens. A connector cannot submit an exit action before the server creates the obligation or before the initial delay elapses. No new integration operations are granted.

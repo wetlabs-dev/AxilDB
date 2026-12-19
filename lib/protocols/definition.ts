@@ -20,6 +20,7 @@ const action = z.strictObject({
   key, title: label, instructions: note.optional(),
   kind: z.enum(['DEFLASK','RINSE','PLANT','VENT','UNCOVER','MOVE','REPOT','WATER','FERTILIZE',
     'PEST_CHECK','HEALTH_CHECK','TREAT','PHOTO','OBSERVE','MANUAL']),
+  phase: z.enum(['ENTRY','EXIT']).optional(),
   required: z.boolean().default(true), waivable: z.boolean().default(false),
   reference: key.optional(), recommendedSubstrate: z.boolean().default(false),
   initial: delay.optional(),
@@ -162,7 +163,7 @@ export function validateDefinition(raw: unknown): Definition {
       if (!s.evaluation.answers.some(a => a.label.toLowerCase() === 'uncertain')) throw Error('Include an uncertain result')
     }
     if (s.anchor === 'DATE') reference(s.dateParameter, 'DATE')
-    if (s.anchor === 'ACTIONS' && !s.actions.some(a => a.required)) throw Error('Missing required anchor action')
+    if (s.anchor === 'ACTIONS' && !s.actions.some(a => a.required&&a.phase!=='EXIT')) throw Error('Missing required anchor action')
     check(s.wait?.amount, s.wait?.unit)
     unique(s.actions.map(a => a.key), 'milestone')
     unique(s.care.map(c => c.dimension), 'care dimension')
@@ -179,6 +180,8 @@ export function validateDefinition(raw: unknown): Definition {
       }
     }
     for (const a of s.actions) {
+      if(a.phase==='EXIT'&&(!a.required||a.kind==='TREAT'))
+        throw Error('Exit actions must be required. Schedule treatments from stage entry.')
       if (a.kind === 'TREAT') {
         treatments++
         reference(a.reference, 'TREATMENT')

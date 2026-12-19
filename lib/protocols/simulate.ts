@@ -1,5 +1,5 @@
 import { applicationEligibility } from './treatment-timing'
-import { after, anchorDate, parameters, quantityOf, routes, validateDefinition } from './definition'
+import { type Action, after, anchorDate, parameters, quantityOf, routes, validateDefinition } from './definition'
 
 // Earliest dates assume immediate human responses. Never emit events or project a human decision as fact.
 export function simulate(raw: unknown, supplied: unknown, start: Date, zone: string, minimumDays?: number | null) {
@@ -15,8 +15,8 @@ export function simulate(raw: unknown, supplied: unknown, start: Date, zone: str
     visited.add(stage.key)
     const entry = arrivals.get(stage.key)!
     let last = entry
-    const milestones = stage.actions.map(action => {
-      let at = after(entry, action.initial, values, zone)
+    function project(action:Action,origin:Date) {
+      let at = after(origin, action.initial, values, zone)
       const dates = [at.toISOString()]
       if (action.repeat) {
         const count = quantityOf(action.repeat.count, values)
@@ -29,9 +29,12 @@ export function simulate(raw: unknown, supplied: unknown, start: Date, zone: str
       }
       if (action.required && at > last) last = at
       return { key: action.key, title: action.title, dates }
-    })
+    }
+    const milestones=stage.actions.filter(a=>a.phase!=='EXIT').map(a=>project(a,entry))
     const gate = after(anchorDate(stage, entry, start, last, values, zone), stage.wait, values, zone)
-    const exit = gate > last ? gate : last
+    const ready = gate > last ? gate : last
+    milestones.push(...stage.actions.filter(a=>a.phase==='EXIT').map(a=>project(a,ready)))
+    const exit = ready > last ? ready : last
     for (const key of routes(stage)) {
       if (!arrivals.has(key) || arrivals.get(key)! > exit) arrivals.set(key,exit)
     }

@@ -1,3 +1,4 @@
+import { conflictsWithExit } from '@/lib/protocols/corrections'
 import { routineContexts,type RoutineContext } from '@/lib/protocols/context'
 import { RoutineSettings } from '@/components/workflows/RoutineSettings'
 import { acceptsReport } from '@/lib/protocols/requirements'
@@ -37,6 +38,8 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
   const corrected=disputed.length===1&&issue.kind==='WATER'&&!issue.visit.exitedAt&&!e.pausedAt&&!e.treatmentPlanId&&
     link?.sourceType==='PlantCareEvent'?await prisma.plantCareEvent.findFirst({where:{id:link.sourceId,collectionId,
       eventType:'WATERED',plantInstanceId:e.plantInstanceId,performedAt:{gte:issue.eligibleAt,lte:new Date()}}}):null
+  const exitConflict=corrected&&stage&&await conflictsWithExit(prisma,collectionId,e.id,issue.visitId,stage,issue.actionKey,
+    corrected.performedAt,e.parameters as Values,e.timezone)
   const edit=!disputed.length&&collectionRoleAtLeast(role,'GARDENER')&&!e.endedAt
   const candidates=role==='MANAGER'&&edit&&visit?await prisma.protocolHistory.findMany({
     where:{collectionId,enrollmentId:id,kind:'AMBIGUOUS',OR:visit.obligations.map(t=>({details:{path:['taskId'],equals:t.id}}))},
@@ -102,7 +105,8 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
         <p>Subsequent visits · {visit.ordinal-t.visit.ordinal}</p></div>)}
       {e.treatmentPlanId&&<Link className="underline" href={collectionPath(slug,'/treatments/plans/'+e.treatmentPlanId)}>Review treatment applications</Link>}
       {role==='MANAGER'&&<>
-        {corrected&&<form action={protocolAction}>
+        {exitConflict&&<p role="alert">The corrected date would have delayed exit work already opened. Review dependent work before retiring this enrollment.</p>}
+        {corrected&&!exitConflict&&<form action={protocolAction}>
           <Scope slug={slug} mode="reconcile" id={id} version={e.version}/>
           <input type="hidden" name="decision" value="ACCEPT_DATE"/>
           <input type="hidden" name="evidenceId" value={link.id}/>

@@ -112,6 +112,7 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
         {s.actions.map((a,j)=><div key={a.key} className="my-3 grid gap-2 rounded-md border p-3 sm:grid-cols-2">
           {text('Milestone',a.title,v=>action(i,j,b=>{b.title=v}))}
           {choice('Action',a.kind,kinds.filter(k=>d.kind==='TREATMENT'||k!=='TREAT'),v=>action(i,j,b=>{
+            if(v==='TREAT') delete b.phase
             b.kind=v as Action['kind'];delete b.reference;b.recommendedSubstrate=false
             if(['MOVE','TREAT','REPOT'].includes(v)){
               const key=uid()
@@ -127,7 +128,12 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
           })}><option value="">{a.kind==='REPOT'?'Recommended substrate':'Choose a parameter'}</option>
             {d.parameters.filter(p=>p.type===(a.kind==='MOVE'?'LOCATION':a.kind==='TREAT'?'TREATMENT':'SUBSTRATE')).map(p=>
               <option key={p.key} value={p.key}>{p.label}</option>)}<option value="new">Add a parameter</option></select></label>}
-          <label><input type="checkbox" checked={a.required} onChange={e=>action(i,j,b=>{b.required=e.target.checked;if(!b.required&&b.repeat)b.repeat.missed="OUTSTANDING"})}/> Required</label>
+          {a.kind!=='TREAT'&&<label>Action timing<select className={control} value={a.phase??'ENTRY'}
+            onChange={e=>action(i,j,b=>{if(e.target.value==='EXIT'){b.phase='EXIT';b.required=true}else delete b.phase})}>
+            <option value="ENTRY">At stage entry</option><option value="EXIT">After required entry actions and the stage wait</option>
+          </select></label>}
+          {a.phase==='EXIT'&&<p>Finish this action before evaluation or transition. Any first-action delay begins when the exit actions open.</p>}
+          <label><input type="checkbox" disabled={a.phase==='EXIT'} checked={a.required} onChange={e=>action(i,j,b=>{b.required=e.target.checked;if(!b.required&&b.repeat)b.repeat.missed="OUTSTANDING"})}/> Required</label>
           <label><input type="checkbox" checked={!!a.repeat} onChange={e=>action(i,j,b=>{b.repeat=e.target.checked?
             {count:2,interval:{amount:7,unit:'DAY'},anchor:'COMPLETION',missed:'OUTSTANDING'}:undefined})}/> Repeat this action</label>
           {a.repeat&&quantity('Occurrences',a.repeat.count,undefined,v=>action(i,j,b=>{b.repeat!.count=v}))}

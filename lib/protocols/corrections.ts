@@ -56,6 +56,18 @@ const resolution=z.strictObject({
   evidenceId:z.string().optional(),performedAt:z.iso.datetime().optional(),
 })
 
+export async function conflictsWithExit(db:DB,collectionId:string,enrollmentId:string,visitId:string,
+  stage:import('./definition').Stage,actionKey:string,performedAt:Date,values:Values,zone:string){
+  const action=stage.actions.find(a=>a.key===actionKey)
+  if(!action?.required||action.phase==='EXIT'||!stage.actions.some(a=>a.phase==='EXIT')) return false
+  const opened=await db.protocolHistory.findFirst({where:{collectionId,enrollmentId,kind:'EXIT_ACTIONS_OPENED',
+    details:{path:['visitId'],equals:visitId}},select:{details:true}})
+  if(!opened) return false
+  const at=new Date((opened.details as {at:string}).at)
+  const earliest=stage.anchor==='ACTIONS'?after(performedAt,stage.wait,values,zone):performedAt
+  return !Number.isFinite(+at)||earliest>at
+}
+
 export async function resolveCorrection(db:DB,actor:Actor,key:string,raw:unknown,now:Date){
   const p=resolution.parse(raw)
   const {collectionId,userId}=actor
@@ -96,6 +108,8 @@ export async function resolveCorrection(db:DB,actor:Actor,key:string,raw:unknown
       const stage=validateDefinition(e.revision.definition).stages.find(s=>s.key===task.visit.stageKey)!
       const action=stage.actions.find(a=>a.key===task.actionKey&&a.kind==='WATER')
       if(!action) throw Error('The corrected milestone is no longer mapped.')
+      if(await conflictsWithExit(db,collectionId,e.id,task.visitId,stage,task.actionKey,fact.performedAt,e.parameters as Values,e.timezone))
+        throw Error('The corrected date conflicts with exit work already opened. Review dependent work before retiring this enrollment.')
       const later=await db.protocolObligation.findMany({where:{collectionId,visitId:task.visitId,
         actionKey:task.actionKey,occurrence:{gt:task.occurrence}}})
       if(later.some(t=>t.status!=='PENDING')||later.length>1) throw Error('Dependent work has already occurred.')

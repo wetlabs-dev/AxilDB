@@ -199,3 +199,11 @@ Required occurrences gate stage exit. Unfinished optional work is superseded on 
 A missed-window entry means the workflow had no linked record at the check. It does not prove the care never happened. If a matching care event arrives during that hold, a manager sees a notice on the accession. Review the schedule, retry the enrollment and compare the existing record’s identifier and time with the occurrence. Select **Link this record to this obligation** only when they match. Do not perform or log care again just to advance the stage.
 
 Retry alone does not link a record. The link rechecks current authorization, enrollment version, the source record, timing and any required recipe or destination. An already linked record cannot advance the next occurrence. Completion-based intervals use the recorded time of care.
+
+### Stage exit actions
+
+Choose **Action timing** in the advanced editor. Entry actions open when the stage begins. Exit actions open after required entry work and the stage wait, before evaluation or a manual transition. The first-action delay for an exit action starts when the worker or a user action actually opens it. The projected schedule assumes the worker runs on time.
+
+Exit actions are required. To offer optional work, use an entry action and clear **Required**. Unfinished optional actions become superseded when the stage advances. Treatments use the treatment schedule from stage entry. A stage anchored to completed actions needs at least one required entry action. No exit action can start its own waiting period.
+
+If a corrected watering date would have moved the opening of exit actions later, review the dependent work before retiring the enrollment. A date correction cannot silently leave an exit action open early.
