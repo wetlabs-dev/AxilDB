@@ -91,3 +91,79 @@ jobs:
           path: security-artifacts/
           retention-days: 30
           if-no-files-found: error
+
+  paired-workflow-recovery:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/longitudinal-workflows' && github.repository == 'wetlabs-dev/AxilDB'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    env:
+      AXILDB_WORKFLOW_REHEARSAL: 22b48140c23663c1a9b999fe248e41aef26b3baa
+      BASELINE: a06d2c1bb892ec3596aca3c267992ff26d0c073b
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 22b48140c23663c1a9b999fe248e41aef26b3baa
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reserve build and recovery space on the disposable runner
+        run: |
+          set -eu
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git rev-parse HEAD)" = "$AXILDB_WORKFLOW_REHEARSAL"
+          git merge-base --is-ancestor "$BASELINE" HEAD
+          df -h /tmp
+      - name: Build pinned baseline and candidate from fresh source archives
+        run: |
+          set -euo pipefail
+          docker pull postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+          for rev in "$BASELINE" "$AXILDB_WORKFLOW_REHEARSAL"; do
+            src=$(mktemp -d)
+            git archive "$rev" | tar -x -C "$src"
+            python3 -IB - "$src" <<'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0,'scripts/deployment-agent')
+          import web_release
+          web_release.runtime_file(Path(sys.argv[1]),Path(sys.argv[1]+'.Dockerfile'))
+          PY
+            nonce=$(openssl rand -hex 16)
+            for target in runner worker backup builder; do
+              filter=base,runtime
+              if [ "$target" = backup ]; then filter=base,runtime,backup; fi
+              tag="axil-workflow-test:$rev-$target"
+              docker build --pull --target "$target" --no-cache-filter "$filter" -f "$src.Dockerfile" \
+                --build-arg "GIT_COMMIT=$rev" --build-arg "AXIL_REFRESH=$nonce" -t "$tag" "$src"
+              docker image inspect --format '{{.Architecture}} {{.Id}} {{.RepoTags}}' "$tag"
+            done
+            test "$(docker run --rm --network none "axil-workflow-test:$rev-runner" cat /app/REVISION)" = "$rev"
+          done
+      - name: Exercise protected preflight, restore, rollback and retry
+        run: |
+          set -eu
+          df -h /tmp
+          sudo env AXILDB_WORKFLOW_REHEARSAL="$AXILDB_WORKFLOW_REHEARSAL" GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$PWD" \
+            /usr/bin/python3 -IB scripts/deployment-agent/web_rehearsal.py --workflows-amd64
+      - name: Scan six pinned runtime images with the release controller
+        if: always() && !cancelled()
+        run: |
+          python3 -IB - <<'PY'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0,'scripts/deployment-agent')
+          import web_release as web
+          def release(rev):
+              tags={k:'axil-workflow-test:'+rev+'-'+k for k in web.KINDS}
+              ids={k:web.run('docker','image','inspect','--format','{{.Id}}',v) for k,v in tags.items()}
+              return dict(tags=tags,ids=ids,revision=rev)
+          web.verify_pair(Path.cwd(),release(os.environ['AXILDB_WORKFLOW_REHEARSAL']),release(os.environ['BASELINE']))
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && !cancelled()
+        with:
+          name: paired-runtime-assessment
+          path: assessment/*.json
+          retention-days: 30
+          if-no-files-found: error
