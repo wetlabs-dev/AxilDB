@@ -1,5 +1,6 @@
 """Exercise the actual logical restore release gate against the disposable upgrade fixture."""
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -62,13 +63,20 @@ with tempfile.TemporaryDirectory() as folder:
     bad = live / 'unexpected'
     bad.symlink_to(root)
     job = dict(id=key, command='restore', status='SUCCEEDED',
-               fileMoves=[{'from': str(uploads), 'to': str(old)}])
+               fileMoves=[{'from': str(uploads), 'to': str(old)},
+                          {'from': str(uploads.parent/'.migration-new-fixture'), 'to': str(uploads)}])
     (control / 'jobs' / (key+'.json')).write_text(json.dumps(job))
     hold = control / 'outbound-hold.json'
     hold.write_text(json.dumps({'jobId': key}))
     command = [sys.executable, '-B', str(scripts/'migration/cli.py'), 'release', key,
                '--container', container, '--database', restored.name, '--user', 'postgres',
                '--services-stopped', '--confirm-destination-configuration']
+    other = root / 'different-checkout'
+    (other / 'public/uploads').mkdir(parents=True)
+    misplaced = subprocess.run(command, cwd=other, capture_output=True,
+                               env=dict(os.environ, AXILDB_BACKUP_ROOT=str(root/'backups')))
+    assert misplaced.returncode and b'verified restore destination' in misplaced.stderr and hold.exists()
+    assert restored.sql(check) == 'f|f|f'
     result = subprocess.run(command, cwd=root, capture_output=True)
     assert result.returncode and b'Invalid exhibit revocation marker' in result.stderr and hold.exists(), result.stderr
     bad.unlink()

@@ -55,9 +55,16 @@ def invalidate_external_credentials(db):
 def preserve_revocations(uploads, job):
     # Merge only opaque denials after archive verification, before removing the hold.
     previous = uploads.with_name('.migration-old-' + job['id'] + '-uploads')
-    if not any(m['from'] == str(uploads) and m['to'] == str(previous)
-               for m in job['fileMoves']):
+    # An external backup root may be shared by different checkouts. Never
+    # treat a release from the wrong directory as a fresh destination.
+    installed = [m for m in job['fileMoves'] if m['to'] == str(uploads)]
+    if len(installed) != 1 or installed[0].get('reversed') or not uploads.is_dir() or uploads.is_symlink():
+        raise ValueError('Release must use the verified restore destination')
+    originals = [m for m in job['fileMoves'] if m['from'] == str(uploads)]
+    if not originals:
         return  # No prior uploads on a fresh destination.
+    if len(originals) != 1 or originals[0]['to'] != str(previous) or originals[0].get('reversed'):
+        raise ValueError('Unexpected prior media location')
     for root in (previous, uploads):
         if root.is_symlink() or not root.is_dir():
             raise ValueError('Cannot verify restore media for exhibit revocations')
