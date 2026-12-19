@@ -37,9 +37,9 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 29. Treatment Workflow design | PARTIAL | — | — |
 | ☐ | 30. Treatment plan interface and engine relationship | PARTIAL | treatments/page.tsx, protocols/enrollment.ts | Shared Start a plan activation and condition linkage passed. Follow-up navigation and external activation now use reviewed enrollment. Legacy controls exclude linked plans. Outcome and custom schedule parity still need review. |
 | ☐ | 31. Treatment recipe integration | PARTIAL | recipe-draft.ts, treatments/page.tsx | Chrome created and published a reusable recipe draft. Additional permission and archive cases pending. |
-| ☐ | 32. Treatment application completion | PARTIAL | — | — |
+| ☐ | 32. Treatment application completion | PARTIAL | applications.ts, engine.ts, check-protocols-db.ts | The omitted accession retained one outstanding application. Material timing deviation review needs verification. |
 | ☐ | 33. Shared treatment preparation and batch application | PARTIAL | catalog-service.ts, preparation.ts, applications.ts | Shared consumption, exact membership, omitted plants and unknown allocation tested. Known individual allocation coverage pending. |
-| ☐ | 34. Treatment completion and outcome | PARTIAL | RegimenProgress.tsx, engine.ts | Chrome verified unknown and uncertain outcomes. Broader issue and quarantine regressions pending. |
+| ☐ | 34. Treatment completion and outcome | PARTIAL | RegimenProgress.tsx, engine.ts | Chrome compared both views for an open condition, a scheduled application, three completed applications awaiting evaluation and an uncertain response. Broader issue and quarantine regressions pending. |
 | ☐ | 35. Historical corrections and reconciliation | PARTIAL | — | — |
 | ☐ | 36. Background execution architecture | PARTIAL | worker.ts, process-domain-events.ts, roles.sql | Concurrent clocks passed, worker secret read denied |
 | ☐ | 37. Automatic execution boundaries | PARTIAL | worker.ts, process-domain-events.ts, roles.sql | Concurrent clocks passed, worker secret read denied |
@@ -339,3 +339,9 @@ The closed-plan shortcut now selects only the accession in the reviewed form. Ch
 MCP preview and REST commit now require a current published standard series and follow-up. The restricted fixture rejected an interval below the configured minimum, an incompatible date, a stale recipe, missing approval and revoked enrollment permission. Replaying the request returned the same plan. The fixture confirmed one linked enrollment, one projected step, one plan-start event and zero physical applications. Legacy cancellation cannot advance a linked plan. Existing integrations must supply revisionId and obtain the additional scoped grants. More complex schedules require native review.
 
 The production build, TypeScript, typography, coverage inventory, workflow and treatment checks passed. The extended disposable upgrade run included intelligence and relational integration checks, restricted access, restored records and desktop and mobile Chrome.
+
+### Treatment response and issue state
+
+A regimen observation is compared with the most recent completed application by visit order and recorded occurrence time. The evaluation question comes from the revision used for that visit. Unit checks covered missing, later and preceding applications. Restricted database upgrade and restoration, API, MCP, desktop and mobile Chrome, production build, TypeScript, coverage, typography, treatment and workflow checks passed.
+
+[Linux run 50424921946](https://github.com/wetlabs-dev/AxilDB/actions/runs/50424921946) on dfcbfcb passed native runtime and disposable database checks. Source and image assessment failed. All 1,072 advisory, component, version and severity combinations matched run 50423239831, with zero execution errors. Artifacts retained. This run predates the external enrollment and response changes.

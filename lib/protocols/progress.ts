@@ -15,3 +15,11 @@ export function treatmentProgress(plan: {
     ? `${completed} of ${regimenTotal(plan.protocolEnrollment.context) ?? 'unknown'} applications`
     : `${completed}/${plan.steps.length} steps`
 }
+
+/** Earlier observations remain in history, including assessments before the first dose. */
+export function followsApplication(
+  evaluation: { ordinal: number; observedAt: Date },
+  latest: { ordinal: number; appliedAt: Date } | null
+) {
+  return !!latest && evaluation.ordinal >= latest.ordinal && evaluation.observedAt >= latest.appliedAt
+}

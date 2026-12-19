@@ -92,3 +92,7 @@ In Treatment Management, choose **Start a plan**, select a published treatment s
 A condition with an active, paused or blocked plan cannot silently receive a replacement through this form. Review the existing plan before proceeding. If the condition changes after preview, repeat the review. The web form no longer accepts free-form step lines or a separate start date. Timing and any first delay are controlled by the selected protocol.
 
 For a completed or cancelled plan, choose **Configure follow-up plan**. Check the plant selection and choose a current schedule. Select an open condition if appropriate. The original plan remains in history. Its condition, recipe, instructions, timing and application records do not carry forward automatically.
+
+### Reading treatment progress
+
+Treatment Plans and the accession workflow show the same regimen card. The next scheduled application is a planning date. Check current recipe and product safety before applying anything. A full application count may still leave an evaluation pending. An earlier evaluation stays in history and cannot establish the response to a later application. The linked condition has its own status. Recording an observation does not automatically resolve the condition.

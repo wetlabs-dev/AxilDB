@@ -254,6 +254,13 @@ try {
   assert.equal(savedPlan.status,'ACTIVE')
   assert.equal(savedPlan.steps.length,1)
   assert.equal(savedPlan.applications.length,0)
+  for(const route of [page.url(),path+'/accessions/'+savedPlan.protocolEnrollment.id]){
+    await page.goto(route)
+    const card=page.getByRole('heading',{name:'Regimen progress'}).locator('..')
+    await expect(card).toContainText('Linked condition · Open')
+    await expect(card).toContainText('Next scheduled application')
+    await expect(card).toContainText('Outcome unknown')
+  }
   assert.equal(await db.domainEvent.count({where:{eventType:'treatment.plan_started',aggregateId:savedPlan.id}}),1)
   assert.equal(await db.domainEvent.count({where:{eventType:'condition.treatment_linked',aggregateId:linkedCondition.id}}),1)
   await configure()
@@ -267,9 +274,22 @@ try {
     const summary=page.getByRole('heading',{name:'Regimen progress'}).locator('..')
     await expect(summary).toContainText('3 of 3 applications completed')
     await expect(summary).toContainText('Uncertain')
+    await expect(summary).toContainText('Observation after application')
+    await expect(summary).toContainText('No linked condition')
     await expect(page.getByText('Amend final outcome')).toHaveCount(0)
     await expect(page.getByText('Duplicate / extend plan')).toHaveCount(0)
   }
+  const followUp=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId:collection.id,status:'ACTIVE',
+    revisionId:assessed.revisionId,treatmentPlanId:{not:null},
+    visits:{some:{exitedAt:null,obligations:{some:{kind:'EVALUATE',status:'PENDING'}}}}}})
+  for(const route of [path+'/accessions/'+followUp.id,base+'/c/protocol-fixture/treatments/plans/'+followUp.treatmentPlanId]){
+    await page.goto(route)
+    const card=page.getByRole('heading',{name:'Regimen progress'}).locator('..')
+    await expect(card).toContainText('3 of 3 applications completed')
+    await expect(card).toContainText('Follow-up evaluation pending')
+    await expect(card).toContainText('Outcome unknown')
+  }
+  console.log('Both regimen views distinguish scheduled applications, pending evaluation, observed response and linked issue state')
   const remaining=await db.treatmentPlanStep.findFirstOrThrow({where:{collectionId:collection.id,status:'PENDING',
     plan:{status:'ACTIVE',protocolEnrollment:{isNot:null}}},include:{plan:true}})
   await page.goto(base+'/c/protocol-fixture/treatments/batch')

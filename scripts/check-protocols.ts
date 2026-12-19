@@ -1,3 +1,4 @@
+import { followsApplication } from '../lib/protocols/progress'
 import assert from 'node:assert/strict'
 import { starters, treatmentExample } from '../lib/protocols/starters'
 import { after, validateDefinition } from '../lib/protocols/definition'
@@ -51,3 +52,9 @@ for (const mismatch of [common,{...other,kind:'HEALTH_CHECK'},{...other,instruct
   {...other,stageInstructions:'Check undersides'},{...other,dueAt:new Date(+start+86400000)}]) {
   assert(!sharedInspection([common,mismatch]))
 }
+
+const assessment={ordinal:2,observedAt:start}
+assert(!followsApplication(assessment,null))
+assert(!followsApplication(assessment,{ordinal:3,appliedAt:start}))
+assert(!followsApplication(assessment,{ordinal:2,appliedAt:new Date(+start+1)}))
+assert(followsApplication(assessment,{ordinal:1,appliedAt:start}))
