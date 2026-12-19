@@ -135,6 +135,44 @@ class WebTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'write privilege drift'):
                 review()
 
+    def test_last_legacy_write_during_shutdown_restores_before_ddl(self):
+        (self.root/'hold').mkdir()
+        manifest=self.root/'compose.json'
+        manifest.write_text('{}')
+        old=dict(revision=web.REV,ids={'runner':'original'})
+        recovery=dict(revision=web.REV,ids={'runner':'rebuilt'})
+        new=dict(revision=web.BASE,ids={'runner':'candidate'})
+        def tree(cmd,target,separator,path):
+            return f'100644 blob {web.workflow.BLOBS[path]}\t{path}'
+        empty='0|0|0|0\n0|0|0|0|0|0\n0|0|0|0'
+        interrupted='1|1|0|0\n1|1|0|0|0|0\n1|1|1|0'
+        def shutdown(folder,command,*services):
+            self.assertEqual((folder,command,services),(self.root,'stop',tuple(web.APPS)))
+            inventory.return_value=interrupted
+        with patch.multiple(web,STATE=self.root,ACTIVE=self.root,FILE=manifest,PLAN=self.root/'plan.json',
+                LOG=self.root/'web-release.json',check_images=Mock(),schema=Mock(return_value=153),git=tree,
+                build=Mock(return_value=(new,recovery)),live=Mock(return_value=old),activate=Mock(),
+                discover=Mock(return_value=new),inspect=Mock(return_value=dict(Id='db')),permissions=Mock(),
+                render=lambda config,prior,release:dict(image=release['ids']['runner']),
+                backup_test=Mock(return_value='verified'),compose=shutdown,migrate_target=Mock()), \
+                patch.object(web.shutil,'disk_usage',return_value=Mock(free=100*2**30)), \
+                patch.object(web.workflow,'legacy_inventory',return_value=empty) as inventory:
+            approval=web.review(old,web.BASE,'owner',153)['migrationReview']['digest']
+            result=web.deploy(old,web.BASE,153,dict(actor='owner',approval=approval,job='a'*32),Mock())
+            self.assertEqual(result,dict(restored=True))
+            web.migrate_target.assert_not_called()
+            web.activate.assert_called_once_with({'image':'rebuilt'},recovery,'db')
+            self.assertEqual(json.loads(web.LOG.read_text())['step'],'restored')
+            # Review again against the actual recovery images. Stable counts must
+            # allow a new request to proceed exactly once.
+            fresh=web.review(recovery,web.BASE,'owner',153)['migrationReview']['digest']
+            self.assertNotEqual(approval,fresh)
+            web.live.return_value=recovery
+            result=web.deploy(recovery,web.BASE,153,dict(actor='owner',approval=fresh,job='c'*32),Mock())
+            self.assertEqual(result,dict(previous=web.REV,revision=web.BASE))
+            web.migrate_target.assert_called_once_with(web.DB,153,True)
+            self.assertEqual(json.loads(web.LOG.read_text())['step'],'live')
+
     def test_legacy_inventory_rejects_unexpected_output(self):
         for result in ['', '0|0|0|0\n0|0|0|0|0|0\n0|0|0|private',
                        '0|0|0|0\n0|1|0|0|0|0\n0|0|0|0']:

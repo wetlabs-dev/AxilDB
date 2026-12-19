@@ -964,3 +964,7 @@ The remote main branch was at `a06d2c1bb892ec3596aca3c267992ff26d0c073b` during 
 2. Resolve or formally disposition the security findings against the actual host images. Verify the proxy separately and reassess the changed tunnel severity. Existing approval cannot be extended by inference.
 3. Verify the installed controller against the migration and recovery requirements in design.md. The synthetic rehearsal cannot establish production compatibility. Confirm the actual historical inventory in protected preflight. Owner-reported nonuse does not establish zero rows.
 4. Keep release promotion and deployment on hold. A later authorized release must use the reviewed web path, a fresh verified recovery copy and the exact approved revision.
+
+### First migration approval during shutdown · §§53, 68
+
+The controller repeats the approval check after stopping writers and rehearsing the backup, before live DDL. The isolated staged tree passed 12 web controller tests and two rebuild tests. The new test changes the interrupted-step inventory during shutdown, verifies that only the recovery images start and requires fresh approval. A second run substituted a PostgreSQL 16 fixture for the inventory, schema, permissions and migration mocks. It changed a synthetic interrupted step on the restored baseline, retained 153 tables on refusal and reached 163 only after fresh approval. The original fixture archive was unchanged. Container activation remained simulated. The earlier paired rehearsal exercised actual image replacement on the previous controller.

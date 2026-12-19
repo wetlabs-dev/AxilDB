@@ -305,6 +305,12 @@ def deploy(old,target,applied,req,progress):
             progress('PREPARING','Testing the migration, new app and previous app against the restored copy.')
             exercise(path,db,recovery,new,applied)
         record['backup']=backup_test(recovery,stopped=True,expected_tables=applied,exercise=rehearsal)
+        # A final legacy write can commit while Compose drains the old application.
+        # Revalidate the owner's snapshot on the stopped source, before any live DDL.
+        if new['protocols'] and applied<163:
+            final=review(old,target,req['actor'],applied)
+            require(final['migrationReview']['digest']==req['approval'],
+                    'Workflow preflight changed during shutdown. Review the current inventory.')
         record['step']='migrating'
         write(LOG,record)
         require(not any((ACTIVE/'hold').iterdir()) and inspect(DB)['Id']==record['database']
