@@ -105,9 +105,9 @@ Treatment plans use shared visits and obligations. Existing TreatmentApplication
 
 ## Release constraints
 
-The installed Phase II updater pins the inspection migration and cannot deliver the protocol schema. Its replacement must recognize one migration at 153 tables and zero pending migrations after rollback at 163 tables. The hosted rehearsal demonstrated both states. A separate offline check imported the exact replacement merged with the installed cleanup extension and the original bridge. It discovered `6c2a493` from `a06d2c1` and did not offer the same revision twice.
+The original Phase II updater pinned the inspection migration. The owner installed the reviewed replacement after confirming protected recovery. Authenticated discovery reported the current revision and no eligible update because main still matched production. The [live verification record](acceptance.md#controller-installed-and-checked) supersedes the earlier installation hold. The application and schema remain at the baseline.
 
-Follow the [controller maintenance procedure](#maintenance-and-recovery-of-the-installed-controller) before using Application Updates. Staging and review do not authorize installation. A Hyper-V checkpoint records a point in time. Confirm protected recovery coverage separately before controller changes. Keep the release on hold until the security findings have an approved disposition and the installed controller has passed authenticated checks. Publication to main and production deployment each require separate authorization.
+The [controller maintenance procedure](#maintenance-and-recovery-of-the-installed-controller) is retained for recovery. Do not repeat installation. After security disposition and separately authorized publication, use Application Updates. The rehearsal found one migration at 153 tables and zero pending migrations after rollback at 163 tables. Stop if the observed inventory differs. Production deployment requires separate authorization.
 
 ## Treatment and correction review
 
