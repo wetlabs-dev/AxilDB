@@ -164,3 +164,5 @@ The browser and connector report contract share the six directly reportable mile
 Protocol parameter bounds are checked in the shared definition validator. The same enrollment resolver handles explicit false, zero, omitted optional values and revision defaults. The browser’s labeled enrollment review adds no API permission. Machine keys and values remain unchanged in the connector contracts.
 
 Enrollment review now binds the normal care snapshot to the same approval as the exact accession list. The native comparison view requires gardener or manager access. Connector summaries do not expose the additional profile, location and substrate details. The registry and permissions are unchanged.
+
+The enrollment approval comparison includes assigned inspection profile identifiers, revision numbers and archive status. A changed revision requires fresh review even when the cadence is unchanged. A tied first-ranked substrate recommendation resolves to no selected version. The workflow does not authorize editing recommendations or substitute one recipe for another.

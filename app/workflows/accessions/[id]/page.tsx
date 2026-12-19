@@ -24,7 +24,7 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
   const {collection:{id:collectionId,slug},role,user:viewer}=await workflowMember()
   const {id}=await params
   const e=await prisma.protocolEnrollment.findFirstOrThrow({where:{id,collectionId},include:{
-    campaign:true,plant:{select:{plantId:true}},revision:true,history:{orderBy:{createdAt:'desc'},take:50},
+    campaign:true,plant:{select:{plantId:true,plantDefinitionId:true}},revision:true,history:{orderBy:{createdAt:'desc'},take:50},
     visits:{orderBy:{ordinal:'desc'},take:1,include:{obligations:{where:{status:'PENDING'},orderBy:{dueAt:'asc'}},
       contributions:{where:{endsAt:null}}}}}})
   const def=validateDefinition(e.revision.definition)
@@ -62,6 +62,10 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
   const captured=(e.context as {routine?:RoutineContext}).routine
   const routine=collectionRoleAtLeast(role,'GARDENER')?
     (await routineContexts(prisma,collectionId,[e.plantInstanceId],now,e.timezone)).get(e.plantInstanceId):null
+  const repot=edit&&visit?.obligations.some(t=>t.kind==='REPOT'&&stage?.actions.some(a=>a.key===t.actionKey&&a.recommendedSubstrate))
+  const pinned=repot?(visit?.context as {substrate?:string})?.substrate:undefined
+  const version=pinned?await prisma.substrateRecipeVersion.findFirst({where:{collectionId,id:pinned,recipe:{collectionId}},
+    select:{versionNumber:true,recipe:{select:{name:true}}}}):null
   const plant=collectionPath(slug,'/instances/'+e.plantInstanceId)
   return <section className="space-y-4">
     <Link className="underline" href={collectionPath(slug,'/workflows')}>Workflows</Link>
@@ -83,6 +87,13 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
       </form></details>}
     {e.treatmentPlanId&&<RegimenProgress collectionId={collectionId} enrollmentId={id} planId={e.treatmentPlanId}/>}
     {e.attention&&<p role="alert">{prose(e.attention)}</p>}
+    {repot&&<Card>
+      <h2>Substrate for this stage</h2>
+      {version?<p>{prose(version.recipe.name)} · version {version.versionNumber}</p>:<p>No recipe selected for this stage.</p>}
+      {pinned&&pinned!==routine?.recommended?.id&&<p role="alert">The recommendation has changed. Review the stage before repotting. A different recipe cannot satisfy this milestone.</p>}
+      {role==='MANAGER'&&<Link className="underline" href={collectionPath(slug,'/plants/'+e.plant.plantDefinitionId+'/edit#substrate-recommendations')}>Review substrate recommendations</Link>}
+      {e.status==='BLOCKED'&&<p>After resolving the recommendation, a manager can retry under Manage enrollment. If the selected recipe is no longer appropriate, cancel and review a new enrollment.</p>}
+    </Card>}
     {!!disputed.length&&<Card className="space-y-3">
       <h2 className="text-xl font-semibold">Review corrected evidence</h2>
       <p>Check the original work and all later stages before resolving this enrollment. No physical action will be repeated.</p>

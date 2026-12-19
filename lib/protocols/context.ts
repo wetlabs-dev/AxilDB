@@ -27,6 +27,9 @@ export async function routineContexts(db:DB,collectionId:string,ids:string[],now
     }
     const [first,second]=def.substrateRecommendations
     const recommended=first&&first.rank!==second?.rank?first.recipeVersion:null
+    const profile=(value:typeof row.inspectionProfile)=>value?{
+      id:value.id,name:value.name,version:value.version,archived:value.archived
+    }:null
     const summary=(result:ReturnType<typeof inspectionCadence>)=>({
       status:result.status,source:result.source,cadence:result.cadence
     })
@@ -35,6 +38,7 @@ export async function routineContexts(db:DB,collectionId:string,ids:string[],now
       plantId:row.plantId,location:row.currentLocation?{id:row.currentLocation.id,name:row.currentLocation.name}:null,
       substrateMode:substrate?.substrateMode??null,current:recipe(version??null),recommended:recipe(recommended),
       recommendationAmbiguous:!!first&&!recommended,
+      accessionProfile:profile(row.inspectionProfile),definitionProfile:profile(def.inspectionProfile),
       definitionWatering:summary(resolveCadence('WATERING',def.careCadences)),
       watering:summary(resolveCadence('WATERING',def.careCadences,row.careCadenceOverrides)),
       health:summary(inspectionCadence('GENERAL_INSPECTION',row,now,zone)),
