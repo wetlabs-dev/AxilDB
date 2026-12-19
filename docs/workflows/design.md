@@ -6,6 +6,13 @@ On 17 December the local branch codex/operational-care and origin/main pointed a
 
 ## Ownership and boundaries
 
+| Concept | What it owns | How it works with the other features |
+|---|---|---|
+| Workflow | Published protocols, campaigns, individual visits, timing, evaluations and evidence links | Tracks a finite process for each accession. A timer can open a stage or request an observation. It cannot record physical work. |
+| Composite operation | A bounded set of reviewed changes with exact targets, permissions, transaction or execution record, retry identity and receipt | The resulting domain events can satisfy matching obligations. A composite request does not schedule later stages. |
+| Routine care | Ongoing husbandry, occurrence identity, due dates, snoozes and care history | Existing scheduling applies active temporary contributions alongside defaults, overrides and inspection settings. The shared queue presents outstanding work. |
+| Treatment plan | Recipe, safety rules, targets, preparation, applications and outcomes | New plans use workflow visits and obligations for timing and progression. Linked steps reflect those obligations. Legacy standalone controls are limited to plans without an enrollment. |
+
 The legacy WorkflowTemplate, WorkflowStep, WorkflowRun, WorkflowRunStep and WorkflowRunPlant tables provide archival evidence. Remove server action dispatch, read-time seeding and photo completion. Keep old URLs behind membership and MFA checks. A manager must record an explicit reason for retiring an open run. Retain step state and evidence even for interrupted work. Never generate factual records from a checklist. Block lifecycle operations until unresolved membership is reviewed.
 
 A protocol owns drafts and immutable revisions. Each revision owns a validated finite stage graph. A campaign freezes the selected IDs and parameters. Each enrollment pins a revision and tracks exactly one accession. Stage visits retain their own occurrence number, evaluation evidence, transition reason and timing anchor. A terminal enrollment cannot advance. Index outstanding work by collection, status and due time. Restrict deletion of referenced botanical records.

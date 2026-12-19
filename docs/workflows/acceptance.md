@@ -8,9 +8,9 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 |---|---|---|---|---|
 | ☐ | 1. Primary objective | PARTIAL | — | — |
 | ☐ | 2. Authoritative product direction | PARTIAL | — | — |
-| ☐ | 3. Repository baseline and discovery | PARTIAL | design.md | Baseline inspected |
+| ☑ | 3. Repository baseline and discovery | PASSED | design.md, assignment.md | Assignment hash, historical delta, remote revisions and worktree checked again at 70eb98c. See baseline review below. |
 | ☐ | 4. Mandatory remediation of assessed defects | PARTIAL | archive routes, legacy.ts, app/api/photos | TypeScript passed, privacy tests pending |
-| ☐ | 5. Explicit feature boundaries | PARTIAL | design.md | Baseline inspected |
+| ☑ | 5. Explicit feature boundaries | PASSED | design.md, care-queue.ts, protocols/engine.ts, integrations/planning.ts | See ownership table, shared inspection, composite regression and linked treatment checks. |
 | ☐ | 6. Workflow types and classification | PARTIAL | definition.ts, starters.ts, simulate.ts | check-protocols.ts passed structure and projection cases |
 | ☐ | 7. Logical data architecture | PARTIAL | schema.prisma, longitudinal_protocols SQL | Disposable PostgreSQL 16 migration and relational regression passed |
 | ☐ | 8. Workflow template lifecycle | PARTIAL | store.ts | TypeScript passed |
@@ -395,3 +395,9 @@ A separate simulated month of downtime produced 25, three and zero transitions o
 The restricted clock fixture injected an exception after the next visit was inserted but before the transaction could commit. Each of five attempts left only the original visit, no transition and one additional failure entry. Retry delays were two, four, eight and sixteen minutes. The fifth failure blocked the enrollment, removed its temporary care and cleared the next wake. A gardener’s retry left the record unchanged. A separate test rejected a manager retry while the originating authority remained revoked.
 
 Chrome opened the failed transition from manager diagnostics, verified the five failures, submitted a reason and retried the enrollment. The database recorded a single retry and one transition, with zero pending retry attempts and one outstanding manual decision. No care event or physical evidence was created. This exercise uses a synthetic transaction failure in the disposable fixture. No fault injection runs in the deployed worker.
+
+### Baseline and ownership review at 70eb98c
+
+The downloaded assignment and retained copy matched the SHA-256 at the top of this checklist. Remote main remained at a06d2c1, one commit beyond the historical assessment. The feature branch was at 70eb98c. The assessment and unrelated agent, cleanup and cache work remained outside these commits. The workflow change leaves the composite service and care queue operation service unchanged from main. The ownership table records the four separate responsibilities. The relational fixture verified complete dependencies, replay, inherited assignments and REST/MCP parity. Shared inspection tests matched two canonical facts to four workflow outcomes. The treatment fixture verified one shared enrollment and no duplicate plan on repeated review. These are boundary checks, not an assertion that all operation types and integrations are complete.
+
+[Native run 50431519296](https://github.com/wetlabs-dev/AxilDB/actions/runs/50431519296) assessed 0a8d02c, before the diagnostics and retry test commits. Native runtime and disposable database checks passed. The source and image scan failed with zero execution errors and 1,072 package/advisory candidates. Comparison against 50428840817 by advisory, component, version and severity found no additions or removals. App, worker and backup each had zero matches. Other image totals were unchanged, including one critical database candidate. The retained assessment, SBOMs and image inventory are in ax-scan-50431519296. No release exception was taken.
