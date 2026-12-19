@@ -481,6 +481,7 @@ export const preparation = scope.extend({
 })
 export const regimenPreparation = preparation.extend({
   applications: z.array(z.strictObject({
+    individualVolumeMl: positive.optional(),
     plantInstanceId: id,
     enrollmentId: id,
     version: z.number().int().positive(),
@@ -497,7 +498,7 @@ export const preparationResult = z.object({
     z.object({
       plantInstanceId: id,
       applicationId: id,
-      individualVolumeMl: z.null(),
+      individualVolumeMl: positive.nullable(),
     })
   ),
   remainingVolume: z.null(),

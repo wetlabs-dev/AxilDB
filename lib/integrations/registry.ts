@@ -75,7 +75,7 @@ export const operations: readonly Operation[] = [
   ...protocolOps(),
   ...(['preview','commit'] as const).map(phase=>({
     ...workflowOperation('treatments.regimen.'+phase,phase==='preview'?'Preview regimen applications':'Commit reviewed regimen applications',
-      'One reported preparation for an exact set of treated accessions and pending workflow steps. Requires browser confirmation of physical application.',
+      'One reported preparation for an exact set of treated accessions and pending workflow steps. Include individualVolumeMl only where measured. Requires browser confirmation of physical application.',
       'treatments/regimen/'+phase,'preparationWrite',phase==='preview'?audit.regimenPreparation:audit.commit,
       phase==='preview'?audit.preview:audit.committed,{post:true,write:true,bulk:true,dependencies:[
         ...protocolReads,'protocols.templates.read','protocols.progress.read','care.plans.read','treatments.history.read',

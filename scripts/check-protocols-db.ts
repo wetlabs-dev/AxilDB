@@ -1,3 +1,4 @@
+import { measuredVolume } from '../lib/protocols/volumes'
 import {previewBulk,commitBulk} from '../lib/protocols/bulk'
 import { campaignSummary } from '../lib/protocols/campaign'
 import { dashboard, dateBounds } from '../lib/protocols/dashboard'
@@ -274,6 +275,7 @@ async function main(){
     fd.set('doseAmount',String(dose))
     fd.set('doseUnit','ML')
     fd.set('waterVolumeMl','1000')
+    if(day===1) fd.set('individualVolumeMl:'+review.members[0].id,'12.5')
     fd.set('applicationMethod','OTHER')
     fd.set('acknowledgeWarnings','on')
     fd.set('idempotencyKey','fixture-'+day)
@@ -292,6 +294,10 @@ async function main(){
   await batch(1)
   assert.equal(await client.treatmentApplication.count(),68)
   assert.equal(await client.treatmentApplication.count({where:{waterVolumeMl:{not:null}}}),0)
+  const measured=(await client.treatmentApplication.findMany()).filter(row=>measuredVolume(row.safetySnapshotJson)!==null)
+  assert.equal(measured.length,1)
+  assert.equal(measured[0].plantInstanceId,review.members[0].id)
+  assert.equal(measuredVolume(measured[0].safetySnapshotJson),12.5)
   assert.equal(review.members.length,68)
   const pages=await Promise.all(['0','1','2'].map(page=>view({revision:rx.id,sort:'accession',page})))
   assert.deepEqual(pages.map(p=>p.rows.length),[25,25,18])

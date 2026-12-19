@@ -4019,7 +4019,7 @@
       "id": "treatments.regimen.preview",
       "permission": "treatments.regimen.preview",
       "displayName": "Preview regimen applications",
-      "description": "One reported preparation for an exact set of treated accessions and pending workflow steps. Requires browser confirmation of physical application.",
+      "description": "One reported preparation for an exact set of treated accessions and pending workflow steps. Include individualVolumeMl only where measured. Requires browser confirmation of physical application.",
       "category": "Workflows",
       "method": "POST",
       "path": "/api/v1/treatments/regimen/preview",
@@ -4187,6 +4187,11 @@
             "items": {
               "type": "object",
               "properties": {
+                "individualVolumeMl": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1000000
+                },
                 "plantInstanceId": {
                   "type": "string",
                   "minLength": 1,
@@ -4277,7 +4282,7 @@
       "id": "treatments.regimen.commit",
       "permission": "treatments.regimen.commit",
       "displayName": "Commit reviewed regimen applications",
-      "description": "One reported preparation for an exact set of treated accessions and pending workflow steps. Requires browser confirmation of physical application.",
+      "description": "One reported preparation for an exact set of treated accessions and pending workflow steps. Include individualVolumeMl only where measured. Requires browser confirmation of physical application.",
       "category": "Workflows",
       "method": "POST",
       "path": "/api/v1/treatments/regimen/commit",
@@ -4848,7 +4853,16 @@
                   "maxLength": 100
                 },
                 "individualVolumeMl": {
-                  "type": "null"
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1000000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [

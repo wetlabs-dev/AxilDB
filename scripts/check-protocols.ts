@@ -1,3 +1,4 @@
+import { checkVolumes, measuredVolume } from '../lib/protocols/volumes'
 import { followsApplication } from '../lib/protocols/progress'
 import assert from 'node:assert/strict'
 import { starters, treatmentExample } from '../lib/protocols/starters'
@@ -58,3 +59,14 @@ assert(!followsApplication(assessment,null))
 assert(!followsApplication(assessment,{ordinal:3,appliedAt:start}))
 assert(!followsApplication(assessment,{ordinal:2,appliedAt:new Date(+start+1)}))
 assert(followsApplication(assessment,{ordinal:1,appliedAt:start}))
+
+const portions=[{plantInstanceId:'one',individualVolumeMl:0.1},{plantInstanceId:'two',individualVolumeMl:0.2}]
+assert.equal(checkVolumes(portions,0.3).size,2)
+assert.throws(()=>checkVolumes(portions,0.29))
+assert.throws(()=>checkVolumes([...portions,{plantInstanceId:'three'}],0.3))
+assert.throws(()=>checkVolumes([portions[0],portions[0]],1))
+assert.throws(()=>checkVolumes(portions,null))
+for(const amount of [0,-1,Infinity,NaN]) assert.throws(()=>checkVolumes([{plantInstanceId:'one',individualVolumeMl:amount}],10))
+assert.equal(measuredVolume({}),null)
+assert.equal(measuredVolume(null),null)
+console.log('Exact measured totals, partial allocations, invalid quantities and historical unknowns passed')

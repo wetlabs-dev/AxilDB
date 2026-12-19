@@ -327,20 +327,23 @@ async function main() {
     const campaign=await transaction(prisma,db=>activate(db,actor,'rx-activate','rx-preview',started))
     const links=await prisma.protocolEnrollment.findMany({where:{campaignId:campaign.campaignId},orderBy:{id:'asc'},
       include:{treatmentPlan:{include:{steps:true}}}})
-    const applications=links.slice(0,2).map(e=>({plantInstanceId:e.plantInstanceId,enrollmentId:e.id,
+    const applications=links.slice(0,2).map((e,i)=>({...(i===0?{individualVolumeMl:125.5}:{}),plantInstanceId:e.plantInstanceId,enrollmentId:e.id,
       version:e.version,stepId:e.treatmentPlan!.steps[0].id}))
     const mix={productId:product.id,preparedAt:new Date(Date.now()-180000).toISOString(),productAmount:2,
       productUnit:'ML',preparedVolume:2,volumeUnit:'L',applicationMethod:'OTHER'}
     const payload={collectionId,treatmentDefinitionId:recipe.id,preparedAndApplied:true,
       appliedAt:new Date(Date.now()-60000).toISOString(),mix,applications,plantInstanceIds:applications.map(a=>a.plantInstanceId)}
     const path='treatments/regimen/preview'
-    for(const diff of [{applications:applications.slice(1)},{applications:applications.map(a=>({...a,version:a.version+1}))},
+    for(const diff of [{applications:applications.map(a=>({...a,individualVolumeMl:1001}))},
+      {applications:[{...applications[0],individualVolumeMl:2000},applications[1]]},
+      {applications:applications.slice(1)},{applications:applications.map(a=>({...a,version:a.version+1}))},
       {mix:{...mix,productAmount:3}},{applications:applications.map((a,i)=>({...a,stepId:applications[1-i].stepId}))}]){
       assert((await call(path,{...payload,...diff,idempotencyKey:randomUUID()})).status>=400)
     }
     await check('treatments/preparation/preview',{...payload,idempotencyKey:randomUUID()},400)
     const proposal=await sdk.callTool({name:'treatments_regimen_preview',arguments:{...payload,idempotencyKey:randomUUID()}})
     assert(!proposal.isError,JSON.stringify(proposal))
+    assert((proposal.structuredContent as {summary:string[]}).summary.some(line=>line.includes('125.5 mL applied')))
     const rxPreview=(proposal.structuredContent as {previewId:string}).previewId
     const confirm={collectionId,previewId:rxPreview,idempotencyKey:randomUUID()}
     const applyPath='treatments/regimen/commit'
@@ -364,6 +367,11 @@ async function main() {
     assert.deepEqual(throughMcp.structuredContent,beforeVoid)
     assert.deepEqual(beforeVoid.items.map((item:{applications:unknown})=>item.applications),
       [1,1,0].map(completed=>({completed,planned:3})))
+    const volumes=await check('treatments/preparation/read',{collectionId,preparationId:result.id})
+    assert.equal(volumes.applications.length,2)
+    for(const row of volumes.applications)
+      assert.equal(row.individualVolumeMl,row.plantInstanceId===applications[0].plantInstanceId?125.5:null)
+    assert.equal(volumes.remainingVolume,null)
     const mistaken=applied[0]
     const enrolled=await prisma.protocolEnrollment.findFirstOrThrow({where:{collectionId,treatmentPlanId:mistaken.treatmentPlanId}})
     await transaction(prisma,db=>voidRegimenApplication(db,actor,'void-external-regimen',{applicationId:mistaken.id,
@@ -378,6 +386,7 @@ async function main() {
     const read=await check('treatments/preparation/read',{collectionId,preparationId:result.id})
     assert.equal(read.applications.length,1)
     assert.equal(read.applications[0].applicationId,applied[1].id)
+    assert.equal(read.applications[0].individualVolumeMl,applied[1].plantInstanceId===applications[0].plantInstanceId?125.5:null)
     assert.deepEqual(read.mix,mix)
     console.log('MCP regimen selection, concentration checks, grant revocation, exact membership and REST retry passed')
     await setGrants({...grants,'protocols.progress.read':[]})

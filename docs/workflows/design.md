@@ -96,3 +96,9 @@ For a completed or cancelled plan, choose **Configure follow-up plan**. Check th
 ### Reading treatment progress
 
 Treatment Plans and the accession workflow show the same regimen card. The next scheduled application is a planning date. Check current recipe and product safety before applying anything. A full application count may still leave an evaluation pending. An earlier evaluation stays in history and cannot establish the response to a later application. The linked condition has its own status. Recording an observation does not automatically resolve the condition.
+
+### Individual volumes in a shared treatment
+
+Enter the total prepared volume once. Under **Individual application details**, enter the volume of mixture applied in milliliters only when measured. Leave it blank for unmeasured plants. Product dose and applied mixture volume are separate measurements. The sum of measured portions cannot exceed the preparation. If any treated plant has an unknown volume, the measured portions must leave some mixture for it. AxilDB does not divide the mixture equally or infer how much was left or discarded.
+
+The individual application snapshot keeps the reported amount. Voiding that application removes it from the current preparation read while retaining its history. The original preparation amount stays unchanged.

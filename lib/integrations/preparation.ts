@@ -1,3 +1,4 @@
+import { checkVolumes, measuredVolume } from '../protocols/volumes'
 import type { Prisma } from '@prisma/client'
 import { recordBatchTreatmentApplicationsService } from '../catalog-service'
 import { waterMl } from '../recipe-scaling'
@@ -89,6 +90,12 @@ export async function reviewPreparation(
       recipe.applicationMethod!==mix.applicationMethod||!recipe.defaultWaterVolumeMl)
       return fail(409,'review_regimen_recipe')
     checkPreparation(recipe,quantities(mix))
+    try {
+      checkVolumes(p.applications, quantities(mix).waterVolumeMl)
+    } catch {
+      return fail(400,'invalid_application_volumes')
+    }
+    warnings[0]='Consumption is counted once. Unmeasured applications, leftovers and discarded volume remain unknown.'
     const steps=await db.treatmentPlanStep.findMany({where:{collectionId,id:{in:p.applications.map(a=>a.stepId)},
       treatmentDefinitionId,stepType:'APPLY_TREATMENT',status:'PENDING',scheduledAt:{lte:at},
       plan:{collectionId,status:'ACTIVE',plantInstanceId:{in:plantInstanceIds}}},
@@ -112,14 +119,14 @@ export async function reviewPreparation(
         digest(pinned.products)!==digest([{id:product.id,name:product.name,amount:ingredient.amount,unit:ingredient.unit,
           concentration:product.concentration,updatedAt:product.updatedAt.toISOString()}]))
         return fail(409,'regimen_recipe_changed')
-      summary.push(plan.plantInstance.plantId+' · application '+task.occurrence+' · step '+step.id+' · enrollment '+e.id+' · version '+e.version)
+      summary.push(plan.plantInstance.plantId+' · application '+task.occurrence+' · step '+step.id+' · enrollment '+e.id+' · version '+e.version+
+        (link.individualVolumeMl===undefined?' · volume unknown':' · '+link.individualVolumeMl+' mL applied'))
     }
     state.push(digest(steps),digest(recipe))
     warnings.push('Only the listed pending steps will advance. Omitted accessions remain unchanged.')
   }
   const op = operations.find((o) => o.id === 'treatments.record.preview')!
-  // Preserve the 50-target safety review bound for each child. No volume
-  // or dose is passed to individual applications.
+  // Preserve the 50-target safety review bound for each child.
   for (let i = 0; i < plantInstanceIds.length; i += 50) {
     const child = await previewState(db, ctx, op, {
       collectionId,
@@ -162,6 +169,8 @@ export async function commitPreparation(
   }))
     fd.set(k, v)
   const links='applications' in p?new Map(p.applications.map(a=>[a.plantInstanceId,a.stepId])):undefined
+  const measured='applications' in p ? checkVolumes(p.applications,quantities(p.mix).waterVolumeMl) : new Map<string,number>()
+  for(const [id,amount] of measured) fd.set('individualVolumeMl:'+id,String(amount))
   if(links){
     fd.set('physicallyApplied','on')
     for(const [key,value] of Object.entries(quantities(p.mix))) fd.set(key,String(value))
@@ -178,6 +187,7 @@ export async function commitPreparation(
     select: {
       plantInstanceId: true,
       treatmentPlanStepId:true,
+      safetySnapshotJson: true,
       doseAmount: true,
       waterVolumeMl: true,
       treatmentProductId: true,
@@ -189,6 +199,7 @@ export async function commitPreparation(
       (r) =>
         !p.plantInstanceIds.includes(r.plantInstanceId) ||
         r.treatmentPlanStepId!==(links?.get(r.plantInstanceId)??null) ||
+        measuredVolume(r.safetySnapshotJson)!==(measured.get(r.plantInstanceId)??null) ||
         r.doseAmount !== null ||
         r.waterVolumeMl !== null ||
         r.treatmentProductId !== p.mix.productId
@@ -231,6 +242,7 @@ export async function readPreparation(
               plantInstanceId: true,
               voidedAt: true,
               waterVolumeMl: true,
+              safetySnapshotJson: true,
               doseAmount: true,
               treatmentProductId: true,
             },
@@ -267,7 +279,7 @@ export async function readPreparation(
     return {
       applicationId: a.id,
       plantInstanceId: a.plantInstanceId,
-      individualVolumeMl: null,
+      individualVolumeMl: measuredVolume(a.safetySnapshotJson),
     }
   })
   return {
