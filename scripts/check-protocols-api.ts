@@ -1,3 +1,5 @@
+import { PrismaClient } from '@prisma/client'
+import { reconcileProtocolEvent } from '../lib/protocols/events'
 import { dateInputValue } from '../lib/time'
 import { voidRegimenApplication } from '../lib/protocols/void-application'
 import { activate, previewEnrollment } from '../lib/protocols/enrollment'
@@ -520,6 +522,59 @@ async function main() {
     await setGrants({...grants,'protocols.progress.read':[]})
     assert((await call('protocols/progress/read',{collectionId})).status>=400)
     await setGrants(grants)
+    // An approved composite writes ordinary care records. The worker consumes
+    // their canonical events outside the group transaction, exactly as in production.
+    {
+      const ids:string[]=[]
+      for(const plantId of ['GROUP-A','GROUP-B','GROUP-OMITTED']){
+        const plant=await prisma.plantInstance.create({data:{plantId,collectionId,plantDefinitionId:definition.id,
+          currentLocationId:source.id,instanceType:'ACQUIRED'}})
+        ids.push(plant.id)
+      }
+      const draft=await transaction(prisma,db=>editProtocol(db,actor,'group-create',{operation:'CREATE',
+        kind:'BOTANICAL',name:'Group visit',draft:{category:'Test',description:'Group visit',outcome:'Checked',
+          stages:[{key:'check',title:'Check',next:'complete',actions:[
+            {key:'water',kind:'WATER',title:'Water'},{key:'health',kind:'HEALTH_CHECK',title:'Inspect'}]}]}}))
+      await transaction(prisma,db=>editProtocol(db,actor,'group-publish',{operation:'PUBLISH',...draft}))
+      const revision=await prisma.protocolRevision.findFirstOrThrow({where:{collectionId,protocolId:draft.id}})
+      const at=new Date(Date.now()-4*86400000)
+      await transaction(prisma,db=>previewEnrollment(db,actor,'group-selection',{title:'Group review',
+        revisionId:revision.id,targets:{by:'ACCESSION',ids},values:{}},at))
+      await transaction(prisma,db=>activate(db,actor,'group-activate','group-selection',at))
+      const performedDate=dateInputValue(new Date(Date.now()-86400000),'America/New_York')
+      const children=['WATER','HEALTH_CHECK'].map(taskType=>({taskType,performedDate,plantInstanceIds:ids.slice(0,2)}))
+      const input={collectionId,idempotencyKey:randomUUID(),children}
+      await check('care/group/preview',{...input,physicallyCompleted:false},400)
+      const proposed=await sdk.callTool({name:'care_group_preview',arguments:{...input,physicallyCompleted:true}})
+      assert(!proposed.isError,JSON.stringify(proposed))
+      const {previewId}=proposed.structuredContent as {previewId:string}
+      const commit={collectionId,previewId,idempotencyKey:randomUUID()}
+      await check('care/group/commit',commit,409)
+      await prisma.integrationMutationPreview.update({where:{id:previewId},data:{approvedAt:new Date()}})
+      const facts=()=>prisma.plantCareEvent.count({where:{collectionId,plantInstanceId:{in:ids}}})
+      assert.equal(await facts(),0)
+      const saved=await check('care/group/commit',commit)
+      assert.deepEqual(await check('care/group/commit',commit),saved)
+      const recordIds=saved.children.flatMap((row:{recordIds:string[]})=>row.recordIds)
+      assert.equal(new Set(recordIds).size,4)
+      assert.equal(await facts(),4)
+      const events=await prisma.domainEvent.findMany({where:{collectionId,aggregateId:{in:recordIds},
+        eventType:{in:['care.watered','care.health_checked']}}})
+      assert.equal(events.length,4)
+      const workerUrl=new URL(url)
+      workerUrl.username='axil_worker'
+      const worker=new PrismaClient({datasourceUrl:workerUrl.href})
+      try{
+        for(const event of [...events,...events]) await reconcileProtocolEvent(worker,event)
+      }finally{await worker.$disconnect()}
+      const links=await prisma.protocolEvidence.findMany({where:{collectionId,sourceType:'PlantCareEvent',sourceId:{in:recordIds}}})
+      assert.equal(links.length,4)
+      assert.deepEqual(new Set(links.map(row=>row.sourceId)),new Set(recordIds))
+      const results=await prisma.protocolEnrollment.findMany({where:{collectionId,revisionId:revision.id}})
+      assert.equal(results.length,3)
+      for(const row of results) assert.equal(row.status,row.plantInstanceId===ids[2]?'ACTIVE':'COMPLETED')
+      console.log('Composite MCP proposal, REST receipt replay and worker redelivery preserved four facts and the omitted participant')
+    }
     const forBrowser=await prisma.protocolEnrollment.findUniqueOrThrow({where:{id:progress.items[2].enrollmentId},
       include:{plant:{select:{plantId:true}}}})
     const browserProposal=await sdk.callTool({name:'protocols_migrate_preview',arguments:{collectionId,

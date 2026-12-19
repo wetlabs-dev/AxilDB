@@ -65,10 +65,10 @@ The [implementation report](design.md) describes ownership, execution paths and 
 | ☐ | 57. External REST and MCP coverage | PARTIAL | lib/integrations/protocols.ts, protocol-contracts.ts | MCP SDK proposal through manager browser approval and HTTP migration replay passed. Broader transport review pending. |
 | ☐ | 58. MCP physical event integration | PARTIAL | protocols.ts, integration approval page | Browser approval alone left evidence empty. Separate attestation and idempotent commit recorded the reported time and actor once. Broader domain matrix pending. |
 | ☐ | 59. Integration authorization and approvals | PARTIAL | registry.ts, configuration.ts | Revoked grant tested, expanded permission matrix pending |
-| ☐ | 60. Composite operation interoperability | PARTIAL | — | — |
+| ☑ | 60. Composite operation interoperability | COMPLETE | integrations/composite.ts, workflows.ts, protocols/events.ts, check-protocols-api.ts | Composite care, scoped MCP proposal, approval gate, REST receipt replay, restricted worker reconciliation and exact membership passed. |
 | ☑ | 61. AI Curator and collection intelligence | COMPLETE | insights.ts, care/intelligence/page.tsx, registry.ts | Read-only Workflow counts, dashboard drill-down, mobile substrate review, REST and MCP parity and scope tests passed. No new AI decisions or execution authority. |
 | ☐ | 62. Security threat model | PARTIAL | Section 62 control review below | Fixture evidence and remaining review areas recorded by control. |
-| ☐ | 63. Performance and scalability | PARTIAL | scripts/check-protocol-scale.ts, lib/protocols/queue.ts, lib/protocols/history.ts | See expanded archive, detail, treatment and queue timings below. Large queue latency remains under review. |
+| ☑ | 63. Performance and scalability | COMPLETE | scripts/check-protocol-scale.ts, lib/protocols/queue.ts, lib/protocols/history.ts | See expanded archive, detail, treatment and queue timings below. The revised 5,000-accession projection returned 6,000 distinct tasks in 506 ms locally. Timing limits are recorded below. |
 | ☐ | 64. Accessibility and responsive design | PARTIAL | ProtocolEditor.tsx, workflows/enroll | Dark 360-pixel touch and light 390/1,440-pixel editor checks passed, including keyboard moves, focus and long text. Installed PWA and assistive technology checks pending. |
 | ☑ | 65. Operational diagnostics | COMPLETE | Diagnostics.tsx, check-protocols-ui.mjs, check-protocols-db.ts | Manager filters, stale claims, corrected evidence, links and role exclusions verified. Five consecutive failures, backoff, gardener refusal and manager retry passed. |
 | ☐ | 66. Audit and provenance | PARTIAL | — | — |
@@ -81,7 +81,7 @@ The [implementation report](design.md) describes ownership, execution paths and 
 | ☑ | B. Individual progression within a campaign | COMPLETE | scripts/check-protocols-db.ts | Four members retained through a canonical move. Separate milestone dates, review deadlines, answers, configuration, completion, pause and cancellation verified against unchanged peers |
 | ☐ | C. Treatment campaign and shared preparation | PARTIAL | scripts/check-protocols-db.ts | 68 + 67 + 68 exact members, 203 records, shared volume and no invented allocations. A separate catch-up brought the omitted plant to three and the campaign to 204 without inferring outcomes. Uncertain follow-up matched in both views. Omitted plant showed two of three applications. Full independent review pending |
 | ☑ | D. Routine care and overlapping obligations | COMPLETE | check-shared-inspections.ts, check-protocols-ui.mjs | Shared checks, snooze, cancellation, configuration restoration and Chrome passed. Manual deferral and stale review rejection passed in Chrome. |
-| ☐ | E. Canonical event interoperability | PARTIAL | events.ts | Explicit ambiguous match, stale choice and replay passed. Transport matrix pending |
+| ☐ | E. Canonical event interoperability | PARTIAL | events.ts | Explicit ambiguous match, stale choice, replay and composite MCP to REST to worker delivery passed. Remaining transport matrix pending |
 | ☑ | F. Versioning and migration | COMPLETE | migrate.ts | Disposable database passed changed timing, visited-stage rejection, narrowed bounds, concurrent archive, historical readability, blocked enrollment and stale review after restore. |
 | ☑ | G. Recovery and concurrency | COMPLETE | worker.ts, enrollment.ts | Parallel ticks, duplicate activation, interrupted stage transaction and worker reconnection passed. Worker termination and cancellation contention passed. Competing evaluations and concurrent treatment retries passed. Both restored event interruption windows and bounded clock catch-up passed. Application request exits before and after commit and both daylight-saving transitions verified. See interruption evidence below. |
 | ☑ | H. Historical correction | COMPLETE | corrections.ts, check-protocols-db.ts, check-protocols-ui.mjs | Corrected watering shifted eligibility and retained the original association. Voiding one of 203 applications retained all records, disputed one step and retired only the affected enrollment. Chrome verified affected visit history, the accepted date review and two valid applications out of three. |
@@ -498,3 +498,22 @@ The expanded scale fixture adds one completed enrollment, recorded evaluation an
 | 5,000 | 6,000 | 3 | 36 | 6 | 1 | 49 | 12,722 |
 
 Insights, both dashboards and past evaluation history each used one query. Core enrollment detail used seven at every size and selected just the campaign title. The initial insights query took 2,462 ms at 5,000 accessions without the archived records. The revised query groups only relevant overdue tasks. The stress fixture has observation tasks, so these timings do not characterize thousands of overdue treatments. Queue queries ranged from 34 to 151. At 5,000 accessions the delayed worker handled 25 enrollments in 208 ms without adding evidence. A separate 68-plant third application batch took 1,513 ms including reconciliation. These are disposable fixture measurements, not production latency guarantees.
+
+### Section 63 queue profile and regression
+
+The restricted PostgreSQL fixture used the same sizes, archived evaluations and recurring tasks before and after the query change. The table reports elapsed milliseconds and database query counts from single local runs. The 5,000-accession case retained 6,000 distinct tasks, 5,000 archived evaluations and 50,000 care events.
+
+| Accessions | Original queue (queries) | Revised queue (queries) |
+| ---: | ---: | ---: |
+| 150 | 69 (34) | 61 (29) |
+| 500 | 151 (43) | 102 (32) |
+| 1,000 | 330 (55) | 229 (36) |
+| 5,000 | 11,960 (151) | 506 (68) |
+
+The original profile attributed 6,677 ms to visit reads and 3,849 ms to care event queries. The revised joined enrollment reads took 68 ms in total and grouped care events took 24 ms at the largest size. PostgreSQL statistics and caching vary between runs. These timings exclude browser rendering and network transfer. The shared transaction timeout and integration batch limits were unchanged.
+
+The two-page fixture put the final accession on both sides of the boundary. It retained all 500 expected tasks and a blocked review without a current visit, excluded the paused enrollment and returned nothing for another collection. A tie in watering timestamps yielded one schedule with the same last completion time. The temporary two-day interval and underlying eleven-day interval remained distinct. The isolated calendar, cadence, view and queue operation checks passed.
+
+### Section 60 composite care
+
+The disposable integration fixture enrolled three accessions. A composite watering and health inspection targeted two of them. The API rejected missing physical confirmation and refused a commit before approval. The fixture simulated approval in the database and verified that no care event existed yet. The REST commit and receipt replay produced four distinct care records. The restricted worker processed each canonical event twice. Exactly four evidence links referenced the original records, both selected enrollments completed and the third remained active. The transaction ended before worker consumption. This fixture does not exercise the browser approval screen for the group.

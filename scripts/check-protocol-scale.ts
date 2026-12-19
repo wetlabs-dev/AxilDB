@@ -14,8 +14,14 @@ assert.equal(url.pathname,'/protocol_scale')
 assert.equal(url.username,'axil_app')
 const client=new PrismaClient({log:[{emit:'event',level:'query'}]})
 let queries=0,revisionReads=0
+const queueTimes=new Map<string,number>()
+let measuringQueue=false
 client.$on('query',event=>{
   queries++
+  if(measuringQueue){
+    const table=event.query.match(/FROM (?:"public"\.)?"(\w+)"/)?.[1]??'other'
+    queueTimes.set(table,(queueTimes.get(table)??0)+event.duration)
+  }
   if(event.query.includes('FROM "public"."ProtocolRevision"')) revisionReads++
 })
 url.username='axil_worker'
@@ -117,8 +123,12 @@ async function main(){
       revisionId:protocols[2].revisionId,title:'Preview',targets:{by:'ACCESSION',ids:ids.slice(0,100)},values:{}},now)))
     assert.equal(preview.count,100)
     revisionReads=0
+    queueTimes.clear()
+    measuringQueue=true
     const queue=await measure('queue',()=>getCareQueue(client,{...actor,collectionSlug,internalWorkflows:true,
       timezone:'UTC',persistQuietPlan:false,now}))
+    measuringQueue=false
+    console.log('Queue query durations by table in ms',size,JSON.stringify([...queueTimes].sort((a,b)=>b[1]-a[1]).slice(0,8)))
     const tasks=queue.filter(row=>row.source==='protocol')
     assert.equal(tasks.length,expected)
     assert.equal(new Set(tasks.map(t=>t.key)).size,expected)

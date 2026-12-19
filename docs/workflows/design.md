@@ -321,3 +321,9 @@ The transaction checks the current enrollment version, authority, pinned recipe 
 Open **Care → Collection intelligence → Workflow review** to see counts for ongoing enrollments. Each link opens the matching Workflow filter. Counts can change between viewing the report and opening the list. Temporary care conflicts and missing or tied substrate recommendations are subsets of blocked enrollments. Overdue treatments and evaluations count only active enrollments, once per category. A pause removes the enrollment from overdue counts while preserving the original dates.
 
 The report reads current records without generating recommendations or changing AI Curator authority. No AI service, observation inference or background write is involved. The existing permission checks apply to the linked records. Connected clients need the separate Workflow insights permission.
+
+### Care Queue projection
+
+Routine schedules use one last completion time per accession and activity. Tied timestamps give the same anchor. Current temporary settings come from active enrollments, open visits and contributions that have already started. The existing inspection and care cadence resolver still chooses the effective value.
+
+The queue groups 250 accessions at a time and pages enrollments by ID before joining their pending obligations. A review can remain visible without an open visit. The queue combines compatible inspections only after loading all pages for the group. Treatment Plan steps remain the source for treatment applications. The request caches immutable revision definitions and discards them after projection.

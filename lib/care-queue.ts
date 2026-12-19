@@ -1,7 +1,6 @@
 import { sharedInspection } from './protocols/shared-care'
 import { treatmentProgress } from './protocols/progress'
-import { queueBatches } from './protocols/queue'
-import { activeProtocolCare } from '@/lib/inspections'
+import { queueBatches,queueCareSettings } from './protocols/queue'
 import { inspectionCadence } from '@/lib/inspections'
 import { conditionPriority, conditionFollowUpDays } from '@/lib/care-queue-view'
 import { cadenceActivities, cadenceLabel, resolveInitialCareSchedule } from '@/lib/care-cadences'
@@ -135,16 +134,6 @@ function taskPath(slug: string, instanceId?: string, bloomId?: string) {
   return collectionPath(slug, `/instances/${instanceId}${bloomId ? `#bloom-${bloomId}` : ''}`)
 }
 
-function latestBy<T extends { plantInstanceId: string; eventType?: string; performedAt: Date }>(events: T[], type: string) {
-  const map = new Map<string, T>()
-  for (const event of events) {
-    if (event.eventType !== type) continue
-    const existing = map.get(event.plantInstanceId)
-    if (!existing || existing.performedAt < event.performedAt) map.set(event.plantInstanceId, event)
-  }
-  return map
-}
-
 async function latestCareEvents(prisma: PrismaClient | Prisma.TransactionClient, collectionId: string, plantInstanceIds: string[]) {
   if (plantInstanceIds.length === 0) return []
 
@@ -158,23 +147,10 @@ async function latestCareEvents(prisma: PrismaClient | Prisma.TransactionClient,
     _max: { performedAt: true },
   })
 
-  const latestKeys = latest
-    .map((event) => event._max.performedAt ? {
-      plantInstanceId: event.plantInstanceId,
-      eventType: event.eventType,
-      performedAt: event._max.performedAt,
-    } : null)
-    .filter((event): event is { plantInstanceId: string; eventType: string; performedAt: Date } => Boolean(event))
-
-  if (latestKeys.length === 0) return []
-
-  return prisma.plantCareEvent.findMany({
-    where: {
-      collectionId,
-      OR: latestKeys,
-    },
-    orderBy: { performedAt: 'desc' },
-  })
+  // Scheduling only needs the last timestamp for each pair. Fetching the
+  // original events would build one OR predicate per accession and activity.
+  return latest.flatMap(({plantInstanceId,eventType,_max}) =>
+    _max.performedAt ? [{plantInstanceId,eventType,performedAt:_max.performedAt}] : [])
 }
 
 async function latestInstancePhotos(prisma: PrismaClient | Prisma.TransactionClient, collectionId: string, plantInstanceIds: string[]) {
@@ -284,7 +260,7 @@ export async function getCareQueue(
   const staff=internalWorkflows&&userId&&await prisma.collectionMembership.findFirst({
     where:{collectionId,userId,status:'ACTIVE',user:{disabledAt:null}},select:{id:true}})
   const instanceInclude = {
-      inspectionProfile: true, inspectionWatches: { where: { endedAt: null } }, protocolEnrollments: {...activeProtocolCare,where:{...activeProtocolCare.where,...(internalWorkflows&&!staff?{id:{in:[]}}:{})}}, careCadenceOverrides: true,
+      inspectionProfile: true, inspectionWatches: { where: { endedAt: null } }, careCadenceOverrides: true,
       repottingQueueItems: { where: { status: 'QUEUED' }, select:{sourceReminderId:true} },
       plantDefinition: {
         include: {
@@ -312,6 +288,7 @@ export async function getCareQueue(
     }})).map(row=>({...row,currentSubstrate:null,plantDefinition:{...row.plantDefinition,substrateRecommendations:[]}}))
     : await prisma.plantInstance.findMany({where:{collectionId,status:'ACTIVE'},include:instanceInclude})
   const activePlantInstanceIds = instances.map((instance) => instance.id)
+  const settings = internalWorkflows && !staff ? null : await queueCareSettings(prisma,collectionId,now)
   const [careEvents, conditions, adjustments, photos, openBlooms, activeQuarantines, reminders, quietDays, quietRules, treatmentSteps, locations] = await Promise.all([
     latestCareEvents(prisma, collectionId, activePlantInstanceIds),
     prisma.plantCondition.findMany({
@@ -374,15 +351,12 @@ export async function getCareQueue(
   const photosByInstance = imageLookup(photos)
   const instanceById = new Map(instances.map((instance) => [instance.id, instance]))
   const openBloomById = new Map(openBlooms.map((bloom) => [bloom.id, bloom]))
-  const latestPestCheck = latestBy(careEvents as any, 'PEST_CHECK')
-  const latestHealthCheck = latestBy(careEvents as any, 'HEALTH_CHECK')
-  const latestPropagationCheck = latestBy(careEvents as any, 'PROPAGATION_CHECK')
-  const latestBloomCheck = latestBy(careEvents as any, 'BLOOM_CHECK')
-  const openPestConditionPlantIds = new Set(
-    conditions
-      .filter((condition) => condition.category === 'PESTS')
-      .map((condition) => condition.plantInstanceId),
-  )
+  const conditionsByPlant = new Map<string, typeof conditions>()
+  for (const row of conditions) {
+    const group = conditionsByPlant.get(row.plantInstanceId) ?? []
+    group.push(row)
+    conditionsByPlant.set(row.plantInstanceId,group)
+  }
   const adjustmentMap = new Map<string, any>()
   for (const adjustment of adjustments) {
     adjustmentMap.set(`${adjustment.plantInstanceId}:${adjustment.taskType}`, adjustment)
@@ -420,15 +394,18 @@ export async function getCareQueue(
     const plantDisplayName = formatPlantDisplayName(instance.plantDefinition)
     const baseDate = instance.propagationDate || instance.acquisitionDate || instance.createdAt
     const image = photosByInstance[instance.id]
+    const contributions = settings?.get(instance.id)
+    const cadenceInput = contributions ? { ...instance, protocolEnrollments: [{visits:[{contributions}]}] } : instance
+    const instanceConditions = conditionsByPlant.get(instance.id) ?? []
 
     const fertilizer = effectiveFertilizerAssignment(instance.plantDefinition.husbandryGuide, instance.husbandryOverride)
     for (const { activity, label, task, event } of cadenceActivities) {
-      const { cadence, activatedAt, source } = inspectionCadence(activity, instance, now, timezone)
+      const { cadence, activatedAt, source } = inspectionCadence(activity, cadenceInput, now, timezone)
       if (!cadence) continue
       if (task === 'REPOT' && instance.repottingQueueItems.length) continue
       if (activity === 'FERTILIZING' && (!fertilizer.recipe?.active)) continue
-      if (activity === 'PEST_INSPECTION' && openPestConditionPlantIds.has(instance.id)) continue
-      if (activity === 'GENERAL_INSPECTION' && conditions.some(row => row.plantInstanceId === instance.id && row.category !== 'PESTS')) continue
+      if (activity === 'PEST_INSPECTION' && instanceConditions.some(row => row.category === 'PESTS')) continue
+      if (activity === 'GENERAL_INSPECTION' && instanceConditions.some(row => row.category !== 'PESTS')) continue
       const latest = latestCadenceEventByKey.get(`${instance.id}:${event}`)
       const adjustment = adjustmentMap.get(`${instance.id}:${task}`)
       const schedule = resolveInitialCareSchedule({ cadence, activatedAt, lastCompleted: latest, lifecycleDate: baseDate, createdAt: instance.createdAt, initialAnchorAt: adjustment?.initialAnchorAt, nextDueAt: adjustment?.nextDueAt, timezone })
@@ -468,7 +445,7 @@ export async function getCareQueue(
       const ageDays = Math.max(0, daysBetween(now, start, timezone))
       const cadence = ageDays <= 30 ? 3 : ageDays <= 90 ? 7 : null
       if (cadence) {
-        const lastCheck = latestPropagationCheck.get(instance.id)?.performedAt || start
+        const lastCheck = latestCadenceEventByKey.get(instance.id + ':PROPAGATION_CHECK') || start
         const dueAt = addDays(lastCheck, cadence, timezone)
         const label = plantInstanceTypeLabel(instance.instanceType)
         const titlePrefix = instance.instanceType === 'SEED'
@@ -495,13 +472,12 @@ export async function getCareQueue(
       }
     }
 
-    const instanceConditions = conditions.filter((condition) => condition.plantInstanceId === instance.id)
     for (const condition of instanceConditions) {
       const severityDays = conditionFollowUpDays(condition.severity)
       const conditionTaskType = condition.category === 'PESTS' ? 'PEST_CHECK' : 'HEALTH_CHECK'
       const lastConditionCheck = conditionTaskType === 'PEST_CHECK'
-        ? latestPestCheck.get(instance.id)?.performedAt
-        : latestHealthCheck.get(instance.id)?.performedAt
+        ? latestCadenceEventByKey.get(instance.id + ':PEST_CHECK')
+        : latestCadenceEventByKey.get(instance.id + ':HEALTH_CHECK')
       const baseline = lastConditionCheck && lastConditionCheck > condition.observedAt ? lastConditionCheck : condition.observedAt
       pushDerived({
         key: `${conditionTaskType}:${condition.id}`,
@@ -533,7 +509,7 @@ export async function getCareQueue(
   }
 
   for (const bloom of openBlooms) {
-    const lastCheck = latestBloomCheck.get(bloom.plantInstanceId)?.performedAt || bloom.peakBloomDate || bloom.bloomStartDate
+    const lastCheck = latestCadenceEventByKey.get(bloom.plantInstanceId + ':BLOOM_CHECK') || bloom.peakBloomDate || bloom.bloomStartDate
     const cadence = bloom.peakBloomDate ? 7 : 4
     pushDerived({
       key: `BLOOM_CHECK:${bloom.id}`,

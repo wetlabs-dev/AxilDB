@@ -1,3 +1,4 @@
+import { checkQueuePages } from './check-protocol-queue'
 import { workflowInsights } from '../lib/protocols/insights'
 import { checkTreatmentSafety } from './check-protocol-safety'
 import { routineContexts } from '../lib/protocols/context'
@@ -114,6 +115,7 @@ async function main(){
   const {id:locationTypeId}=await client.locationType.create({data:{collectionId,name:'Room',abbreviation:'RM'}})
   const {id:currentLocationId}=await client.location.create({data:{collectionId,locationTypeId,name:'Room',code:'RM'}})
   const plant=(plantId:string)=>client.plantInstance.create({data:{collectionId,plantDefinitionId,plantId,currentLocationId,instanceType:'PLANT'}})
+  await checkQueuePages(client,actor,plantDefinitionId,now)
   await plant('A')
   {
     const edit=(key:string,input:unknown)=>transaction(client,db=>editProtocol(db,actor,key,input))
@@ -227,6 +229,27 @@ async function main(){
     assert.equal((await readCare(now)).cadence?.interval,2)
     await client.plantDefinitionCareCadence.create({data:{plantDefinitionId,activity:'WATERING',interval:11,unit:'DAY'}})
     assert.equal((await readCare(now)).source,'Workflow')
+    // Isolate the care facts so the later recovery checks retain their original evidence.
+    await assert.rejects(transaction(client,async db=>{
+      const observed=new Date(+now+3600000)
+      await db.plantCareEvent.createMany({data:[observed,observed,now].map(performedAt=>({
+        plantInstanceId,collectionId,userId,eventType:'WATERED',performedAt
+      }))})
+      const readWater=async(member?:string)=>{
+        const rows=await getCareQueue(db,{collectionId,collectionSlug:'protocol-fixture',internalWorkflows:true,
+          userId:member,timezone:'UTC',now:observed,persistQuietPlan:false})
+        const match=rows.filter(row=>row.key==='WATER:'+plantInstanceId)
+        assert.equal(match.length,1)
+        assert.deepEqual(match[0].lastCompletedCareAt,observed)
+        return match[0]
+      }
+      const overlay=await readWater(userId),ordinary=await readWater()
+      assert(overlay.reason.startsWith('Workflow · '))
+      assert(!ordinary.reason.startsWith('Workflow · '))
+      assert.equal(+ordinary.dueAt- +overlay.dueAt,9*86400000)
+      throw Error('Queue timestamps and temporary interval verified')
+    }),/Queue timestamps and temporary interval verified/)
+    console.log('Queue retained one latest watering from tied records and applied temporary timing only for authorized reads')
     const routine=(await routineContexts(client,collectionId,[plantInstanceId],now,'UTC')).get(plantInstanceId)!
     const saved=(await client.protocolEnrollment.findUniqueOrThrow({where:{id:two.id}})).context as {routine:typeof routine}
     assert.equal(saved.routine.watering.cadence,null)
