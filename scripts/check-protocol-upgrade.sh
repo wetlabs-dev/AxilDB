@@ -29,10 +29,36 @@ const {id:startedByUserId}=await db.user.create({data:{email:'archive@example.in
 await db.emailPreference.create({data:{userId:startedByUserId,careQueueDigestLastSentAt:new Date('2026-03-08T07:15:00Z')},select:{id:true}})
 const {id:templateId}=await db.workflowTemplate.create({data:{name:'Custom',collectionId}})
 await db.workflowTemplate.create({data:{name:'Unused',collectionId,isBuiltIn:true}})
-for(const status of ['COMPLETED','ACTIVE']) await db.workflowRun.create({data:{
-  title:'Before migration',status,collectionId,startedByUserId,templateId,
-  steps:{create:{collectionId,stepType:'WATER',title:'Inspect records',
-    notes:'Keep original attribution',status:status==='ACTIVE'?'COMPLETING':'COMPLETED'}}}})
+const {id:templateStepId}=await db.workflowStep.create({data:{templateId,stepType:'WATER',
+  title:'Water after arrival',instructions:'Check first',configJson:{review:true}}})
+const {id:plantDefinitionId}=await db.plantDefinition.create({data:{collectionId,genus:'Migration'}})
+const {id:locationTypeId}=await db.locationType.create({data:{collectionId,name:'Room',abbreviation:'RM'}})
+const {id:toLocationId}=await db.location.create({data:{collectionId,locationTypeId,name:'Intake',code:'IN'}})
+const {id:plantInstanceId}=await db.plantInstance.create({data:{collectionId,plantDefinitionId,
+  plantId:'HISTORICAL',instanceType:'ACQUIRED',currentLocationId:toLocationId}})
+const subject={collectionId,plantInstanceId}
+const moved=await db.plantLocationMove.create({data:{...subject,toLocationId,movedByUserId:startedByUserId,notes:'Arrival'}})
+const quarantine=await db.plantQuarantine.create({data:{...subject,quarantineLocationId:toLocationId,
+  createdByUserId:startedByUserId,reason:'Arrival review',targetReleaseDate:new Date('2027-01-01T12:00:00Z')}})
+const photo=await db.photo.create({data:{collectionId,entityId:plantInstanceId,entityType:'PLANT_INSTANCE',
+  filename:'historical.jpg',path:'historical.jpg',uploadedByUserId:startedByUserId,caption:'Archived reference'}})
+for(const status of ['COMPLETED','ACTIVE']){
+  const completed=status==='COMPLETED'
+  const performedAt=new Date(completed?'2026-01-02T10:00:00Z':'2026-01-09T10:00:00Z')
+  const run=await db.workflowRun.create({data:{title:'Before migration',status,collectionId,startedByUserId,templateId,
+    completedAt:completed?performedAt:null,plants:{create:subject}}})
+  const fact=await db.plantCareEvent.create({data:{...subject,userId:startedByUserId,eventType:'WATERED',
+    performedAt,notes:'Original observation',metadata:{workflowRunId:run.id}}})
+  const step=await db.workflowRunStep.create({data:{collectionId,runId:run.id,templateStepId,stepType:'WATER',
+    title:'Inspect records',notes:'Keep original attribution',status:completed?'COMPLETED':'COMPLETING',
+    ...(completed?{completedByUserId:startedByUserId,completedAt:performedAt,createdRecordType:'PlantCareEvent',
+      createdRecordId:fact.id,outputJson:{photoId:photo.id,moveId:moved.id,quarantineId:quarantine.id}}:{})}})
+  await db.auditLog.create({data:{collectionId,userId:startedByUserId,entityType:'WorkflowRunStep',entityId:step.id,
+    action:'WATER',metadata:JSON.stringify({factId:fact.id})}})
+  await db.domainEvent.create({data:{collectionId,aggregateId:fact.id,aggregateType:'PlantCareEvent',
+    eventType:'care.watered',occurredAt:performedAt,actorUserId:startedByUserId,visibility:'COLLECTION_MEMBER',
+    idempotencyKey:'archive-'+fact.id,correlationId:run.id,payloadJson:{plantInstanceId,recordId:fact.id}}})
+}
 await db.$disconnect()
 SEED
 node scripts/oauth/provision.mjs
@@ -58,9 +84,19 @@ snapshot() {
 }
 archive() {
   docker exec "$db" psql -XAtq -v ON_ERROR_STOP=1 -U postgres "$1" -c '
-    SELECT to_jsonb(t) FROM "WorkflowTemplate" t ORDER BY id;
-    SELECT to_jsonb(r) FROM "WorkflowRun" r ORDER BY id;
-    SELECT to_jsonb(s) FROM "WorkflowRunStep" s ORDER BY id;'
+    WITH scope AS (SELECT id FROM "Collection" WHERE slug=$$legacy-pre-upgrade$$)
+    SELECT to_jsonb(s) FROM "WorkflowStep" s JOIN "WorkflowTemplate" t ON t.id=s."templateId"
+      WHERE t."collectionId" IN (SELECT id FROM scope) ORDER BY s.id;
+    SELECT to_jsonb(r) FROM "WorkflowTemplate" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;
+    SELECT to_jsonb(r) FROM "WorkflowRun" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;
+    SELECT to_jsonb(r) FROM "WorkflowRunStep" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;
+    SELECT to_jsonb(r) FROM "WorkflowRunPlant" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;
+    SELECT to_jsonb(r) FROM "PlantCareEvent" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;
+    SELECT to_jsonb(r) FROM "Photo" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;
+    SELECT to_jsonb(r) FROM "PlantLocationMove" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;
+    SELECT to_jsonb(r) FROM "PlantQuarantine" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;
+    SELECT to_jsonb(r) FROM "AuditLog" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;
+    SELECT to_jsonb(r) FROM "DomainEvent" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;'
 }
 archive axildb_integrations >"$temp/original"
 snapshot before_protocols
@@ -104,6 +140,8 @@ protocols() {
     SELECT to_jsonb(h) FROM "ProtocolHistory" h ORDER BY id;'
 }
 protocols axildb_integrations >"$temp/current"
+archive after_protocols | diff "$temp/original" -
+echo 'Restored archive retained completed and interrupted step provenance, care, photo, movement and quarantine records'
 protocols after_protocols | cmp "$temp/current" -
 echo 'Restored protocols, temporary care, receipts, treatment records, evidence and history matched'
 DATABASE_URL="${DATABASE_URL%/*}/after_protocols" node --import tsx scripts/check-protocols-api.ts restored-review

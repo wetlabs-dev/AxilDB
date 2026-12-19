@@ -422,7 +422,7 @@ async function main(){
     console.log('Paused treatment kept the original overdue step and resumed without application or timing changes')
   }
   const plans=new Map<number,Map<string,string>>()
-  const batch=async(day:number,dose=1,confirm=true,timing=true)=>{
+  const batch=async(day:number,dose=1,confirm=true,timing=true,interruptAt?:'before'|'after')=>{
     if(!plans.has(day)){
       const steps=await client.treatmentPlanStep.findMany({where:{collectionId,status:'PENDING',treatmentDefinitionId:recipe.id},
         include:{plan:true}})
@@ -445,6 +445,14 @@ async function main(){
     fd.set('idempotencyKey','fixture-'+day)
     const date=new Date(+start+day*86400000)
     fd.set('appliedAt',date.toISOString().slice(0,10)+'T12:00')
+    if(interruptAt){
+      assert.equal(day,10)
+      const child=spawnSync(process.execPath,['--import','tsx','scripts/check-protocol-interruption.ts',
+        interruptAt,collectionId,userId,'batch'],{input:JSON.stringify([...fd.entries()]),encoding:'utf8',timeout:60000,
+        env:{NODE_ENV:'test',PATH:process.env.PATH,DATABASE_URL:url.href}})
+      assert.equal(child.status,interruptAt==='before'?81:82,child.error?.message||child.stderr)
+      return
+    }
     const submit=(db:import('../lib/protocols/store').DB)=>recordBatchTreatmentApplicationsService(db,{collection:{id:collectionId,slug:'protocol-fixture'},
       user:{id:userId,email:'protocol@example.invalid',role:'USER'}},fd)
     if(day!==26) return transaction(client,submit)
@@ -489,7 +497,21 @@ async function main(){
   assert(allRows.every(r=>r.completed===1&&r.planned!=null))
   await assert.rejects(batch(10,1,true,false),/Review late application timing/)
   assert.equal(await client.treatmentApplication.count(),68)
+  const recorded=async()=>Promise.all([
+    client.treatmentApplicationBatch.count({where:{collectionId}}),
+    client.treatmentApplication.count({where:{collectionId}}),
+    client.domainEvent.count({where:{collectionId,eventType:'treatment.applied'}}),
+    client.domainEvent.count({where:{collectionId,eventType:'treatment.batch_applied'}}),
+    client.protocolEvidence.count({where:{collectionId,sourceType:'TreatmentApplication'}}),
+    client.treatmentPlanStep.count({where:{collectionId,status:'COMPLETED'}})
+  ])
+  await batch(10,1,true,true,'before')
+  assert.deepEqual(await recorded(),[1,68,68,1,68,68])
+  await batch(10,1,true,true,'after')
+  assert.deepEqual(await recorded(),[2,135,135,2,135,135])
   await batch(10)
+  assert.deepEqual(await recorded(),[2,135,135,2,135,135])
+  console.log('Treatment request exit before commit rolled back. Lost response after commit replayed without duplicate facts, events or progress.')
   assert.equal((await campaignSummary(client,collectionId,allRows[0].campaignId,'UTC'))?.summary.applications,135)
   assert.equal(await client.treatmentApplication.count({where:{plantInstanceId:review.members[67].id}}),1)
   const delayed=await client.treatmentApplication.findFirstOrThrow({where:{plantInstanceId:review.members[0].id},orderBy:{appliedAt:'desc'}})

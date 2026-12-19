@@ -11,6 +11,9 @@ import { simulate } from '../lib/protocols/simulate'
 
 const start = new Date('2026-02-01T15:00:00Z')
 const zone = 'America/New_York'
+const beforeFallback=new Date('2026-10-31T14:00:00Z')
+assert.equal(after(beforeFallback,{amount:1,unit:'DAY'},{},zone).toISOString(),'2026-11-01T15:00:00.000Z')
+assert.equal(after(beforeFallback,{amount:24,unit:'HOUR'},{},zone).toISOString(),'2026-11-01T14:00:00.000Z')
 const [culture] = starters
 assert.equal(starters.length,5)
 assert(requirements(culture).some(s=>s.includes('indefinitely')))

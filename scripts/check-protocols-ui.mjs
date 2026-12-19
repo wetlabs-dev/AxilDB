@@ -32,9 +32,14 @@ try {
     status:'COMPLETED',completedAt:new Date(),startedByUserId:user.id,steps:{create:{collectionId:collection.id,
       title:'Review original work',stepType:'WATER',status:'COMPLETING',notes:'Private historical care notes'}}},
     include:{steps:true}})
-  for(const route of ['/archive','/runs/'+archived.id]){
+  const archivedTemplate=await db.workflowTemplate.create({data:{collectionId:collection.id,name:'Private archived procedure',
+    steps:{create:{title:'Original private instructions',stepType:'WATER'}}},include:{steps:true}})
+  const templateCount=()=>db.workflowTemplate.count({where:{collectionId:collection.id}})
+  const beforeArchive=await templateCount()
+  for(const route of ['/archive','/runs/'+archived.id,'/archive?view=templates','/templates/'+archivedTemplate.id]){
     const response=await page.goto(path+route)
     const body=await response.text()
+    assert(!body.includes(archivedTemplate.name)&&!body.includes(archivedTemplate.steps[0].title))
     assert(!body.includes(archived.title)&&!body.includes(archived.steps[0].notes))
   }
   const instanceUrl=id=>base+'/c/protocol-fixture/instances/'+id
@@ -54,6 +59,21 @@ try {
   await page.setViewportSize({width:390,height:950})
   {
     const collectionId=collection.id
+    await page.goto(path+'/templates/'+archivedTemplate.id)
+    await expect(page.getByRole('heading',{name:archivedTemplate.name})).toBeVisible()
+    await expect(page.getByText('Archived checklist · Read only')).toBeVisible()
+    await expect(page.getByText(archivedTemplate.steps[0].title)).toBeVisible()
+    assert.equal(await templateCount(),beforeArchive)
+    const foreign=await db.workflowTemplate.findFirstOrThrow({where:{collection:{slug:'legacy-pre-upgrade'},name:'Custom'}})
+    const foreignResponse=await page.request.get(path+'/templates/'+foreign.id)
+    assert(!(await foreignResponse.text()).includes('Water after arrival'))
+    for(const fields of [{workflowRunStepId:archived.steps[0].id},{workflowRunId:archived.id},{source:' Workflow '}]){
+      const denied=await page.request.post(base+'/api/photos',{headers:{Origin:base},multipart:{collectionSlug:collection.slug,...fields}})
+      assert.equal(denied.status(),400)
+      assert.equal((await denied.json()).error,'Legacy workflow uploads are closed.')
+    }
+    assert.deepEqual(await db.workflowRun.findUniqueOrThrow({where:{id:archived.id},include:{steps:true}}),archived)
+    console.log('Legacy templates stayed private and read only. All obsolete photo completion fields rejected.')
     const waived=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,revision:{protocol:{name:'ZZ waiver review'}}}})
     await page.goto(path+'/accessions/'+waived.id)
     await expect(page.getByText(/Waived without recording work · Vent enclosure · occurrence 1/)).toBeVisible()
