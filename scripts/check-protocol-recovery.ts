@@ -6,6 +6,8 @@ import { activate, previewEnrollment } from '../lib/protocols/enrollment'
 import { editProtocol, transaction } from '../lib/protocols/store'
 import { reconcileProtocolEvent } from '../lib/protocols/events'
 import { tickProtocols } from '../lib/protocols/worker'
+import { previewBulk, commitBulk } from '../lib/protocols/bulk'
+import { reviewDigest } from '../lib/protocols/store'
 
 const url=new URL(process.env.DATABASE_URL!)
 assert.equal(url.hostname,'127.0.0.1')
@@ -36,7 +38,13 @@ async function seed(){
   const now=new Date(Date.now()-60000)
   await transaction(source,tx=>previewEnrollment(tx,actor,'boundary-preview',{revisionId:revision.id,
     title:'Recovery fixture',targets:{by:'ACCESSION',ids},values:{}},now))
-  await transaction(source,tx=>activate(tx,actor,'boundary-activate','boundary-preview',now))
+  const group=await transaction(source,tx=>activate(tx,actor,'boundary-activate','boundary-preview',now))
+  const targets=await source.protocolEnrollment.findMany({where:{collectionId,campaignId:group.campaignId},select:{id:true,version:true}})
+  await transaction(source,tx=>previewBulk(tx,actor,'boundary-bulk',{campaignId:group.campaignId,targets,
+    command:'PAUSE',reason:'Pending review'},now))
+  const extra=await source.plantInstance.create({data:{collectionId,plantDefinitionId,currentLocationId,plantId:'EXTRA',instanceType:'PLANT'}})
+  await transaction(source,tx=>previewEnrollment(tx,actor,'boundary-unused',{revisionId:revision.id,
+    title:'Pending review',targets:{by:'ACCESSION',ids:[extra.id]},values:{}},now))
   await water('BEFORE')
 }
 
@@ -66,6 +74,16 @@ async function verify(){
   url.username='axil_worker'
   const worker=new PrismaClient({datasourceUrl:url.href})
   try {
+    const {id:userId}=await restored.user.findUniqueOrThrow({where:{email:'protocol@example.invalid'}})
+    const actor={collectionId,userId}
+    const now=new Date()
+    assert.notEqual(await reviewDigest(source,'same'),await reviewDigest(restored,'same'))
+    const receipt=await transaction(restored,tx=>activate(tx,actor,'boundary-activate','boundary-preview',now))
+    assert.equal(receipt.enrollments.length,2)
+    await assert.rejects(transaction(restored,tx=>activate(tx,actor,'boundary-late','boundary-unused',now)),/changed/)
+    await assert.rejects(transaction(restored,tx=>commitBulk(tx,actor,'boundary-bulk',now)),/Review changed/)
+    assert.equal(await restored.protocolEnrollment.count({where:{collectionId}}),2)
+    console.log('Restore invalidated unused enrollment and campaign reviews but retained the committed activation receipt.')
     const [event]=await restored.domainEvent.findMany({where:events})
     assert.equal(await restored.domainEvent.count({where:events}),1)
     assert.equal((await source.domainEvent.findUniqueOrThrow({where:{id:event.id}})).aggregateId,event.aggregateId)

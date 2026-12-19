@@ -4,7 +4,7 @@ import type { Prisma } from '@prisma/client'
 import { recordBatchTreatmentApplicationsService } from '../catalog-service'
 import { waterMl } from '../recipe-scaling'
 import { applicationUnit, checkPreparation } from '../protocols/concentration'
-import { authorize, digest } from '../protocols/store'
+import { authorize, digest, reviewDigest } from '../protocols/store'
 import { preparationValues, type preparation, type regimenPreparation } from './audit-contracts'
 import { operations } from './registry'
 import { previewState } from './workflows'
@@ -126,7 +126,7 @@ export async function reviewPreparation(
       summary.push(plan.plantInstance.plantId+' · application '+task.occurrence+' · step '+step.id+' · enrollment '+e.id+' · version '+e.version+
         (link.individualVolumeMl===undefined?' · volume unknown':' · '+link.individualVolumeMl+' mL applied'))
     }
-    state.push(digest(steps),digest(recipe))
+    state.push(await reviewDigest(db,steps),digest(recipe))
     warnings.push('Only the listed pending steps will advance. Omitted accessions remain unchanged.')
   }
   const op = operations.find((o) => o.id === 'treatments.record.preview')!

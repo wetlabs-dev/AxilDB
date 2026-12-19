@@ -7,7 +7,7 @@ import { parameters, validateDefinition } from './definition'
 import { eligibleAssignee } from './responsibility'
 import { advance, history } from './engine'
 import { simulate } from './simulate'
-import { digest, json, once, validateReferences, type Actor, type DB } from './store'
+import { digest, reviewDigest, json, once, validateReferences, type Actor, type DB } from './store'
 
 const id=z.string().trim().min(1).max(100)
 const ids=z.array(id).max(100).refine(a=>new Set(a).size===a.length)
@@ -88,7 +88,7 @@ export async function previewEnrollment(db:DB,actor:Actor,key:string,raw:unknown
   const input=selectionSchema.parse(raw)
   return once(db,actor,key,{preview:input},'GARDENER',async()=>{
     const plan=await resolve(db,actor,input,now)
-    return {type:'ENROLL',input,assignee:plan.assignee,hash:digest(plan),count:plan.count,members:plan.members,timezone:plan.timezone,
+    return {type:'ENROLL',input,assignee:plan.assignee,hash:await reviewDigest(db,plan),count:plan.count,members:plan.members,timezone:plan.timezone,
       condition:plan.condition,regimen:plan.regimen,references:plan.references,revision:plan.revision,expiresAt:+now+900000,
       projection:simulate(plan.def,plan.values,now,plan.timezone, plan.regimen?.recipe.safety.minimumIntervalDays)}
   })
@@ -107,7 +107,7 @@ export async function activate(db:DB,actor:Actor,key:string,previewKey:string,no
       throw Error('Preview already activated. Preview again.')
     await db.protocolReceipt.create({data:{...claim,digest:receipt.digest,result:json({key})}})
     const plan=await resolve(db,actor,preview.input,now)
-    if(digest(plan)!==preview.hash) throw Error('Selection or configuration changed. Preview again.')
+    if(await reviewDigest(db,plan)!==preview.hash) throw Error('Selection or configuration changed. Preview again.')
     const {protocolId,input,values,timezone,references,members}=plan
     // Serialize activation with archival and transfer, in consistent accession order.
     const selected=members.filter(m=>!m.excluded).map(m=>m.id)

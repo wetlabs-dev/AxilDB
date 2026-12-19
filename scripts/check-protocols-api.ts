@@ -13,10 +13,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
 const url = new URL(process.env.DATABASE_URL || '')
+const restored=process.argv[2]==='restored-review'
 assert(
   ['localhost', '127.0.0.1'].includes(url.hostname) &&
     url.port === '55445' &&
-    url.pathname === '/axildb_integrations',
+    url.pathname === (restored?'/after_protocols':'/axildb_integrations'),
   'Disposable test database required'
 )
 process.env.NEXT_PUBLIC_APP_URL = 'https://axildb.example.test'
@@ -28,6 +29,24 @@ for (const key of [
 ])
   process.env[key] = '1000'
 const base = process.env.NEXT_PUBLIC_APP_URL
+const recoveryKey='cb02185d-f715-4309-8c00-69a10061d6b2'
+async function verifyRestoredReview(){
+  try {
+    const row=await prisma.integrationMutationPreview.findFirstOrThrow({where:{
+      parameters:{path:['idempotencyKey'],equals:recoveryKey},approvedAt:{not:null},
+      consumedAt:null,deniedAt:null,expiresAt:{gt:new Date()}}})
+    const {collectionId}=row
+    const before=await prisma.protocol.count({where:{collectionId}})
+    const path='protocols/edit/commit'
+    const response=await restRequest(new Request(base+'/api/v1/'+path,{method:'POST',
+      headers:{authorization:'Bearer '+process.env.PROTOCOL_FIXTURE_TOKEN,'Content-Type':'application/json'},
+      body:JSON.stringify({collectionId,previewId:row.id,idempotencyKey:randomUUID()})}),path.split('/'))
+    assert.equal(response.status,409)
+    assert.equal((await response.json()).title,'preview_stale')
+    assert.equal(await prisma.protocol.count({where:{collectionId}}),before)
+    console.log('A previously approved, unexpired MCP edit was rejected through REST after restore.')
+  } finally {await prisma.$disconnect()}
+}
 async function main() {
   const suffix = randomUUID(),
     token = process.env.PROTOCOL_FIXTURE_TOKEN || `axil_${randomUUID()}`
@@ -410,8 +429,13 @@ async function main() {
     assert.equal(browserReview.summary[0],'Accession · '+forBrowser.plant.plantId)
     assert(browserReview.summary.includes('Revision 1 → 3'))
     await prisma.user.update({where:{id:user.id},data:{emailVerifiedAt:new Date()}})
+    const pendingEdit=await sdk.callTool({name:'protocols_edit_preview',arguments:{collectionId,
+      idempotencyKey:recoveryKey,protocolEdit:{operation:'STARTER',index:0}}})
+    assert(!pendingEdit.isError)
+    const pendingId=(pendingEdit.structuredContent as {previewId:string}).previewId
+    await prisma.integrationMutationPreview.update({where:{id:pendingId},data:{approvedAt:new Date()}})
     await sdk.close()
     console.log('REST, MCP, explicit attestation, approval, stale decision and grant revocation passed')
   } finally { await prisma.$disconnect() }
 }
-main().catch(e=>{console.error(e);process.exitCode=1})
+void (restored?verifyRestoredReview():main()).catch(e=>{console.error(e);process.exitCode=1})

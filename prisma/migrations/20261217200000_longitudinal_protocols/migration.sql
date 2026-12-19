@@ -421,3 +421,18 @@ UPDATE public."EmailPreference"
   SET "careDigestEmailClaimedAt" = "careQueueDigestLastSentAt",
       "careDigestPushClaimedAt" = "careQueueDigestLastSentAt"
   WHERE "careQueueDigestLastSentAt" IS NOT NULL;
+
+-- pg_dump stores the query and pg_restore refreshes it, generating a new
+-- identity without modifying immutable evidence, receipts or user records.
+CREATE MATERIALIZED VIEW public.protocol_review_epoch AS
+  SELECT pg_catalog.gen_random_uuid() AS generation;
+REVOKE ALL ON public.protocol_review_epoch FROM PUBLIC;
+DO $epoch$
+BEGIN
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname='axil_app') THEN
+    GRANT SELECT ON public.protocol_review_epoch TO axil_app;
+  END IF;
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname='axil_backup') THEN
+    GRANT SELECT ON public.protocol_review_epoch TO axil_backup;
+  END IF;
+END $epoch$;

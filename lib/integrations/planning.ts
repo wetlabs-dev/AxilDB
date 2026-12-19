@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { activate, previewEnrollment, resolve, selectionSchema } from '../protocols/enrollment'
-import { authorize, digest } from '../protocols/store'
+import { authorize, digest, reviewDigest } from '../protocols/store'
 import { treatmentExample } from '../protocols/starters'
 import { simulate } from '../protocols/simulate'
 import { dateInputValue, parseDateLocal, timeZoneForPreference } from '../time'
@@ -142,7 +142,7 @@ export async function preparePlan(db: DB, ctx: IntegrationContext, p: Plan) {
   const snapshot = plan.regimen.recipe
   return {
     actor, input, now,
-    state: [plan, dates, followUp],
+    state: [plan, dates, followUp, await reviewDigest(db,input)],
     summary: [
       title, plan.def.name + ' · revision ' + plan.revision, plan.timezone,
       'Projected applications · ' + dates.join(', '), 'Projected assessment · ' + followUp,

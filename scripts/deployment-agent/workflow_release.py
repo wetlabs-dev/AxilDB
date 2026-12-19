@@ -3,9 +3,9 @@ from host_transition import ROOT, TABLES, digest, query, require
 
 NAME = '20261217200000_longitudinal_protocols'
 SQL = 'prisma/migrations/' + NAME + '/migration.sql'
-CHECKSUM = '80e92917168538a739f96b65ec93239fbb5f2320ec450e95e405a6222329b777'
+CHECKSUM = 'cc69aa4b933da12072ea7b54251a65f2b6f11ab4323a4ecfbf5339772ddcfb14'
 BLOBS = {
-    SQL: 'e013ee03a8f4e875cffa2e6cd8867413941b09f0',
+    SQL: 'fdf97df7b07f7ea11d46ce77d804699dcf5a0dd1',
     'prisma/schema.prisma': 'c0b5cf16e3ea336845ad4218e769e3b7045cd176',
     'docker/phase2/roles.sql': '0ccf771c7c50e8f84dd71179a7c7e91ded2f1a8f',
     'public/manual/USER_MANUAL.md': '3169b4d8002a40d42c33915de5bb37c0cac28a22',
@@ -30,6 +30,9 @@ def review_file(git, target):
 
 def verify(db):
     require(query(db, TABLES) == 'axil_migrate|163', 'Unexpected workflow table ownership')
+    require(query(db, """SET ROLE axil_app;
+      SELECT count(*) FROM public.protocol_review_epoch WHERE generation IS NOT NULL""") == '1',
+      'Workflow review identity unavailable')
     require(query(db, """SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
         WHERE n.nspname='public' AND p.proname IN ('protocol_project_plan','protocol_project_application')
         AND p.pronargs=0 AND p.prosecdef AND pg_get_userbyid(p.proowner)='axil_migrate'

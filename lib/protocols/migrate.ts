@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { authorize, digest, json, once, validateReferences, type Actor, type DB } from './store'
+import { authorize, digest, reviewDigest, json, once, validateReferences, type Actor, type DB } from './store'
 import { parameters, validateDefinition } from './definition'
 import { history, lockEnrollment } from './engine'
 
@@ -41,7 +41,7 @@ export async function reviewMigration(db:DB,actor:Actor,raw:unknown) {
     proposedName:after.name,original:e.revisionId,from:e.revision.number,to:target.number,visits,changes,
     oldParameters:before.parameters,newParameters:after.parameters,values:e.parameters,
     templateVersion:target.protocol.version,mappings,conflicts,parameterChange,compatible:conflicts.length===0,referenceDrift}
-  return {...review,hash:digest(review)}
+  return {...review,hash:await reviewDigest(db,review)}
 }
 
 export async function migrate(db:DB,actor:Actor,key:string,raw:unknown,hash:string) {

@@ -8,6 +8,13 @@ import { starters } from './starters'
 export type DB = Prisma.TransactionClient
 export type Actor = { userId: string; collectionId: string }
 export const json = (input: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(input))
+// Bind approvals only. Record digests and committed retry keys must survive a restore.
+export async function reviewDigest(db:DB,input:unknown) {
+  const rows=await db.$queryRaw<{generation:string}[]>`SELECT generation FROM public.protocol_review_epoch`
+  if(rows.length!==1||!rows[0].generation) throw Error('Workflow review identity unavailable.')
+  return digest([rows[0].generation,input])
+}
+
 export function digest(input: unknown) {
   const canonical = JSON.stringify(input, (_, item) => item && typeof item === 'object' && !Array.isArray(item)
     ? Object.fromEntries(Object.keys(item).sort().map(k => [k,item[k]])) : item)

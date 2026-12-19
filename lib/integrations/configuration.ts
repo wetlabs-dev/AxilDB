@@ -1,5 +1,5 @@
 import { protocolReviewRole, protocolRead, changes, isProtocol, inspectProtocol, applyProtocol } from './protocols'
-import { authorize } from '../protocols/store'
+import { authorize, reviewDigest } from '../protocols/store'
 import { reviewWatering, correctWatering } from './watering-correction'
 import { reminderDeliveryState } from "../reminder-state"
 import {
@@ -111,7 +111,7 @@ async function inspect(
     const reviewed=await inspectProtocol(db,{collectionId:c,userId:ctx.user.id},p)
     state.push(reviewed.state,ctx.user.id,ctx.authorizationId,p.idempotencyKey)
     if('protocolReport' in p) warnings[0]='Only report an action you explicitly confirmed was performed.'
-    return {hash:requestHash(state),summary:reviewed.summary,warnings,p}
+    return {hash:await reviewDigest(db,state),summary:reviewed.summary,warnings,p}
   }
   if (recommendationId) {
     await requireCollectionScope(

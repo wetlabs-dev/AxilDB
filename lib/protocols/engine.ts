@@ -4,7 +4,7 @@ import { eligibleAssignee } from './responsibility'
 import { z } from 'zod'
 import type { ProtocolEnrollment, ProtocolObligation, ProtocolVisit } from '@prisma/client'
 import { after, anchorDate, quantityOf, validateDefinition, type Stage, type Values } from './definition'
-import { digest, enrollmentAuthorized, json, once, type Actor, type DB } from './store'
+import { reviewDigest, enrollmentAuthorized, json, once, type Actor, type DB } from './store'
 
 export async function history(db: DB, e: ProtocolEnrollment, actorId: string, kind: string, details: unknown) {
   await db.protocolHistory.create({ data: { collectionId: e.collectionId, enrollmentId:e.id, actorId,kind,details:json({
@@ -190,7 +190,7 @@ export async function resumePreview(db:DB,collectionId:string,id:string,now:Date
   const pending=await db.protocolObligation.findMany({where:{visitId:visit.id,status:'PENDING'},orderBy:{id:'asc'}})
   const preview={id,version:e.version,care:stage.care,pending:pending.map(t=>({id:t.id,kind:t.kind,due:t.dueAt,overdue:t.dueAt<now})),
     elapsed:!!visit.eligibleAt && visit.eligibleAt<=now,policy:'Existing dates stay fixed. Temporary settings resume after conflict checks.'}
-  return {...preview,digest:digest(preview)}
+  return {...preview,digest:await reviewDigest(db,preview)}
 }
 
 export async function evaluationEvidence(db:DB,collectionId:string,plantInstanceId:string,enteredAt:Date,

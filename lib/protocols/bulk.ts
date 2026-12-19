@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { decide } from './engine'
 import { eligibleAssignee } from './responsibility'
-import { authorize,digest,once,type Actor,type DB } from './store'
+import { authorize,reviewDigest,once,type Actor,type DB } from './store'
 
 const id=z.string().min(1).max(100)
 const targets=z.array(z.strictObject({id,version:z.number().int().positive()})).min(1).max(25)
@@ -37,7 +37,7 @@ export async function previewBulk(db:DB,actor:Actor,key:string,raw:unknown,now:D
   const input=request.parse(raw)
   return once(db,actor,key,{bulk:input},role(input),async()=>{
     const state=await snapshot(db,actor,input)
-    return {type:'CAMPAIGN_REVIEW' as const,input,state,hash:digest(state),expiresAt:+now+900000}
+    return {type:'CAMPAIGN_REVIEW' as const,input,state,hash:await reviewDigest(db,state),expiresAt:+now+900000}
   })
 }
 
@@ -57,7 +57,7 @@ export async function commitBulk(db:DB,actor:Actor,key:string,now:Date){
   const {review,commitKey}=saved
   const input=request.parse(review.input)
   return once(db,actor,commitKey,{bulkReview:key},role(input),async()=>{
-    if(review.expiresAt<=+now||digest(await snapshot(db,actor,input))!==review.hash)
+    if(review.expiresAt<=+now||await reviewDigest(db,await snapshot(db,actor,input))!==review.hash)
       throw Error('Review changed or expired.')
     const outcomes=[]
     for(const row of review.state.rows){

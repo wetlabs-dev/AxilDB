@@ -102,6 +102,7 @@ protocols() {
 protocols axildb_integrations >"$temp/current"
 protocols after_protocols | cmp "$temp/current" -
 echo 'Restored protocols, temporary care, receipts, treatment records, evidence and history matched'
+DATABASE_URL="${DATABASE_URL%/*}/after_protocols" node --import tsx scripts/check-protocols-api.ts restored-review
 mkdir -p "$temp/held/.migration" "$temp/released"
 printf '{}\n' >"$temp/held/.migration/outbound-hold.json"
 AXILDB_BACKUP_ROOT="$temp/held" RELEASED_FIXTURE_ROOT="$temp/released" node --import tsx scripts/check-protocol-recovery.ts verify
