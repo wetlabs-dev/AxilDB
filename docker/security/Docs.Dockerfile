@@ -7,7 +7,7 @@ COPY docker/security/npm/adapt-build.cjs /opt/adapt-build.cjs
 RUN npm ci --prefix /opt/npm-security --ignore-scripts --omit=dev --no-audit \
     && node /opt/adapt-build.cjs /opt/npm-security
 
-FROM mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
+FROM mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
 # Manual screenshots use Chromium only. Remove optional WebKit multimedia plugins.
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get purge -y nodejs gstreamer1.0-plugins-bad libgstreamer-plugins-bad1.0-0 \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
