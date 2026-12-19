@@ -109,7 +109,7 @@ async function executeWithinTransaction(context: IntegrationContext, op: Operati
         observations:{orderBy:[{recordedAt:'desc'},{id:'desc'}],take:10}},
     })
     return op.outputSchema.parse({hasMore:rows.length>limit,items:rows.slice(0,limit).map(row => ({
-      ...row,observations:row.observations.map(o=>({status:o.status,observedAt:o.observedAt.toISOString(),severity:o.severity,
+      ...row,observations:row.observations.map(o=>({id:o.id,status:o.status,observedAt:o.observedAt.toISOString(),severity:o.severity,
         trend:o.trend,certainty:o.certainty,extent:o.extent??undefined,structures:o.structures??undefined,
         evidence:o.evidence??undefined,notes:o.notes??undefined}))
     }))})

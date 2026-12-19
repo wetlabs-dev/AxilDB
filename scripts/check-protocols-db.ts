@@ -424,7 +424,7 @@ async function main(){
     for(let i=0;i<2;i++) assert.equal((await tickProtocols(clockClient,new Date(+now+3*86400000))).failed,0)
     const outcome=await tickProtocols(clockClient,new Date(+now+3*86400000))
     assert.equal(outcome.failed,0)
-    assert.equal(await client.protocolObligation.count({where:{kind:'EVALUATE',status:'PENDING'}}),66)
+    assert.equal(await client.protocolObligation.count({where:{kind:'EVALUATE',status:'PENDING',visit:{enrollment:{revisionId:rx.id}}}}),66)
     const response=await client.protocolObligation.findFirstOrThrow({where:{kind:'EVALUATE',status:'PENDING',
       visit:{enrollment:{revisionId:rx.id}}},include:{visit:{include:{enrollment:true}}}})
     const respondent=response.visit.enrollment
@@ -435,7 +435,7 @@ async function main(){
     assert.equal(assessed.status,'COMPLETED')
     assert.equal(assessed.finalOutcome,null)
     assert.equal(await client.treatmentApplicationOutcome.count(),0)
-    assert.equal(await client.protocolObligation.count({where:{kind:'EVALUATE',status:'PENDING'}}),65)
+    assert.equal(await client.protocolObligation.count({where:{kind:'EVALUATE',status:'PENDING',visit:{enrollment:{revisionId:rx.id}}}}),65)
     const delayed=treatmentExample(false)
     const {name,kind,...config}=delayed
     const staged=await transaction(client,db=>editProtocol(db,actor,'delayed-treatment',{operation:'CREATE',

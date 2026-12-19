@@ -13,7 +13,8 @@ import { workflowMember } from '@/lib/protocols/access'
 import { collectionPath } from '@/lib/collections'
 import { collectionRoleAtLeast } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
-import { formatTypography as prose } from '@/lib/typography'
+import { EvaluationMeasurement } from '@/components/workflows/EvaluationMeasurement'
+import { formatMeasurement, formatTypography as prose } from '@/lib/typography'
 import { formatDateTime } from '@/lib/time'
 import { validateDefinition,quantityOf,type Values } from '@/lib/protocols/definition'
 import { resumePreview } from '@/lib/protocols/engine'
@@ -28,6 +29,17 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     campaign:true,plant:{select:{plantId:true,plantDefinitionId:true}},revision:true,history:{orderBy:{createdAt:'desc'},take:50},
     visits:{orderBy:{ordinal:'desc'},take:1,include:{obligations:{where:{status:'PENDING'},orderBy:{dueAt:'asc'}},
       contributions:{where:{endsAt:null}}}}}})
+  const evaluationIds=e.history.filter(h=>h.kind==='EVALUATE').map(h=>(h.details as {taskId:string}).taskId)
+  const evaluations=evaluationIds.length&&collectionRoleAtLeast(role,'GARDENER')?await prisma.protocolEvidence.findMany({
+    where:{collectionId,sourceType:'EVALUATE',obligationId:{in:evaluationIds},obligation:{visit:{enrollmentId:id}}},
+    select:{obligationId:true,snapshot:true,occurredAt:true,recordedBy:true}
+  }):[]
+  const evaluators=evaluations.length?await prisma.collectionMembership.findMany({where:{
+    ...responsibleMembers(collectionId),userId:{in:evaluations.map(r=>r.recordedBy)}},select:{id:true,userId:true,role:true}}):[]
+  const linkedIds=evaluations.flatMap(r=>(r.snapshot as {observationId?:string}).observationId??[])
+  const linked=linkedIds.length?await prisma.issueObservation.findMany({where:{id:{in:linkedIds},
+    issue:{plantInstanceId:e.plantInstanceId,plant:{collectionId}}},
+    select:{id:true,observedAt:true,severity:true,trend:true,issue:{select:{title:true}}}}):[]
   const waiverIds=e.history.filter(h=>h.kind==='WAIVER').map(h=>(h.details as {taskId:string}).taskId)
   const waivers=role==='MANAGER'&&waiverIds.length?await prisma.protocolEvidence.findMany({
     where:{collectionId,sourceType:'WAIVER',obligationId:{in:waiverIds},obligation:{visit:{enrollmentId:id}}},
@@ -55,8 +67,13 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     OR:links.map(({sourceType,sourceId})=>({sourceType,sourceId}))},select:{sourceType:true,sourceId:true}}):[]
   const scope=()=> <Scope slug={slug} mode="decision" id={id} version={e.version}/>
   const now=new Date()
-  const photoQuestion=edit&&e.status==='ACTIVE'&&stage?.evaluation&&stage.evaluation.photo!=='NONE'&&
+  const evaluating=edit&&e.status==='ACTIVE'&&stage?.evaluation&&
     visit?.obligations.some(t=>t.kind==='EVALUATE'&&t.eligibleAt<=now)
+  const observations=evaluating?await prisma.issueObservation.findMany({where:{
+    issue:{plantInstanceId:e.plantInstanceId,plant:{collectionId,status:'ACTIVE'}},
+    observedAt:{gte:visit.enteredAt,lte:now},recordedAt:{lte:now}},
+    orderBy:[{observedAt:'desc'},{id:'desc'}],take:24,select:{id:true,observedAt:true,severity:true,trend:true,issue:{select:{title:true}}}}):[]
+  const photoQuestion=evaluating&&stage?.evaluation?.photo!=='NONE'
   const photos=photoQuestion?await prisma.photo.findMany({where:{collectionId,entityType:'PLANT_INSTANCE',
     entityId:e.plantInstanceId,createdAt:{gte:visit.enteredAt,lte:now},moderationStatus:'APPROVED',nsfwFlagged:false},
     orderBy:[{createdAt:'desc'},{id:'desc'}],take:24,select:{id:true,path:true,caption:true,createdAt:true}}):[]
@@ -176,7 +193,12 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
                     {formatDateTime(photo.createdAt,e.timezone)}
                   </label>)}</div>
                 </fieldset>}
-                <Field name="notes" label="Observation notes"/><input type="hidden" name="command" value="EVALUATE"/><Button disabled={question.photo==='REQUIRED'&&!photos.length}>Record evaluation</Button></>:
+                <EvaluationMeasurement/>
+                {observations.length>0&&<Select label="Link an issue observation from this visit (latest 24)" name="observationId">
+                  <option value="">No linked observation</option>
+                  {observations.map(o=><option key={o.id} value={o.id}>{prose(o.issue.title)} · {formatDateTime(o.observedAt,e.timezone)} · {o.severity} · {o.trend}</option>)}
+                </Select>}
+                <Field name="notes" label="Observation notes" maxLength={1000}/><input type="hidden" name="command" value="EVALUATE"/><Button disabled={question.photo==='REQUIRED'&&!photos.length}>Record evaluation</Button></>:
               ['MANUAL','ADVANCE'].includes(t.kind)?<><input type="hidden" name="command" value="ADVANCE"/><Button>Confirm administrative step</Button></>:
                 <Link className="underline" href={t.kind==='TREAT'&&e.treatmentPlanId?collectionPath(slug,'/treatments/plans/'+e.treatmentPlanId):plant}>Open the record to log the actual work</Link>}
           </form>
@@ -213,6 +235,20 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     </details>}
     <Card><h2>Recent history</h2>{e.history.map(h=>{
       const date=formatDateTime(h.createdAt,e.timezone)
+      if(h.kind==='EVALUATE'){
+        const record=evaluations.find(r=>r.obligationId===(h.details as {taskId:string}).taskId)
+        if(!record) return <p key={h.id}>{date} · Evaluation recorded</p>
+        const snapshot=record.snapshot as {answer:string;notes?:string;measurement?:{value:number;unit:string};observationId?:string}
+        const member=evaluators.find(m=>m.userId===record.recordedBy)
+        const o=linked.find(item=>item.id===snapshot.observationId)
+        return <details className="break-words" key={h.id}>
+          <summary>{date} · Evaluation · {prose(snapshot.answer)}</summary>
+          <p>Observed {formatDateTime(record.occurredAt,e.timezone)} · {member?responsibilityLabel(member,viewer.id):'Former or inactive member'}</p>
+          {snapshot.measurement&&<p>Measurement · {formatMeasurement(snapshot.measurement.value+' '+snapshot.measurement.unit)}</p>}
+          {snapshot.notes&&<p>{prose(snapshot.notes)}</p>}
+          {snapshot.observationId&&(o?<p>Linked observation · {prose(o.issue.title)} · {formatDateTime(o.observedAt,e.timezone)} · {o.severity} · {o.trend}</p>:<p>Linked observation unavailable</p>)}
+        </details>
+      }
       if(h.kind==='WAIVER'||h.kind==='ADVANCE'){
         const decision=h.details as {taskId:string;title?:string;stage:string;occurrence?:number}
         const waiver=waivers.find(w=>w.obligationId===decision.taskId)?.snapshot as {reason:string}|undefined

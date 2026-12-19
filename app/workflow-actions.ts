@@ -173,10 +173,12 @@ export async function protocolAction(form:FormData) {
     }
     case 'decision': {
       const command=field('command')
+      const value=field('measuredValue').trim(),unit=field('measuredUnit')
+      const measurement=value||unit?{value:value?Number(value):NaN,unit}:undefined
       const input={command,version:Number(field('version')),enrollmentId:field('id'),
         ...(field('taskId')?{taskId:field('taskId')}:{}),...(field('reason')?{reason:field('reason')}:{}),
         ...(command==='REPORT'?{physicallyCompleted:form.has('confirmed'),performedAt:now.toISOString()}:{}),
-        ...(command==='EVALUATE'?{answer:field('answer'),photoId:field('photoId')||undefined,observedAt:now.toISOString(),notes:field('notes')||undefined}:{}),
+        ...(command==='EVALUATE'?{answer:field('answer'),measurement,observationId:field('observationId')||undefined,photoId:field('photoId')||undefined,observedAt:now.toISOString(),notes:field('notes')||undefined}:{}),
         ...(command==='RESUME'?{preview:field('preview')}:{}),
         ...(command==='ASSIGN'?{assigneeId:await selectedMember()}:{})}
       const result=await transaction(prisma,db=>decide(db,actor,key,input,now))

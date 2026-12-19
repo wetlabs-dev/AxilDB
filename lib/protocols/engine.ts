@@ -1,3 +1,4 @@
+import { evaluationMeasurement } from './evaluation'
 import { acceptsReport } from './requirements'
 import { applicationEligibility } from './treatment-timing'
 import { compareSetting } from './care-conflict'
@@ -246,7 +247,7 @@ const task = { ...base, taskId:id }
 export const decisionSchema = z.discriminatedUnion('command',[
   z.strictObject({...task,command:z.literal('REPORT'),performedAt:z.iso.datetime({offset:true}),physicallyCompleted:z.literal(true),notes:reason.optional()}),
   z.strictObject({...task,command:z.literal('EVALUATE'),answer:z.string().min(1).max(160),notes:reason.optional(),photoId:id.optional(),
-    observedAt:z.iso.datetime({offset:true}),measurement:z.strictObject({value:z.number().finite(),unit:z.string().min(1).max(20)}).optional()}),
+    observedAt:z.iso.datetime({offset:true}),observationId:id.optional(),measurement:evaluationMeasurement.optional()}),
   z.strictObject({...task,command:z.literal('WAIVE'),reason}),
   z.strictObject({...task,command:z.literal('ADVANCE')}),
   z.strictObject({...base,command:z.enum(['CANCEL','PAUSE','RETRY']),reason}),
@@ -266,16 +267,22 @@ export async function resumePreview(db:DB,collectionId:string,id:string,now:Date
 }
 
 export async function evaluationEvidence(db:DB,collectionId:string,plantInstanceId:string,enteredAt:Date,
-  stage:Stage,input:{answer:string;photoId?:string;observedAt:string},eligibleAt:Date,now:Date){
+  stage:Stage,input:{answer:string;photoId?:string;observedAt:string;observationId?:string},eligibleAt:Date,now:Date){
   const q=stage.evaluation
   const observedAt=new Date(input.observedAt)
   if(!q?.answers.some(a=>a.label===input.answer)||!Number.isFinite(+observedAt)||observedAt<eligibleAt||observedAt>now)
     throw Error('Invalid evaluation or observation time')
   if((q.photo==='REQUIRED'&&!input.photoId)||(q.photo==='NONE'&&input.photoId)) throw Error('Check photo requirements')
-  if(!input.photoId) return null
-  return db.photo.findFirstOrThrow({where:{collectionId,id:input.photoId,entityType:'PLANT_INSTANCE',entityId:plantInstanceId,
+  const observation=input.observationId?await db.issueObservation.findFirstOrThrow({
+    where:{id:input.observationId,issue:{plantInstanceId,plant:{collectionId,status:'ACTIVE'}},
+      observedAt:{gte:enteredAt,lte:observedAt},recordedAt:{lte:now}},
+    select:{id:true,issueId:true,observedAt:true,status:true,severity:true,trend:true,certainty:true}
+  }):null
+  if(!input.photoId) return observation?{observation}:null
+  const photo=await db.photo.findFirstOrThrow({where:{collectionId,id:input.photoId,entityType:'PLANT_INSTANCE',entityId:plantInstanceId,
     moderationStatus:'APPROVED',nsfwFlagged:false,createdAt:{gte:enteredAt,lte:observedAt}},
     select:{id:true,createdAt:true,entityId:true}})
+  return observation?{observation,photo}:photo
 }
 
 export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now:Date) {

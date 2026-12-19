@@ -66,7 +66,7 @@ export const issuesOutput = z
         status: z.enum(statuses),
         observations: z.array(
           observation
-            .extend({ observedAt: z.string(), status: z.enum(statuses) })
+            .extend({ id, observedAt: z.string(), status: z.enum(statuses) })
             .strict()
         ),
       })

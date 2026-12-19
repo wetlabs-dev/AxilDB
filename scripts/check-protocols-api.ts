@@ -308,6 +308,37 @@ async function main() {
     await run('evidence',{protocolEvidence:evidence})
     assert.equal(await prisma.protocolEvidence.count({where:{obligationId:evidence.taskId}}),1)
     console.log('Scoped MCP photo preview, media revocation, removal and reviewed REST commit passed')
+    const target=participants.find((r:{plantInstanceId:string})=>r.plantInstanceId===plants[1].id)
+    const observationFixture=async(plantInstanceId:string,observedAt:Date)=>{
+      const issue=await prisma.plantIssue.create({data:{plantInstanceId,title:observedAt.getTime()?'Leaf spot':'Prior symptom',category:'Other'}})
+      return prisma.issueObservation.create({data:{issueId:issue.id,userId:user.id,observedAt,status:'Open',severity:'Minor',
+        certainty:'Suspected',trend:'Stable',notes:'Private issue notes',eventIds:[]}})
+    }
+    const wrong=await observationFixture(plants[0].id,new Date())
+    const prior=await observationFixture(plants[1].id,new Date(0))
+    const matching=await observationFixture(plants[1].id,new Date())
+    const issueRows=await check('care/issues?collectionId='+collectionId+'&plantInstanceId='+plants[1].id,undefined)
+    assert(issueRows.items.some((r:{observations:{id:string}[]})=>r.observations.some(o=>o.id===matching.id)))
+    const observed={enrollmentId:target.enrollmentId,version:target.version,taskId:target.pending[0].id,photoId:otherPhoto.id,
+      answer:'Yes',observedAt:new Date().toISOString(),measurement:{value:0,unit:'mm'},observationId:matching.id}
+    const observationArgs=(observationId:string)=>({collectionId,idempotencyKey:randomUUID(),protocolObservation:{...observed,observationId}})
+    for(const invalid of [wrong,prior]) assert((await call('protocols/observation/preview',observationArgs(invalid.id))).status>=400)
+    const issueProposal=await sdk.callTool({name:'protocols_observation_preview',arguments:observationArgs(matching.id)})
+    assert(!issueProposal.isError,JSON.stringify(issueProposal))
+    const observationPreview=(issueProposal.structuredContent as {previewId:string}).previewId
+    await prisma.integrationMutationPreview.update({where:{id:observationPreview},data:{approvedAt:new Date()}})
+    const saveObservation=()=>call('protocols/observation/commit',{collectionId,previewId:observationPreview,idempotencyKey:randomUUID()})
+    await setGrants({...grants,'care.issues.read':[]})
+    assert((await saveObservation()).status>=400)
+    await setGrants(grants)
+    await prisma.issueObservation.update({where:{id:matching.id},data:{severity:'Moderate'}})
+    assert((await saveObservation()).status>=400)
+    assert.equal(await prisma.protocolEvidence.count({where:{obligationId:observed.taskId}}),0)
+    await run('observation',{protocolObservation:observed})
+    const results=await check('protocols/history/read',{collectionId,enrollmentId:observed.enrollmentId})
+    assert.deepEqual(results.items.find((item:{kind:string})=>item.kind==='EVALUATE').measurement,observed.measurement)
+    assert(!JSON.stringify(results).includes(matching.id)&&!JSON.stringify(results).includes('Private issue notes'))
+    console.log('Scoped issue evidence, stale review, revoked read, historical mismatch and zero measurement passed')
     const product=await prisma.treatmentProduct.create({data:{collectionId,name:'Fixture product'}})
     const recipe=await prisma.treatmentDefinition.create({data:{collectionId,name:'Fixture',slug:'mix',category:'OTHER',
       instructions:'Test only',applicationMethod:'OTHER',minimumIntervalDays:7,maximumApplications:3,

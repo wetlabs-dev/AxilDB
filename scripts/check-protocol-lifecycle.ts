@@ -343,5 +343,15 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     assert.equal(await db.protocolHistory.count({where:{enrollmentId,kind:'EVALUATION_REVIEW'}}),2)
     assert.equal(await db.protocolEvidence.count({where:{obligation:{visit:{enrollmentId}},sourceType:'EVALUATE'}}),5)
     console.log('Review required after answers two and four. Only the fifth explicit answer completed the workflow.')
+    const fixture=await db.plantInstance.create({data:{collectionId,plantDefinitionId,plantId:'MEASURE-TEST',instanceType:'ACQUIRED'}})
+    await transaction(db,tx=>previewEnrollment(tx,actor,'measure-preview',{...selection,revisionId:rev.id,
+      targets:{by:'ACCESSION',ids:[fixture.id]}},day(190)))
+    await transaction(db,tx=>activate(tx,actor,'measure-start','measure-preview',day(190)))
+    await tickProtocols(worker,day(191))
+    const issue=await db.plantIssue.create({data:{plantInstanceId:fixture.id,title:'Root condition',category:'Other'}})
+    for(const n of [189,191]){
+      await db.issueObservation.create({data:{issueId:issue.id,userId,observedAt:day(n),status:'Open',severity:'Minor',
+        certainty:'Suspected',trend:'Stable',eventIds:[]}})
+    }
   }
 }

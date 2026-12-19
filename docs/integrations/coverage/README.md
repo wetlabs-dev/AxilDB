@@ -54,7 +54,11 @@ Phase V adds six approval operations for personal reminder state, treatment plan
 
 ## Longitudinal workflows
 
-The workflow branch registers 19 default-denied protocol operations across REST and MCP. Published revisions expose the permitted evaluation answers and photo requirement. For an observation without a photo, use `protocols.evaluate.preview` and `protocols.evaluate.commit`. These reject photo IDs.
+The workflow branch registers 21 default-denied protocol operations across REST and MCP. Published revisions expose the permitted evaluation answers and photo requirement. For an observation without a photo, use `protocols.evaluate.preview` and `protocols.evaluate.commit`. These reject photo IDs.
+
+All evaluation requests can include `measurement` with a finite numeric `value` and a nonblank `unit` of at most 20 characters. A zero reading is distinct from an omitted measurement. The history read returns the value and unit with the answer. It excludes observation IDs, issue notes and photo IDs.
+
+To link a health observation, get its ID from `care.issues.read`. Use `protocols.observation.preview` and `protocols.observation.commit` with browser approval. The preview accepts `protocolObservation` with the evaluation fields, required `observationId` and optional `photoId`. The pair requires issue and visual reads even without an image because the operation supports both. Other evaluation permissions cannot submit an observation ID. The issue must belong to the same accession and collection. Its observation must fall between stage entry and evaluation. A changed observation severity invalidates approval. Native treatment outcomes remain separate.
 
 For an observation with a photo, grant both `protocols.evidence.preview` and `protocols.evidence.commit` in the same collection. The pair also requires visual timeline, bloom and accession read access alongside the protocol dependencies. Use the approved accession photo ID from visual history. A matching image must belong to this accession, have been uploaded during the current stage by the observation time and still be approved and unflagged at commit. Upload time alone does not prove when a photo was taken.
 

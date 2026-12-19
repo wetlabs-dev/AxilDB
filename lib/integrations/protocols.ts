@@ -33,6 +33,7 @@ export async function protocolRead(db:DB,actor:Actor,id:string,raw:unknown){
       const {taskId,sourceId}=r.details as {taskId?:string;sourceId?:string}
       const link=links.find(l=>l.obligationId===taskId)
       return {id:r.id,at:r.createdAt.toISOString(),kind:r.kind,taskId,sourceId:link?.sourceType==='TreatmentApplication'?sourceId:undefined,
+        measurement:link?.sourceType==='EVALUATE'?(link.snapshot as {measurement?:{value:number;unit:string}}).measurement:undefined,
         answer:link?.sourceType==='EVALUATE'?(link.snapshot as {answer:string}).answer:undefined}
     })}
   }
@@ -53,10 +54,10 @@ export async function protocolRead(db:DB,actor:Actor,id:string,raw:unknown){
   }))}
 }
 
-export const changes=[contracts.migration,contracts.enroll,contracts.edit,contracts.publish,contracts.control,contracts.evaluate,contracts.evidence,contracts.report] as const
+export const changes=[contracts.migration,contracts.enroll,contracts.edit,contracts.publish,contracts.control,contracts.evaluate,contracts.observation,contracts.evidence,contracts.report] as const
 type Change=ReturnType<(typeof changes)[number]['parse']>
 export function isProtocol(p:object):p is Change {
-  return ['protocolMigration','enrollProtocol','protocolEdit','protocolPublish','protocolControl','protocolEvaluation','protocolEvidence','protocolReport'].some(k=>Object.hasOwn(p,k))
+  return ['protocolMigration','enrollProtocol','protocolEdit','protocolPublish','protocolControl','protocolEvaluation','protocolObservation','protocolEvidence','protocolReport'].some(k=>Object.hasOwn(p,k))
 }
 
 export function protocolReviewRole(operation:string){
@@ -105,6 +106,7 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
       edit:edit.operation==='RENAME'?{...edit,operation:'SAVE',draft:row.draft}:edit}
   }
   const input='protocolReport' in p?{...p.protocolReport,command:'REPORT' as const}:
+    'protocolObservation' in p?{...p.protocolObservation,command:'EVALUATE' as const}:
     'protocolEvidence' in p?{...p.protocolEvidence,command:'EVALUATE' as const}:
     'protocolEvaluation' in p?{...p.protocolEvaluation,command:'EVALUATE' as const}:p.protocolControl
   const e=await db.protocolEnrollment.findFirstOrThrow({where:{id:input.enrollmentId,version:input.version,collectionId,endedAt:null},
@@ -119,19 +121,19 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
       member?'Assign responsibility to '+responsibilityLabel(member,actor.userId):'Remove assignment',
       'This does not change collection permissions.',JSON.stringify(input)],decision:input}
   }
-  let photo=null
+  let evidence=null
   if(input.command==='EVALUATE'){
     const visit=e.visits[0]
     const task=visit?.obligations.find(t=>t.id===input.taskId)
     const revision=await db.protocolRevision.findFirstOrThrow({where:{id:e.revisionId,collectionId}})
     const stage=validateDefinition(revision.definition).stages.find(s=>s.key===visit?.stageKey)
     if(!stage||!task||e.status!=='ACTIVE'||e.plant.status!=='ACTIVE') throw Error('Evaluation unavailable')
-    photo=await evaluationEvidence(db,collectionId,e.plantInstanceId,visit.enteredAt,stage,input,task.eligibleAt,now)
+    evidence=await evaluationEvidence(db,collectionId,e.plantInstanceId,visit.enteredAt,stage,input,task.eligibleAt,now)
   }
   const resume=input.command==='RESUME'?await resumePreview(db,collectionId,e.id,now):null
   const decision=input.command==='REPORT'?{...input,action:undefined}:input
   if('action' in decision) delete decision.action
-  return {state:photo?[e,resume,photo]:[e,resume],summary:[e.plant.plantId+' · '+e.revisionId,JSON.stringify(input),...(resume?[resume.policy]:[])],
+  return {state:evidence?[e,resume,evidence]:[e,resume],summary:[e.plant.plantId+' · '+e.revisionId,JSON.stringify(input),...(resume?[resume.policy]:[])],
     decision:resume?{...decision,preview:resume.digest}:decision}
 }
 

@@ -1,3 +1,4 @@
+import { evaluationMeasurement } from '../protocols/evaluation'
 import { reportKinds } from '../protocols/requirements'
 import { z } from 'zod'
 import { scope } from './intelligence-contracts'
@@ -22,7 +23,7 @@ export const enrollments=z.strictObject({more:z.boolean(),items:z.array(z.strict
 }))})
 export const history=scope.extend({...page,enrollmentId:id})
 export const timeline=z.strictObject({more:z.boolean(),items:z.array(z.strictObject({id,at:z.string(),kind:z.string(),
-  answer:z.string().optional(),taskId:id.optional(),sourceId:z.string().optional()}))})
+  answer:z.string().optional(),measurement:evaluationMeasurement.optional(),taskId:id.optional(),sourceId:z.string().optional()}))})
 const base=scope.extend(writeIdentity)
 export const enroll=base.extend({enrollProtocol:z.strictObject({revisionId:id,campaignId:id.optional(),title:z.string().trim().min(1).max(160),
   plantInstanceIds:z.array(id).min(1).max(50),values:z.array(z.strictObject({key:id,value:z.union([z.boolean(),z.number(),z.string().max(2000)])})).max(50)})})
@@ -36,7 +37,8 @@ export const control=base.extend({protocolControl:z.discriminatedUnion('command'
   z.strictObject({...target,command:z.literal('RETRY'),reason}),
 ])})
 export const evaluate=base.extend({protocolEvaluation:z.strictObject({...target,taskId:id,answer:z.string().min(1).max(160),
-  observedAt:z.iso.datetime(),notes:reason.optional()})})
+  observedAt:z.iso.datetime(),measurement:evaluationMeasurement.optional(),notes:reason.optional()})})
+export const observation=base.extend({protocolObservation:evaluate.shape.protocolEvaluation.extend({observationId:id,photoId:id.optional()})})
 export const evidence=base.extend({protocolEvidence:evaluate.shape.protocolEvaluation.extend({photoId:id})})
 export const report=base.extend({protocolReport:z.strictObject({...target,taskId:id,performedAt:z.iso.datetime(),
   action:z.enum(reportKinds),physicallyCompleted:z.literal(true),notes:reason.optional()})})
