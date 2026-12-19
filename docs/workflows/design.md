@@ -4,7 +4,9 @@
 
 **Release blocked.** The feature branch replaces the checklist editor with versioned Botanical and Treatment protocols. It tracks each accession separately and uses the existing Care Queue and treatment records. A campaign groups participants for review. No participant inherits another plant’s evaluation, treatment or completion. Timing and approvals alone cannot establish that physical work occurred.
 
-Use the [acceptance record](acceptance.md) for individual dispositions, measured results, test commands and release blockers. The dashboard and quarantine checkpoint was published as `b0b01ff` on `codex/longitudinal-workflows`. It is not a final release. Unrelated updater cleanup changes in the working tree are outside the feature commits. Neither promotion to main nor production deployment has been authorized.
+The confirmed live revision and remote main are `a06d2c1bb892ec3596aca3c267992ff26d0c073b`. The reviewed branch checkpoint is `6c2a493f6eb1d724410bcf2ba7504d7d1e5b80ed` on `codex/longitudinal-workflows`. No final production target has been approved. Unrelated updater cleanup changes, the prior assessment draft and local TypeScript build state remain outside the feature commits.
+
+The [acceptance record](acceptance.md) tracks each requirement and scenario. [Native rehearsal](https://github.com/wetlabs-dev/AxilDB/actions/runs/50530282580/job/155915013348) tested application revision `22b4814` against the confirmed baseline. Changes through `6c2a493` were confined to controller maintenance, test harnesses and documentation. Upgrade, recovery, rollback, retry and six runtime image scans passed. The broader security assessment failed. The [installed proxy review](acceptance.md#installed-proxy-and-remaining-security-decisions-december-19) separates host findings from those in the rebuilt images.
 
 ### Execution model
 
@@ -103,7 +105,9 @@ Treatment plans use shared visits and obligations. Existing TreatmentApplication
 
 ## Release constraints
 
-The installed Phase II updater pins a single inspection migration and checks table counts. The design needs additive schema, worker grants, restore and readiness updates. Rehearse a schema-aware updater and rollback on disposable copies before release. No schema bypass, remote publication or production operation is authorized by this plan. Track each requirement and scenario in [acceptance](acceptance.md).
+The installed Phase II updater pins the inspection migration and cannot deliver the protocol schema. Its replacement must recognize one migration at 153 tables and zero pending migrations after rollback at 163 tables. The hosted rehearsal demonstrated both states. A separate offline check imported the exact replacement merged with the installed cleanup extension and the original bridge. It discovered `6c2a493` from `a06d2c1` and did not offer the same revision twice.
+
+Follow the [controller maintenance procedure](#maintenance-and-recovery-of-the-installed-controller) before using Application Updates. Staging and review do not authorize installation. A Hyper-V checkpoint records a point in time. Confirm protected recovery coverage separately before controller changes. Keep the release on hold until the security findings have an approved disposition and the installed controller has passed authenticated checks. Publication to main and production deployment each require separate authorization.
 
 ## Treatment and correction review
 
