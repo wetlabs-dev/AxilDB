@@ -13,11 +13,15 @@ import { Card,Button,Field,Select } from '@/components/ui'
 import { protocolAction } from '@/app/workflow-actions'
 import { Scope } from '../fields'
 
-export default async function Enroll({searchParams}:{searchParams:Promise<{preview?:string;campaign?:string;revision?:string;search?:string;plant?:string}>}){
+export default async function Enroll({searchParams}:{searchParams:Promise<{planError?:string;condition?:string;plan?:string;preview?:string;campaign?:string;revision?:string;search?:string;plant?:string}>}){
   const {collection:{id:collectionId,slug},user}=await workflowMember('GARDENER')
   const q=await searchParams
   const root=collectionPath(slug,'/workflows')
   const back=<Link className="underline" href={root+'?tab=library'}>Protocol library</Link>
+  const retry=<Link className="underline" href={collectionPath(slug,'/treatments#start-plan')}>Return to treatment plans</Link>
+  if(q.planError) return <section><p role="alert">{q.planError==='ongoing'?
+    'This condition already has an ongoing plan. Review it before starting another.':
+    'Review the plant, condition, current recipe, safety limits and schedule before previewing again.'}</p>{retry}</section>
   if(q.preview){
     const receipt=await prisma.protocolReceipt.findFirstOrThrow({where:{collectionId,actorId:user.id,requestKey:q.preview}})
     const p=receipt.result as unknown as Awaited<ReturnType<typeof previewEnrollment>>
@@ -27,6 +31,10 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
         <p>Responsible member · {p.assignee?responsibilityLabel(p.assignee,user.id):'Unassigned'}</p>
         {p.members.map(m=><p key={m.id}>{m.plantId} · {m.excluded??'Included'} · {m.protocolEnrollments.length} existing enrollments
           {m.overlaps.length>0&&' · Review overlapping settings for '+m.overlaps.map(c=>c.dimension).join(', ')}</p>)}</Card>
+      {p.input.singlePlan&&<Card><h2>Treatment plan review</h2>
+        <p>{p.condition?[p.condition.category,p.condition.severity,p.condition.status].join(' · '):'No linked condition'}</p>
+        {p.input.singlePlan.description&&<p>{prose(p.input.singlePlan.description)}</p>}
+        <input form="activate-plan" type="hidden" name="singlePlan" value="1"/></Card>}
       {p.regimen&&<Card><h2>Safety review · {prose(p.regimen.recipe.name)}</h2>
         <p>{p.regimen.count} applications per accession. Check the current label before every application.</p>
         <p>Application method · {p.regimen.recipe.defaults.applicationMethod?.toLowerCase().replaceAll('_',' ')}</p>
@@ -40,7 +48,7 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
         <p>These dates assume immediate responses. A repeated stage may extend the schedule.</p>
         {p.projection.stages.map(s=><p key={s.key}>{prose(s.title)} · {formatDateTime(s.entry,p.timezone)} · {s.milestones.reduce((n,m)=>n+m.dates.length,0)} actions per accession</p>)}
         {Object.entries(p.projection.values).map(([k,v])=><p key={k}>{k} · {String(v)}</p>)}</Card>
-      <form action={protocolAction} className="grid gap-3"><Scope slug={slug} mode="activate"/>
+      <form id="activate-plan" action={protocolAction} className="grid gap-3"><Scope slug={slug} mode="activate"/>
         <input type="hidden" name="preview" value={q.preview}/>
         <label><input required type="checkbox" name="confirm"/> I reviewed this exact selection and its temporary settings.</label>
         <Button>Activate {p.count} {p.count === 1 ? 'enrollment' : 'enrollments'}</Button></form></section>
@@ -50,8 +58,14 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
     where:{collectionId,id:q.campaign,revisionId:q.revision},select:{id:true,title:true}}):null
   const revision=await prisma.protocolRevision.findFirstOrThrow({where:{collectionId,id:q.revision,protocol:{archivedAt:null}}})
   const def=validateDefinition(revision.definition)
+  const single=q.plan==='1'
+  const condition=single&&q.condition?await prisma.plantCondition.findFirst({where:{id:q.condition,collectionId,status:{in:['OPEN','IMPROVING']}},
+    select:{id:true,plantInstanceId:true,category:true,severity:true}}):null
+  const target=single?condition?.plantInstanceId||q.plant:q.plant
+  if(single&&(def.kind!=='TREATMENT'||!target||campaign||q.condition&&!condition||q.plant&&q.plant!==target))
+    return <section><p role="alert">Choose an active plant or an open condition. If both are selected they must identify the same plant.</p>{retry}</section>
   const [plants,locations,tags,treatments,profiles,recipes]=await Promise.all([
-    prisma.plantInstance.findMany({where:{collectionId,id:q.plant,status:'ACTIVE',plantId:{contains:q.search??'',mode:'insensitive'}},
+    prisma.plantInstance.findMany({where:{collectionId,id:target,status:'ACTIVE',plantId:{contains:q.search??'',mode:'insensitive'}},
       orderBy:{plantId:'asc'},take:101,select:{plantId:true,id:true,plantDefinitionId:true}}),
     prisma.location.findMany({where:{collectionId,status:'ACTIVE'},take:100,orderBy:{name:'asc'}}),
     prisma.plantTag.findMany({where:{collectionId,active:true,archivedAt:null},take:100,orderBy:{name:'asc'}}),
@@ -59,17 +73,23 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
     prisma.inspectionProfile.findMany({where:{collectionId,archived:false},select:{id:true,name:true},orderBy:{name:'asc'},take:250}),
     prisma.substrateRecipeVersion.findMany({where:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null}},
       select:{id:true,versionNumber:true,recipe:{select:{name:true}}},orderBy:{id:'asc'},take:250})])
+  if(single&&plants.length!==1) return <section><p role="alert">Select an active plant.</p>{retry}</section>
   const options={LOCATION:locations,TREATMENT:treatments,PROFILE:profiles,
     SUBSTRATE:recipes.map(r=>({id:r.id,name:r.recipe.name+' v'+r.versionNumber}))}
   return <section className="space-y-4">{back}<h1 className="font-serif text-3xl">Enroll in {prose(def.name)}</h1>
-    <form>{campaign&&<input type="hidden" name="campaign" value={campaign.id}/>}<input type="hidden" name="revision"  value={revision.id}/><Field name="search" label="Find accessions" defaultValue={q.search}/><Button>Search</Button></form>
+    {!single&&<form>{campaign&&<input type="hidden" name="campaign" value={campaign.id}/>}<input type="hidden" name="revision"  value={revision.id}/><Field name="search" label="Find accessions" defaultValue={q.search}/><Button>Search</Button></form>}
     <form action={protocolAction} className="grid gap-4"><Scope slug={slug} mode="preview"/>
       <input type="hidden" name="revisionId" value={revision.id}/>
       {campaign?<><input type="hidden" name="campaignId" value={campaign.id}/>
         <p>Add to {prose(campaign.title)} · original revision {revision.number} and shared settings</p></>:
-        <Field name="title" required label="Campaign name" defaultValue={def.name}/>}
+        <Field name="title" required maxLength={160} label={single?'Plan title':'Campaign name'} defaultValue={single?(def.name+' · '+plants[0].plantId).slice(0,160):def.name}/>}
       <Responsibility collectionId={collectionId} viewerId={user.id}/>
-      <Card className="space-y-3"> {campaign?<input type="hidden" name="by" value="ACCESSION"/>:<Select name="by"  label="Select by">
+      {single?<Card className="space-y-2">
+        <input type="hidden" name="singlePlan" value="1"/><input type="hidden" name="by" value="ACCESSION"/>
+        <input type="hidden" name="plant" value={plants[0].id}/><input type="hidden" name="condition" value={condition?.id??''}/>
+        <p>{plants[0].plantId} · {condition?condition.category+' · '+condition.severity:'No linked condition'}</p>
+        <Field name="description" label="Plan description" maxLength={2000}/>
+      </Card>:<Card className="space-y-3"> {campaign?<input type="hidden" name="by" value="ACCESSION"/>:<Select name="by"  label="Select by">
         <option value="ACCESSION">Checked accessions</option><option value="DEFINITION">Same definition as an accession</option>
         <option value="LOCATION">Location</option><option value="TAG">Tag</option></Select>}
         {plants.length>100&&<p>Showing the first 100. Narrow your search to see more.</p>}
@@ -78,7 +98,7 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
         {!campaign&&<><Select label="Definition of" name="DEFINITION"><option value="">Choose an accession</option>{plants.map(p=><option key={p.id} value={p.plantDefinitionId}>{p.plantId}</option>)}</Select>
         <Select label="Location" name="LOCATION"><option value="">Choose a location</option>{locations.map(l=><option key={l.id} value={l.id}>{prose(l.name)}</option>)}</Select>
         <label><input type="checkbox" name="descendants"/> Include child locations</label>
-        <Select label="Tag" name="TAG"><option value="">Choose a tag</option>{tags.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select></>}</Card>
+        <Select label="Tag" name="TAG"><option value="">Choose a tag</option>{tags.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select></>}</Card>}
       {!campaign&&<Card className="grid gap-3 sm:grid-cols-2">{def.parameters.map(p=>{
         return <ParameterValue key={p.key} parameter={p} options={options}/>})}</Card>}
       <Button>Preview enrollment</Button></form></section>

@@ -600,6 +600,23 @@ async function main(){
   await changeTemplate('SAVE',10)
   await changeTemplate('PUBLISH',11)
   {
+    const first=await plant('CONDITION-A'),second=await plant('CONDITION-B')
+    const problem=await client.plantCondition.create({data:{collectionId,plantInstanceId:first.id,category:'OTHER'}})
+    const single=(key:string,ids:string[])=>transaction(client,db=>previewEnrollment(db,actor,key,{
+      ...selection,singlePlan:{conditionId:problem.id},targets:{by:'ACCESSION',ids}},now))
+    await assert.rejects(single('plan-wrong',[second.id]))
+    await assert.rejects(single('plan-multiple',[first.id,second.id]))
+    await single('plan-before-change',[first.id])
+    await client.plantCondition.update({where:{id:problem.id},data:{severity:'HIGH'}})
+    await assert.rejects(transaction(client,db=>activate(db,actor,'plan-changed','plan-before-change',now)),/changed/)
+    assert.equal(await client.treatmentPlan.count({where:{plantConditionId:problem.id}}),0)
+    await single('plan-before-close',[first.id])
+    await client.plantCondition.update({where:{id:problem.id},data:{status:'RESOLVED'}})
+    await assert.rejects(transaction(client,db=>activate(db,actor,'plan-closed','plan-before-close',now)))
+    assert.equal(await client.treatmentPlan.count({where:{plantConditionId:problem.id}}),0)
+    console.log('Condition mismatch, multiple targets, changed severity and resolved condition rejected')
+  }
+  {
     const ids=await Promise.all(['BULK1','BULK2','BULK3'].map(async name=>(await plant(name)).id))
     await transaction(client,db=>previewEnrollment(db,actor,'bulk-seed',{...input,revisionId:clockRevision.id,
       targets:{by:'ACCESSION',ids}},now))

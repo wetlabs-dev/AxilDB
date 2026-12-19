@@ -221,6 +221,36 @@ try {
   await expect(page.getByText('Synthetic regimen only')).toBeVisible()
   assert.equal(await db.treatmentPlan.count(),planCount)
   console.log('Recipe draft, repeat conversion, minimum interval review and enrollment schedule passed')
+  const linkedCondition=await db.plantCondition.create({data:{collectionId:collection.id,plantInstanceId:ended.id,category:'OTHER'}})
+  const revisionChoice=await db.protocolRevision.findFirstOrThrow({where:{collectionId:collection.id,protocol:{name:'Schedule fixture treatment'}}})
+  const planUrl=base+'/c/protocol-fixture/treatments?condition='+linkedCondition.id
+  const configure=async()=>{
+    await page.goto(planUrl)
+    await page.locator('#start-plan select[name=revision]').selectOption(revisionChoice.id)
+    await page.getByRole('button',{name:'Configure plan'}).click()
+    await page.getByLabel('Plan title').fill('Reviewed condition regimen')
+    await page.getByLabel('Plan description').fill('Linked fixture')
+    await page.getByRole('button',{name:'Preview enrollment'}).click()
+  }
+  await configure()
+  await expect(page.getByRole('heading',{name:'Treatment plan review'})).toBeVisible()
+  assert.equal(await db.treatmentPlan.count(),planCount)
+  await page.locator('input[name=confirm]').check()
+  await page.getByRole('button',{name:'Activate 1 enrollment'}).click()
+  await page.waitForURL(/treatments\/plans\//)
+  const savedPlan=await db.treatmentPlan.findFirstOrThrow({where:{plantConditionId:linkedCondition.id},
+    include:{protocolEnrollment:true,steps:true,applications:true}})
+  assert.equal(savedPlan.protocolEnrollment.revisionId,revisionChoice.id)
+  assert.equal(savedPlan.description,'Linked fixture')
+  assert.equal(savedPlan.status,'ACTIVE')
+  assert.equal(savedPlan.steps.length,1)
+  assert.equal(savedPlan.applications.length,0)
+  assert.equal(await db.domainEvent.count({where:{eventType:'treatment.plan_started',aggregateId:savedPlan.id}}),1)
+  assert.equal(await db.domainEvent.count({where:{eventType:'condition.treatment_linked',aggregateId:linkedCondition.id}}),1)
+  await configure()
+  await expect(page.getByText(/This condition already has an ongoing plan/)).toBeVisible()
+  assert.equal(await db.treatmentPlan.count({where:{plantConditionId:linkedCondition.id,status:'ACTIVE'}}),1)
+  console.log('Treatment Management created one shared enrollment, linked its condition and preserved it on duplicate preview')
   const assessed=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId:collection.id,status:'COMPLETED',
     treatmentPlanId:{not:null},visits:{some:{obligations:{some:{kind:'EVALUATE',status:'DONE'}}}}}})
   for(const route of [path+'/accessions/'+assessed.id,base+'/c/protocol-fixture/treatments/plans/'+assessed.treatmentPlanId]){

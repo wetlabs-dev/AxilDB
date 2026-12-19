@@ -132,3 +132,7 @@ The manager editor can check a hypothetical plant or one active accession in the
 ### Treatment recipe drafts
 
 The contextual draft action uses manager authorization and the existing protocol creation service. The ordinary schedule is a view of the shared definition. No additional schedule or application counter is stored. Recipe-to-draft creation is a browser operation. External treatment enrollment remains withheld pending equivalent safety review. Existing treatment recording permissions are unchanged.
+
+### Starting a linked treatment plan
+
+The Treatment Management form enrolls one plant using a published treatment revision. An optional condition is checked at preview and activation. Plan creation and condition linkage emit the corresponding domain events within activation. External standalone plan creation still uses the separate planning contract. It needs migration and authorization review before parity can be claimed.

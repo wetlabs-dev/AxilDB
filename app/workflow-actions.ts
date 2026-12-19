@@ -89,7 +89,10 @@ export async function protocolAction(form:FormData) {
       destination=root+'?tab=library'
       break
     }
-    case 'preview': {
+    case 'preview':
+    case 'activate': {
+      try{
+      if(field('mode')==='preview'){
       const by=field('by')
       const targets=by==='ACCESSION'?{by,ids:form.getAll('plant')}:
         {by,id:field(by),...(by==='LOCATION'?{descendants:form.has('descendants')}:{})}
@@ -110,16 +113,22 @@ export async function protocolAction(form:FormData) {
               p.type==='BOOLEAN'&&['true','false'].includes(raw)?raw==='true':raw
           }
         }
-        return previewEnrollment(db,actor,key,{title:original?.title??field('title'),revisionId,
+        const singlePlan=field('singlePlan')==='1'?{conditionId:field('condition')||undefined,description:field('description')||undefined}:undefined
+        return previewEnrollment(db,actor,key,{singlePlan,title:original?.title??field('title'),revisionId,
           targets,values:original?original.parameters:values,assigneeId,campaignId},now)
       })
       destination=root+'/enroll?preview='+encodeURIComponent(key)
-      break
-    }
-    case 'activate': {
+      }else{
       if(!form.has('confirm')) throw Error('Review the selection before activation.')
       const result=await transaction(prisma,db=>activate(db,actor,key,field('preview'),now))
-      destination=root+'?campaign='+encodeURIComponent(result.campaignId)
+      destination=result.planId?collectionPath(collection.slug,'/treatments/plans/'+encodeURIComponent(result.planId)):
+        root+'?campaign='+encodeURIComponent(result.campaignId)
+      }
+      }catch(error){
+        if(field('singlePlan')!=='1') throw error
+        const reason=error instanceof Error&&error.message.startsWith('Review the ongoing plan')?'ongoing':'review'
+        destination=root+'/enroll?planError='+reason
+      }
       break
     }
     case 'migrate': {

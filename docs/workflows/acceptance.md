@@ -35,7 +35,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 27. Physical actions and factual integrity | PARTIAL | archive routes, legacy.ts, app/api/photos | TypeScript passed, privacy tests pending |
 | ☐ | 28. Canonical action adapters | PARTIAL | events.ts, events/process.ts | Health and pest event replay with four links passed, other adapters pending |
 | ☐ | 29. Treatment Workflow design | PARTIAL | — | — |
-| ☐ | 30. Treatment plan interface and engine relationship | PARTIAL | — | — |
+| ☐ | 30. Treatment plan interface and engine relationship | PARTIAL | treatments/page.tsx, protocols/enrollment.ts | Shared Start a plan activation and condition linkage passed. Legacy duplication and external creation still use standalone execution. |
 | ☐ | 31. Treatment recipe integration | PARTIAL | recipe-draft.ts, treatments/page.tsx | Chrome created and published a reusable recipe draft. Additional permission and archive cases pending. |
 | ☐ | 32. Treatment application completion | PARTIAL | — | — |
 | ☐ | 33. Shared treatment preparation and batch application | PARTIAL | catalog-service.ts, preparation.ts, applications.ts | Shared consumption, exact membership, omitted plants and unknown allocation tested. Known individual allocation coverage pending. |
@@ -51,7 +51,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 43. Accession history integration | PARTIAL | protocols/timeline.ts, PlantHealthTimeline.tsx, engine.ts | Shared care links, stage identity and cancellation tested. Broader source mapping and post-migration labels pending. |
 | ☐ | 44. Workflow editor redesign | PARTIAL | ProtocolEditor, Parameters, ParameterValue | Chrome changed a parameter-bound delay to 36 hours, saved and published. Broader stage routing and keyboard review pending. |
 | ☐ | 45. Protocol simulation and preview | PARTIAL | starters.ts, simulate.ts | Read-only hypothetical and actual accession simulation passed. Additional treatment and substrate reference cases pending. |
-| ☐ | 46. Treatment Workflow editor | PARTIAL | RegimenEditor.tsx, ProtocolEditor.tsx | Chrome schedule, interval check and projected applications passed. Existing standalone plan creation still needs integration. |
+| ☐ | 46. Treatment Workflow editor | PARTIAL | RegimenEditor.tsx, ProtocolEditor.tsx | Chrome schedule, interval check and projected applications passed. Standalone external and duplication paths remain open. |
 | ☐ | 47. Application-wide hook and entry-point redesign | PARTIAL | — | — |
 | ☐ | 48. Navigation and terminology | PARTIAL | — | — |
 | ☐ | 49. Notifications and attention management | PARTIAL | email-alerts.ts, care-queue.ts, workflow migration | Concurrent digest, preference, retry, restricted worker and restore fixtures passed. Assignment and overlapping care review remain open. |
@@ -320,4 +320,10 @@ The restricted database rehearsal executed the forecast inside a read-only trans
 
 Chrome created a draft from a synthetic treatment recipe with two repeats, checked three projected applications and an eight-day follow-up interval, edited the initial delay and entered operator instructions. The simulator flagged a five-day interval below the configured seven-day minimum. The corrected draft was published and previewed without creating a plan. Local treatment and workflow checks, TypeScript, typography, integration checks, production build, restricted upgrade, restore and browser tests passed.
 
-The independent Start a plan form still generates standalone treatment steps. Section 30 remains open until creation, condition linkage and existing-plan handling use the shared lifecycle safely.
+At ffd487d the independent Start a plan form still generated standalone treatment steps. The subsequent web integration is recorded below.
+
+### Treatment plan entry
+
+Restricted PostgreSQL rejected a target mismatch, multiple targets, a severity change and a resolved condition with no plan created. The production browser test started a plan through Treatment Management, confirmed no plan at preview, and verified one linked enrollment, one pending step, zero applications, one plan-start event and one condition-link event. Attempting to preview another plan for that condition preserved the original. Build, treatment, workflow, typography, integration inventory, restricted migration, restore and Chrome checks passed.
+
+The form now requires a published treatment schedule. Free-form step lines, arbitrary start dates and implicit replacement are no longer offered. Review schedule coverage for legacy custom sequences, external plan creation and duplication before release. The schedule selector currently lists the first 100 published treatment protocols.

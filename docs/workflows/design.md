@@ -84,3 +84,9 @@ The clock starts at the editor’s initial timestamp. Minimum duration is elapse
 A collection manager can choose **Create treatment protocol** on an active recipe in Treatment Management. The draft uses the existing recipe reference. A configured repeat count excludes the first application, so two repeats produce three applications. Missing timing defaults remain unset. Check the original label before choosing values.
 
 The ordinary schedule editor keeps the first delay, interval from actual application, total count and final evaluation in one place. The initial delay is in calendar days from activation. Enter instructions and early stopping criteria for the operator. Those notes do not automatically cancel work. Check the projected dates and run the reference and conflict review. Publishing creates a reusable revision. Previewing enrollment does not start a plan or record an application.
+
+### Starting a plan for one accession
+
+In Treatment Management, choose **Start a plan**, select a published treatment schedule and choose the plant, its open condition, or both. The two selections must agree. Configure the plan, review the projected dates and recipe, then confirm activation. The resulting Treatment Plan links to its workflow enrollment. An application is recorded only after a separate physical action report.
+
+A condition with an active, paused or blocked plan cannot silently receive a replacement through this form. Review the existing plan before proceeding. If the condition changes after preview, repeat the review. The web form no longer accepts free-form step lines or a separate start date. Timing and any first delay are controlled by the selected protocol.

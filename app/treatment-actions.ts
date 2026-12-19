@@ -17,8 +17,6 @@ import { emitDomainEvent } from '@/lib/events/emit'
 import { prisma } from '@/lib/prisma'
 import { parseDateLocal, parseDateTimeLocal, timeZoneForPreference } from '@/lib/time'
 import {
-  buildTreatmentPlanSteps,
-  parseTreatmentPlanDraft,
   treatmentApplicationMethods,
   treatmentApplicationOutcomes,
   treatmentCategories,
@@ -44,10 +42,6 @@ const number = (fd: FormData, key: string) => {
   if (!raw) return null
   const parsed = Number(raw)
   return Number.isFinite(parsed) ? parsed : null
-}
-const integer = (fd: FormData, key: string) => {
-  const parsed = number(fd, key)
-  return parsed == null ? null : Math.round(parsed)
 }
 const allowed = <T extends readonly string[]>(raw: string, values: T) => values.includes(raw) ? raw : null
 const selected = (fd: FormData, key: string) => fd.getAll(key).map(String).map((item) => item.trim()).filter(Boolean)
@@ -92,41 +86,6 @@ export async function setTreatmentProductActive(fd: FormData) {
   const saved = await prisma.treatmentProduct.update({ where: { id, collectionId: collection.id }, data: { active, archivedAt: active ? null : new Date() } })
   await audit(user, active ? 'RESTORE' : 'ARCHIVE', 'TREATMENT_PRODUCT', saved.id, `${active ? 'Activated' : 'Archived'} treatment product ${saved.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/treatments'))
-}
-
-export async function startTreatmentPlan(fd: FormData) {
-  const { user, collection } = await requireCollectionGardener(value(fd, 'collectionSlug'))
-  let plantInstanceId = value(fd, 'plantInstanceId'); const plantConditionId = value(fd, 'plantConditionId') || null
-  const treatmentDefinitionId = value(fd, 'treatmentDefinitionId')
-  const selectedCondition = plantConditionId ? await prisma.plantCondition.findFirstOrThrow({ where: { id: plantConditionId, collectionId: collection.id, status: { in: ['OPEN', 'IMPROVING'] } } }) : null
-  if (selectedCondition) plantInstanceId = selectedCondition.plantInstanceId
-  const [plant, treatment, condition] = await Promise.all([
-    prisma.plantInstance.findFirstOrThrow({ where: { id: plantInstanceId, collectionId: collection.id }, select: { id: true, plantId: true } }),
-    prisma.treatmentDefinition.findFirstOrThrow({ where: { id: treatmentDefinitionId, collectionId: collection.id, active: true } }),
-    Promise.resolve(selectedCondition),
-  ])
-  if (condition) {
-    const active = await prisma.treatmentPlan.findFirst({ where: { collectionId: collection.id, plantConditionId: condition.id, status: 'ACTIVE' } })
-    if (active && !checked(fd, 'replaceExisting')) throw new Error('This condition already has an active treatment plan. Confirm replacement before starting another.')
-    if (active) await prisma.treatmentPlan.update({ where: { id: active.id }, data: { status: 'CANCELLED', cancelledAt: new Date(), finalNotes: 'Replaced by a new treatment plan.' } })
-  }
-  const timezone = timeZoneForPreference(await prisma.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } }))
-  const startAt = parseDateLocal(value(fd, 'startAt'), timezone) || new Date()
-  const requestedRepeats = integer(fd, 'repeatCount') ?? treatment.defaultRepeatCount
-  const repeatCount = treatment.maximumApplications ? Math.min(requestedRepeats ?? 0, Math.max(0, treatment.maximumApplications - 1)) : requestedRepeats
-  const customDraft = value(fd, 'planSteps')
-  const steps = customDraft
-    ? parseTreatmentPlanDraft(customDraft, startAt, treatment, timezone)
-    : buildTreatmentPlanSteps({ startAt, timezone, treatment, repeatCount, repeatIntervalDays: integer(fd, 'repeatIntervalDays') ?? treatment.defaultRepeatIntervalDays, followUpDays: integer(fd, 'followUpDays') ?? treatment.defaultFollowUpDays })
-  if (!steps.length) throw new Error('Add at least one treatment plan step.')
-  const plan = await prisma.$transaction(async (tx) => {
-    const created = await tx.treatmentPlan.create({ data: { collectionId: collection.id, plantInstanceId, plantConditionId, title: optional(fd, 'title', 200) || `${treatment.name} for ${plant.plantId}`, description: optional(fd, 'description'), targetCompletionAt: steps.at(-1)?.scheduledAt, assignedToUserId: optional(fd, 'assignedToUserId', 120), createdByUserId: user.id, updatedByUserId: user.id, steps: { create: steps.map((step) => ({ collectionId: collection.id, ...step, treatmentSnapshotJson: step.treatmentSnapshotJson ? json(step.treatmentSnapshotJson) : undefined })) } } })
-    await emitDomainEvent(tx, { eventType: 'treatment.plan_started', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-plan-started:${created.id}`, payload: { subjectId: created.id, plantInstanceId, plantId: plant.plantId, displayName: created.title, treatmentDefinitionId: treatment.id } })
-    if (plantConditionId) await emitDomainEvent(tx, { eventType: 'condition.treatment_linked', collectionId: collection.id, aggregateId: plantConditionId, actor: { id: user.id, role: user.role }, idempotencyKey: `condition-treatment-linked:${plantConditionId}:${created.id}`, payload: { subjectId: plantConditionId, plantInstanceId, plantId: plant.plantId, treatmentPlanId: created.id, displayName: created.title } })
-    return created
-  })
-  await audit(user, 'CREATE', 'TREATMENT_PLAN', plan.id, `Started ${plan.title}`, { plantInstanceId, plantConditionId }, collection.id)
-  redirect(collectionPath(collection.slug, `/treatments/plans/${plan.id}`))
 }
 
 async function applicationContext(collectionId: string, plantInstanceId: string, treatmentDefinitionId: string, appliedAt:Date, conditionId?: string | null) {

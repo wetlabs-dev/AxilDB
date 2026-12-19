@@ -6,7 +6,7 @@ import { BotanicalName } from '@/components/BotanicalName'
 import { formatTypography } from '@/lib/typography'
 import { plantDisplayName } from '@/lib/utils'
 import Link from 'next/link'
-import { ensureStarterTreatments, saveTreatmentDefinition, saveTreatmentProduct, setTreatmentDefinitionActive, setTreatmentProductActive, startTreatmentPlan } from '@/app/treatment-actions'
+import { ensureStarterTreatments, saveTreatmentDefinition, saveTreatmentProduct, setTreatmentDefinitionActive, setTreatmentProductActive } from '@/app/treatment-actions'
 import { Button, Card, Field, LinkButton, Select, TextArea } from '@/components/ui'
 import { collectionPath, requireCollectionGardener } from '@/lib/collections'
 import { prisma } from '@/lib/prisma'
@@ -62,7 +62,7 @@ export default async function TreatmentsPage({ searchParams }: { searchParams: P
   const { collection }=context
   const canDraft=membershipRole(context)==='MANAGER'&&collection.status==='ACTIVE'
   const sp = await searchParams
-  const [treatments, products, tags, plants, conditions, plans, untreatedConditions] = await Promise.all([
+  const [treatments, products, tags, plants, conditions, plans, untreatedConditions,protocols] = await Promise.all([
     prisma.treatmentDefinition.findMany({ where: { collectionId: collection.id }, include: { conditionTypes: true, products: { include: { product: true }, orderBy: { sortOrder: 'asc' } }, cautionTags: true, applications: { where: { voidedAt: null }, include: { outcomes: true } }, planSteps: { include: { plan: { include: { applications: { where: { voidedAt: null }, include: { outcomes: true } } } } } } }, orderBy: [{ active: 'desc' }, { name: 'asc' }] }),
     prisma.treatmentProduct.findMany({ where: { collectionId: collection.id }, orderBy: [{ active: 'desc' }, { name: 'asc' }] }),
     prisma.plantTag.findMany({ where: { collectionId: collection.id, active: true }, orderBy: { name: 'asc' } }),
@@ -70,6 +70,9 @@ export default async function TreatmentsPage({ searchParams }: { searchParams: P
     prisma.plantCondition.findMany({ where: { collectionId: collection.id, status: { in: ['OPEN', 'IMPROVING'] } }, include: { plantInstance: { include: { plantDefinition: true } } }, orderBy: { observedAt: 'desc' } }),
     prisma.treatmentPlan.findMany({ where: { collectionId: collection.id }, include: { plantInstance: { include: { plantDefinition: true } }, condition: true, protocolEnrollment:{select:{context:true}}, steps: true }, orderBy: { updatedAt: 'desc' }, take: 30 }),
     prisma.plantCondition.findMany({ where: { collectionId: collection.id, treatmentPlans: { none: {} } }, select: { category: true, status: true } }),
+    prisma.protocol.findMany({where:{collectionId:collection.id,kind:'TREATMENT',archivedAt:null,published:{not:null}},
+      orderBy:[{name:'asc'},{id:'asc'}],take:101,select:{id:true,revisions:{orderBy:{number:'desc'},take:1,
+        select:{id:true,number:true,definition:true}}}}),
   ])
   const selectedTreatment = treatments.find((item) => item.id === sp.selected)
   const selectedProduct = products.find((item) => item.id === sp.product)
@@ -100,7 +103,28 @@ export default async function TreatmentsPage({ searchParams }: { searchParams: P
       </div>
       <div className="space-y-4">
         <Card><h3 className="font-serif text-2xl font-semibold">{selectedTreatment ? `Edit ${selectedTreatment.name}` : 'Create treatment'}</h3><div className="mt-3"><TreatmentForm collectionSlug={collection.slug} treatment={selectedTreatment} products={products.filter((item) => item.active)} tags={tags} /></div></Card>
-        <Card><h3 className="font-serif text-2xl font-semibold">Start a plan</h3><p className="mt-1 text-sm text-stone-600">Choose an open condition when possible. The generated sequence can be replaced with editable lines using <code>STEP_TYPE | day offset | title</code>.</p><form action={startTreatmentPlan} className="mt-3 grid gap-3"><input type="hidden" name="collectionSlug" value={collection.slug} /><Select label="Plant / open condition" name="plantConditionId" defaultValue={sp.condition || ''}><option value="">Choose plant separately (no condition)</option>{conditions.map((condition) => <option key={condition.id} value={condition.id}>{condition.plantInstance.plantId} · {labelizeTreatment(condition.category)} · {labelizeTreatment(condition.severity)}</option>)}</Select><Select label="Plant" name="plantInstanceId" required={!sp.condition} defaultValue={sp.plant || ''}><option value="">Select plant</option>{plants.map((plant) => <option key={plant.id} value={plant.id}>{plant.plantId} · {plantDisplayName(plant.plantDefinition)}</option>)}</Select><Select label="Treatment" name="treatmentDefinitionId" required>{treatments.filter((item) => item.active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select><Field label="Plan title" name="title" /><TextArea label="Description" name="description" /><Field label="Start date" name="startAt" type="date" /><div className="grid grid-cols-3 gap-2"><Field label="Repeats" name="repeatCount" type="number" min="0" max="24" /><Field label="Every days" name="repeatIntervalDays" type="number" min="1" max="365" /><Field label="Follow-up days" name="followUpDays" type="number" min="1" max="365" /></div><TextArea label="Custom plan steps (optional)" name="planSteps" placeholder={'START_QUARANTINE | 0 | Start quarantine\nAPPLY_TREATMENT | 0 | Initial application\nPHOTO | 7 | Photograph response\nPEST_CHECK | 14 | Review condition'} /><label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" name="replaceExisting" />Replace an existing active plan for this condition</label><Button>Start plan</Button></form></Card>
+        <Card id="start-plan"><h3 className="font-serif text-2xl font-semibold">Start a plan</h3>
+          <p>Choose a published treatment schedule. Review the recipe, projected dates and safety checks before activation.</p>
+          {protocols.length?<form action={collectionPath(collection.slug,'/workflows/enroll')} className="mt-3 grid gap-3">
+            <input type="hidden" name="plan" value="1"/>
+            <Select label="Treatment schedule" name="revision" required defaultValue="">
+              <option value="">Choose a schedule</option>
+              {protocols.slice(0,100).map(p=>p.revisions[0]).filter(Boolean).map(r=>
+                <option key={r.id} value={r.id}>{formatTypography((r.definition as {name:string}).name)} · revision {r.number}</option>)}
+            </Select>
+            <Select label="Open condition" name="condition" defaultValue={sp.condition||''}>
+              <option value="">No linked condition</option>{conditions.map(c=><option key={c.id} value={c.id}>
+                {c.plantInstance.plantId} · {labelizeTreatment(c.category)} · {labelizeTreatment(c.severity)}</option>)}
+            </Select>
+            <Select label="Plant" name="plant" defaultValue={sp.plant||''}>
+              <option value="">Use the plant from the condition</option>{plants.map(plant=>
+                <option key={plant.id} value={plant.id}>{plant.plantId} · {plantDisplayName(plant.plantDefinition)}</option>)}
+            </Select>
+            <Button>Configure plan</Button>
+          </form>:<p>{canDraft?'Create a treatment protocol from a recipe and publish it first.':'Ask a collection manager to publish a treatment schedule.'}</p>}
+          {protocols.length>100&&<p>Showing the first 100 schedules.</p>}
+          <Link className="underline" href={collectionPath(collection.slug,'/workflows?tab=library')}>Protocol library</Link>
+        </Card>
         <Card>
           <h3 className="font-serif text-2xl font-semibold">Treatment products</h3>
           <div className="mt-3 grid gap-2">{products.map((product) => <div key={product.id} className="flex items-start justify-between gap-2 rounded-md border border-stone-200 bg-white/60 p-2 text-sm"><div><strong>{product.name}</strong>{product.manufacturer && <span> · {product.manufacturer}</span>}<p className="text-xs text-stone-500">{product.activeIngredient || 'Active ingredient not recorded'}{product.expirationDate ? ` · expires ${product.expirationDate.toLocaleDateString()}` : ''} · {product.active ? 'active' : 'archived'}</p></div><div className="flex gap-2"><Link href={collectionPath(collection.slug, `/treatments?view=products&product=${product.id}`)} className="text-xs font-semibold text-[#2f6b45] underline">Edit</Link><form action={setTreatmentProductActive}><input type="hidden" name="collectionSlug" value={collection.slug} /><input type="hidden" name="id" value={product.id} /><input type="hidden" name="active" value={String(!product.active)} /><button className="text-xs font-semibold text-[#2f6b45] underline">{product.active ? 'Archive' : 'Activate'}</button></form></div></div>)}</div>

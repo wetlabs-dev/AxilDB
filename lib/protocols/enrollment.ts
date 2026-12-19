@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../events/emit'
 import { regimenReview } from './regimen'
 import { z } from 'zod'
 import { timeZoneForPreference } from '../time'
@@ -11,6 +12,7 @@ const id=z.string().trim().min(1).max(100)
 const ids=z.array(id).max(100).refine(a=>new Set(a).size===a.length)
 export const selectionSchema=z.strictObject({
   revisionId:id,campaignId:id.optional(),title:z.string().trim().min(1).max(160),
+  singlePlan:z.strictObject({conditionId:id.optional(),description:z.string().trim().max(2000).optional()}).optional(),
   assigneeId:id.optional(),values:z.record(id,z.union([z.boolean(),z.number(),z.string().max(2000)])),
   targets:z.discriminatedUnion('by',[
     z.strictObject({by:z.literal('ACCESSION'),ids}),
@@ -28,6 +30,13 @@ export async function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
     include:{protocol:{select:{published:true}}}})
   if(!campaignId && revision.protocol.published!==revision.number) throw Error('Review the current published revision.')
   const def=validateDefinition(revision.definition)
+  if(input.singlePlan&&(def.kind!=='TREATMENT'||campaignId||targets.by!=='ACCESSION'||targets.ids.length!==1||input.exclude.length))
+    throw Error('Choose one accession and a current treatment protocol.')
+  const condition=input.singlePlan?.conditionId&&targets.by==='ACCESSION'?await db.plantCondition.findFirstOrThrow({
+    where:{collectionId,id:input.singlePlan.conditionId,plantInstanceId:targets.ids[0],status:{in:['OPEN','IMPROVING']}},
+    select:{id:true,category:true,severity:true,status:true,updatedAt:true}}):null
+  if(condition&&await db.treatmentPlan.count({where:{collectionId,plantConditionId:condition.id,status:{in:['ACTIVE','BLOCKED','PAUSED']}}}))
+    throw Error('Review the ongoing plan for this condition before starting another.')
   const values=parameters(def,input.values)
   const references=await validateReferences(db,collectionId,def,values)
   if(campaignId) {
@@ -71,7 +80,7 @@ export async function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
   const count=members.filter(m=>!m.excluded).length
   if(!count) throw Error('No eligible accessions selected.')
   const regimen=await regimenReview(db,collectionId,def,values,members.filter(m=>!m.excluded).map(m=>m.id),now)
-  return {regimen,input,values,timezone,references,members,count,assignee,protocolId:revision.protocolId,revision:revision.number,def}
+  return {condition,regimen,input,values,timezone,references,members,count,assignee,protocolId:revision.protocolId,revision:revision.number,def}
 }
 
 export async function previewEnrollment(db:DB,actor:Actor,key:string,raw:unknown,now:Date) {
@@ -79,7 +88,7 @@ export async function previewEnrollment(db:DB,actor:Actor,key:string,raw:unknown
   return once(db,actor,key,{preview:input},'GARDENER',async()=>{
     const plan=await resolve(db,actor,input,now)
     return {type:'ENROLL',input,assignee:plan.assignee,hash:digest(plan),count:plan.count,members:plan.members,timezone:plan.timezone,
-      regimen:plan.regimen,references:plan.references,revision:plan.revision,expiresAt:+now+900000,
+      condition:plan.condition,regimen:plan.regimen,references:plan.references,revision:plan.revision,expiresAt:+now+900000,
       projection:simulate(plan.def,plan.values,now,plan.timezone)}
   })
 }
@@ -105,17 +114,30 @@ export async function activate(db:DB,actor:Actor,key:string,previewKey:string,no
       collectionId,protocolId,revisionId,title,parameters:json(values),selection:json({previewKey,members}),initiatedBy:userId,
     }})).id
     const enrollments=[]
+    let planId:string|undefined
     for(const member of members){
       if(member.excluded) continue
       const treatmentPlanId=regimen?(await db.treatmentPlan.create({data:{collectionId,plantInstanceId:member.id,title,
+        plantConditionId:plan.condition?.id,description:input.singlePlan?.description,
         startedAt:now,createdByUserId:userId,updatedByUserId:userId,assignedToUserId:assigneeId}})).id:undefined
       const e=await db.protocolEnrollment.create({data:{collectionId,protocolId,revisionId,campaignId,
         plantInstanceId:member.id,treatmentPlanId,context:json({initiatedBy:userId,regimen:regimen?{recipe:regimen.recipe,count:regimen.count}:null,references,plantId:member.plantId,location:member.currentLocationId}),
         parameters:json(values),timezone,assigneeId,status:'ACTIVE',activatedAt:now}})
       await history(db,e,userId,'ACTIVATE',{previewKey,revisionId,assigneeId,at:now})
       const state=await advance(db,collectionId,e.id,userId,now)
+      if(treatmentPlanId&&regimen){
+        if(input.singlePlan) planId=treatmentPlanId
+        const actor={id:userId}
+        const plant={plantInstanceId:member.id,plantId:member.plantId,displayName:title}
+        await emitDomainEvent(db,{eventType:'treatment.plan_started',collectionId,aggregateId:treatmentPlanId,actor,
+          idempotencyKey:'treatment-plan-started:'+treatmentPlanId,
+          payload:{...plant,subjectId:treatmentPlanId,treatmentDefinitionId:regimen.recipe.id}})
+        if(plan.condition) await emitDomainEvent(db,{eventType:'condition.treatment_linked',collectionId,
+          aggregateId:plan.condition.id,actor,idempotencyKey:'condition-treatment-linked:'+plan.condition.id+':'+treatmentPlanId,
+          payload:{...plant,subjectId:plan.condition.id,treatmentPlanId}})
+      }
       enrollments.push({id:e.id,status:state.status})
     }
-    return {campaignId,enrollments}
+    return {campaignId,enrollments,...(planId?{planId}:{})}
   })
 }
