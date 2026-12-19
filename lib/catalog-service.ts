@@ -1,4 +1,4 @@
-import { checkVolumes } from './protocols/volumes'
+import { checkBatchMeasurements } from './protocols/volumes'
 import { createHash } from 'node:crypto'
 import { recordRegimenApplication } from './protocols/applications'
 import { Prisma } from '@prisma/client'
@@ -333,16 +333,7 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
   if((productId&&!product)||(product&&(!product.active||product.archivedAt||product.collectionId!==collection.id||
     (product.expirationDate&&product.expirationDate<=appliedAt)))) throw Error('Review the selected treatment product.')
   const shared = { doseAmount: number(fd, 'doseAmount'), doseUnit: allowed(value(fd, 'doseUnit'), treatmentDoseUnits), waterVolumeMl: number(fd, 'waterVolumeMl'), strength: optional(fd, 'strength', 160), applicationMethod: allowed(value(fd, 'applicationMethod'), treatmentApplicationMethods), targetArea: allowed(value(fd, 'targetArea'), treatmentTargetAreas), notes: optional(fd, 'notes') }
-  const volumes = checkVolumes(plantIds.map(plantInstanceId => {
-    const key = 'individualVolumeMl:' + plantInstanceId
-    if (fd.getAll(key).length > 1) throw Error('Duplicate individual measurement.')
-    const raw = value(fd,key)
-    return {plantInstanceId, individualVolumeMl:raw ? Number(raw) : undefined}
-  }),shared.waterVolumeMl)
-  for (const [key,raw] of fd.entries()) {
-    if (key.startsWith('individualVolumeMl:') && String(raw).trim() && !volumes.has(key.slice('individualVolumeMl:'.length)))
-      throw Error('Only selected plants can have measured volumes.')
-  }
+  const {volumes,doses}=checkBatchMeasurements(fd,plantIds,shared)
   const plantContexts = plants.map((plant) => {
     const condition = plant.conditions.find((item) => treatment.conditionTypes.some((type) => type.conditionType === item.category)) || null
     const plantTags = new Set(plant.plantDefinition.tags.map((assignment) => assignment.plantTagId))
@@ -375,7 +366,7 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
         include:{plan:{select:{id:true}}}}):null
       if(pendingStep&&!checked(fd,'physicallyApplied')) throw Error('Confirm the selected applications actually occurred.')
       const item = await tx.treatmentApplicationBatchItem.create({ data: { collectionId: collection.id, batchId: created.id, plantInstanceId: plant.id, plantConditionId: condition?.id || null, treatmentPlanStepId: pendingStep?.id || null, status: 'COMPLETED', warningSnapshotJson: json(warnings) } })
-      const perPlantDose = number(fd, `doseAmount:${plant.id}`)
+      const perPlantDose = doses.get(plant.id)
       const perPlantNotes = optional(fd, `notes:${plant.id}`)
       const application = await tx.treatmentApplication.create({ data: { collectionId: collection.id, plantInstanceId: plant.id, plantConditionId: condition?.id || null, treatmentPlanId: pendingStep?.plan.id || null, treatmentPlanStepId: pendingStep?.id || null, treatmentDefinitionId, treatmentProductId: product?.id || null, treatmentApplicationBatchItemId: item.id, appliedByUserId: user.id, appliedAt, treatmentNameSnapshot: treatment.name, productNameSnapshot: product?.name || null, ...shared, waterVolumeMl: null, doseAmount: perPlantDose ?? null, notes: perPlantNotes || shared.notes, intervalOverrideNote, instructionsSnapshot: treatment.instructions, safetySnapshotJson: json({ individualVolumeMl: volumes.get(plant.id) ?? null, ...treatmentSnapshot(treatment).safety, warnings, formulation: { ...treatmentSnapshot(treatment), products: treatment.products } }) } })
       if (pendingStep) await tx.treatmentPlanStep.update({ where: { id: pendingStep.id, status:'PENDING' }, data: { status: 'COMPLETED', completedAt: appliedAt, completedByUserId: user.id, completionNotes: perPlantNotes || shared.notes } })

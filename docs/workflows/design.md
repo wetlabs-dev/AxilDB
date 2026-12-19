@@ -186,7 +186,7 @@ Treatment Plans and the accession workflow show the same regimen card. The next 
 
 ### Individual volumes in a shared treatment
 
-Enter the total prepared volume once. Under **Individual application details**, enter the volume of mixture applied in milliliters only when measured. Leave it blank for unmeasured plants. Product dose and applied mixture volume are separate measurements. The sum of measured portions cannot exceed the preparation. If any treated plant has an unknown volume, the measured portions must leave some mixture for it. AxilDB does not divide the mixture equally or infer how much was left or discarded.
+Enter the total prepared volume once. Under **Individual application details**, enter the volume of mixture applied in milliliters only when measured. Leave it blank for unmeasured plants. Product dose and applied mixture volume are separate measurements. Enter the individual product dose in the same unit as the shared dose. If you enter both measurements for a plant, their ratio must match the batch concentration. They describe a single portion. The preparation check combines dose-only and volume-only entries without storing any inferred measurements. The sum of measured portions cannot exceed the preparation. If any treated plant has an unknown volume, the measured portions must leave some mixture for it. AxilDB does not divide the mixture equally or infer how much was left or discarded.
 
 The individual application snapshot keeps the reported amount. Voiding that application removes it from the current preparation read while retaining its history. The original preparation amount stays unchanged.
 

@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import type { PrismaClient } from '@prisma/client'
+import { transaction,type Actor } from '../lib/protocols/store'
+import { previewEnrollment,activate } from '../lib/protocols/enrollment'
+import { recordBatchTreatmentApplicationsService } from '../lib/catalog-service'
+
+// Invoked only by the disposable, restricted Workflow fixture. Each case rolls
+// back its own records so the separate 68-member campaign retains exact counts.
+export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revisionId:string,plantDefinitionId:string){
+  const {collectionId,userId}=actor
+  const origin=new Date('2025-02-01T12:00:00Z')
+  const day=(n:number)=>new Date(+origin+86400000*n)
+  for(const scenario of ['interval','limit','expiry','changed','dose','valid'] as const){
+    const done=new Error('Rollback verified treatment fixture')
+    await assert.rejects(transaction(client,async db=>{
+      const user=await db.user.findUniqueOrThrow({where:{id:userId}})
+      const collection=await db.collection.findUniqueOrThrow({where:{id:collectionId}})
+      const {id:plantInstanceId}=await db.plantInstance.create({data:{collectionId,plantDefinitionId,
+        plantId:'SAFETY',instanceType:'ACQUIRED'}})
+      const product=await db.treatmentProduct.create({data:{collectionId,name:'Synthetic product',expirationDate:day(20)}})
+      const recipe=await db.treatmentDefinition.create({data:{collectionId,name:'Synthetic preparation',slug:'test-safety',
+        instructions:'Fixture only',category:'OTHER',applicationMethod:'OTHER',minimumIntervalDays:7,
+        maximumApplications:scenario==='limit'?1:3,defaultWaterVolumeMl:1000,
+        products:{create:{collectionId,treatmentProductId:product.id,amount:1,unit:'ML'}}}})
+      await previewEnrollment(db,actor,'safety-preview',{title:'Fixture',revisionId,
+        targets:{by:'ACCESSION',ids:[plantInstanceId]},values:{recipe:recipe.id,count:1}},origin)
+      const group=await activate(db,actor,'safety-activate','safety-preview',origin)
+      const enrollmentId=group.enrollments[0].id
+      const task=await db.protocolObligation.findFirstOrThrow({where:{collectionId,visit:{enrollmentId},kind:'TREAT'}})
+      const submit=(n:number,linked:boolean)=>{
+        const form=new FormData()
+        for(const [key,value] of Object.entries({plantInstanceId,treatmentDefinitionId:recipe.id,
+          treatmentProductId:product.id,doseAmount:'1',doseUnit:'ML',waterVolumeMl:'1000',applicationMethod:'OTHER',
+          physicallyApplied:'on',timingReviewed:'on',acknowledgeWarnings:'on',intervalOverrideNote:'Fixture only',
+          appliedAt:day(n).toISOString().slice(0,16),idempotencyKey:'safety-'+n})) form.set(key,value)
+        if(linked) form.set('planStep:'+plantInstanceId,task.id)
+        form.set('individualVolumeMl:'+plantInstanceId,'125')
+        form.set('doseAmount:'+plantInstanceId,scenario==='dose'?'0.25':'0.125')
+        return recordBatchTreatmentApplicationsService(db,{user,collection},form)
+      }
+      if(scenario==='interval'||scenario==='limit'){
+        await submit(1,false)
+        assert.equal(await db.protocolEvidence.count({where:{obligationId:task.id}}),0)
+        assert.equal((await db.treatmentPlanStep.findUniqueOrThrow({where:{id:task.id}})).status,'PENDING')
+      }
+      if(scenario==='changed') await db.treatmentProduct.update({where:{id:product.id},data:{concentration:'Revised'}})
+      const dayOfApplication=scenario==='interval'?3:scenario==='expiry'?21:10
+      if(scenario==='valid'){
+        const result=await submit(dayOfApplication,true)
+        const record=await db.treatmentApplication.findFirstOrThrow({where:{batchItem:{batchId:result.id}}})
+        assert.equal(record.doseAmount,0.125)
+        assert.equal(record.waterVolumeMl,null)
+        assert.equal(await db.protocolEvidence.count({where:{obligationId:task.id,sourceId:record.id}}),1)
+      }else{
+        const expected={interval:/conflicts with recorded treatment timing/,limit:/maximum application count/,
+          expiry:/selected treatment product/,changed:/product and application method/,dose:/shared concentration/}
+        await assert.rejects(submit(dayOfApplication,true),expected[scenario])
+      }
+      throw done
+    }),error=>error===done)
+  }
+  console.log('Intervening treatment, maximum count, expiry, product change and individual concentration checks passed')
+}

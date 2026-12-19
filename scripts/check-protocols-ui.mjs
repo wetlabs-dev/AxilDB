@@ -600,6 +600,7 @@ try {
   await quantity.locator('xpath=ancestor::details').locator('summary').click()
   await expect(quantity).toBeVisible()
   await quantity.fill('12.5')
+  await page.locator('input[name="doseAmount:'+remaining.plan.plantInstanceId+'"]').fill('0.0125')
   await page.locator('select[name="doseUnit"]').selectOption('ML')
   await page.locator('select[name="applicationMethod"]').selectOption('OTHER')
   await picker.selectOption(remaining.id)
@@ -622,6 +623,7 @@ try {
   const reported=measuredBatch.items[0].application
   assert.equal(reported.plantInstanceId,remaining.plan.plantInstanceId)
   assert.equal(reported.safetySnapshotJson.individualVolumeMl,12.5)
+  assert.equal(reported.doseAmount,0.0125)
   assert.equal(reported.treatmentPlanStepId,null)
   assert.equal(reported.waterVolumeMl,null)
   console.log('Measured batch form preserved shared volume and left the unselected plan unchanged')

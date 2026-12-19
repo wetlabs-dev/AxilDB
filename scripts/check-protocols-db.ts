@@ -1,3 +1,4 @@
+import { checkTreatmentSafety } from './check-protocol-safety'
 import { routineContexts } from '../lib/protocols/context'
 import { deleteAccessionRecords } from '../lib/accession-deletion'
 import { archiveAccession } from '../lib/botanical-lifecycle'
@@ -382,6 +383,7 @@ async function main(){
   const regimen=await transaction(client,db=>editProtocol(db,actor,'fixture-regimen',{operation:'STARTER',index:4}))
   await transaction(client,db=>editProtocol(db,actor,'fixture-publish-regimen',{operation:'PUBLISH',...regimen}))
   const rx=await client.protocolRevision.findFirstOrThrow({where:{protocolId:regimen.id}})
+  await checkTreatmentSafety(client,actor,rx.id,plantDefinitionId)
   for(const [field,value,error] of [['interval',5,/minimum/],['count',4,/application limit/]] as const){
     const unsafe=migrationDefinition(rx.definition)
     unsafe.parameters.find(p=>p.key==='recipe')!.default=recipe.id

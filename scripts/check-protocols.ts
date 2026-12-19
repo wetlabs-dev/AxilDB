@@ -1,6 +1,6 @@
 import { requirements, acceptsReport } from '../lib/protocols/requirements'
 import { applicationDelay } from '../lib/protocols/treatment-timing'
-import { checkVolumes, measuredVolume } from '../lib/protocols/volumes'
+import { checkVolumes, measuredVolume, checkBatchMeasurements } from '../lib/protocols/volumes'
 import { followsApplication } from '../lib/protocols/progress'
 import assert from 'node:assert/strict'
 import { starters, treatmentExample } from '../lib/protocols/starters'
@@ -116,6 +116,30 @@ assert.throws(()=>checkVolumes([...portions,{plantInstanceId:'three'}],0.3))
 assert.throws(()=>checkVolumes([portions[0],portions[0]],1))
 assert.throws(()=>checkVolumes(portions,null))
 for(const amount of [0,-1,Infinity,NaN]) assert.throws(()=>checkVolumes([{plantInstanceId:'one',individualVolumeMl:amount}],10))
+{
+  const fd=new FormData()
+  const portions=(ids=['one','two'])=>checkBatchMeasurements(fd,ids,{doseAmount:0.3,doseUnit:'ML',waterVolumeMl:300})
+  fd.set('doseAmount:one','0.1')
+  fd.set('individualVolumeMl:two','200')
+  assert.deepEqual([...portions().doses],[['one',0.1]])
+  assert.deepEqual([...portions().volumes],[['two',200]])
+  assert.throws(()=>portions(['one','two','three']),/unmeasured/)
+  fd.set('individualVolumeMl:one','100')
+  assert.equal(portions().volumes.size,2)
+  fd.set('individualVolumeMl:one','99')
+  assert.throws(()=>portions(),/concentration/)
+  fd.delete('individualVolumeMl:one')
+  fd.set('doseAmount:one','0.1001')
+  assert.throws(()=>portions(),/preparation/)
+  fd.set('doseAmount:one','0.1')
+  assert.throws(()=>portions(['two']),/selected/)
+  fd.append('doseAmount:one','0.1')
+  assert.throws(()=>portions(),/Duplicate/)
+  for(const value of ['0','-1','not measured','Infinity']){
+    fd.set('doseAmount:one',value)
+    assert.throws(()=>portions(),/positive/)
+  }
+}
 assert.equal(measuredVolume({}),null)
 assert.equal(measuredVolume(null),null)
 console.log('Exact measured totals, partial allocations, invalid quantities and historical unknowns passed')

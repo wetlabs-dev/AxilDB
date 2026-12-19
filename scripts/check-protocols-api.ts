@@ -482,6 +482,22 @@ async function main() {
     assert.equal(read.applications[0].applicationId,applied[1].id)
     assert.equal(read.applications[0].individualVolumeMl,applied[1].plantInstanceId===applications[0].plantInstanceId?125.5:null)
     assert.deepEqual(read.mix,mix)
+    // The previously omitted accession remains eligible until the recorded product expiry changes.
+    const omitted=links[2]
+    const omittedStep=omitted.treatmentPlan!.steps[0].id
+    const late={...payload,plantInstanceIds:[omitted.plantInstanceId],applications:[{
+      plantInstanceId:omitted.plantInstanceId,enrollmentId:omitted.id,version:omitted.version,stepId:omittedStep}]}
+    const expiryPreview=await sdk.callTool({name:'treatments_regimen_preview',arguments:{...late,idempotencyKey:randomUUID()}})
+    assert(!expiryPreview.isError,JSON.stringify(expiryPreview))
+    const expiryPreviewId=(expiryPreview.structuredContent as {previewId:string}).previewId
+    await prisma.integrationMutationPreview.update({where:{id:expiryPreviewId},data:{approvedAt:new Date()}})
+    await prisma.treatmentProduct.update({where:{id:product.id},data:{expirationDate:new Date(payload.appliedAt)}})
+    await check(applyPath,{collectionId,previewId:expiryPreviewId,idempotencyKey:randomUUID()},409)
+    await check(path,{...late,idempotencyKey:randomUUID()},409)
+    assert.equal(await prisma.treatmentApplication.count({where:{collectionId,plantInstanceId:omitted.plantInstanceId}}),0)
+    assert.equal(await prisma.protocolEvidence.count({where:{collectionId,obligationId:omittedStep}}),0)
+    assert.equal((await prisma.treatmentPlanStep.findUniqueOrThrow({where:{id:omittedStep}})).status,'PENDING')
+    console.log('Changed product expiry invalidated an approved MCP preparation and fresh REST preview without recording treatment')
     console.log('MCP regimen selection, concentration checks, grant revocation, exact membership and REST retry passed')
     await setGrants({...grants,'protocols.progress.read':[]})
     assert((await call('protocols/progress/read',{collectionId})).status>=400)
