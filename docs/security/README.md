@@ -48,9 +48,11 @@ Dependabot checks application npm dependencies, the independent npm toolchain, D
 
 ## Maintain the image repairs
 
-The application lockfile remains independent from `docker/security/npm/package-lock.json`. The latter replaces npm 11.20.0’s vulnerable bundled dependencies in build/worker images. It is a local toolchain patch, not an upstream npm release. Its root npm implementation/version must stay aligned with the `npm@11.20.0` bootstrap in `Dockerfile`. Review both together. tar 8 was rejected after a clean-install failure; compatible tar 7.5.24 retains known findings pending an upstream-compatible repair. Re-run clean `npm ci`, pruning, Prisma generation, build, worker scripts and image scans for every override change. Remove overrides when an upstream npm release passes those checks and contains the fixes. Do not install the patched manifest over a developer’s global npm.
+The [security candidate](workflow-candidates.md) is separate from the Workflow feature. It changes the build recipe. Do not merge it into the web channel or treat a clean candidate report as evidence of a production upgrade.
 
-The server image removes npm/npx/Yarn entirely; Node and the OAuth supervisor do not need them. Workers/migrations still use npm and need separate assessment. Caddy rebuilds upstream 2.11.9 with Go 1.27.5 and explicit patched module replacements; no extra plugins are added. Remove replacements once an upstream image contains the fixes and passes routing/OAuth/MCP checks. The documentation image preserves the Playwright browser version while applying Ubuntu security backports. Distribution updates intentionally resolve current security packages at build time; pinned base digests alone do not make builds byte-for-byte reproducible. Record final image digests and SBOMs at each release.
+The application lockfile remains independent from `docker/security/npm/package-lock.json`. Keep npm 11.20.0 aligned with the bootstrap in both Dockerfiles. The local adaptation targets repository builds only. Recheck npm installation, package integrity rejection, Prisma generation, pruning, Chromium screenshots and the image reports whenever its lock changes. Replace the adaptation when upstream npm supports a repaired archive library. Never install this modified package manager globally on a developer workstation.
+
+The application and worker runtimes exclude npm. The builder and documentation image have their own reports. Preserve both the candidate scan and the scan containing the deployed database and tunnel pins. Neither can override the other.
 
 ## Review cadence and ownership
 

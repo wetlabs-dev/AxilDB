@@ -4,7 +4,11 @@ FROM caddy:2.11.9-builder-alpine@sha256:eb9c50343f779a125fd9d5fc3fbafcde2bafb6d6
 FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
 RUN apk upgrade --no-cache && apk add --no-cache git
 COPY --from=xcaddy /usr/bin/xcaddy /usr/bin/xcaddy
+# Keep the v2.11.9 server and move both certificate dependencies to
+# releases using go-jose v4. A one-sided override leaves v3 in the binary.
 RUN xcaddy build v2.11.9 \
+    --replace github.com/smallstep/certificates=github.com/smallstep/certificates@v0.31.0 \
+    --replace go.step.sm/crypto=go.step.sm/crypto@v0.96.0 \
     --replace golang.org/x/net=golang.org/x/net@v0.65.0 \
     --replace golang.org/x/crypto=golang.org/x/crypto@v0.61.0 \
     --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 \

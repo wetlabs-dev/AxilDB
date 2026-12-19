@@ -1,5 +1,5 @@
-// Only for this repository's pinned npm build tool. tar 8 consumes an
-// iterable and resolves after extraction instead of returning a writable.
+// Only for this repository's pinned npm build tool. tar 8 resolves after
+// extraction instead of returning a writable stream.
 const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -14,7 +14,18 @@ function patch(file, sha, transform) {
 }
 patch('pacote/lib/fetcher.js', '97dbf9a402ad3329c517aa35928da4c115a2e3a77b51f513729a8e253ee1144a', source =>
   source.replace(/  #extract \(dest, tarball\) \{[\s\S]*?\n  \}/, `  async #extract (dest, tarball) {
-    await tar.x({ ...this.#tarxOptions({ cwd: dest }), input: tarball })
+    // Finish npm's integrity stream before handing tar any archive data.
+    const { pipeline } = require('node:stream/promises')
+    const fs = require('node:fs')
+    const path = require('node:path')
+    const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'npm-verify-'))
+    try {
+      const file = path.join(tmp, 'package.tgz')
+      await pipeline(tarball, fs.createWriteStream(file, { flags: 'wx', mode: 0o600 }))
+      await tar.x({ ...this.#tarxOptions({ cwd: dest }), file })
+    } finally {
+      await fs.promises.rm(tmp, { recursive: true, force: true })
+    }
     return {
       resolved: this.resolved,
       integrity: this.integrity && String(this.integrity),
