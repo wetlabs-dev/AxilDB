@@ -36,10 +36,10 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
   const validAnchor=typeof anchor==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(anchor)&&!(query.older&&query.newer)
   const history=await historyPage(prisma,collectionId,id,{limit:50,anchor:validAnchor?anchor:undefined,newer:validAnchor&&!!query.newer})
   const historyPath=collectionPath(slug,'/workflows/accessions/'+encodeURIComponent(id))
-  const evaluationIds=history.items.filter(h=>h.kind==='EVALUATE').map(h=>(h.details as {taskId:string}).taskId)
+  const evaluationIds=history.items.flatMap(h=>h.kind==='EVALUATE'&&h.evidenceId?[h.evidenceId]:[])
   const evaluations=evaluationIds.length&&collectionRoleAtLeast(role,'GARDENER')?await prisma.protocolEvidence.findMany({
-    where:{collectionId,sourceType:'EVALUATE',obligationId:{in:evaluationIds},obligation:{visit:{enrollmentId:id}}},
-    select:{obligationId:true,snapshot:true,occurredAt:true,recordedBy:true}
+    where:{collectionId,sourceType:'EVALUATE',id:{in:evaluationIds},obligation:{visit:{enrollmentId:id}}},
+    select:{id:true,snapshot:true,occurredAt:true,recordedBy:true}
   }):[]
   const evaluators=evaluations.length?await prisma.collectionMembership.findMany({where:{
     ...responsibleMembers(collectionId),userId:{in:evaluations.map(r=>r.recordedBy)}},select:{id:true,userId:true,role:true}}):[]
@@ -47,10 +47,10 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
   const linked=linkedIds.length?await prisma.issueObservation.findMany({where:{id:{in:linkedIds},
     issue:{plantInstanceId:e.plantInstanceId,plant:{collectionId}}},
     select:{id:true,observedAt:true,severity:true,trend:true,issue:{select:{title:true}}}}):[]
-  const waiverIds=history.items.filter(h=>h.kind==='WAIVER').map(h=>(h.details as {taskId:string}).taskId)
+  const waiverIds=history.items.flatMap(h=>h.kind==='WAIVER'&&h.evidenceId?[h.evidenceId]:[])
   const waivers=role==='MANAGER'&&waiverIds.length?await prisma.protocolEvidence.findMany({
-    where:{collectionId,sourceType:'WAIVER',obligationId:{in:waiverIds},obligation:{visit:{enrollmentId:id}}},
-    select:{obligationId:true,snapshot:true}
+    where:{collectionId,sourceType:'WAIVER',id:{in:waiverIds},obligation:{visit:{enrollmentId:id}}},
+    select:{id:true,snapshot:true}
   }):[]
   const def=validateDefinition(e.revision.definition)
   const visit=e.visits[0]
@@ -263,7 +263,7 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
       const date=[formatDateTime(h.createdAt,e.timezone),h.visitNumber&&'Visit '+h.visitNumber,
         h.stageTitle&&prose(h.stageTitle),h.revisionNumber&&'Revision '+h.revisionNumber].filter(Boolean).join(' · ')
       if(h.kind==='EVALUATE'){
-        const record=evaluations.find(r=>r.obligationId===(h.details as {taskId:string}).taskId)
+        const record=evaluations.find(r=>r.id===h.evidenceId)
         if(!record) return <p key={h.id}>{date} · Evaluation recorded</p>
         const snapshot=record.snapshot as {answer:string;notes?:string;measurement?:{value:number;unit:string};observationId?:string}
         const member=evaluators.find(m=>m.userId===record.recordedBy)
@@ -278,7 +278,7 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
       }
       if(h.kind==='WAIVER'||h.kind==='ADVANCE'){
         const decision=h.details as {taskId:string;title?:string;stage:string;occurrence?:number}
-        const waiver=waivers.find(w=>w.obligationId===decision.taskId)?.snapshot as {reason:string}|undefined
+        const waiver=waivers.find(w=>w.id===h.evidenceId)?.snapshot as {reason:string}|undefined
         return <div className="break-words" key={h.id}>
           <p>{date} · {h.kind==='WAIVER'?'Waived without recording work':'Administrative step confirmed'} · {prose(decision.title??decision.stage)}
             {decision.occurrence&&h.kind==='WAIVER'&&<> · occurrence {decision.occurrence}</>}</p>

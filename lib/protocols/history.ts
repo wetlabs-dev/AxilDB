@@ -7,6 +7,7 @@ type HistoryRow=Pick<ProtocolHistory,'id'|'createdAt'|'kind'|'details'> & {
   revisionNumber:number|null
   evaluation:{answer:string;measurement?:{value:number;unit:string}}|null
   applicationId:string|null
+  evidenceId:string|null
 }
 
 // Call only after checking membership and collection access. Seek using the
@@ -26,7 +27,7 @@ export async function historyPage(db:DB,collectionId:string,enrollmentId:string,
       WHERE h."collectionId"=${collectionId} AND h."enrollmentId"=${enrollmentId} ${boundary}
       ORDER BY h."createdAt" ${order},h.id ${order} LIMIT ${limit+1} OFFSET ${offset}
     )
-    SELECT h.id,h."createdAt",h.kind,h.details,v.ordinal AS "visitNumber",r.number AS "revisionNumber",
+    SELECT h.id,h."createdAt",h.kind,h.details,ev.id AS "evidenceId",v.ordinal AS "visitNumber",r.number AS "revisionNumber",
       (SELECT s->>'title' FROM jsonb_array_elements(r.definition->'stages') s
         WHERE s->>'key'=v."stageKey" LIMIT 1) AS "stageTitle",
       CASE WHEN ev."sourceType"='EVALUATE' THEN jsonb_strip_nulls(jsonb_build_object(

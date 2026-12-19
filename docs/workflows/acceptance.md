@@ -2,15 +2,15 @@
 
 [Source requirements](assignment.md) · SHA-256 `8e684369310676711c9ca0de86071258a63bf3ba952c2a3254bc89bbd32d4b22`
 
-All open rows are PARTIAL until review and validation are complete. A checked row requires reviewed code, executed tests and documented limits.
+The [implementation report](design.md) describes ownership, execution paths and operating procedures. PARTIAL rows still need implementation or verification. A checked row requires reviewed code, executed tests and documented limits.
 
 | Verified | Requirement | Status | Code and documentation | Test evidence |
 |---|---|---|---|---|
 | ☐ | 1. Primary objective | PARTIAL | — | — |
 | ☐ | 2. Authoritative product direction | PARTIAL | — | — |
-| ☑ | 3. Repository baseline and discovery | PASSED | design.md, assignment.md | Assignment hash, historical delta, remote revisions and worktree checked again at 70eb98c. See baseline review below. |
+| ☑ | 3. Repository baseline and discovery | COMPLETE | design.md, assignment.md | Assignment hash, historical delta, remote revisions and worktree checked again at 70eb98c. See baseline review below. |
 | ☐ | 4. Mandatory remediation of assessed defects | PARTIAL | archive routes, legacy.ts, app/api/photos | TypeScript passed, privacy tests pending |
-| ☑ | 5. Explicit feature boundaries | PASSED | design.md, care-queue.ts, protocols/engine.ts, integrations/planning.ts | See ownership table, shared inspection, composite regression and linked treatment checks. |
+| ☑ | 5. Explicit feature boundaries | COMPLETE | design.md, care-queue.ts, protocols/engine.ts, integrations/planning.ts | See ownership table, shared inspection, composite regression and linked treatment checks. |
 | ☐ | 6. Workflow types and classification | PARTIAL | definition.ts, starters.ts, check-protocols.ts | Validated botanical and treatment examples, unreachable stages and unsafe treatment series. Classification review remains open. |
 | ☐ | 7. Logical data architecture | PARTIAL | schema.prisma, longitudinal_protocols SQL | Disposable PostgreSQL 16 migration and relational regression passed |
 | ☐ | 8. Workflow template lifecycle | PARTIAL | store.ts, ProtocolEditor.tsx, workflows/page.tsx | Chrome saved and reopened unfinished metadata, blocked early publication and verified published revision duration. Chrome duplicated, archived, restored and deleted a draft. Restricted database checks rejected published deletion, stale edits and replay against replacement examples. Editor and enrollment list permissions and records from requirements.ts. Restricted PostgreSQL rejected unsafe treatment counts and intervals without publishing. Chrome corrected a rejected interval and enrolled successfully. Full rehearsal passed on retry. Earlier React #418 on the batch treatment page did not recur in two full rehearsals. Cause unconfirmed. |
@@ -56,8 +56,8 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 48. Navigation and terminology | PARTIAL | — | — |
 | ☐ | 49. Notifications and attention management | PARTIAL | email-alerts.ts, care-queue.ts, workflow migration | Concurrent digest, preference, retry, restricted worker and restore fixtures passed. Assignment and overlapping care review remain open. |
 | ☐ | 50. Starter protocol library | PARTIAL | starters.ts, simulate.ts | Read-only hypothetical and actual accession simulation passed. Additional treatment and substrate reference cases pending. |
-| ☐ | 51. Mandatory tissue culture reference protocol | PARTIAL | starters.ts, engine.ts, events.ts | Day 133 fixture passed, including missing substrate and delayed ventilation |
-| ☐ | 52. Mandatory treatment reference protocol | PARTIAL | regimen.ts, applications.ts, catalog-service.ts | 68 accessions and concentration rejection tested. Chrome verified matching completed regimen details. |
+| ☑ | 51. Mandatory tissue culture reference protocol | COMPLETE | starters.ts, engine.ts, events.ts | Scenario A verified the reference schedule, physical records, missing recommendations and restored defaults through day 133 |
+| ☑ | 52. Mandatory treatment reference protocol | COMPLETE | regimen.ts, applications.ts, catalog-service.ts | Synthetic 68-member fixture verified first submission, one omission, exact catch-up to 204, reviewed timing and no inferred outcome. See scenario C for the remaining review. |
 | ☐ | 53. Legacy migration and retirement | PARTIAL | legacy.ts, archive routes, retirement.ts | Restricted migration, manager disposition and Chrome archive privacy fixtures passed. Broader role matrix pending |
 | ☐ | 54. Legacy authorization remediation | PARTIAL | legacy.ts, archive routes, retirement.ts | Restricted migration, manager disposition and Chrome archive privacy fixtures passed. Broader role matrix pending |
 | ☐ | 55. Accession retirement and deletion integration | PARTIAL | retention.ts, transfers.ts, accession-deletion.ts, retirement.ts | Transfer and retirement checks, protected history and transactional deletion passed. Concurrent transfer with media and standalone treatment blockers passed. Mobile Chrome verified the authorized plan link and anonymous exclusion. Review all status-change entry points. |
@@ -67,34 +67,34 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 59. Integration authorization and approvals | PARTIAL | registry.ts, configuration.ts | Revoked grant tested, expanded permission matrix pending |
 | ☐ | 60. Composite operation interoperability | PARTIAL | — | — |
 | ☐ | 61. AI Curator and collection intelligence | PARTIAL | — | — |
-| ☐ | 62. Security threat model | PARTIAL | — | — |
+| ☐ | 62. Security threat model | PARTIAL | Section 62 control review below | Fixture evidence and remaining review areas recorded by control. |
 | ☐ | 63. Performance and scalability | PARTIAL | scripts/check-protocol-scale.ts, lib/protocols/queue.ts, lib/protocols/history.ts | See scale results below. Large campaigns, archived records, detail and bulk reconciliation still need scale evidence. |
-| ☐ | 64. Accessibility and responsive design | PARTIAL | ProtocolEditor.tsx, workflows/enroll | Chrome viewport checks, keyboard and theme review incomplete |
-| ☑ | 65. Operational diagnostics | PASSED | Diagnostics.tsx, check-protocols-ui.mjs, check-protocols-db.ts | Manager filters, stale claims, corrected evidence, links and role exclusions verified. Five consecutive failures, backoff, gardener refusal and manager retry passed. |
+| ☐ | 64. Accessibility and responsive design | PARTIAL | ProtocolEditor.tsx, workflows/enroll | Dark 360-pixel touch and light 390/1,440-pixel editor checks passed, including keyboard moves, focus and long text. Installed PWA and assistive technology checks pending. |
+| ☑ | 65. Operational diagnostics | COMPLETE | Diagnostics.tsx, check-protocols-ui.mjs, check-protocols-db.ts | Manager filters, stale claims, corrected evidence, links and role exclusions verified. Five consecutive failures, backoff, gardener refusal and manager retry passed. |
 | ☐ | 66. Audit and provenance | PARTIAL | — | — |
 | ☐ | 67. Documentation | PARTIAL | lib/user-manual.ts, design.md | Manual updated, full operational guide outstanding |
 | ☐ | 68. Database migration and deployment | PARTIAL | 20261217200000_longitudinal_protocols | Local controller and rollback tests passed. Installed agent compatibility blocked |
 | ☐ | 69. Backup, restore, and recovery | PARTIAL | check-protocol-upgrade.sh, check-protocol-recovery.ts | Restored event boundary, temporary care and elapsed timing passed. Pending enrollment, bulk and approved MCP edit replay rejected. Restored event claims and revoked collection membership verified. Credential, share and recovery gate checks remain. |
 | ☐ | 70. Implementation milestones and coordination | PARTIAL | — | — |
 | ☐ | 71. Mandatory end-to-end acceptance scenarios | PARTIAL | — | — |
-| ☑ | A. Complete tissue culture lifecycle | PASSED | scripts/check-protocol-lifecycle.ts | Four timed stages, four-day ventilation delay, No, Uncertain, Yes, missing and tied recommendations, retry and actual repot passed. Effective intervals changed from 2/7 to 4/14 days, then returned to updated 10/9-day defaults |
-| ☑ | B. Individual progression within a campaign | PASSED | scripts/check-protocols-db.ts | Four members retained through a canonical move. Separate milestone dates, review deadlines, answers, configuration, completion, pause and cancellation verified against unchanged peers |
+| ☑ | A. Complete tissue culture lifecycle | COMPLETE | scripts/check-protocol-lifecycle.ts | Four timed stages, four-day ventilation delay, No, Uncertain, Yes, missing and tied recommendations, retry and actual repot passed. Effective intervals changed from 2/7 to 4/14 days, then returned to updated 10/9-day defaults |
+| ☑ | B. Individual progression within a campaign | COMPLETE | scripts/check-protocols-db.ts | Four members retained through a canonical move. Separate milestone dates, review deadlines, answers, configuration, completion, pause and cancellation verified against unchanged peers |
 | ☐ | C. Treatment campaign and shared preparation | PARTIAL | scripts/check-protocols-db.ts | 68 + 67 + 68 exact members, 203 records, shared volume and no invented allocations. A separate catch-up brought the omitted plant to three and the campaign to 204 without inferring outcomes. Uncertain follow-up matched in both views. Omitted plant showed two of three applications. Full independent review pending |
-| ☑ | D. Routine care and overlapping obligations | PASSED | check-shared-inspections.ts, check-protocols-ui.mjs | Shared checks, snooze, cancellation, configuration restoration and Chrome passed. Manual deferral and stale review rejection passed in Chrome. |
+| ☑ | D. Routine care and overlapping obligations | COMPLETE | check-shared-inspections.ts, check-protocols-ui.mjs | Shared checks, snooze, cancellation, configuration restoration and Chrome passed. Manual deferral and stale review rejection passed in Chrome. |
 | ☐ | E. Canonical event interoperability | PARTIAL | events.ts | Explicit ambiguous match, stale choice and replay passed. Transport matrix pending |
-| ☑ | F. Versioning and migration | PASSED | migrate.ts | Disposable database passed changed timing, visited-stage rejection, narrowed bounds, concurrent archive, historical readability, blocked enrollment and stale review after restore. |
-| ☑ | G. Recovery and concurrency | PASSED | worker.ts, enrollment.ts | Parallel ticks, duplicate activation, interrupted stage transaction and worker reconnection passed. Worker termination and cancellation contention passed. Competing evaluations and concurrent treatment retries passed. Both restored event interruption windows and bounded clock catch-up passed. Application request exits before and after commit and both daylight-saving transitions verified. See interruption evidence below. |
-| ☑ | H. Historical correction | PASSED | corrections.ts, check-protocols-db.ts, check-protocols-ui.mjs | Corrected watering shifted eligibility and retained the original association. Voiding one of 203 applications retained all records, disputed one step and retired only the affected enrollment. Chrome verified affected visit history, the accepted date review and two valid applications out of three. |
+| ☑ | F. Versioning and migration | COMPLETE | migrate.ts | Disposable database passed changed timing, visited-stage rejection, narrowed bounds, concurrent archive, historical readability, blocked enrollment and stale review after restore. |
+| ☑ | G. Recovery and concurrency | COMPLETE | worker.ts, enrollment.ts | Parallel ticks, duplicate activation, interrupted stage transaction and worker reconnection passed. Worker termination and cancellation contention passed. Competing evaluations and concurrent treatment retries passed. Both restored event interruption windows and bounded clock catch-up passed. Application request exits before and after commit and both daylight-saving transitions verified. See interruption evidence below. |
+| ☑ | H. Historical correction | COMPLETE | corrections.ts, check-protocols-db.ts, check-protocols-ui.mjs | Corrected watering shifted eligibility and retained the original association. Voiding one of 203 applications retained all records, disputed one step and retired only the affected enrollment. Chrome verified affected visit history, the accepted date review and two valid applications out of three. |
 | ☐ | I. Authorization and privacy | PARTIAL | scripts/check-protocols-api.ts | Membership downgrade and revoked grant tested, full privacy matrix pending |
-| ☑ | J. Legacy migration | PASSED | check-protocol-upgrade.sh | Compared complete legacy rows and linked domain facts across migration and restore. Protected historical links, interrupted steps, explicit retirement and obsolete upload rejection passed |
+| ☑ | J. Legacy migration | COMPLETE | check-protocol-upgrade.sh | Compared complete legacy rows and linked domain facts across migration and restore. Protected historical links, interrupted steps, explicit retirement and obsolete upload rejection passed |
 | ☐ | K. UI and application-wide decluttering | PARTIAL | scripts/check-protocols-ui.mjs | Chrome editor, publication, preview and activation passed before singular label adjustment |
-| ☑ | L. Lifecycle and retirement | PASSED | check-protocols-db.ts, check-protocols-api.ts, check-integrations-botanical.ts | See the two-collection transfer, protected deletion and retirement evidence below. |
-| ☑ | M. Simulation and safety | PASSED | check-protocols.ts, check-shared-inspections.ts | Simulation rejects missing inputs, invalid destinations, unreachable completion and immediate cycles. The publication validator rejects the same invalid graphs. A delayed loop projects each stage once. Actual and hypothetical forecasts passed in a read-only transaction. Generic advancement and milestone reporting both left the inspection obligation and enrollment unchanged. |
+| ☑ | L. Lifecycle and retirement | COMPLETE | check-protocols-db.ts, check-protocols-api.ts, check-integrations-botanical.ts | See the two-collection transfer, protected deletion and retirement evidence below. |
+| ☑ | M. Simulation and safety | COMPLETE | check-protocols.ts, check-shared-inspections.ts | Simulation rejects missing inputs, invalid destinations, unreachable completion and immediate cycles. The publication validator rejects the same invalid graphs. A delayed loop projects each stage once. Actual and hypothetical forecasts passed in a read-only transaction. Generic advancement and milestone reporting both left the inspection obligation and enrollment unchanged. |
 | ☐ | N. Operational readiness | PARTIAL | web_rehearsal.py | ARM64 functional rehearsal passed. Security build and native amd64 release checks outstanding |
 | ☐ | 72. Automated testing and regression coverage | PARTIAL | — | — |
 | ☐ | 73. Scope exclusions and architectural guardrails | PARTIAL | — | — |
-| ☐ | 74. Release readiness and security review | PARTIAL | — | — |
-| ☐ | 75. Required final deliverables | PARTIAL | — | — |
+| ☐ | 74. Release readiness and security review | PARTIAL | Native run records and independent review below | Raw gate remains red. Full independent review and final candidate assessment pending. |
+| ☐ | 75. Required final deliverables | PARTIAL | design.md, acceptance.md | Architecture and execution diagrams, operation families, evidence and candidate limits recorded. Final revision, complete coverage and operator signoff pending. |
 | ☐ | 76. Definition of done | PARTIAL | — | — |
 
 ## Execution log
@@ -455,3 +455,25 @@ The migration fixture rejected both a change to a visited stage and narrower bou
 | Visibility and disposition | Anonymous archive and direct template and run reads omitted private text. Members saw read-only template details. Foreign collection text remained absent. Three obsolete photo submission forms returned HTTP 400. Concurrent review, retirement and read-only historical links preserved the original step and created no care event. |
 
 These are synthetic fixtures. The actual production archive and any unresolved runs still require an authorized inventory before cutover.
+
+### Section 62 control review
+
+This table maps the required safeguards to implementation and test evidence. An open evidence gap stays open even where the corresponding service has a guard.
+
+| Concern | Safeguard and observed evidence | Remaining verification |
+| --- | --- | --- |
+| Public access, cross-collection templates, exports and personal details | `workflowMember` protects the archive, protocol and enrollment pages. Chrome checks private template instructions, run notes and accession participation against an anonymous session. It also checks a foreign template and hides member email in assignment search. | Review every export and search projection, including public timeline variants. |
+| Cross-collection enrollment, accessions, locations and recipes | Enrollment snapshots include references and selection. Restricted fixtures reject changed location, stale recipe and foreign routine context. | Complete the transport matrix for each reference and each scope. |
+| Assignment, definition privileges and automatic effects | Role checks run inside mutations. The API fixture rejects out-of-scope and demoted assignees. The engine accepts typed stages, and the worker opens obligations without manufacturing factual reports. | Complete review of every administrative command for each role. |
+| Connector authority, substitution and empty targets | Registry dependencies, reviewed targets and current grants constrain commits. Scoped tests reject revoked access and changed campaign selection. | Verify empty and substituted lists across all compound operations. |
+| Revision drift, replay and history | Published snapshots, expected versions, review digests and committed receipts bind decisions. Scenarios F–H verify stale reviews, repeated requests and retained evidence. The UI now resolves evaluation notes and waiver reasons through the exact history evidence ID. | Review remaining correction sources and restore boundaries for credentials and shares. |
+| Worker access, revocation and transition races | Restricted worker fixture tests a denied secret read. Event and clock checks stop progression after a membership downgrade. Scenario G covers cancellation contention and duplicate requests. | Review final grants against the deployed baseline and rerun the native release checks. |
+| Parameter bounds, loops and resource use | Validation rejects malformed definitions and immediate cycles. The clock reads 25 due enrollments at a time. Section 63 verifies bounded history pages and 6,000 pending obligations. | Complete bulk reconciliation, archive and long-running load tests. |
+| Treatment safety, duplicate applications and timing | Minimum interval, maximum count and concentration checks run alongside the shared preparation service. Synthetic tests reject an early retry and an altered dose. No eradication is inferred. | Complete the intervening application and expiry matrix identified in independent review. |
+| Photo associations | The upload route rejects legacy completion fields. Approval, accession scope, delayed moderation, removal and linked correction checks run in the disposable fixture. | Complete cross-role review of history after media revocation. |
+
+### Validation checkpoint at 818f739 and subsequent local changes
+
+[Native Linux run 50440675065](https://github.com/wetlabs-dev/AxilDB/actions/runs/50440675065) passed the runtime and disposable database stages for 818f739. The source and image assessment blocked release. The raw report had 1 critical, 69 high, 932 medium and 70 low package and advisory matches with zero scanner execution failures. Grouping by advisory, component, version and severity found no additions or removals against 25a6139. No finding has been waived. This run predates the subsequent browser and interruption changes.
+
+On the editor and history changes, the local production build, type checks, Workflow and treatment checks, integration inventory and typography checks passed. The isolated browser exercise verified keyboard activation, focus after add, move and removal, long titles, a warning on the affected stage until its transition is repaired, and correct handling of unrelated source IDs for the same obligation. The browser test emulates touch and theme settings. It does not measure real screen-reader output or an installed PWA.

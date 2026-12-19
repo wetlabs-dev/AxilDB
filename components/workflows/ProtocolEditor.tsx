@@ -5,10 +5,10 @@ import { ProtocolRequirements } from '@/components/workflows/ProtocolRequirement
 import { ParameterValue } from './ParameterValue'
 import { checkDraft } from '@/app/workflows/editor/forecast'
 import { Parameters } from './Parameters'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { protocolAction } from '@/app/workflow-actions'
 import { Card,Button } from '@/components/ui'
-import { type Definition,type Stage,type Action,editorDraftSchema,validateDefinition } from '@/lib/protocols/definition'
+import { type Definition,type Stage,type Action,routes,editorDraftSchema,validateDefinition } from '@/lib/protocols/definition'
 import { canRepeat } from '@/lib/protocols/requirements'
 import { simulate } from '@/lib/protocols/simulate'
 import { formatDateTime } from '@/lib/time'
@@ -40,6 +40,13 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
   options:Record<string,{id:string;name:string}[]>
 }){
   const [d,set]=useState(initial)
+  const headings=useRef(new Map<string,HTMLHeadingElement>())
+  const focusStage=useRef<string|null>(null)
+  const [announcement,announce]=useState('')
+  useEffect(()=>{
+    if(focusStage.current) headings.current.get(focusStage.current)?.focus()
+    focusStage.current=null
+  },[d.stages])
   const [advanced,setAdvanced]=useState(false)
   const simple=ordinary(d)
   const [accession,setAccession]=useState('')
@@ -61,6 +68,20 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
     setTest(prev=>Object.fromEntries(Object.entries(prev).filter(([key])=>copy.parameters.some(p=>
       p.key===key&&p.type===d.parameters.find(old=>old.key===key)?.type))))
     set(copy)}
+  function moveStage(index:number,delta:-1|1){
+    const position=index+delta
+    if(position<0||position>=d.stages.length) return
+    const current=d.stages[index]
+    focusStage.current=current.key
+    change(copy=>{copy.stages.splice(position,0,...copy.stages.splice(index,1))})
+    announce(`Moved stage ${index+1} to position ${position+1} of ${d.stages.length}. Review the entry stage and transitions.`)
+  }
+  function removeStage(index:number){
+    if(d.stages.length<2) return
+    focusStage.current=(d.stages[index+1]??d.stages[index-1]).key
+    change(copy=>{copy.stages.splice(index,1)})
+    announce(`Removed stage ${index+1}.`)
+  }
   const stage=(i:number,apply:(s:Stage)=>void)=>change(copy=>apply(copy.stages[i]))
   const action=(i:number,j:number,apply:(a:Action)=>void)=>stage(i,s=>apply(s.actions[j]))
   const quantity=(label:string,q:number|{parameter:string},unit:string|undefined,update:(v:number|{parameter:string})=>void)=>
@@ -74,7 +95,9 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
     <div className="grid min-w-0 gap-2 sm:grid-cols-2">
       {choice(label+' unit',wait.unit,['DAY','HOUR'],unit=>update({amount:1,unit:unit as 'DAY'|'HOUR'}))}
       {quantity(label,wait.amount,wait.unit,amount=>update({...wait,amount}))}</div>
+  const missing=(key:string)=>key!=='complete'&&!d.stages.some(s=>s.key===key)
   const destination=(value:string,select:(v:string)=>void)=><label>Continue to<select className={control} value={value} onChange={e=>select(e.target.value)}>
+    {missing(value)&&<option disabled value={value}>Missing destination — choose a stage</option>}
     <option value="complete">Finish protocol</option>
     {d.stages.map((s,i)=><option key={s.key} value={s.key}>{i+1} · {prose(s.title)}</option>)}</select></label>
   const title=(key:string)=>key==='complete'?'Finish protocol':prose(d.stages.find(s=>s.key===key)?.title??'Missing destination')
@@ -105,8 +128,12 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
     <Card><h2 className="font-serif text-xl">Parameters</h2>
       <Parameters definition={d} change={change} options={options}/>
     </Card>
+    <p className="text-sm">The first stage starts the protocol. Moving stages keeps their existing transitions. Review each destination after reordering.</p>
+    <p role="status" className="text-sm">{announcement}</p>
     {d.stages.map((s,i)=><Card key={s.key} className="space-y-3">
-      <h2 className="font-serif text-xl">Stage {i+1} · {prose(s.title)}</h2>
+      <h2 tabIndex={-1} ref={node=>{if(node) headings.current.set(s.key,node);else headings.current.delete(s.key)}}
+        className="scroll-mt-28 break-words font-serif text-xl focus:outline focus:outline-2">Stage {i+1} · {prose(s.title)}</h2>
+      {routes(s).some(missing)&&<p role="alert">Stage {i+1} has a missing destination. Open Timing and transitions to choose a new destination.</p>}
       {text('Stage name',s.title,v=>stage(i,t=>{t.title=v}))}
       <label>Instructions<textarea className={control} value={s.instructions??''} onChange={e=>stage(i,t=>{t.instructions=e.target.value||undefined})}/></label>
       <details open={s.actions.length>0}><summary>Actions · {s.actions.length}</summary>
@@ -204,11 +231,19 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
             {text('Answer',a.label,v=>stage(i,t=>{t.evaluation!.answers[j].label=v}))}
             {destination(a.to,v=>stage(i,t=>{t.evaluation!.answers[j].to=v}))}</div>)}</>:destination(s.next??'complete',v=>stage(i,t=>{t.next=v}))}
       </details>
-      <div className="flex gap-4"><button type="button" disabled={!i} onClick={()=>change(c=>{c.stages.splice(i-1,0,...c.stages.splice(i,1))})}>Move earlier</button>
-        <button type="button" disabled={d.stages.length===1} onClick={()=>change(c=>{c.stages.splice(i,1)})}>Remove stage</button></div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="min-h-11 rounded-md border px-3" disabled={!i}
+          aria-label={`Move earlier · stage ${i+1}`} onClick={()=>moveStage(i,-1)}>Move earlier</button>
+        <button type="button" className="min-h-11 rounded-md border px-3" disabled={i===d.stages.length-1}
+          aria-label={`Move later · stage ${i+1}`} onClick={()=>moveStage(i,1)}>Move later</button>
+        <button type="button" className="min-h-11 rounded-md border px-3" disabled={d.stages.length===1}
+          aria-label={`Remove stage ${i+1}`} onClick={()=>removeStage(i)}>Remove stage</button>
+      </div>
     </Card>)}
-    <Button type="button" onClick={()=>change(c=>{
+    <Button type="button" disabled={d.stages.length>=50} onClick={()=>change(c=>{
       const key=uid()
+      focusStage.current=key
+      announce(`Added stage ${d.stages.length+1}.`)
       const last=c.stages.at(-1)!
       if(last.next==='complete') last.next=key
       c.stages.push({key,title:'New stage',actions:[],care:[],manual:true,anchor:'ENTRY',next:'complete'})

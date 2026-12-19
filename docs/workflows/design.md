@@ -1,5 +1,75 @@
 # Workflows design and migration record
 
+## Implementation status
+
+**Release blocked.** The feature branch replaces the checklist editor with versioned Botanical and Treatment protocols. It tracks each accession separately and uses the existing Care Queue and treatment records. A campaign groups participants for review. No participant inherits another plant’s evaluation, treatment or completion. Timing and approvals alone cannot establish that physical work occurred.
+
+Use the [acceptance record](acceptance.md) for individual dispositions, measured results, test commands and release blockers. The latest published checkpoint at this review was `098abbc` on `codex/longitudinal-workflows`. It is not a final release. Unrelated updater cleanup changes in the working tree are outside the feature commits. Neither promotion to main nor production deployment has been authorized.
+
+### Execution model
+
+```mermaid
+flowchart TD
+  P[Protocol draft] -->|publish| R[Immutable revision]
+  R --> C[Campaign with reviewed participants]
+  C --> E[Enrollment per accession]
+  R -->|pinned revision| E
+  E --> V[Stage visit]
+  V --> O[Obligation]
+  V --> T[Temporary care contribution]
+  T --> Q[Existing Care Queue]
+  O --> Q
+  O -->|treatment occurrence| S[Treatment plan step]
+  S --> Q
+  D[Canonical domain service] --> F[Physical record and event]
+  F -->|eligible match| B[Evidence]
+  B --> O
+  O -->|transition guards| V
+  E --> H[Enrollment history]
+  A[Authorized command] --> I[Transaction and request receipt]
+  I --> E
+```
+
+The migration adds ten protocol tables. Protocol and ProtocolRevision separate editable state from published content. ProtocolCampaign and ProtocolEnrollment distinguish group selection from individual progress. ProtocolVisit, ProtocolObligation and ProtocolContribution own the current schedule and temporary changes. ProtocolEvidence links a specific occurrence to its source. ProtocolHistory retains the sequence of decisions. ProtocolReceipt protects committed request retries. A restore-specific review identity invalidates unused approvals separately from those receipts.
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE : reviewed activation
+  ACTIVE --> ACTIVE : eligible transition
+  ACTIVE --> PAUSED : pause
+  PAUSED --> ACTIVE : reviewed resume
+  ACTIVE --> BLOCKED : conflict or required review
+  BLOCKED --> ACTIVE : authorized resolution
+  ACTIVE --> COMPLETED : final guards passed
+  ACTIVE --> CANCELLED : cancellation
+  PAUSED --> CANCELLED : cancellation
+  BLOCKED --> RETIRED : retire disputed execution
+```
+
+The diagram shows the usual enrollment paths. A transition can stop immediately in review. A correction can require review of an earlier completed occurrence. Inspect the recorded facts and the linked review before deciding how to proceed. Consult `lib/protocols/engine.ts`, `corrections.ts` and `retention.ts` for the guards on individual decisions.
+
+### User interfaces and external operations
+
+| Entry point | Responsibility |
+| --- | --- |
+| Workflows | Review current work, open campaigns, inspect blocked enrollments and reach the library or historical checklists. |
+| Editor and enrollment preview | Validate the definition and parameters, simulate timing and review explicit targets before activation. |
+| Accession and timeline | Show personal progression and link existing care records to the visits they satisfied. |
+| Care Queue and Quick Care | Carry out real care once. A compatible inspection can satisfy more than one obligation. |
+| Treatment Management | Start a linked regimen, record actual preparation and applications, and review the same progression as Workflows. |
+| Historical templates and runs | Read old links under collection authorization. Managers can document disposition. Legacy execution and upload completion are disabled. |
+
+The [integration inventory](../integrations/coverage/README.md) and `lib/integrations/registry.ts` define the transport contracts. REST and MCP share the following operation families.
+
+| Family | Scope |
+| --- | --- |
+| `protocols.templates.read`, `progress.read`, `history.read` | Published definitions, accession state and scoped historical entries. Incidental media and private review notes are not general history output. |
+| `protocols.edit`, `publish`, `migrate`, `enroll`, `control` | Reviewed administrative operations. Each family has preview and commit operations. |
+| `protocols.evaluate`, `observation`, `evidence`, `report` | Reviewed observations and physical reports. Issue and photo links require their own read permissions. Physical reports require explicit attestation. |
+| `treatments.regimen.preview` and `treatments.regimen.commit` | An explicitly treated set of plants and corresponding pending plan steps. Reuses treatment preparation, recording and history permissions. |
+
+Protocol permissions start denied. The registry requires accession, definition, location, recipe and product reads. Progress and history depend on treatment history. Writes also require template and progress access. An authenticated browser review does not grant an integration additional permissions. The service checks current scope and authority at commit. There is no external general-purpose step dispatcher, arbitrary script execution or grant for an AI system to attest to care.
+
 ## Starting point
 
 On 17 December the local branch codex/operational-care and origin/main pointed at a06d2c1bb892ec3596aca3c267992ff26d0c073b. The read-only public readiness response showed c4159b15a356. No production records were inspected. Compared with the assessment at 2b31a94, a06d2c1 adds reminder controls, treatment plan state changes, watering corrections and historical filters. The new branch codex/longitudinal-workflows retains those changes. Keep the uncommitted deployment controller, bridge, cleanup installer and tests, updater documentation, assessment and TypeScript cache separate.
@@ -233,3 +303,9 @@ Resuming checks the reviewed state again. If an interval crosses a review thresh
 The accession workflow page opens at the latest 50 entries. Older and newer links use the timestamp and ID of an entry in the same collection and enrollment, so identical timestamps have a stable order. Return to the latest entries to see newly recorded work. The history query resolves a visit and its revision and matches evidence by obligation, source type and source ID.
 
 The staff Care Queue reads Workflow enrollments in pages of 250 for groups of up to 250 accessions. It gathers the full group before matching shared inspections so a page boundary cannot separate obligations for one accession. Published definitions are reused within that request. This bounds individual reads. The complete queue response still grows with the number of tasks.
+
+### Reordering stages in the editor
+
+Use Move earlier or Move later to reposition a stage. Keyboard users can tab to either button and press Enter or Space. After a move, focus returns to the stage heading. Adding a stage focuses its heading. Removing a stage focuses the following stage, or the previous one if the last stage was removed.
+
+The first stage is the entry point. Reordering preserves the existing destinations on each transition. Review the entry point and follow the progression in the schedule preview before publishing. If a stage points to a removed destination, open Timing and transitions on the stage with the warning. Select a replacement for each affected answer or choose Finish protocol only where completion is intended.
