@@ -43,6 +43,14 @@ PROTOCOL_UI_BUILD="$PWD" bash scripts/check-protocol-upgrade.sh
 
 The fixture creates an isolated loopback database, migrates through inspections, seeds legacy records and compares the restored baseline. It runs the protocol migration with the migration identity, exercises restricted app and worker paths, then compares a second restored database. The optional browser pass requires Chrome. It uses a synthetic session. These checks do not exercise the deployed web updater.
 
+### Reviewing care after a restore
+
+Keep workers and public routing on hold while reviewing the restored collection. Record the backup cutoff, restore time and the period of potentially missing work. Check the restored revision, active enrollments, pending obligations, temporary settings and treatment applications against the backup inventory. Review integration grants, revoked shares and outstanding approvals before releasing access. A whole-machine rollback also restores the local revocation state captured at that time.
+
+For each uncertain accession, compare the original care record and application history with any retained labels, notes and operator reports. A saved care record may still be waiting for its event to reach the workflow. Allow that event to reconcile after the recovery checks pass. Do not record the same work again to clear a pending item.
+
+An event committed after the backup can be missing even if the plant was watered or treated. A pending task alone cannot establish that physical care is due. Keep uncertain work paused and require an authorized person to reconcile it before repeating care. Record verified missing facts through the relevant care or treatment form using the actual time. If the event cannot be verified, preserve the uncertainty and seek a manager’s decision. After workers resume, check the evidence links, next eligible time and treatment totals before resuming routine work.
+
 ### Reviewing interrupted checklists
 
 Open Workflows → Historical checklists → Needs review. Inspect the original accession records before repeating any work. A manager can retire an active run or acknowledge an interrupted step on a closed run. Both actions require a review note and confirmation. Acknowledgment retains the original run status, timestamps, step details and linked records. It removes the run from Needs review while preserving the link in All runs. Neither action confirms an uncertain physical event. Enter any missing facts separately through the applicable care, movement or treatment record.

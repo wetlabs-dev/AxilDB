@@ -74,7 +74,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 66. Audit and provenance | PARTIAL | — | — |
 | ☐ | 67. Documentation | PARTIAL | lib/user-manual.ts, design.md | Manual updated, full operational guide outstanding |
 | ☐ | 68. Database migration and deployment | PARTIAL | 20261217200000_longitudinal_protocols | Local controller and rollback tests passed. Installed agent compatibility blocked |
-| ☐ | 69. Backup, restore, and recovery | PARTIAL | — | — |
+| ☐ | 69. Backup, restore, and recovery | PARTIAL | check-protocol-upgrade.sh, check-protocol-recovery.ts | Restored event boundary, temporary care and elapsed timing passed. Outstanding approval, lease, revocation and recovery gate checks remain. |
 | ☐ | 70. Implementation milestones and coordination | PARTIAL | — | — |
 | ☐ | 71. Mandatory end-to-end acceptance scenarios | PARTIAL | — | — |
 | ☐ | A. Complete tissue culture lifecycle | PARTIAL | scripts/check-protocol-lifecycle.ts | Delayed vent, No, Uncertain, Yes, blocked recommendation, retry and canonical repot passed |
@@ -371,3 +371,9 @@ The REST fixture rejected both a fresh retirement preview and a previously appro
 The restricted database rejected a stale watering date, preserved the original occurrence and recalculated the next eligibility from the accepted time. The stored snapshot matched both timestamps. The second application in one series was voided. All 203 original links remained, 202 applications counted, and the affected enrollment retired with no scheduled wake. A repeat resolution returned the same result. Chrome displayed affected visits, manager reasons, watering chronology and the revised count. Earlier resolutions without snapshots do not reconstruct missing dates.
 
 [Native run 50428840817](https://github.com/wetlabs-dev/AxilDB/actions/runs/50428840817) tested 0ba82c2 before the subsequent standalone treatment and history changes. The runtime and database checks passed. Source and image assessment failed with 1,072 advisory, component, version and severity combinations, unchanged from 50426352976, with no execution errors. The app, worker and backup each had zero matches. The builder had 25, proxy 3, database 85 including one critical, documentation 941 and tunnel 42. Image counts overlap. The assessment and SBOMs are retained under ax-scan-50428840817. No exception was granted. A final candidate still needs validation.
+
+### Restore between factual commit and workflow processing
+
+The restricted backup role captured a pending watering event before reconciliation. The fixture recorded another watering on a separate accession after the dump. The restored database had one event and no evidence links. The held event consumer rejected processing with zero attempt records. After switching to the released test directory, the worker consumed the saved event once. Direct reconciliation replay preserved one evidence link. Both temporary watering settings were present before progression. The clock held both enrollments one millisecond before the two-hour deadline and transitioned only the verified accession at the deadline. Repeating the tick retained one transition and one remaining contribution. The missing watering remained pending with no invented care record.
+
+The comparison covers all protocol tables, treatment plans, steps, applications, outcomes, batches and items before worker processing. The fixture defers unrelated queued events on the disposable restored database. It tests the worker hold with isolated directories and does not prove production hold release, revocation persistence or recovery of physical events beyond the backup cutoff. See the operator review in design.md.

@@ -76,22 +76,35 @@ export INTELLIGENCE_RESTRICTED=1
 node --import tsx scripts/check-protocols-db.ts
 export PROTOCOL_FIXTURE_TOKEN="axil_$(node -p "require('node:crypto').randomUUID()")"
 node --import tsx scripts/check-protocols-api.ts
+node --import tsx scripts/check-protocol-recovery.ts seed
 snapshot after_protocols
 python3 -IB scripts/check-protocol-controller.py "$db" after_protocols
 protocols() {
   docker exec "$db" psql -XAtq -v ON_ERROR_STOP=1 -U postgres "$1" -c '
     SELECT "userId","careDigestEmailClaimedAt","careDigestPushClaimedAt","careQueueDigestLastSentAt" FROM "EmailPreference" ORDER BY id;
+    SELECT to_jsonb(p) FROM "Protocol" p ORDER BY id;
+    SELECT to_jsonb(r) FROM "ProtocolRevision" r ORDER BY id;
+    SELECT to_jsonb(c) FROM "ProtocolCampaign" c ORDER BY id;
     SELECT to_jsonb(e) FROM "ProtocolEnrollment" e ORDER BY id;
     SELECT to_jsonb(v) FROM "ProtocolVisit" v ORDER BY id;
     SELECT to_jsonb(o) FROM "ProtocolObligation" o ORDER BY id;
+    SELECT to_jsonb(c) FROM "ProtocolContribution" c ORDER BY id;
     SELECT to_jsonb(p) FROM "ProtocolEvidence" p ORDER BY id;
+    SELECT to_jsonb(r) FROM "ProtocolReceipt" r ORDER BY id;
+    SELECT to_jsonb(p) FROM "TreatmentPlan" p ORDER BY id;
+    SELECT to_jsonb(s) FROM "TreatmentPlanStep" s ORDER BY id;
     SELECT to_jsonb(a) FROM "TreatmentApplication" a ORDER BY id;
+    SELECT to_jsonb(o) FROM "TreatmentApplicationOutcome" o ORDER BY id;
+    SELECT to_jsonb(b) FROM "TreatmentApplicationBatch" b ORDER BY id;
     SELECT to_jsonb(b) FROM "TreatmentApplicationBatchItem" b ORDER BY id;
     SELECT to_jsonb(h) FROM "ProtocolHistory" h ORDER BY id;'
 }
 protocols axildb_integrations >"$temp/current"
-protocols after_protocols | diff "$temp/current" -
-echo 'Restored enrollments, visits, obligations, evidence and history matched'
+protocols after_protocols | cmp "$temp/current" -
+echo 'Restored protocols, temporary care, receipts, treatment records, evidence and history matched'
+mkdir -p "$temp/held/.migration" "$temp/released"
+printf '{}\n' >"$temp/held/.migration/outbound-hold.json"
+AXILDB_BACKUP_ROOT="$temp/held" RELEASED_FIXTURE_ROOT="$temp/released" node --import tsx scripts/check-protocol-recovery.ts verify
 
 if [[ -n "${PROTOCOL_UI_BUILD:-}" ]]; then
   source scripts/check-protocol-browser.sh
