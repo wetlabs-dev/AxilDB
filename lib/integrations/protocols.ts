@@ -7,10 +7,10 @@ import { fail } from './contracts'
 import { findAssignee, responsibilityLabel } from '../protocols/responsibility'
 import { regimenTotal } from '../protocols/progress'
 import { reviewMigration,migrate } from '../protocols/migrate'
-import { authorize,editProtocol,type DB,type Actor } from '../protocols/store'
+import { authorize,editProtocol,enrollmentAuthorized,type DB,type Actor } from '../protocols/store'
 import { validateDefinition } from '../protocols/definition'
 import { resolve,selectionSchema,previewEnrollment,activate } from '../protocols/enrollment'
-import { decide,evaluationEvidence,resumePreview } from '../protocols/engine'
+import { decide,evaluationEvidence,recurrenceWindow,resumePreview } from '../protocols/engine'
 import { starters } from '../protocols/starters'
 import * as contracts from './protocol-contracts'
 
@@ -130,10 +130,17 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
     'protocolEvidence' in p?{...p.protocolEvidence,command:'EVALUATE' as const}:
     'protocolEvaluation' in p?{...p.protocolEvaluation,command:'EVALUATE' as const}:p.protocolControl
   const e=await db.protocolEnrollment.findFirstOrThrow({where:{id:input.enrollmentId,version:input.version,collectionId,endedAt:null},
-    include:{plant:{select:{plantId:true,status:true}},visits:{where:{exitedAt:null},include:{obligations:{where:{status:'PENDING'},orderBy:{id:'asc'}}}}}})
+    include:{campaign:{select:{initiatedBy:true}},plant:{select:{plantId:true,status:true}},visits:{where:{exitedAt:null},include:{obligations:{where:{status:'PENDING'},orderBy:{id:'asc'}}}}}})
   if(e.treatmentPlanId) throw Error('Use native treatment review')
   if('taskId' in input&&!e.visits[0]?.obligations.some(t=>t.id===input.taskId&&t.kind===('action' in input?input.action:'EVALUATE')))
     throw Error('No matching obligation')
+  if(e.plant.status!=='ACTIVE'||!e.visits.length||
+    await db.protocolObligation.findFirst({where:{collectionId,status:'REVIEW',visit:{enrollmentId:e.id}},select:{id:true}}))
+    return fail(409,'protocol_review_required')
+  if((input.command==='PAUSE'&&e.status!=='ACTIVE')||(input.command==='RETRY'&&e.status!=='BLOCKED'))
+    return fail(409,'protocol_state_changed')
+  if(('taskId' in input||input.command==='RESUME'||input.command==='RETRY')&&!await enrollmentAuthorized(db,e))
+    return fail(409,'protocol_authority_changed')
   if(input.command==='ASSIGN'){
     const member=input.assigneeId?await findAssignee(db,collectionId,input.assigneeId):null
     if(input.assigneeId&&!member) return fail(409,'assignee_unavailable')
@@ -142,13 +149,20 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
       'This does not change collection permissions.',JSON.stringify(input)],decision:input}
   }
   let evidence=null
-  if(input.command==='EVALUATE'){
+  if(input.command==='EVALUATE'||input.command==='REPORT'){
     const visit=e.visits[0]
     const task=visit?.obligations.find(t=>t.id===input.taskId)
     const revision=await db.protocolRevision.findFirstOrThrow({where:{id:e.revisionId,collectionId}})
     const stage=validateDefinition(revision.definition).stages.find(s=>s.key===visit?.stageKey)
-    if(!stage||!task||e.status!=='ACTIVE'||e.plant.status!=='ACTIVE') throw Error('Evaluation unavailable')
-    evidence=await evaluationEvidence(db,collectionId,e.plantInstanceId,visit.enteredAt,stage,input,task.eligibleAt,now)
+    if(!stage||!task||e.status!=='ACTIVE') return fail(409,'protocol_task_unavailable')
+    if(input.command==='REPORT'){
+      const at=new Date(input.performedAt)
+      const action=stage.actions.find(a=>a.key===task.actionKey&&a.kind===input.action)
+      if(!action||!Number.isFinite(+at)||at<task.eligibleAt||at>now) return fail(409,'protocol_report_ineligible')
+      const window=recurrenceWindow(e,visit,task,action)
+      if(task.required&&window?.policy==='REVIEW'&&window.deadline<=now)
+        return fail(409,'protocol_review_required')
+    }else evidence=await evaluationEvidence(db,collectionId,e.plantInstanceId,visit.enteredAt,stage,input,task.eligibleAt,now)
   }
   const resume=input.command==='RESUME'?await resumePreview(db,collectionId,e.id,now):null
   const decision=input.command==='REPORT'?{...input,action:undefined}:input

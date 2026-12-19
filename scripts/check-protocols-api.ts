@@ -180,6 +180,14 @@ async function main() {
     await sdk.connect(transport)
 
     const collectionId = collection.id
+    const verifyStatus=async(id:string,status:string)=>{
+      const rest=await check('mutations/previews/'+id,undefined)
+      assert.equal(rest.status,status)
+      const result=await sdk.callTool({name:operations.find(o=>o.id==='mutations.preview.read')!.mcp.toolName,arguments:{id}})
+      assert(!result.isError,JSON.stringify(result))
+      assert.deepEqual(result.structuredContent,rest)
+      assert.deepEqual(Object.keys(rest).sort(),['approvalUrl','expiresAt','operation','previewId','status'])
+    }
     const run=async(action:string,params:object)=>{
       const preview=await check('protocols/'+action+'/preview',{...params,collectionId,idempotencyKey:randomUUID()})
       if(action==='enroll' && 'enrollProtocol' in params && (params.enrollProtocol as {title:string}).title==='Test')
@@ -283,9 +291,37 @@ async function main() {
       enrollmentId,version,command:'PAUSE',reason:'Test'}})
     await prisma.integrationMutationPreview.update({where:{id:stale.previewId},data:{approvedAt:new Date()}})
     await check('protocols/report/preview',{collectionId,idempotencyKey:randomUUID(),protocolReport:{...report,physicallyCompleted:false}},400)
+    const rejectReport=async(proposed:typeof report)=>{
+      const body={collectionId,idempotencyKey:randomUUID(),protocolReport:proposed}
+      await check('protocols/report/preview',body,409)
+      assert((await sdk.callTool({name:'protocols_report_preview',arguments:body})).isError)
+      assert.equal(await prisma.protocolEvidence.count({where:{obligationId:proposed.taskId}}),0)
+      assert.equal(await prisma.integrationMutationPreview.count({where:{collectionId,
+        parameters:{path:['idempotencyKey'],equals:body.idempotencyKey}}}),0)
+    }
+    for(const delta of [-86400000,86400000]) await rejectReport({...report,performedAt:new Date(Date.now()+delta).toISOString()})
     await run('report',{protocolReport:report})
     await check('protocols/control/commit',{collectionId,idempotencyKey:randomUUID(),previewId:stale.previewId},409)
+    await verifyStatus(stale.previewId,'invalidated')
     const history=await check('protocols/history/read',{collectionId,enrollmentId})
+    for(const operation of ['protocols.templates.read','protocols.progress.read','protocols.history.read']){
+      const readOp=operations.find(o=>o.id===operation)!
+      const endpoint=operation.replaceAll('.','/')
+      const args=operation==='protocols.templates.read'?{collectionId}:{collectionId,enrollmentId}
+      const tool={name:readOp.mcp.toolName,arguments:args}
+      const result=await sdk.callTool(tool)
+      assert(!result.isError,JSON.stringify(result))
+      assert.deepEqual(result.structuredContent,await check(endpoint,args))
+      await check(endpoint,{...args,collectionId:other.id},403)
+      assert((await sdk.callTool({...tool,arguments:{...args,collectionId:other.id}})).isError)
+      for(const permission of new Set([operation,...readOp.dependencies??[]])){
+        await setGrants(withoutGrant(permission))
+        await check(endpoint,args,403)
+        assert((await sdk.callTool(tool)).isError)
+      }
+      await setGrants(grants)
+    }
+    console.log('Template, progress and history transports matched. Foreign scopes and each missing read dependency denied.')
     assert(history.items.some((r:{kind:string})=>r.kind==='REPORT'))
     {
       const read=async()=> (await check('protocols/progress/read',{collectionId,enrollmentId})).items[0]
@@ -293,6 +329,9 @@ async function main() {
       await run('control',{protocolControl:{command:'PAUSE',reason:'Review overdue work',enrollmentId,version:before.version}})
       const paused=await read()
       assert.equal(paused.status,'PAUSED')
+      const rinse=paused.pending.find((item:{kind:string})=>item.kind==='RINSE')
+      assert(rinse)
+      await rejectReport({...report,taskId:rinse.id,action:'RINSE',version:paused.version,performedAt:new Date().toISOString()})
       const request={collectionId,idempotencyKey:randomUUID(),protocolControl:{command:'RESUME',enrollmentId,version:paused.version}}
       const review=await sdk.callTool({name:'protocols_control_preview',arguments:request})
       assert(!review.isError,JSON.stringify(review))
@@ -301,8 +340,18 @@ async function main() {
       assert(summary.some(line=>line.includes('WATERING · 2 days · After required entry work')))
       const commit={collectionId,previewId,idempotencyKey:randomUUID()}
       await check('protocols/control/commit',commit,409)
+      await verifyStatus(previewId,'pending')
       await prisma.integrationMutationPreview.update({where:{id:previewId},data:{approvedAt:new Date()}})
-      await check('protocols/control/commit',commit)
+      await verifyStatus(previewId,'approved')
+      await setGrants(withoutGrant('protocols.control.commit'))
+      await check('mutations/previews/'+previewId,undefined,403)
+      assert((await sdk.callTool({name:operations.find(o=>o.id==='mutations.preview.read')!.mcp.toolName,arguments:{id:previewId}})).isError)
+      await setGrants(grants)
+      const receipt=await check('protocols/control/commit',commit)
+      await verifyStatus(previewId,'committed')
+      const replay=await sdk.callTool({name:'protocols_control_commit',arguments:commit})
+      assert(!replay.isError,JSON.stringify(replay))
+      assert.deepEqual(replay.structuredContent,receipt)
       const active=await read()
       assert.equal(active.status,'ACTIVE')
       assert.deepEqual(active.pending,before.pending)
@@ -686,6 +735,34 @@ async function main() {
       assert.equal(results.length,3)
       for(const row of results) assert.equal(row.status,row.plantInstanceId===ids[2]?'ACTIVE':'COMPLETED')
       console.log('Composite MCP proposal, REST receipt replay and worker redelivery preserved four facts and the omitted participant')
+      const unused=results.find(row=>row.plantInstanceId===ids[2])!
+      const where={id:unused.id}
+      const control=(command:'RETRY'|'CANCEL',version:number)=>({collectionId,idempotencyKey:randomUUID(),
+        protocolControl:{command,version,enrollmentId:unused.id,reason:'Fixture review'}})
+      await check('protocols/control/preview',control('RETRY',unused.version),409)
+      // Simulate an exhausted worker retry after the composite. Both tasks remain outstanding.
+      await prisma.protocolEnrollment.update({where,data:{status:'BLOCKED',attention:'Automatic transition failed',
+        attempts:5,nextWakeAt:null,version:{increment:1}}})
+      for(const command of ['RETRY','CANCEL'] as const){
+        const prior=await prisma.protocolEnrollment.findUniqueOrThrow({where})
+        const proposal=await sdk.callTool({name:'protocols_control_preview',arguments:control(command,prior.version)})
+        assert(!proposal.isError,JSON.stringify(proposal))
+        const {previewId}=proposal.structuredContent as {previewId:string}
+        const body={collectionId,previewId,idempotencyKey:randomUUID()}
+        await check('protocols/control/commit',body,409)
+        await prisma.integrationMutationPreview.update({where:{id:previewId},data:{approvedAt:new Date()}})
+        const commit=await sdk.callTool({name:'protocols_control_commit',arguments:body})
+        assert(!commit.isError,JSON.stringify(commit))
+        assert.deepEqual(await check('protocols/control/commit',body),commit.structuredContent)
+        const updated=await prisma.protocolEnrollment.findUniqueOrThrow({where})
+        assert.equal(updated.status,command==='RETRY'?'ACTIVE':'CANCELLED')
+        const visit={enrollmentId:unused.id}
+        assert.equal(await prisma.protocolObligation.count({where:{visit,status:'PENDING'}}),command==='RETRY'?2:0)
+        assert.equal(await prisma.protocolEvidence.count({where:{obligation:{visit}}}),0)
+        assert.equal(await prisma.protocolHistory.count({where:{enrollmentId:unused.id,kind:command}}),1)
+      }
+      assert.equal(await prisma.protocolEnrollment.count({where:{revisionId:revision.id,status:'COMPLETED'}}),2)
+      console.log('Approved MCP retry and cancellation replayed through REST with no invented evidence or sibling changes')
     }
     const forBrowser=await prisma.protocolEnrollment.findUniqueOrThrow({where:{id:progress.items[2].enrollmentId},
       include:{plant:{select:{plantId:true}}}})
