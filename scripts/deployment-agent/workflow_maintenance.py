@@ -114,7 +114,7 @@ def exchange(a,b):
         raise OSError(ctypes.get_errno(),'Controller exchange failed')
 
 
-def smoke(root):
+def smoke(root, workflows=True):
     # Run imports and pinned SQL checks without contacting Docker, Git or the agent.
     execute('/usr/bin/python3','-IB','-c',"""
 import sys
@@ -122,10 +122,11 @@ from pathlib import Path
 sys.path.insert(0,sys.argv[1])
 import web_release as web, web_bridge
 web.migration()
-web.workflow.migration()
+if sys.argv[2]=='workflow':
+    web.workflow.migration()
 if not callable(web.cleanup) or not callable(web_bridge.WebAgent.cleanup):
     raise RuntimeError('Cache extension missing')
-""",str(root/LIB))
+""",str(root/LIB),"workflow" if workflows else "original")
 
 
 def stage(root,saved,files,expected):
@@ -143,9 +144,13 @@ def stage(root,saved,files,expected):
                 os.fsync(stream.fileno())
         check_tree(tree,expected)
         smoke(tree)
-        for path in tree.rglob('*'):
+        # copytree also creates fresh inodes for unchanged trusted modules.
+        for path in sorted(tree.rglob('*'),key=lambda p:len(p.parts),reverse=True):
             if path.is_dir():
                 sync(path)
+            else:
+                with path.open('rb') as copied:
+                    os.fsync(copied.fileno())
         sync(tree)
         tree.rename(saved)
         sync(root.parent)
@@ -202,16 +207,38 @@ def restart():
     probe()
 
 
+def stop_idle():
+    system('stop',SERVICE,SOCKET)
+    require(not system('list-units','--no-legend','--state=active,activating,deactivating',
+                       'axildb-phase2-update@*.service'),'Request still active')
+    idle()
+
+
+def rollback_controller(original,upgraded):
+    # Recovery can begin while the outgoing code or the socket is unavailable.
+    # Identify the installed pair from disk, never from a mid-exchange flag.
+    changed=digest((ACTIVE/RELEASE).read_bytes())==MERGED
+    current,saved=(upgraded,original) if changed else (original,upgraded)
+    check_tree(ACTIVE,current)
+    check_tree(SAVED,saved)
+    smoke(SAVED if changed else ACTIVE,False)
+    stop_idle()
+    check_tree(ACTIVE,current)
+    check_tree(SAVED,saved)
+    if changed:
+        exchange(ACTIVE,SAVED)
+        sync(ACTIVE.parent)
+    check_tree(ACTIVE,original)
+    restart()
+
+
 def switch(before,after):
     switched=False
     try:
-        system('stop',SERVICE,SOCKET)
-        require(not system('list-units','--no-legend','--state=active,activating,deactivating',
-                           'axildb-phase2-update@*.service'),'Request still active')
-        idle()
+        stop_idle()
         check_tree(ACTIVE,before)
         check_tree(SAVED,after)
-        smoke(ACTIVE if after[RELEASE]==OLD[RELEASE] else SAVED)
+        smoke(SAVED)
         exchange(ACTIVE,SAVED)
         switched=True
         sync(ACTIVE.parent)
@@ -252,8 +279,6 @@ def maintain(action):
     before={**manifest['fixed'],**OLD}
     after={**manifest['fixed'],**{k:digest(data) for k,data in files.items()},RELEASE:MERGED}
     rollback=action=='rollback'
-    if rollback:
-        before,after=after,before
     if action!='review':
         phrase=action.upper()+' CONTROLLER '+BASELINE[:12]
         require(input('Confirm fresh protected recovery and owner approval. Type '+phrase+' > ')==phrase,
@@ -261,17 +286,20 @@ def maintain(action):
     with (STATE/'lock').open('rb') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         idle()
+        if rollback:
+            rollback_controller(before,after)
+            print('Original controller restored. No application or database changes made.')
+            return
         check_tree(ACTIVE,before)
         probe()
-        if not rollback:
-            files[RELEASE]=merge((ACTIVE/RELEASE).read_bytes(),files[RELEASE])
+        files[RELEASE]=merge((ACTIVE/RELEASE).read_bytes(),files[RELEASE])
         for key,data in files.items():
             if key.endswith('.py'):
                 compile(data,key,'exec')
         if action=='review':
             print('Controller prerequisites checked. No changes made.')
             return
-        if not rollback and not SAVED.exists():
+        if not SAVED.exists():
             stage(ACTIVE,SAVED,files,after)
         switch(before,after)
         print('Controller exchange verified. No application deployment started.')

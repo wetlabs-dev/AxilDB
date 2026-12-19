@@ -43,6 +43,29 @@ class Controller(unittest.TestCase):
             w.switch(self.expect,self.next)
         swap.assert_not_called()
 
+    def test_recover_both_sides_of_interruption(self):
+        with patch.object(w,'protected'),patch.object(w,'MERGED',self.next[w.RELEASE]):
+            w.rollback_controller(self.expect,self.next)
+            w.smoke.assert_called_once_with(self.current,False)
+            w.probe.assert_called_once()
+            def simulated_exchange(a,b):
+                temp=a.with_name('temp')
+                a.rename(temp)
+                b.rename(a)
+                temp.rename(b)
+            simulated_exchange(self.current,self.other)
+            with patch.object(w,'exchange',side_effect=simulated_exchange):
+                w.rollback_controller(self.expect,self.next)
+            w.smoke.assert_called_with(self.other,False)
+            self.assertEqual((self.current/w.RELEASE).read_bytes(),b'current')
+            self.assertEqual(w.probe.call_count,2)
+
+    def test_rollback_rechecks_idle_after_stop(self):
+        w.idle.side_effect=RuntimeError('new operation')
+        with patch.object(w,'protected'),patch.object(w,'exchange') as swap,self.assertRaisesRegex(RuntimeError,'new operation'):
+            w.rollback_controller(self.expect,self.next)
+        swap.assert_not_called()
+
     def test_altered_controller_rejected(self):
         with patch.object(w,'protected'),patch.object(w,'exchange') as swap,self.assertRaisesRegex(RuntimeError,'Unexpected file'):
             w.switch(self.expect,self.expect)
