@@ -548,3 +548,9 @@ Keep writers and public routing stopped while verifying a restored archive. The 
 Release revokes restored integration authorizations, discards OAuth artifacts and consents, and denies restored temporary document shares even if a user later reconnects. Reauthorize integrations and issue new temporary shares after review. Ordinary web upgrades and image rollback keep the current database and journal. A whole-machine recovery returns all local state to the snapshot boundary. Reconcile later revocations before reopening access. A raw database import alone does not perform the logical release checks.
 
 The disposable upgrade test seeds a grant, an OAuth artifact and a consumed share before the backup, then revokes them on the source. It verifies that the restored copy still has the older state, interrupts release with an unsafe marker, and retries after correcting the journal. It checks both sets of denial markers and the restored access records before considering release successful.
+
+### Accession records as evaluation context
+
+On the accession’s evaluation form, select an existing note created during the visit or an active quarantine for that accession. The choices show up to 24 records of each kind. A saved evaluation identifies the records and their versions at that time. If a record changed, refresh the form and review it again. To enter or release a quarantine, use the accession’s own quarantine controls. An evaluation never starts or ends quarantine.
+
+The history keeps the note’s date, the quarantine start date and its status at evaluation, together with the source identities and version times. It does not copy private notes, reasons or checklists. Later changes to the source cannot rewrite the original evaluation. These links are optional context. Neither one satisfies a required photo or attests to an application.

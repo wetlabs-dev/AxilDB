@@ -255,7 +255,13 @@ try {
     await expect(page.getByText('Reason · No enclosure present')).toHaveCount(0)
     console.log('Mobile history recovered an older waiver and returned to the newest records')
     const measured=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,plant:{plantId:'MEASURE-TEST'}}})
+    const evaluationNote=await db.note.create({data:{collectionId,entityType:'PLANT_INSTANCE',
+      entityId:measured.plantInstanceId,note:'Private evaluation source'}})
+    const evaluationQuarantine=await db.plantQuarantine.create({data:{collectionId,plantInstanceId:measured.plantInstanceId,
+      reason:'Private quarantine source',createdByUserId:user.id,targetReleaseDate:new Date(Date.now()+86400000)}})
     await page.goto(path+'/accessions/'+measured.id)
+    await page.getByLabel(/Link an accession note/).selectOption({index:1})
+    await page.getByLabel(/Link active quarantine/).selectOption({index:1})
     const observation=page.getByLabel(/Link an issue observation/)
     await expect(observation.locator('option')).toHaveCount(2)
     const observationId=await observation.selectOption({index:1})
@@ -270,6 +276,11 @@ try {
     await expect(page.getByText(/Linked observation · Root condition/)).toBeVisible()
     await expect(page.getByText('New root',{exact:true})).toBeVisible()
     const savedEvaluation=await db.protocolEvidence.findFirstOrThrow({where:{obligation:{visit:{enrollmentId:measured.id}}}})
+    await expect(page.getByText(/Accession note at evaluation/)).toBeVisible()
+    await expect(page.getByText(/Active quarantine at evaluation/)).toBeVisible()
+    assert.equal(savedEvaluation.snapshot.contextRecords.note.id,evaluationNote.id)
+    assert.equal(savedEvaluation.snapshot.contextRecords.quarantine.id,evaluationQuarantine.id)
+    assert.deepEqual(await db.plantQuarantine.findUnique({where:{id:evaluationQuarantine.id}}),evaluationQuarantine)
     assert.equal(savedEvaluation.snapshot.observationId,observationId[0])
     assert.deepEqual(savedEvaluation.snapshot.measurement,{value:0.25,unit:'mm'})
     // An incomplete historical reference must never borrow a different decision's evidence.

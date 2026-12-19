@@ -569,7 +569,10 @@ async function main(){
     const at=(days:number)=>new Date(Date.UTC(2025,1,1+days,12))
     const issue=await db.plantCondition.create({data:{collectionId,plantInstanceId:target.id,category:'OTHER'}})
     const quarantine=await db.plantQuarantine.create({data:{collectionId,plantInstanceId:target.id,
-      reason:'Fixture observation',createdByUserId:userId,startDate:at(0),targetReleaseDate:at(30)}})
+      reason:'Fixture observation',createdByUserId:userId,startDate:at(0),targetReleaseDate:at(30),createdAt:at(0),updatedAt:at(0)}})
+    const noteData={collectionId,entityType:'PLANT_INSTANCE',note:'Private fixture context',createdAt:at(0),updatedAt:at(0)}
+    const note=await db.note.create({data:{...noteData,entityId:target.id}})
+    const unrelated=await db.note.create({data:{...noteData,entityId:(await db.plantInstance.findFirstOrThrow({where:{collectionId,id:{not:target.id}}})).id}})
     const proposal={title:'Pre-treatment check',revisionId:revision.id,singlePlan:{conditionId:issue.id},
       targets:{by:'ACCESSION',ids:[target.id]},values:{recipe:recipe.id,count:1}}
     await previewEnrollment(db,actor,'assess-preview',proposal,at(0))
@@ -581,8 +584,24 @@ async function main(){
       const current=await state()
       const task=current.visits[0].obligations[0]
       assert.equal(task.kind,'EVALUATE')
-      const command={command:'EVALUATE',enrollmentId,version:current.version,taskId:task.id,answer,observedAt:at(days).toISOString()}
+      const command={command:'EVALUATE',enrollmentId,version:current.version,taskId:task.id,answer,observedAt:at(days).toISOString(),
+        ...(days===0?{noteLink:{id:note.id,updatedAt:note.updatedAt.toISOString()},
+          quarantineLink:{id:quarantine.id,updatedAt:quarantine.updatedAt.toISOString()}}:{})}
+      if(days===0){
+        await assert.rejects(decide(db,actor,'wrong-note',{...command,noteLink:{id:unrelated.id,updatedAt:at(0).toISOString()}},at(days)),/Review the current accession/)
+        await assert.rejects(decide(db,actor,'stale-context',{...command,quarantineLink:{id:quarantine.id,updatedAt:at(-1).toISOString()}},at(days)),/Review the current accession/)
+      }
       for(let retry=0;retry<2;retry++) await decide(db,actor,'assess-'+days,command,at(days))
+      if(days===0){
+        const records=await db.protocolEvidence.findMany({where:{obligationId:task.id}})
+        assert.equal(records.length,1)
+        const snapshot=JSON.stringify(records[0].snapshot)
+        assert(!snapshot.includes(note.note)&&!snapshot.includes(quarantine.reason))
+        const context=JSON.parse(snapshot).contextRecords
+        assert.equal(context.note.id,note.id)
+        assert.equal(context.quarantine.id,quarantine.id)
+        assert.equal(context.quarantine.status,'ACTIVE')
+      }
     }
     const duplicate=()=>previewEnrollment(db,actor,'assess-other',{...proposal,singlePlan:undefined,revisionId:rx.id},at(0))
     await assert.rejects(previewEnrollment(db,actor,'assess-same-issue',proposal,at(0)),/ongoing plan for this condition/)

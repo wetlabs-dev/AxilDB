@@ -253,12 +253,14 @@ export async function protocolAction(form:FormData) {
         destination=root+'/accessions/'+encodeURIComponent(result.id)+'?inspection='+(result.skipped?'existing':'saved')
         break
       }
+      const link=(name:string)=>field(name)?JSON.parse(field(name)):undefined
       const value=field('measuredValue').trim(),unit=field('measuredUnit')
       const measurement=value||unit?{value:value?Number(value):NaN,unit}:undefined
       const input={command,version:Number(field('version')),enrollmentId:field('id'),
         ...(field('taskId')?{taskId:field('taskId')}:{}),...(field('reason')?{reason:field('reason')}:{}),
         ...(command==='REPORT'?{physicallyCompleted:form.has('confirmed'),performedAt:now.toISOString()}:{}),
-        ...(command==='EVALUATE'?{answer:field('answer'),measurement,observationId:field('observationId')||undefined,photoId:field('photoId')||undefined,observedAt:now.toISOString(),notes:field('notes')||undefined}:{}),
+        ...(command==='EVALUATE'?{answer:field('answer'),measurement,noteLink:link('noteLink'),
+          quarantineLink:link('quarantineLink'),observationId:field('observationId')||undefined,photoId:field('photoId')||undefined,observedAt:now.toISOString(),notes:field('notes')||undefined}:{}),
         ...(command==='POSTPONE'?{localTime:field('localTime')}:{}),
         ...(command==='RESUME'?{preview:field('preview')}:{}),
         ...(command==='ASSIGN'?{assigneeId:await selectedMember()}:{})}

@@ -236,3 +236,5 @@ The existing REST and MCP routine care projection filters out treatment plan ste
 ### Bloom and propagation inspection milestones
 
 The protocol definition accepts BLOOM_CHECK and PROPAGATION_CHECK. An inspection records only that the check occurred. Neither marks a bloom as opened nor a propagation as successful. The signed-in enrollment form uses the existing Care Queue service. REST and MCP progress can display these obligations. External physical reporting remains restricted to its published action list. The new checks require the canonical care record and cannot be submitted as generic milestone reports. No new external write permission is granted.
+
+Accession note and quarantine references on evaluations are signed-in web controls. The existing external evaluation, photo and observation contracts exclude these fields. A protocol grant does not authorize reading private accession notes or quarantine information. External history continues to project only the approved evaluation fields.

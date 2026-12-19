@@ -2,7 +2,7 @@ import { destinationConflict,destinationHold } from './destinations'
 import { evidenceAttention, openMatches } from './evidence-review'
 import { conflictPrefix, substrateHold } from './insights'
 import { reviewApplicationDate } from './application-review'
-import { evaluationMeasurement } from './evaluation'
+import { evaluationMeasurement, evaluationLink } from './evaluation'
 import { acceptsReport } from './requirements'
 import { applicationEligibility, postponedTime } from './treatment-timing'
 import { compareSetting,settingDescription } from './care-conflict'
@@ -295,7 +295,8 @@ const task = { ...base, taskId:id }
 export const decisionSchema = z.discriminatedUnion('command',[
   z.strictObject({...task,command:z.literal('REPORT'),performedAt:z.iso.datetime({offset:true}),physicallyCompleted:z.literal(true),notes:reason.optional()}),
   z.strictObject({...task,command:z.literal('EVALUATE'),answer:z.string().min(1).max(160),notes:reason.optional(),photoId:id.optional(),
-    observedAt:z.iso.datetime({offset:true}),observationId:id.optional(),measurement:evaluationMeasurement.optional()}),
+    observedAt:z.iso.datetime({offset:true}),observationId:id.optional(),
+    noteLink:evaluationLink.optional(),quarantineLink:evaluationLink.optional(),measurement:evaluationMeasurement.optional()}),
   z.strictObject({...task,command:z.literal('POSTPONE'),localTime:z.iso.datetime({local:true,precision:-1}),reason}),
   z.strictObject({...task,command:z.literal('WAIVE'),reason}),
   z.strictObject({...task,command:z.literal('ADVANCE')}),
@@ -395,6 +396,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
         const saved=await advance(db,collectionId,e.id,userId,now)
         return {id:e.id,version:saved.version}
       }
+      let contextRecords:object|undefined
       let occurredAt=now
       if(p.command==='REPORT') {
         if(!acceptsReport(t.kind)) throw Error('Use the corresponding domain record.')
@@ -403,11 +405,23 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
         if(t.kind!=='EVALUATE') throw Error('Invalid evaluation')
         await evaluationEvidence(db,collectionId,e.plantInstanceId,visit.enteredAt,stage,p,t.eligibleAt,now)
         occurredAt=new Date(p.observedAt)
+        if(p.noteLink||p.quarantineLink){
+          const note=p.noteLink?await db.note.findFirst({where:{collectionId,entityType:'PLANT_INSTANCE',
+            entityId:e.plantInstanceId,id:p.noteLink.id,createdAt:{gte:visit.enteredAt,lte:occurredAt},
+            updatedAt:{equals:new Date(p.noteLink.updatedAt),lte:occurredAt}},select:{id:true,createdAt:true,updatedAt:true}}):null
+          const quarantine=p.quarantineLink?await db.plantQuarantine.findFirst({where:{collectionId,
+            plantInstanceId:e.plantInstanceId,id:p.quarantineLink.id,startDate:{lte:occurredAt},
+            updatedAt:{equals:new Date(p.quarantineLink.updatedAt),lte:occurredAt},status:'ACTIVE'},
+            select:{id:true,startDate:true,updatedAt:true,status:true}}):null
+          if((p.noteLink&&!note)||(p.quarantineLink&&!quarantine))
+            throw Error('Review the current accession note or quarantine before linking it.')
+          contextRecords={note,quarantine}
+        }
       } else if(p.command==='WAIVE') {
         if(!stage.actions.some(a=>a.key===t.actionKey&&a.waivable)) throw Error('This milestone cannot be waived.')
       } else if(!['ADVANCE','MANUAL'].includes(t.kind)) throw Error('A factual record or evaluation is required.')
       const saved=await satisfy(db,e,stage,t,{sourceType:p.command==='WAIVE'?'WAIVER':p.command,
-        sourceId:requestKey,recordedBy:userId,occurredAt,snapshot:p},now,{approval:actor.approval})
+        sourceId:requestKey,recordedBy:userId,occurredAt,snapshot:contextRecords?{...p,contextRecords}:p},now,{approval:actor.approval})
       return {id:e.id,version:saved.version}
     }
     // Reject stale or ineligible requests before recording a decision or changing a linked plan.

@@ -104,6 +104,12 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
     issue:{plantInstanceId:e.plantInstanceId,plant:{collectionId,status:'ACTIVE'}},
     observedAt:{gte:visit.enteredAt,lte:now},recordedAt:{lte:now}},
     orderBy:[{observedAt:'desc'},{id:'desc'}],take:24,select:{id:true,observedAt:true,severity:true,trend:true,issue:{select:{title:true}}}}):[]
+  const notes=evaluating?await prisma.note.findMany({where:{collectionId,entityType:'PLANT_INSTANCE',
+    entityId:e.plantInstanceId,createdAt:{gte:visit.enteredAt,lte:now},updatedAt:{lte:now}},
+    orderBy:[{createdAt:'desc'},{id:'desc'}],take:24,select:{id:true,createdAt:true,updatedAt:true}}):[]
+  const quarantines=evaluating?await prisma.plantQuarantine.findMany({where:{collectionId,
+    plantInstanceId:e.plantInstanceId,status:'ACTIVE',startDate:{lte:now},updatedAt:{lte:now}},
+    orderBy:[{startDate:'desc'},{id:'desc'}],take:24,select:{id:true,startDate:true,updatedAt:true}}):[]
   const photoQuestion=evaluating&&stage?.evaluation?.photo!=='NONE'
   const photos=photoQuestion?await prisma.photo.findMany({where:{collectionId,entityType:'PLANT_INSTANCE',
     entityId:e.plantInstanceId,createdAt:{gte:visit.enteredAt,lte:now},moderationStatus:'APPROVED',nsfwFlagged:false},
@@ -271,6 +277,18 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
                   <option value="">No linked observation</option>
                   {observations.map(o=><option key={o.id} value={o.id}>{prose(o.issue.title)} · {formatDateTime(o.observedAt,e.timezone)} · {o.severity} · {o.trend}</option>)}
                 </Select>}
+                {notes.length>0&&<Select label="Link an accession note from this visit (latest 24)" name="noteLink">
+                  <option value="">No linked note</option>
+                  {notes.map(n=><option key={n.id} value={JSON.stringify({id:n.id,updatedAt:n.updatedAt})}>
+                    {formatDateTime(n.createdAt,e.timezone)} · {n.id.slice(-8)}
+                  </option>)}
+                </Select>}
+                {quarantines.length>0&&<Select label="Link active quarantine for context only" name="quarantineLink">
+                  <option value="">No linked quarantine</option>
+                  {quarantines.map(q=><option key={q.id} value={JSON.stringify({id:q.id,updatedAt:q.updatedAt})}>
+                    Started {formatDateTime(q.startDate,e.timezone)} · {q.id.slice(-8)}
+                  </option>)}
+                </Select>}
                 <Field name="notes" label="Observation notes" maxLength={1000}/><input type="hidden" name="command" value="EVALUATE"/><Button disabled={question.photo==='REQUIRED'&&!photos.length}>Record evaluation</Button></>:
               ['MANUAL','ADVANCE'].includes(t.kind)?<><input type="hidden" name="command" value="ADVANCE"/><Button>Confirm administrative step</Button></>:
                 <Link className="underline" href={t.kind==='TREAT'&&e.treatmentPlanId?collectionPath(slug,'/treatments/plans/'+e.treatmentPlanId):plant}>Open the record to log the actual work</Link>}
@@ -358,13 +376,16 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
       if(h.kind==='EVALUATE'){
         const record=evaluations.find(r=>r.id===h.evidenceId)
         if(!record) return <p key={h.id}>{date} · Evaluation recorded</p>
-        const snapshot=record.snapshot as {answer:string;notes?:string;measurement?:{value:number;unit:string};observationId?:string}
+        const snapshot=record.snapshot as {answer:string;notes?:string;measurement?:{value:number;unit:string};observationId?:string
+          contextRecords?:{note?:{createdAt:string;id:string};quarantine?:{startDate:string;id:string}}}
         const o=linked.find(item=>item.id===snapshot.observationId)
         return <details className="break-words" key={h.id}>
           <summary>{date} · Evaluation · {prose(snapshot.answer)}</summary>
           <p>Observed {formatDateTime(record.occurredAt,e.timezone)} · Recorded by · {actorLabel(record.recordedBy)}</p>
           {snapshot.measurement&&<p>Measurement · {formatMeasurement(snapshot.measurement.value+' '+snapshot.measurement.unit)}</p>}
           {snapshot.notes&&<p>{prose(snapshot.notes)}</p>}
+          {snapshot.contextRecords?.note&&<p>Accession note at evaluation · {formatDateTime(new Date(snapshot.contextRecords.note.createdAt),e.timezone)} · {snapshot.contextRecords.note.id.slice(-8)}</p>}
+          {snapshot.contextRecords?.quarantine&&<p>Active quarantine at evaluation · Started {formatDateTime(new Date(snapshot.contextRecords.quarantine.startDate),e.timezone)} · {snapshot.contextRecords.quarantine.id.slice(-8)}</p>}
           {snapshot.observationId&&(o?<p>Linked observation · {prose(o.issue.title)} · {formatDateTime(o.observedAt,e.timezone)} · {o.severity} · {o.trend}</p>:<p>Linked observation unavailable</p>)}
         </details>
       }
