@@ -1,3 +1,4 @@
+import { applicationDelay } from '../lib/protocols/treatment-timing'
 import { checkVolumes, measuredVolume } from '../lib/protocols/volumes'
 import { followsApplication } from '../lib/protocols/progress'
 import assert from 'node:assert/strict'
@@ -70,3 +71,10 @@ for(const amount of [0,-1,Infinity,NaN]) assert.throws(()=>checkVolumes([{plantI
 assert.equal(measuredVolume({}),null)
 assert.equal(measuredVolume(null),null)
 console.log('Exact measured totals, partial allocations, invalid quantities and historical unknowns passed')
+
+const beforeDST=new Date('2026-03-04T15:00:00Z')
+const acrossDST=simulate(treatmentExample(),{recipe:'fixture'},beforeDST,zone,7)
+assert.equal(acrossDST.stages[0].milestones[0].dates[1],'2026-03-11T15:00:00.000Z')
+assert.equal(applicationDelay(beforeDST,new Date('2026-03-05T04:59:00Z'),zone),0)
+assert.equal(applicationDelay(beforeDST,new Date('2026-03-05T05:00:00Z'),zone),1)
+console.log('Local date review and minimum elapsed treatment interval across daylight saving passed')

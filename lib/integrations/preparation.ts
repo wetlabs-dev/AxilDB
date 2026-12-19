@@ -1,3 +1,4 @@
+import { applicationDelay } from '../protocols/treatment-timing'
 import { checkVolumes, measuredVolume } from '../protocols/volumes'
 import type { Prisma } from '@prisma/client'
 import { recordBatchTreatmentApplicationsService } from '../catalog-service'
@@ -101,8 +102,8 @@ export async function reviewPreparation(
       plan:{collectionId,status:'ACTIVE',plantInstanceId:{in:plantInstanceIds}}},
       orderBy:{id:'asc'},select:{id:true,scheduledAt:true,plan:{select:{id:true,plantInstanceId:true,
         plantInstance:{select:{plantId:true,collectionId:true}},protocolEnrollment:{select:{id:true,version:true,collectionId:true,
-          plantInstanceId:true,status:true,context:true,revisionId:true,visits:{where:{exitedAt:null},select:{obligations:{
-            where:{collectionId,kind:'TREAT',status:'PENDING',eligibleAt:{lte:at}},select:{id:true,occurrence:true}}}}}}}}}})
+          plantInstanceId:true,status:true,timezone:true,context:true,revisionId:true,visits:{where:{exitedAt:null},select:{obligations:{
+            where:{collectionId,kind:'TREAT',status:'PENDING',eligibleAt:{lte:at}},select:{id:true,occurrence:true,dueAt:true}}}}}}}}}})
     if(steps.length!==targets.size) return fail(409,'unavailable_regimen_steps')
     for(const step of steps){
       const plan=step.plan
@@ -113,6 +114,9 @@ export async function reviewPreparation(
         e.collectionId!==collectionId||plan.plantInstance.collectionId!==collectionId||
         e.plantInstanceId!==plan.plantInstanceId||link.stepId!==step.id)
         return fail(409,'stale_regimen_selection')
+      const delay=applicationDelay(task.dueAt,at,e.timezone)
+      if(delay) warnings.push(plan.plantInstance.plantId+' · '+delay+' calendar day'+(delay===1?'':'s')+
+        ' late · scheduled '+task.dueAt.toISOString()+' · review timing before approval. The next interval starts at actual application.')
       const pinned=(e.context as unknown as {regimen:{recipe:{id:string;updatedAt:string;products:unknown[]}}}).regimen.recipe
       const ingredient=recipe.products[0]
       if(pinned.id!==recipe.id||pinned.updatedAt!==recipe.updatedAt.toISOString()||
@@ -172,6 +176,8 @@ export async function commitPreparation(
   const measured='applications' in p ? checkVolumes(p.applications,quantities(p.mix).waterVolumeMl) : new Map<string,number>()
   for(const [id,amount] of measured) fd.set('individualVolumeMl:'+id,String(amount))
   if(links){
+    // The authenticated commit rechecks the exact approved steps and timing above.
+    fd.set('timingReviewed','on')
     fd.set('physicallyApplied','on')
     for(const [key,value] of Object.entries(quantities(p.mix))) fd.set(key,String(value))
   }

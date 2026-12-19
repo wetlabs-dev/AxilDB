@@ -135,7 +135,7 @@ export async function preparePlan(db: DB, ctx: IntegrationContext, p: Plan) {
       plan.regimen.count !== count || digest(plan.def.stages) !== digest(standard.stages) ||
       plan.def.parameters.length !== standard.parameters.length)
     return fail(409, 'incompatible_treatment_schedule')
-  const projection = simulate(plan.def, plan.values, now, plan.timezone)
+  const projection = simulate(plan.def, plan.values, now, plan.timezone, plan.regimen?.recipe.safety.minimumIntervalDays)
   const dates = projection.stages[0].milestones[0].dates.map(d => dateInputValue(new Date(d), plan.timezone))
   if (dates[0] !== p.startDate) return fail(409, 'schedule_start_mismatch')
   const followUp = dateInputValue(new Date(projection.stages[1].entry), plan.timezone)

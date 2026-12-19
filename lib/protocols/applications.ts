@@ -1,3 +1,4 @@
+import { applicationDelay } from './treatment-timing'
 import type { TreatmentApplication } from '@prisma/client'
 import { validateDefinition } from './definition'
 import { lockEnrollment, satisfy } from './engine'
@@ -6,7 +7,7 @@ import { authorize, type DB } from './store'
 import { checkPreparation } from './concentration'
 
 export async function recordRegimenApplication(db:DB,app:TreatmentApplication,now:Date,
-  preparation:Pick<TreatmentApplication,'doseAmount'|'doseUnit'|'waterVolumeMl'>=app){
+  preparation:Pick<TreatmentApplication,'doseAmount'|'doseUnit'|'waterVolumeMl'>=app, timingReviewed=false){
   const {collectionId,plantInstanceId,treatmentPlanId,treatmentPlanStepId,appliedAt,appliedByUserId}=app
   if(!treatmentPlanId||!treatmentPlanStepId) return
   const enrollment=await db.protocolEnrollment.findFirst({where:{collectionId,treatmentPlanId},select:{id:true}})
@@ -33,6 +34,8 @@ export async function recordRegimenApplication(db:DB,app:TreatmentApplication,no
     p.collectionId!==collectionId||!recipe.products.some(r=>r.id===p.id&&r.updatedAt===p.updatedAt.toISOString()&&r.amount===amount&&r.unit===unit))||
     (recipe.products.length&&!recipe.products.some(r=>r.id===app.treatmentProductId))||
     current.applicationMethod!==app.applicationMethod) throw Error('Review the product and application method.')
+  const delayDays=applicationDelay(task.dueAt,appliedAt,e.timezone)
+  if(delayDays && !timingReviewed) throw Error('Review late application timing before recording this treatment.')
   await satisfy(db,e,stage,task,{sourceType:'TreatmentApplication',sourceId:app.id,recordedBy:appliedByUserId,occurredAt:appliedAt,
-    snapshot:{recipeId:recipe.id,productId:app.treatmentProductId,method:app.applicationMethod,batchItem:app.treatmentApplicationBatchItemId}},now)
+    snapshot:{dueAt:task.dueAt,delayDays,timingReviewed,recipeId:recipe.id,productId:app.treatmentProductId,method:app.applicationMethod,batchItem:app.treatmentApplicationBatchItemId}},now)
 }

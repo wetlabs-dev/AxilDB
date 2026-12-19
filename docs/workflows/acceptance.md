@@ -37,7 +37,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 29. Treatment Workflow design | PARTIAL | — | — |
 | ☐ | 30. Treatment plan interface and engine relationship | PARTIAL | treatments/page.tsx, protocols/enrollment.ts | Shared Start a plan activation and condition linkage passed. Follow-up navigation and external activation now use reviewed enrollment. Legacy controls exclude linked plans. Outcome and custom schedule parity still need review. |
 | ☐ | 31. Treatment recipe integration | PARTIAL | recipe-draft.ts, treatments/page.tsx | Chrome created and published a reusable recipe draft. Additional permission and archive cases pending. |
-| ☐ | 32. Treatment application completion | PARTIAL | applications.ts, engine.ts, check-protocols-db.ts | The omitted accession retained one outstanding application. Material timing deviation review needs verification. |
+| ☐ | 32. Treatment application completion | PARTIAL | applications.ts, engine.ts, check-protocols-db.ts | The omitted accession retained one outstanding application. An unreviewed late batch rolled back. The reviewed next dose respected seven elapsed days. Both external targets showed timing warnings. Individual form submission still needs separate validation. |
 | ☐ | 33. Shared treatment preparation and batch application | PARTIAL | catalog-service.ts, preparation.ts, applications.ts | Shared consumption, exact membership, omitted plants and mixed measured and unknown allocations passed. Chrome submitted a measured portion without advancing an unselected plan. Full consumption reporting still needs review. |
 | ☐ | 34. Treatment completion and outcome | PARTIAL | RegimenProgress.tsx, engine.ts | Chrome compared both views for an open condition, a scheduled application, three completed applications awaiting evaluation and an uncertain response. Broader issue and quarantine regressions pending. |
 | ☐ | 35. Historical corrections and reconciliation | PARTIAL | — | — |
@@ -351,3 +351,11 @@ A regimen observation is compared with the most recent completed application by 
 The 68-plant service fixture recorded one 12.5 mL measurement and left the other 67 unknown. The original 1,000 mL shared volume remained on one batch. The MCP preview showed the measured 125.5 mL portion for one of two plants. REST readback, replay and void retained the two-liter mix without estimating leftovers. Excess allocations and allocations leaving no volume for another treated plant were rejected. Decimal sum, duplicate, missing and invalid quantity checks passed. Chrome verified the blank input and both measured and unknown quantities in plan history. A second Chrome run submitted one synthetic 12.5 mL portion from a 1,000 mL preparation and confirmed no unselected step was linked.
 
 The production build, TypeScript, typography, workflow, treatment, coverage, isolated database upgrade and restore, intelligence, relational integration, REST, MCP and production browser suites passed.
+
+### Timing review
+
+Later enrollment-local dates require explicit review. The service fixture rejected a late batch with no partial records and saved delay and due time in the reviewed evidence. The approval preview showed each delayed target in the two-accession MCP test. The next application used the actual application as its anchor. The spring clock change test kept a seven-day minimum at 168 hours. The integration, relational, restricted database, restore, desktop and mobile browser checks passed on the initial timing change.
+
+[Run 50426352976](https://github.com/wetlabs-dev/AxilDB/actions/runs/50426352976) on 229e9ec passed Linux runtime and database checks. The source and image assessment failed with 1,072 advisory, component, version and severity combinations identical to run 50424921946 and zero execution errors. The assessment artifacts were retained. The run predates individual volume and timing changes.
+
+The recipe-aware draft forecast passed the follow-up production build, browser fixture, disposable upgrade and restore, type, typography, coverage and domain regression checks.

@@ -158,7 +158,7 @@ export async function recordTreatmentApplication(fd: FormData) {
       followUpDueAt, intervalOverrideNote,
     } })
     if (treatmentPlanStepId) await tx.treatmentPlanStep.update({ where: { id: treatmentPlanStepId }, data: { status: 'COMPLETED', completedAt: appliedAt, completedByUserId: user.id, completionNotes: optional(fd, 'notes') } })
-    await recordRegimenApplication(tx,created,new Date())
+    await recordRegimenApplication(tx,created,new Date(),created,checked(fd,'timingReviewed'))
     await emitDomainEvent(tx, { eventType: 'treatment.applied', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role }, occurredAt: appliedAt, idempotencyKey: `treatment-application:${created.id}`, payload: { subjectId: created.id, plantInstanceId, plantId: context.plant.plantId, displayName: context.treatment.name, treatmentPlanId: planId, adverseReaction: created.adverseReaction } })
     if (created.adverseReaction) await emitDomainEvent(tx, { eventType: 'treatment.adverse_reaction_recorded', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role }, occurredAt: appliedAt, idempotencyKey: `treatment-adverse:${created.id}`, payload: { subjectId: created.id, plantInstanceId, plantId: context.plant.plantId, displayName: context.treatment.name, summary: created.adverseReactionNotes || 'Adverse reaction recorded' } })
     if (startQuarantine) {

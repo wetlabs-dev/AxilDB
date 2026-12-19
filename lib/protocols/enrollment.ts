@@ -89,7 +89,7 @@ export async function previewEnrollment(db:DB,actor:Actor,key:string,raw:unknown
     const plan=await resolve(db,actor,input,now)
     return {type:'ENROLL',input,assignee:plan.assignee,hash:digest(plan),count:plan.count,members:plan.members,timezone:plan.timezone,
       condition:plan.condition,regimen:plan.regimen,references:plan.references,revision:plan.revision,expiresAt:+now+900000,
-      projection:simulate(plan.def,plan.values,now,plan.timezone)}
+      projection:simulate(plan.def,plan.values,now,plan.timezone, plan.regimen?.recipe.safety.minimumIntervalDays)}
   })
 }
 

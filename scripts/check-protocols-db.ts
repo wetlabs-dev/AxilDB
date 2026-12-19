@@ -259,7 +259,7 @@ async function main(){
   const review=await transaction(client,db=>previewEnrollment(db,actor,'preview-regimen',selection,start))
   await transaction(client,db=>activate(db,actor,'activate-regimen','preview-regimen',start))
   const plans=new Map<number,Map<string,string>>()
-  const batch=async(day:number,dose=1,confirm=true)=>{
+  const batch=async(day:number,dose=1,confirm=true,timing=true)=>{
     if(!plans.has(day)){
       const steps=await client.treatmentPlanStep.findMany({where:{collectionId,status:'PENDING',treatmentDefinitionId:recipe.id},
         include:{plan:true}})
@@ -267,6 +267,7 @@ async function main(){
     }
     const fd=new FormData()
     if(confirm) fd.set('physicallyApplied','on')
+    if(timing) fd.set('timingReviewed','on')
     review.members.filter((_,i)=>day!==10||i!==67).forEach(m=>{
       fd.append('plantInstanceId',m.id)
       fd.set('planStep:'+m.id,plans.get(day)!.get(m.id)!)
@@ -308,7 +309,15 @@ async function main(){
   assert.equal(treatmentGroup?.summary.accessions,68)
   assert.equal(new Set(allRows.map(r=>r.id)).size,68)
   assert(allRows.every(r=>r.completed===1&&r.planned!=null))
+  await assert.rejects(batch(10,1,true,false),/Review late application timing/)
+  assert.equal(await client.treatmentApplication.count(),68)
   await batch(10)
+  const delayed=await client.treatmentApplication.findFirstOrThrow({where:{plantInstanceId:review.members[0].id},orderBy:{appliedAt:'desc'}})
+  const evidence=await client.protocolEvidence.findFirstOrThrow({where:{sourceType:'TreatmentApplication',sourceId:delayed.id}})
+  assert.equal((evidence.snapshot as {timingReviewed:boolean}).timingReviewed,true)
+  assert((evidence.snapshot as {delayDays:number}).delayDays>0)
+  const nextDose=await client.treatmentPlanStep.findFirstOrThrow({where:{treatmentPlanId:delayed.treatmentPlanId!,status:'PENDING'}})
+  assert(+nextDose.scheduledAt>=+delayed.appliedAt+7*86400000)
   await batch(18)
   const batches=await client.treatmentApplicationBatch.findMany({orderBy:{appliedAt:'asc'},include:{items:true}})
   assert.deepEqual(batches.map(b=>b.items.length),[68,67,68])

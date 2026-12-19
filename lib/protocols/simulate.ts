@@ -1,7 +1,8 @@
+import { applicationEligibility } from './treatment-timing'
 import { after, anchorDate, parameters, quantityOf, routes, validateDefinition } from './definition'
 
 // Earliest dates assume immediate human responses. Never emit events or project a human decision as fact.
-export function simulate(raw: unknown, supplied: unknown, start: Date, zone: string) {
+export function simulate(raw: unknown, supplied: unknown, start: Date, zone: string, minimumDays?: number | null) {
   const definition = validateDefinition(raw)
   const values = parameters(definition, supplied)
   const arrivals = new Map([[definition.stages[0].key, start]])
@@ -20,7 +21,9 @@ export function simulate(raw: unknown, supplied: unknown, start: Date, zone: str
       if (action.repeat) {
         const count = quantityOf(action.repeat.count, values)
         for (let i = 1; i < count; i++) {
-          at = after(at, action.repeat.interval, values, zone)
+          const projected = after(at, action.repeat.interval, values, zone)
+          at = action.kind === 'TREAT' && minimumDays != null
+            ? applicationEligibility(projected, at, minimumDays) : projected
           dates.push(at.toISOString())
         }
       }

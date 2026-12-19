@@ -321,7 +321,7 @@ async function main() {
     await check('care/plans/control/preview',{collectionId,planId:saved.id,reason:'Wrong engine',
       planAction:'CANCEL',idempotencyKey:randomUUID()},404)
     console.log('MCP treatment preview, stale recipe, revoked enrollment, REST activation and legacy control exclusion passed')
-    const started=new Date(Date.now()-86400000)
+    const started=new Date(Date.now()-2*86400000)
     await transaction(prisma,db=>previewEnrollment(db,actor,'rx-preview',{revisionId:regimen.id,title:'Regimen',
       targets:{by:'ACCESSION',ids:plants.map(p=>p.id)},values:{recipe:recipe.id}},started))
     const campaign=await transaction(prisma,db=>activate(db,actor,'rx-activate','rx-preview',started))
@@ -344,6 +344,7 @@ async function main() {
     const proposal=await sdk.callTool({name:'treatments_regimen_preview',arguments:{...payload,idempotencyKey:randomUUID()}})
     assert(!proposal.isError,JSON.stringify(proposal))
     assert((proposal.structuredContent as {summary:string[]}).summary.some(line=>line.includes('125.5 mL applied')))
+    assert.equal((proposal.structuredContent as {warnings:string[]}).warnings.filter(w=>w.includes('late · scheduled')).length,2)
     const rxPreview=(proposal.structuredContent as {previewId:string}).previewId
     const confirm={collectionId,previewId:rxPreview,idempotencyKey:randomUUID()}
     const applyPath='treatments/regimen/commit'

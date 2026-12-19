@@ -1,3 +1,4 @@
+import { applicationEligibility } from './treatment-timing'
 import { compareSetting } from './care-conflict'
 import { eligibleAssignee } from './responsibility'
 import { z } from 'zod'
@@ -156,7 +157,9 @@ export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:Prot
   const repeat=stage.actions.find(a=>a.key===task.actionKey)?.repeat
   const values=e.parameters as Values
   if (repeat && task.occurrence<quantityOf(repeat.count,values)) {
-    const at = after(repeat.anchor==='SCHEDULE'?task.dueAt:record.occurredAt,repeat.interval,values,e.timezone)
+    const projected = after(repeat.anchor==='SCHEDULE'?task.dueAt:record.occurredAt,repeat.interval,values,e.timezone)
+    const at = task.kind==='TREAT' ? applicationEligibility(projected,record.occurredAt,
+      (e.context as {regimen:{recipe:{safety:{minimumIntervalDays:number}}}}).regimen.recipe.safety.minimumIntervalDays) : projected
     await db.protocolObligation.create({data:{collectionId,visitId:task.visitId,actionKey:task.actionKey,
       kind:task.kind,required:task.required,occurrence:task.occurrence+1,eligibleAt:at,dueAt:at}})
   }

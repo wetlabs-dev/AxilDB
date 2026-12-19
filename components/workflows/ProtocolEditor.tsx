@@ -80,7 +80,7 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
   try{
     validateDefinition(d)
     valid=true
-    projection=simulate(d,test,new Date(start),zone)
+    projection=simulate(d,test,new Date(start),zone,response?.result?.minimumDays)
   }catch(error){message=error instanceof Error&&error.name!=='ZodError'?error.message:'Check the required fields, lengths and numeric limits.'}
   return <form action={protocolAction} className="space-y-4">
     <input type="hidden" name="collectionSlug" value={slug}/><input type="hidden" name="mode" value="edit"/>
@@ -209,6 +209,9 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
       </div>
       {message&&<p role="alert"  className="whitespace-pre-wrap break-words">{message}</p>}
       {projection&&<div className="space-y-3 break-words">
+        {d.kind==='TREATMENT'&&<p>{response?.result?.minimumDays
+          ? 'Dates include the minimum elapsed interval from the reviewed recipe.'
+          : 'Check references to apply the recipe’s minimum interval to these projected dates.'}</p>}
         <p>Minimum projected duration · {elapsed(start,projection.earliestCompletion)}</p>
         <p>Earliest projected completion · {formatDateTime(projection.earliestCompletion,zone)}</p>
         {projection.stages.map(s=><details key={s.key}>

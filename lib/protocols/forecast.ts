@@ -55,5 +55,5 @@ export async function forecast(db:DB,actor:Actor,protocolId:string,accession:str
     if(!plant) warnings.push('Select an accession to check treatment history and plant-specific warnings.')
     for(const review of regimen.reviews) warnings.push(...review.warnings.map(w=>w.message))
   }
-  return {subject:plant?.plantId??'Hypothetical accession',resolved,warnings}
+  return {minimumDays:regimen?.recipe.safety.minimumIntervalDays,subject:plant?.plantId??'Hypothetical accession',resolved,warnings}
 }

@@ -102,3 +102,9 @@ Treatment Plans and the accession workflow show the same regimen card. The next 
 Enter the total prepared volume once. Under **Individual application details**, enter the volume of mixture applied in milliliters only when measured. Leave it blank for unmeasured plants. Product dose and applied mixture volume are separate measurements. The sum of measured portions cannot exceed the preparation. If any treated plant has an unknown volume, the measured portions must leave some mixture for it. AxilDB does not divide the mixture equally or infer how much was left or discarded.
 
 The individual application snapshot keeps the reported amount. Voiding that application removes it from the current preparation read while retaining its history. The original preparation amount stays unchanged.
+
+### Late treatment applications
+
+Use the actual application time. Review the schedule and product instructions if an application occurred on a later calendar date in the enrollment time zone. Confirm the timing review separately from the physical application. This conservative review rule flags any later local date because a product-specific maximum delay cannot be inferred.
+
+The next application is scheduled from the actual application time. It must also satisfy the recipe’s minimum elapsed interval. Across a spring clock change, seven calendar days can be only 167 hours, so a seven-day minimum can move the next eligible time one hour later. Check references in the draft editor to include that minimum. Enrollment checks the selected recipe again. No missed application is filled in automatically.
