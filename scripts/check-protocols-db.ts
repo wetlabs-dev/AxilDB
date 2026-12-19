@@ -588,6 +588,46 @@ async function main(){
     assert.deepEqual(await raceCapture(raceFirst.id),raceCommitted)
     assert.deepEqual(await raceCapture(raceSecond.id),raceCancelled)
     console.log('Worker exit before and after commit, cancellation under clock contention and restart passed')
+    const retryPlant=await plant('CLOCK-RETRY')
+    const early=new Date('2005-01-01T12:00:00Z')
+    await transaction(client,db=>previewEnrollment(db,actor,'retry-seed',{title:'Interrupted transition',
+      revisionId:clockRevision.id,values:{},targets:{by:'ACCESSION',ids:[retryPlant.id]}},early))
+    const retryGroup=await transaction(client,db=>activate(db,actor,'retry-activate','retry-seed',early))
+    const retryId=retryGroup.enrollments[0].id
+    const loadRetry=()=>client.protocolEnrollment.findUniqueOrThrow({where:{collectionId,id:retryId}})
+    let interrupted=0
+    const failingClock=clockClient.$extends({query:{protocolVisit:{
+      async create({args,query}){
+        const visit=await query(args)
+        if(visit.enrollmentId===retryId&&visit.stageKey==='review'){
+          interrupted++
+          throw Error('Synthetic interruption after entering the next stage')
+        }
+        return visit
+      },
+    }}})
+    for(let attempt=1;attempt<=5;attempt++){
+      const at=(await loadRetry()).nextWakeAt!
+      assert(at)
+      assert.deepEqual(await tickProtocols(failingClock as unknown as PrismaClient,at),{advanced:0,failed:1})
+      const row=await loadRetry()
+      assert.equal(interrupted,attempt)
+      assert.equal(row.attempts,attempt)
+      assert.equal(row.status,attempt===5?'BLOCKED':'ACTIVE')
+      assert.equal(row.nextWakeAt?.getTime()??null,attempt===5?null:+at+60000*2**attempt)
+      const visit={collectionId,enrollmentId:retryId}
+      assert.equal(await client.protocolVisit.count({where:visit}),1)
+      assert.equal(await client.protocolHistory.count({where:{...visit,kind:'CLOCK_FAILED'}}),attempt)
+      assert.equal(await client.protocolHistory.count({where:{...visit,kind:'TRANSITION'}}),0)
+      assert.equal(await client.protocolContribution.count({where:{collectionId,visit,endsAt:null}}),attempt===5?0:1)
+    }
+    await client.collectionMembership.updateMany({where:actor,data:{role:'GARDENER'}})
+    const blockedRetry=await loadRetry()
+    await assert.rejects(transaction(client,db=>decide(db,actor,'unprivileged-retry',{command:'RETRY',
+      enrollmentId:retryId,version:blockedRetry.version,reason:'Test role restriction'},now)),/membership/)
+    assert.deepEqual(await loadRetry(),blockedRetry)
+    await client.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
+    console.log('Five interrupted transitions rolled back, backed off and blocked pending manager retry.')
   } finally { await clockClient.$disconnect() }
   const legacyPlant=await plant('ARCHIVE')
   const template=await client.workflowTemplate.create({data:{collectionId,name:'Historical custom checklist'}})

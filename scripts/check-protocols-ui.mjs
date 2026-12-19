@@ -216,6 +216,28 @@ try {
     await db.collectionMembership.updateMany({where:fixtureMembership,data:{role:'MANAGER'}})
   }
   console.log('Manager diagnostics linked disputed evidence, hid processing errors and excluded other roles')
+  await page.goto(path+'?tab=diagnostics&filter=retry')
+  const retryLink=page.getByRole('link',{name:'CLOCK-RETRY · Interrupted transition'})
+  await expect(retryLink).toBeVisible()
+  await expect(page.getByText('Failed attempts · 5',{exact:true})).toBeVisible()
+  await page.getByText('Recent transition history',{exact:true}).first().click()
+  await expect(page.getByText(/· Transition failed$/)).toHaveCount(5)
+  await retryLink.click()
+  await page.getByText('Manage enrollment',{exact:true}).click()
+  await page.getByLabel('Reason to retry').fill('Worker recovered and prior work reviewed')
+  await page.getByRole('button',{name:'Retry enrollment'}).click()
+  await expect(page.getByText('Automatic transition failed',{exact:true})).toHaveCount(0)
+  const retryState=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId:collection.id,plant:{plantId:'CLOCK-RETRY'}},
+    include:{visits:{orderBy:{ordinal:'asc'}},history:true}})
+  assert.equal(retryState.status,'ACTIVE')
+  assert.equal(retryState.attempts,0)
+  assert.deepEqual(retryState.visits.map(v=>v.stageKey),['wait','review'])
+  for(const kind of ['RETRY','TRANSITION']) assert.equal(retryState.history.filter(h=>h.kind===kind).length,1)
+  const retryScope={collectionId:collection.id,visit:{enrollmentId:retryState.id}}
+  assert.equal(await db.protocolObligation.count({where:{...retryScope,kind:'ADVANCE',status:'PENDING'}}),1)
+  assert.equal(await db.protocolEvidence.count({where:{collectionId:collection.id,obligation:retryScope}}),0)
+  assert.equal(await db.plantCareEvent.count({where:{collectionId:collection.id,plantInstanceId:retryState.plantInstanceId}}),0)
+  console.log('Manager retry from diagnostics advanced once and left the manual decision pending.')
   for(const [decision,summary,reason] of [
     ['ACCEPT_DATE','Accepted corrected watering date','Verified watering log'],
     ['RETIRE','Retired after evidence review','Insufficient evidence'],

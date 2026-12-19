@@ -137,4 +137,6 @@ Collection managers can open Workflows → Diagnostics. Each filter counts enrol
 
 Open a listed accession to resolve ambiguous evidence, review a correction or address a temporary care conflict. Check the original records before retrying. A retry evaluates the workflow again. It does not attest to an application or another physical action. Use Historical checklists for interrupted legacy work.
 
+After an automatic transition fails, the worker schedules up to four more attempts with delays of two, four, eight and sixteen minutes. A fifth failure blocks the enrollment and ends its temporary care settings. Select Transition failures, expand Recent transition history and open the affected accession. Once the cause is resolved, choose Manage enrollment, enter a reason and select Retry enrollment. The original enrollment authority must still be valid. Check the resulting stage and any outstanding manual decision.
+
 Collection event counts include care, movement and photo events that may have no workflow association. The claim age uses the event worker threshold configured for the web process. A worker that stops after recording evidence can leave an unacknowledged event. Let the worker reclaim it. If failures persist, a server administrator can review failed deliveries in Server Management → Events. Do not repeat a treatment because an event is late.

@@ -70,7 +70,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 62. Security threat model | PARTIAL | — | — |
 | ☐ | 63. Performance and scalability | PARTIAL | — | — |
 | ☐ | 64. Accessibility and responsive design | PARTIAL | ProtocolEditor.tsx, workflows/enroll | Chrome viewport checks, keyboard and theme review incomplete |
-| ☐ | 65. Operational diagnostics | PARTIAL | Diagnostics.tsx, check-protocols-ui.mjs | Manager filters, stale claims, corrected evidence, links and role exclusions verified. Full retry path after a persistent failure still needs rehearsal. |
+| ☑ | 65. Operational diagnostics | PASSED | Diagnostics.tsx, check-protocols-ui.mjs, check-protocols-db.ts | Manager filters, stale claims, corrected evidence, links and role exclusions verified. Five consecutive failures, backoff, gardener refusal and manager retry passed. |
 | ☐ | 66. Audit and provenance | PARTIAL | — | — |
 | ☐ | 67. Documentation | PARTIAL | lib/user-manual.ts, design.md | Manual updated, full operational guide outstanding |
 | ☐ | 68. Database migration and deployment | PARTIAL | 20261217200000_longitudinal_protocols | Local controller and rollback tests passed. Installed agent compatibility blocked |
@@ -389,3 +389,9 @@ The same comparison covers resume and migration previews, external plan enrollme
 A second dump contained two claimed watering events. One had evidence already committed, and the other had no evidence. After membership was downgraded, the restricted worker respected both unexpired claims, recovered both using the shorter test threshold and processed each once on attempt two. The original evidence was unchanged. Neither the event nor the subsequent timed check progressed the affected enrollments. Both retained their care records, stopped temporary contributions and required review. This tests a membership change on the restored database. It does not establish persistence of token revocation across a database rollback.
 
 A separate simulated month of downtime produced 25, three and zero transitions on consecutive clock runs. Each newly entered stage required a real watering at or after entry. No care or evidence records were invented. The production Chrome fixture verified the manager view at mobile width, a stale claim count, a link to the disputed enrollment, exclusion of a synthetic private processing error and denial of diagnostics to anonymous, viewer and gardener requests. Collection checks, TypeScript, production build, workflow, treatment, typography and integration inventory checks passed.
+
+### Persistent transition failure and manager recovery
+
+The restricted clock fixture injected an exception after the next visit was inserted but before the transaction could commit. Each of five attempts left only the original visit, no transition and one additional failure entry. Retry delays were two, four, eight and sixteen minutes. The fifth failure blocked the enrollment, removed its temporary care and cleared the next wake. A gardener’s retry left the record unchanged. A separate test rejected a manager retry while the originating authority remained revoked.
+
+Chrome opened the failed transition from manager diagnostics, verified the five failures, submitted a reason and retried the enrollment. The database recorded a single retry and one transition, with zero pending retry attempts and one outstanding manual decision. No care event or physical evidence was created. This exercise uses a synthetic transaction failure in the disposable fixture. No fault injection runs in the deployed worker.
