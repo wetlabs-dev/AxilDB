@@ -1134,3 +1134,13 @@ A clean snapshot of the feature at `5ed32da` passed the repository lint command 
 
 - [x] Owner supplied the recovery reference and confirmed Caddy replacement. The maintenance tool verified the exchange and reported `live caddy ['db', 'caddy']`. The subsequent isolated restore passed database, role, signing state, media and internal readiness checks with 186 uploads and zero labels. Independent public HTTPS checks returned ready at `a06d2c1` and the expected OAuth issuer `https://app.axildb.com`.
 - [ ] Confirm authenticated use, recent successful worker activity, media, an existing exhibit QR code and the ChatGPT connection. Tunnel replacement needs a separate owner decision on the 13 reviewed matches, current recovery coverage and an interruption window. No exception or release approval is inferred from the Caddy exchange.
+
+### Cloudflare Tunnel exchange on December 19
+
+- [x] The owner explicitly accepted the 13 reviewed matches for seven days and confirmed recovery and downtime. The operator transcript reports all three replacements live. Cloudflared 2026.12.2 at `sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4` was running with zero restarts. The post-maintenance isolated restore passed database, role, signing state, media and readiness checks with 186 uploads and zero labels.
+- [x] The owner confirmed continued application access. Independent external checks confirmed public readiness at `a06d2c1`, OAuth issuer `https://app.axildb.com` and a successful authenticated MCP current-user read. No user identifier was retained.
+- [ ] The operator’s temporary decision expires **2026-12-26 22:34:11 UTC**. Rescan before expiry and reassess earlier if exposure, fixes or known exploitation change. Scope is limited to the above digest and these exact Debian packages. The static linkage evidence above limits expected exposure. It does not remove the packages. No findings were suppressed and there is no automatic renewal.
+  - libc6 `2.41-12+deb13u6` medium — CVE-2026-145112, CVE-2026-146837, CVE-2026-146838, CVE-2026-148716.
+  - libc6 `2.41-12+deb13u6` low — CVE-2010-4756, CVE-2018-20796, CVE-2019-1010022, CVE-2019-1010023, CVE-2019-1010024, CVE-2019-1010025, CVE-2019-9192.
+  - libssl3t64 `3.5.10-1~deb13u1` medium — CVE-2026-95690. Low — CVE-2026-121481.
+- [ ] Confirm a fresh MFA login, media, an existing exhibit QR code, recent worker outcomes and sustained routing. The owner’s release hold remains independent of the tunnel decision. No merge or Workflow deployment was authorized.
