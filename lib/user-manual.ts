@@ -420,7 +420,7 @@ export const manualSections: ManualSection[] = [
     ],
   },
   {
-    id: 'greenhouse-workflows',
+    id: 'workflows',
     title: 'Workflows',
     route: '/workflows',
     purpose: 'A protocol follows each accession through its own stages. Plants in one campaign may reach the same milestone on different dates.',
@@ -430,6 +430,8 @@ export const manualSections: ManualSection[] = [
       'Choose Enroll accessions. Select individual plants, a location, a tag or a plant definition. Review the exact list and exclusions before activation. Later moves leave membership unchanged.',
       'Use the Care Queue for daily work. Record watering, inspections, movements and actual treatment applications in their normal forms. Check progress after event processing. Never repeat physical work to clear a pending task.',
       'Answer evaluations from the accession’s workflow. Choose Uncertain when the observation is inconclusive. Review the configured branch before submitting.',
+      'For a treatment with a readiness check, choose Ready only after assessing the plant. The first application delay starts then. Not ready and Uncertain both schedule a new assessment. Neither records an application.',
+      'Review the linked condition before recording an application. A closed condition needs review. A treatment without a follow-up can finish with its outcome unknown. Record recovery separately and keep quarantine in place until its own release criteria are met.',
       'When corrected evidence requires review, a manager can inspect the affected occurrence and later visits. Accept an eligible corrected watering date to recalculate timing. Retire a disputed enrollment to stop progression and retain the original records. Retirement does not undo a treatment.',
       'To delay a pending treatment, a manager can open the active accession in Workflows and choose Postpone this application. Enter a later time in the displayed time zone and a reason. Review the revised date before applying. This records a schedule change only.',
       'Pause removes temporary settings. Review overdue tasks before resuming. Original dates remain fixed. Cancellation ends the enrollment and retains its evidence.',
@@ -438,6 +440,7 @@ export const manualSections: ManualSection[] = [
       'Temporary care applies only during the owning stage. When it ends, current underlying settings take effect. Moisture guidance is qualitative.',
       'Published revisions stay fixed for existing enrollments. Review any proposed migration individually. Incompatible changes require continuing the original or explicitly starting over.',
       'Managers can review old checklists under Historical checklists. Retiring a checklist preserves the original evidence.',
+      'A composite integration operation groups changes for one review. It does not enroll plants in a botanical Workflow. A qualifying care record from that operation can still satisfy an existing obligation.',
     ],
     warnings: [
       'An approval or projected date cannot establish that physical work occurred. Confirm only work actually performed.',

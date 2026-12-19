@@ -8,6 +8,83 @@ assert(url.hostname==='127.0.0.1'&&url.port==='55445'&&url.pathname==='/axildb_i
 const db=new PrismaClient()
 const base='http://127.0.0.1:3105'
 const path=base+'/c/protocol-fixture/workflows'
+async function checkCollectionLaunchers(page,location){
+  const root=base+'/c/protocol-fixture'
+  for(const [url,name] of [[root+'/instances?location='+location.id,'Plant Instances'],
+    [root+'/locations/'+location.id,location.name]]){
+    const response=await page.goto(url)
+    assert(response.ok())
+    await expect(page.getByRole('heading',{name,exact:true}).first()).toBeVisible()
+    // Include hidden responsive branches so moving a retired control offscreen fails too.
+    await expect(page.locator('main #selected-plants-workflow, main [form="selected-plants-workflow"], main select[name=templateId], main a[href*="/workflows/enroll"]')).toHaveCount(0)
+    assert.doesNotMatch(await page.locator('main').textContent(),/Start (?:a |selected |quarantine )?workflow|Location workflows|Start a greenhouse round/i)
+  }
+}
+// Use an ephemeral Chrome app window. No OS installation, push subscription or real account.
+async function standaloneRegimen(token,enrollmentId,location){
+  const app=await chromium.launchPersistentContext('',{channel:'chrome',headless:true,
+    ignoreDefaultArgs:['about:blank'],args:['--app='+base+'/api/health/ready'],
+    viewport:{width:390,height:844},hasTouch:true,colorScheme:'light'})
+  try{
+    await app.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort())
+    await app.addCookies([{name:'axildb_session',value:token,url:base}])
+    const [screen]=app.pages()
+    await screen.waitForLoadState()
+    await screen.goto(path+'/accessions/'+enrollmentId)
+    assert.equal(await screen.evaluate(()=>matchMedia('(display-mode: standalone)').matches),true)
+    await expect(screen.locator('link[rel=manifest]')).toHaveAttribute('href','/manifest.webmanifest')
+    const manifest=await (await app.request.get(base+'/manifest.webmanifest')).json()
+    assert.equal(manifest.display,'standalone')
+    assert.equal(manifest.scope,'/')
+    for(const icon of manifest.icons){
+      const url=new URL(icon.src,base)
+      assert.equal(url.origin,base)
+      const image=await app.request.get(url.href)
+      assert(image.ok()&&image.headers()['content-type'].startsWith('image/png'))
+    }
+    await screen.evaluate(async()=>{
+      const registration=await navigator.serviceWorker.register('/sw.js')
+      let timeout
+      try{
+        await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{
+          timeout=setTimeout(()=>reject(Error('Service worker did not activate')),9000)
+        })])
+      }finally{
+        clearTimeout(timeout)
+        await registration.unregister()
+      }
+    })
+    const progress=screen.getByRole('progressbar',{name:'Applications completed'})
+    await expect(progress).toHaveAttribute('max','3')
+    await expect(progress).toHaveAttribute('value','3')
+    const session=await app.newCDPSession(screen)
+    const {nodes}=await session.send('Accessibility.getFullAXTree')
+    const exposed=nodes.filter(n=>!n.ignored)
+    const meter=exposed.find(n=>n.role.value==='progressbar'&&n.name?.value==='Applications completed')
+    assert.equal(meter?.value?.value,3)
+    // React can split the counts and surrounding prose into separate accessible text nodes.
+    const byId=new Map(exposed.map(n=>[n.nodeId,n]))
+    const paragraphs=exposed.filter(n=>n.role.value==='paragraph').map(p=>
+      p.childIds.map(id=>byId.get(id)).filter(n=>n?.role.value==='StaticText')
+        .map(n=>n.name.value).join(' ').replace(/\s+/g,' '))
+    for(const label of ['3 of 3 applications completed','Follow-up evaluation pending','Outcome unknown']){
+      assert(paragraphs.some(text=>text.includes(label)),label)
+    }
+    assert(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+    await checkCollectionLaunchers(screen,location)
+    await screen.goto(base+'/c/protocol-fixture/help#greenhouse-workflows')
+    await expect(screen.locator('h2:target')).toHaveText('Workflows')
+    await screen.locator('main a[href="#workflows"]').click()
+    await expect(screen).toHaveURL(/#workflows$/)
+    await expect(screen.locator('#workflows h2')).toBeInViewport()
+    await expect(screen.locator('#workflows')).toContainText('A composite integration operation')
+    const manual=await app.request.get(base+'/manual/USER_MANUAL.md')
+    assert(manual.ok())
+    const content=await manual.text()
+    assert(content.includes('[Workflows](#workflows)')&&content.includes('\n## Workflows\n'))
+    console.log('Standalone Chrome app window, manifest, icons, service worker and accessible treatment progress passed')
+  }finally{await app.close()}
+}
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try {
   const user=await db.user.findUniqueOrThrow({where:{email:'protocol@example.invalid'}})
@@ -722,6 +799,14 @@ try {
     await expect(card).toContainText('Outcome unknown')
   }
   console.log('Both regimen views distinguish scheduled applications, pending evaluation, observed response and linked issue state')
+  const bench=await db.location.findFirstOrThrow({where:{collectionId:collection.id,code:'GB'}})
+  await standaloneRegimen(token,followUp.id,bench)
+  for(const width of [360,1440]){
+    await page.setViewportSize({width,height:900})
+    await checkCollectionLaunchers(page,bench)
+  }
+  await page.setViewportSize({width:390,height:950})
+  console.log('Location and Plant Instances pages excluded retired bulk controls in standalone, mobile and desktop views')
   const portion=await db.treatmentApplication.findFirstOrThrow({where:{collectionId:collection.id,voidedAt:null,
     safetySnapshotJson:{path:['individualVolumeMl'],equals:12.5}}})
   await page.goto(base+'/c/protocol-fixture/treatments/plans/'+portion.treatmentPlanId)

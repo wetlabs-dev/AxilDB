@@ -404,3 +404,32 @@ A treatment preview assumes an immediate positive readiness assessment when proj
 A scheduled treatment uses the condition selected on the plan. If the plan has no linked condition, the recorder leaves the application unlinked even when another issue has a matching category. If a linked condition is no longer open or improving, review the regimen before continuing. Cancellation preserves the existing application history. Recording the last application neither closes the condition nor releases the plant from quarantine.
 
 A correction to an individual application removes that application from the shared preparation’s plant count. The original prepared quantity remains a fact about the mixture. It does not establish how much was applied to each plant or how much remained.
+
+## Operating Workflows
+
+### When progress appears stuck
+
+Start with one accession. Record the collection, accession identifier, revision, stage, displayed time zone and last known fact. Compare the event’s actual time with the current visit and the next eligible time. A scheduled date, a checked approval or an empty queue cannot establish whether someone performed care.
+
+A collection manager can open **Workflows → Diagnostics**. Check the same view after the next event worker runs. Counts for the whole collection can include events unrelated to this accession.
+
+| What you see | What to check | Safe next action |
+| --- | --- | --- |
+| Transitions due | Compare the oldest due time and current stage across worker runs. Each pass selects up to 25 due enrollments. | Allow a backlog to drain. If nothing changes, ask an administrator to verify the domain events worker, database access and migration hold. |
+| Transition failures | Read the accession history and attempt count. The worker delays retries by 2, 4, 8 and 16 minutes. The fifth failure blocks automatic advancement. | Correct the cause. A manager can retry a blocked enrollment with a reason. Verify one transition and the next obligation. |
+| Blocked enrollments | Check the accession’s active status, enrollment authority and any unresolved evidence or configuration conflict. | Restore the prerequisite through its normal controls or review cancellation. A retry rechecks authority. |
+| Temporary care conflicts | Compare the affected stage requirements and current underlying care. | Resolve the conflict with the responsible manager. Verify the effective setting after retry and after leaving the stage. |
+| Evidence to match or Corrected evidence | Compare the source record, accession, occurrence, time and subsequent visits. | Link only verified evidence. If a correction invalidates later work, preserve the disputed history and review retirement before starting again. |
+| A care record exists but progress is unchanged | Check pending, failed and stale claims. Look for delayed approval of photo evidence. | Let the worker reclaim interrupted deliveries. Inspect persistent failures under **Server Management → Events**. Never resubmit physical work just to move the workflow forward. |
+
+A successful worker run can include a failed individual transition. Check the affected history and diagnostic counts as well as the worker status. A migration hold stops the worker before it examines due transitions. Resolve the recovery operation before releasing the hold.
+
+### Release and recovery checks
+
+This branch is pending release validation. Check the [acceptance record](acceptance.md) for outstanding gates. The web updater must recognize the exact migration, runtime and database privileges. If it rejects the candidate or scan, leave the current release in place. Do not substitute a manual feature migration, broaden the worker role or clear a hold to get past preflight.
+
+Before a separately authorized update, verify the running revision and a fresh recoverable backup. Review the target, changes, downtime and recovery information in **Application Updates**. The proposed controller tests both incoming and recovery images against a restored database. After an interruption, compare the update job and readiness revision. If the controller cannot confirm either a live or restored state, stop further updates and have the host administrator reconcile the recorded job. Retain the backup, job identifier, revision, times and sanitized logs.
+
+Image rollback reactivates the previous application against the current database. It retains the additive schema and is distinct from restoring the backup. An older release may lack Workflow controls. Keep affected work on hold until an authorized manager can verify progression. After a database restore, follow [Reviewing care after a restore](#reviewing-care-after-a-restore).
+
+Before returning to routine operation, verify the expected revision, worker progress, active and paused enrollments, retained historical checklists, pending treatment steps, temporary care and authorization. Compare a previously completed application against its source record and confirm its count did not increase. Check that revoked access remains denied and that old pending approvals cannot be reused after logical restore. Confirm a new backup can be read in isolation.

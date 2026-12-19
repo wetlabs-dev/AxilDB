@@ -234,7 +234,8 @@ async function main(){
   assert(previews.some(entry=>entry.metadata===JSON.stringify({hash:enrollmentReview.hash,by:'LOCATION',selected:2,excluded:0})))
   assert.equal(await client.auditLog.count({where:{collectionId,userId,action:'ACTIVATE_ENROLLMENT'}}),0)
   const enroll=()=>transaction(client,db=>activate(db,actor,'activate-2','preview-2',now))
-  const enrolled=await enroll()
+  const [enrolled,replayedEnrollment]=await Promise.all([enroll(),enroll()])
+  assert.deepEqual(replayedEnrollment,enrolled)
   assert.deepEqual(await enroll(),enrolled)
   await assert.rejects(transaction(client,db=>activate(db,actor,'different-key','preview-2',now)),/already activated/)
   const activations=await client.auditLog.findMany({where:{collectionId,userId,entityType:'ProtocolCampaign',
@@ -494,7 +495,9 @@ async function main(){
   await assert.rejects(future.move(reviewed.hash),/Keep the current/)
   const fresh=await future.review()
   assert.deepEqual(fresh.visits,reviewed.visits)
-  const moved=await future.move(fresh.hash)
+  const [moved,replayedMove]=await Promise.all([future.move(fresh.hash),future.move(fresh.hash)])
+  assert.deepEqual(replayedMove,moved)
+  assert.equal(await client.protocolHistory.count({where:{collectionId,enrollmentId:two.id,kind:'MIGRATION'}}),1)
   assert.deepEqual(await future.move(fresh.hash),moved)
   assert.equal((await client.protocolEnrollment.findUniqueOrThrow({where:{id:two.id}})).revisionId,future.updated.id)
   assert.equal((await client.protocolVisit.findFirstOrThrow({where:{enrollmentId:two.id}})).revisionId,revision.id)
@@ -620,8 +623,19 @@ async function main(){
       select:{id:true,status:true,scheduledAt:true}})
     const original=await steps()
     assert(original.length>0)
-    const paused=await transaction(client,db=>decide(db,actor,'rx-pause',{command:'PAUSE',reason:'Timing review',
-      enrollmentId:enrolled.id,version:enrolled.version},start))
+    const compete=async(command:'PAUSE'|'RESUME',version:number,preview?:string)=>{
+      const changes=await Promise.allSettled(['a','b'].map(key=>transaction(client,db=>decide(db,actor,
+        'rx-'+command+'-'+key,{enrollmentId:enrolled.id,version,...(command==='PAUSE'?
+          {command,reason:'Timing review'}:{command,preview})},command==='PAUSE'?start:now))))
+      const saved=changes.filter(change=>change.status==='fulfilled')
+      const rejected=changes.filter(change=>change.status==='rejected')
+      assert.equal(saved.length,1)
+      assert.equal(rejected.length,1)
+      assert.match(rejected[0].reason.message,/updated enrollment/)
+      assert.equal(await client.protocolHistory.count({where:{collectionId,enrollmentId:enrolled.id,kind:command}}),1)
+      return saved[0].value
+    }
+    const paused=await compete('PAUSE',enrolled.version)
     const status=async()=>(await client.treatmentPlan.findUniqueOrThrow({where:{id:planId}})).status
     assert.equal(await status(),'PAUSED')
     assert.equal((await workflowInsights(client,collectionId,now)).lateTreatment,67)
@@ -629,8 +643,7 @@ async function main(){
     assert.equal((await workflowInsights(client,'outside',now)).open,0)
     const preview=await transaction(client,db=>resumePreview(db,collectionId,enrolled.id,now))
     assert(preview.pending.some(t=>t.kind==='TREAT'&&t.overdue&&+t.due===+original[0].scheduledAt))
-    await transaction(client,db=>decide(db,actor,'rx-resume',{command:'RESUME',enrollmentId:enrolled.id,
-      version:paused.version,preview:preview.digest},now))
+    await compete('RESUME',paused.version,preview.digest)
     assert.equal(await status(),'ACTIVE')
     assert.deepEqual(await steps(),original)
     assert.equal(await client.treatmentApplication.count(),0)
@@ -790,7 +803,9 @@ async function main(){
   const disputed=await client.protocolEnrollment.findFirstOrThrow({where:{treatmentPlanId:second.treatmentPlanId!}})
   const retirement={enrollmentId:disputed.id,version:disputed.version,decision:'RETIRE',reason:'Insufficient evidence'}
   const reconcile=()=>transaction(client,db=>resolveCorrection(db,actor,'resolve-treatment',retirement,new Date()))
-  assert.deepEqual(await reconcile(),await reconcile())
+  const [retired,replayedRetirement]=await Promise.all([reconcile(),reconcile()])
+  assert.deepEqual(retired,replayedRetirement)
+  assert.deepEqual(await reconcile(),retired)
   assert.equal(await client.treatmentPlanStep.count({where:{treatmentPlanId:second.treatmentPlanId!,status:'DISPUTED'}}),1)
   assert.equal(await client.treatmentPlanStep.count({where:{treatmentPlanId:second.treatmentPlanId!,status:'COMPLETED'}}),2)
   assert.equal(await client.protocolEnrollment.count({where:{id:disputed.id,status:'RETIRED',nextWakeAt:null}}),1)

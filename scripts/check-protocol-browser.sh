@@ -17,6 +17,12 @@ cp -R "$PROTOCOL_UI_BUILD/.next/static" "$temp/runtime/.next/"
 ln -s "$PROTOCOL_UI_BUILD/node_modules" "$temp/runtime/node_modules"
 ln -s "$PROTOCOL_UI_BUILD/scripts" "$temp/runtime/scripts"
 mkdir -p "$temp/runtime/public/uploads"
+mkdir -p "$temp/runtime/public/manual"
+cp -R public/fonts "$temp/runtime/public/"
+cp public/manual/USER_MANUAL.md "$temp/runtime/public/manual/"
+for asset in manifest.webmanifest sw.js app-icon-{192,512,1024}.png; do
+  cp "public/$asset" "$temp/runtime/public/"
+done
 (cd "$temp/runtime" && exec node scripts/oauth/start-app.mjs) &
 server=$!
 for _ in {1..30}; do

@@ -62,7 +62,8 @@ export default async function HelpPage() {
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,28rem)]">
                 <div className="space-y-4">
                   <div>
-                    <h2 className="font-serif text-2xl font-semibold">{section.title}</h2>
+                    <h2 id={section.id === 'workflows' ? 'greenhouse-workflows' : undefined}
+                      className="scroll-mt-24 font-serif text-2xl font-semibold">{section.title}</h2>
                     <p className="mt-2 text-stone-700">{section.purpose}</p>
                   </div>
 
