@@ -481,3 +481,9 @@ Transfers exclude receipt-linked checklist notes from the receiving collection. 
 Choose the product actually used. A regimen with a linked product requires a matching selection. Leave the strength label blank unless it matches the recipe. Enter the total dose and prepared volume once per batch. Corrections to an individual batch application can document notes and reactions while preserving the original measurements and method.
 
 A blank application time means now. A supplied local minute must identify one real instant in the user’s time zone. Skipped, repeated and malformed local times are rejected. The external preparation contract continues to use a timestamp with an explicit offset.
+
+### Collection boundaries in treatment records
+
+A treatment plan linked to an enrollment inherits Workflow read restrictions. The plan list, reports, pending step selector, direct detail, dashboard, issue links and Green Thumb context use the same plan filter. Server administration alone still permits ordinary treatment administration under the existing collection policy. It cannot grant access to linked plans. The generic step completion action accepts only standalone plans.
+
+Workflow items in the care queue and forecast require active collection membership. For gardeners and managers, the interactive read requires both enabled MFA and a verified session. Omitting Workflow work from a response keeps the user’s own reminders and ordinary care items available. Background digests recheck the account and required MFA enrollment without relying on an interactive session.

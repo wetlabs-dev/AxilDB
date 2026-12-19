@@ -474,6 +474,46 @@ try {
     await archiveContext.addCookies([{name:'axildb_session',value:key,url:base}])
     const read=async(route)=>await (await archiveContext.request.get(path+route)).text()
     const retired=await db.workflowRun.findFirstOrThrow({where:{collectionId,status:'RETIRED',title:'Unfinished'}})
+    const pendingStep=await db.treatmentPlanStep.findFirstOrThrow({where:{collectionId,status:'PENDING',
+      stepType:'APPLY_TREATMENT',scheduledAt:{lte:new Date()},plan:{status:'ACTIVE',protocolEnrollment:{isNot:null},plantInstance:{status:'ACTIVE'}}},
+      include:{plan:{include:{protocolEnrollment:true,plantInstance:true}}}})
+    const linked=pendingStep.plan.protocolEnrollment
+    const ordinary=await db.treatmentPlan.create({data:{collectionId,plantInstanceId:pendingStep.plan.plantInstanceId,
+      title:'Ordinary plan for membership review'}})
+    const treatments=async(route)=>{
+      const response=await archiveContext.request.get(home+'/treatments'+route)
+      assert(response.status()<500,route)
+      return response.text()
+    }
+    const treatmentAccess=async(allowed)=>{
+      const direct=await treatments('/plans/'+pendingStep.plan.id)
+      assert.equal(direct.includes('/workflows/accessions/'+linked.id),allowed,'Linked treatment plan')
+      const standalone=await treatments('/plans/'+ordinary.id)
+      assert(standalone.includes(ordinary.title))
+      const report=await treatments('/reports')
+      assert(report.includes('/treatments/plans/'+ordinary.id))
+      assert.equal(report.includes('/treatments/plans/'+pendingStep.plan.id),allowed,'Treatment report')
+      assert.equal((await treatments('/batch')).includes(pendingStep.id),allowed,'Pending plan step')
+      const overview=await treatments('')
+      assert(overview.includes('/treatments/plans/'+ordinary.id))
+      assert.equal(overview.includes('/workflows/enroll'),allowed,'Treatment schedules')
+    }
+    const protocolAccess=async(role)=>{
+      const queueResponse=await archiveContext.request.get(base+'/api/care-queue?collectionSlug=protocol-fixture&forecast=1')
+      assert.equal(queueResponse.status(),200)
+      const queue=await queueResponse.json()
+      assert.equal(queue.items.some(item=>item.key==='TREATMENT:'+pendingStep.id),!!role,'Queue '+role)
+      if(!role) assert(!queue.items.some(item=>item.workflowTiming||item.source==='protocol'))
+      const forecast=await archiveContext.request.get(base+'/api/care/forecast?collectionSlug=protocol-fixture')
+      assert.equal(forecast.status(),200)
+      assert.equal((await forecast.text()).includes(pendingStep.id),!!role,'Forecast '+role)
+      const detail=await read('/accessions/'+linked.id)
+      assert.equal(detail.includes(pendingStep.plan.plantInstance.plantId),!!role,'Workflow detail '+role)
+      const editor=await read('/editor/'+linked.protocolId)
+      assert.equal(editor.includes('Edit protocol'),role==='MANAGER','Protocol editor '+role)
+      const enroll=await read('/enroll?revision='+linked.revisionId)
+      assert.equal(enroll.includes('Enroll in '),['MANAGER','GARDENER'].includes(role),'Enrollment '+role)
+    }
     const check=async(allowed)=>{
       for(const [route,label] of [
         ['/archive?view=runs',archived.title],['/archive?view=templates',archivedTemplate.name],
@@ -488,31 +528,41 @@ try {
     }
     try{
       await check(false)
+      await protocolAccess(null)
       await db.user.update({where:{id:reader.id},data:{role:'SERVER_ADMIN'}})
       await check(false)
+      await protocolAccess(null)
+      await treatmentAccess(false)
       await db.user.update({where:{id:reader.id},data:{role:'USER'}})
       const member=await db.collectionMembership.create({data:{collectionId,userId:reader.id,role:'VIEWER',status:'ACTIVE'}})
       for(const role of ['VIEWER','LOGGER','GARDENER']){
         await db.collectionMembership.update({where:{id:member.id},data:{role}})
         await check(true)
+        await protocolAccess(role)
+        if(role==='GARDENER') await treatmentAccess(true)
       }
       await db.collectionMembership.update({where:{id:member.id},data:{role:'MANAGER',status:'PENDING'}})
       await check(false)
+      await protocolAccess(null)
       await db.collectionMembership.update({where:{id:member.id},data:{status:'ACTIVE'}})
+      await protocolAccess('MANAGER')
       const details=await read('/runs/'+retired.id)
       assert(details.includes('Reviewed original work')&&details.includes('Checklist retired on'))
       await db.session.update({where:{id:session.id},data:{twoFactorVerifiedAt:null}})
       await check(false)
+      await protocolAccess(null)
       const expired=await archiveContext.request.get(path+'/runs/'+archived.id)
       assert.equal(new URL(expired.url()).pathname,'/login')
       assert.equal(new URL(expired.url()).searchParams.get('next'),new URL(path+'/runs/'+archived.id).pathname)
       assert((await expired.text()).includes('Your two-factor verification expired'))
     }finally{
+      await db.treatmentPlan.delete({where:{id:ordinary.id}})
       await archiveContext.close()
       await db.session.deleteMany({where:{id:session.id}})
       await db.collectionMembership.deleteMany({where:{collectionId,userId:reader.id}})
     }
     assert.equal(await templateCount(),beforeArchive)
+    console.log('Workflow detail, enrollment and editor membership matrix and linked versus ordinary plan visibility passed')
     console.log('Archive membership, administrator isolation, session MFA, read-only roles and manager-only reviews passed')
   }
   await page.goto(path+'/archive')

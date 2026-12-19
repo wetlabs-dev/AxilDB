@@ -1,3 +1,4 @@
+import { visiblePlans } from './protocols/plan-scope'
 import type { Prisma } from '@prisma/client'
 import type { z } from 'zod'
 import { issueCatalog } from './issue-catalog'
@@ -49,7 +50,7 @@ export async function observeIssue(
     })
   if (treatmentId)
     await tx.treatmentPlan.findFirstOrThrow({
-      where: { collectionId, plantInstanceId, id: treatmentId },
+      where: { ...visiblePlans(userId), collectionId, plantInstanceId, id: treatmentId },
       select: { id: true },
     })
   if (

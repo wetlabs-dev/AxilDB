@@ -21,7 +21,7 @@ export default async function WeeklyChecklistPage({searchParams}:{searchParams:P
   const rangeEnd = endOfChecklistRange(timezone)
   const snapshotAt = Date.now()
   const queue = await getCareQueue(prisma, {
-    internalWorkflows: true,
+    workflowSessionVerified:!!context.user?.twoFactorVerifiedAt, internalWorkflows: true,
     collectionId: context.collection.id,
     collectionSlug: context.collection.slug,
     userId: context.user?.id,

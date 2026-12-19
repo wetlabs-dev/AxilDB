@@ -62,7 +62,7 @@ export default async function CareScheduleSyncPage({
     prisma.location.findMany({ where: { collectionId: context.collection.id, status: 'ACTIVE' }, include: { locationType: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
     prisma.collectionQuietDay.findMany({ where: { collectionId: context.collection.id, active: true } }),
     prisma.collectionQuietDayShiftRule.findMany({ where: { collectionId: context.collection.id, active: true } }),
-    getCareQueue(prisma, { collectionId: context.collection.id, collectionSlug: context.collection.slug, userId: context.user?.id, timezone, internalWorkflows:true, persistQuietPlan:false }),
+    getCareQueue(prisma, { collectionId: context.collection.id, collectionSlug: context.collection.slug, userId: context.user?.id, timezone, workflowSessionVerified:!!context.user?.twoFactorVerifiedAt, internalWorkflows:true, persistQuietPlan:false }),
   ])
   const locationNodes = locations.map((location) => ({
     id: location.id,

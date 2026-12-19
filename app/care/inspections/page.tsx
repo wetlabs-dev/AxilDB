@@ -1,3 +1,4 @@
+import { visiblePlans } from '@/lib/protocols/plan-scope'
 import './inspection.css'
 import { randomUUID } from 'node:crypto'
 import type { InspectionProfile, IssueObservation } from '@prisma/client'
@@ -199,7 +200,7 @@ export default async function Inspections({
           select: { id: true, caption: true, createdAt: true },
         }),
         prisma.treatmentPlan.findMany({
-          where: { collectionId, plantInstanceId: plant.id },
+          where: { ...visiblePlans(userId), collectionId, plantInstanceId: plant.id },
           select: { id: true, title: true },
         }),
         prisma.plantCareEvent.findMany({

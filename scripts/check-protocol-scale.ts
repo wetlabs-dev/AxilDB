@@ -125,7 +125,7 @@ async function main(){
     revisionReads=0
     queueTimes.clear()
     measuringQueue=true
-    const queue=await measure('queue',()=>getCareQueue(client,{...actor,collectionSlug,internalWorkflows:true,
+    const queue=await measure('queue',()=>getCareQueue(client,{...actor,collectionSlug,internalWorkflows:true,workflowSessionVerified:true,
       timezone:'UTC',persistQuietPlan:false,now}))
     measuringQueue=false
     console.log('Queue query durations by table in ms',size,JSON.stringify([...queueTimes].sort((a,b)=>b[1]-a[1]).slice(0,8)))

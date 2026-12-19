@@ -1,3 +1,4 @@
+import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { formatTypography } from '@/lib/typography'
 import { PlantImage, type PlantImageFrame } from '@/components/PlantImage'
 import { regenerateCollectionBriefing } from '@/app/collection-actions'
@@ -333,6 +334,7 @@ export default async function Dashboard({
       && isServerAdminRole(context.user.role),
   )
   const canViewCollectionUpdates = canEditInCollection(context.user, context)
+  const planScope = visiblePlans(context.user?.id, !!context.user?.twoFactorVerifiedAt)
   const canViewTreatmentRecords = Boolean(context.user && (context.membership?.status === 'ACTIVE' || isServerAdminRole(context.user.role)))
   const canReviewCollectionWork = canEditInCollection(context.user, context)
   const canManageReviews = canManageCollection(context.user, context)
@@ -398,7 +400,7 @@ export default async function Dashboard({
       orderBy: { archiveDate: 'desc' },
       include: { plantDefinition: true },
     }),
-    getCareQueue(prisma, { internalWorkflows: true, collectionId: collection.id, collectionSlug: collection.slug, userId: context.user?.id, timezone: preferences?.timezone }),
+    getCareQueue(prisma, { workflowSessionVerified:!!context.user?.twoFactorVerifiedAt, internalWorkflows: true, collectionId: collection.id, collectionSlug: collection.slug, userId: context.user?.id, timezone: preferences?.timezone }),
     prisma.sunshine.findMany({
       where: { ...collectionWhere, targetType: 'PLANT_INSTANCE' },
       orderBy: { createdAt: 'desc' },
@@ -418,8 +420,8 @@ export default async function Dashboard({
   ])
   const care = careQueueSummary(careItems, new Date(), preferences?.timezone)
   const [activeTreatmentPlans, overdueTreatmentSteps, adverseTreatmentApplications] = await Promise.all([
-    canViewTreatmentRecords ? prisma.treatmentPlan.count({ where: { collectionId: collection.id, status: 'ACTIVE' } }) : Promise.resolve(0),
-    canViewTreatmentRecords ? prisma.treatmentPlanStep.count({ where: { collectionId: collection.id, status: 'PENDING', scheduledAt: { lt: new Date() }, plan: { status: 'ACTIVE' } } }) : Promise.resolve(0),
+    canViewTreatmentRecords ? prisma.treatmentPlan.count({ where: { ...planScope, collectionId: collection.id, status: 'ACTIVE' } }) : Promise.resolve(0),
+    canViewTreatmentRecords ? prisma.treatmentPlanStep.count({ where: { collectionId: collection.id, status: 'PENDING', scheduledAt: { lt: new Date() }, plan: { ...planScope, status: 'ACTIVE' } } }) : Promise.resolve(0),
     canViewTreatmentRecords ? prisma.treatmentApplication.count({ where: { voidedAt: null, collectionId: collection.id, adverseReaction: true, appliedAt: { gte: new Date(Date.now() - 30 * 86_400_000) } } }) : Promise.resolve(0),
   ])
   const [

@@ -333,7 +333,7 @@ async function main(){
         plantInstanceId,collectionId,userId,eventType:'WATERED',performedAt
       }))})
       const readWater=async(member?:string)=>{
-        const rows=await getCareQueue(db,{collectionId,collectionSlug:'protocol-fixture',internalWorkflows:true,
+        const rows=await getCareQueue(db,{collectionId,collectionSlug:'protocol-fixture',internalWorkflows:true,workflowSessionVerified:true,
           userId:member,timezone:'UTC',now:observed,persistQuietPlan:false})
         const match=rows.filter(row=>row.key==='WATER:'+plantInstanceId)
         assert.equal(match.length,1)
@@ -452,7 +452,9 @@ async function main(){
     console.log('Legacy digest timestamps, concurrent channel reservations, retry, quiet hours and opt-out passed')
     await assert.rejects(worker.userTwoFactor.findFirst({select:{secretCiphertext:true}}))
   } finally { await worker.$disconnect() }
-  const scope={collectionId,collectionSlug:'protocol-fixture',internalWorkflows:true,persistQuietPlan:false}
+  const scope={collectionId,collectionSlug:'protocol-fixture',internalWorkflows:true,workflowSessionVerified:true,persistQuietPlan:false}
+  const unverified=await getCareQueue(client,{...scope,userId,workflowSessionVerified:false})
+  assert(!unverified.some(i=>i.source==='protocol'||i.workflowTiming))
   const queue=await getCareQueue(client,{...scope,userId})
   assert(queue.some(i=>i.source==='protocol'))
   assert(!(await getCareQueue(client,scope)).some(i=>i.source==='protocol'))

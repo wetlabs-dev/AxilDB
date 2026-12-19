@@ -206,3 +206,9 @@ The existing `care.history.read` operation returns the event type, time and iden
 ### Factual application details
 
 The shared treatment service records only a supplied product ID. An unlinked application without one leaves the product unknown. A regimen with a reviewed product requires that exact product. The REST and MCP shared preparation path supplies the product from the approved mix. A free-text strength label cannot override the reviewed dose or concentration. Corrections to one member of a batch cannot rewrite the shared measurements or method. These checks add no permissions or operations.
+
+### Treatment plan visibility
+
+Linked plans carry internal protocol details. Web treatment pages, reports, inspection links, dashboard counts and the Green Thumb context limit those plans to active collection members. Server administration alone retains ordinary treatment permissions. The care queue and forecast check the member’s role and session before returning Workflow items or temporary cadence contributions. A digest has no browser session and checks current membership and required MFA enrollment.
+
+The existing REST and MCP routine care projection filters out treatment plan steps. Regimen operations keep their independent protocol, recipe, product and application checks. This change adds no operation or grant.

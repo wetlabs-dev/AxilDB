@@ -1,3 +1,4 @@
+import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { formatTypography } from '@/lib/typography'
 import { Card, LinkButton, Select } from '@/components/ui'
 import { collectionPath, requireCollectionGardener } from '@/lib/collections'
@@ -6,11 +7,11 @@ import { labelizeTreatment, summarizeTreatmentEffectiveness } from '@/lib/treatm
 import { formatDate } from '@/lib/time'
 
 export default async function TreatmentReportsPage({ searchParams }: { searchParams: Promise<{ treatment?: string; status?: string; outcome?: string }> }) {
-  const { collection } = await requireCollectionGardener()
+  const { collection, user } = await requireCollectionGardener()
   const sp = await searchParams
   const [treatments, plans, applications] = await Promise.all([
     prisma.treatmentDefinition.findMany({ where: { collectionId: collection.id }, orderBy: { name: 'asc' } }),
-    prisma.treatmentPlan.findMany({ where: { collectionId: collection.id, ...(sp.status ? { status: sp.status } : {}), ...(sp.outcome ? { finalOutcome: sp.outcome } : {}), ...(sp.treatment ? { steps: { some: { treatmentDefinitionId: sp.treatment } } } : {}) }, include: { condition: true, plantInstance: { include: { currentLocation: true, plantDefinition: true } }, steps: { orderBy: { scheduledAt: 'asc' } }, applications: { where: { voidedAt: null }, include: { outcomes: true } } }, orderBy: { updatedAt: 'desc' } }),
+    prisma.treatmentPlan.findMany({ where: { ...visiblePlans(user.id), collectionId: collection.id, ...(sp.status ? { status: sp.status } : {}), ...(sp.outcome ? { finalOutcome: sp.outcome } : {}), ...(sp.treatment ? { steps: { some: { treatmentDefinitionId: sp.treatment } } } : {}) }, include: { condition: true, plantInstance: { include: { currentLocation: true, plantDefinition: true } }, steps: { orderBy: { scheduledAt: 'asc' } }, applications: { where: { voidedAt: null }, include: { outcomes: true } } }, orderBy: { updatedAt: 'desc' } }),
     prisma.treatmentApplication.findMany({ where: { voidedAt: null, collectionId: collection.id, ...(sp.treatment ? { treatmentDefinitionId: sp.treatment } : {}) }, include: { treatment: true, condition: true }, orderBy: { appliedAt: 'desc' } }),
   ])
   const grouped = treatments.map((treatment) => {

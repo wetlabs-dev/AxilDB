@@ -1,3 +1,4 @@
+import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { preparationValues } from '@/lib/integrations/audit-contracts'
 import { formatDateTime, timeZoneForPreference } from '@/lib/time'
 import { BotanicalName } from '@/components/BotanicalName'
@@ -36,7 +37,7 @@ export default async function BatchTreatmentPage({ searchParams }: { searchParam
     && (sp.quarantine !== '1' || plant.quarantines.length > 0)
     && (!q || normalizeTypographySearch(`${plant.plantId} ${plantName(plant.plantDefinition)}`).toLowerCase().includes(normalizeTypographySearch(q))))
   const pending=await prisma.treatmentPlanStep.findMany({where:{collectionId:collection.id,
-    stepType:'APPLY_TREATMENT',status:'PENDING',plan:{collectionId:collection.id,status:'ACTIVE',
+    stepType:'APPLY_TREATMENT',status:'PENDING',plan:{...visiblePlans(user.id),collectionId:collection.id,status:'ACTIVE',
       plantInstanceId:{in:plants.map(p=>p.id)}}},
     select:{id:true,scheduledAt:true,plan:{select:{plantInstanceId:true,title:true}},treatment:{select:{name:true}}},
     orderBy:[{scheduledAt:'asc'},{id:'asc'}]})

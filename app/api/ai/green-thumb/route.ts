@@ -1,3 +1,4 @@
+import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { treatmentProgress } from '@/lib/protocols/progress'
 import { RequestLimiter } from '@/lib/request-limiter'
 import { readFile } from 'fs/promises'
@@ -142,13 +143,13 @@ export async function POST(req: Request) {
     include: {
       conditionTypes: true,
       products: { include: { product: true }, orderBy: { sortOrder: 'asc' } },
-      planSteps: { include: { plan: { include: { applications: { where: { voidedAt: null }, include: { outcomes: true } } } } } },
+      planSteps: { where: { plan: visiblePlans(user.id) }, include: { plan: { include: { applications: { where: { voidedAt: null }, include: { outcomes: true } } } } } },
     },
     orderBy: { name: 'asc' },
     take: 6,
   }) : []
   const [activeTreatmentPlans, recentTreatmentApplications] = await Promise.all([
-    prisma.treatmentPlan.findMany({ where: { collectionId: collection.id, plantInstanceId: plant.id, status: 'ACTIVE' }, include: { protocolEnrollment:{select:{context:true}}, steps: { orderBy: { scheduledAt: 'asc' } } }, take: 3 }),
+    prisma.treatmentPlan.findMany({ where: { ...visiblePlans(user.id), collectionId: collection.id, plantInstanceId: plant.id, status: 'ACTIVE' }, include: { protocolEnrollment:{select:{context:true}}, steps: { orderBy: { scheduledAt: 'asc' } } }, take: 3 }),
     prisma.treatmentApplication.findMany({ where: { voidedAt: null, collectionId: collection.id, plantInstanceId: plant.id }, include: { outcomes: { orderBy: { observedAt: 'desc' }, take: 1 } }, orderBy: { appliedAt: 'desc' }, take: 5 }),
   ])
 

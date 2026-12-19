@@ -190,6 +190,21 @@ async function main() {
     assert.equal(library.items.length,1)
     await check('protocols/templates/read',{collectionId:other.id},403)
     const revisionId=library.items[0].revisionId
+    const foreignDefinition=await prisma.plantDefinition.create({data:{collectionId:other.id,genus:'Fixture'}})
+    const foreign=await prisma.plantInstance.create({data:{collectionId:other.id,plantDefinitionId:foreignDefinition.id,
+      plantId:'DENIED',instanceType:'ACQUIRED'}})
+    const previewCount=()=>prisma.integrationMutationPreview.count({where:{collectionId}})
+    const priorPreviews=await previewCount()
+    for(const plantInstanceIds of [[],[plants[0].id,plants[0].id],[plants[0].id,foreign.id]]){
+      const proposal={collectionId,enrollProtocol:{revisionId,title:'Invalid selection',values:[],plantInstanceIds}}
+      const rejected=await call('protocols/enroll/preview',{...proposal,idempotencyKey:randomUUID()})
+      assert(rejected.status>=400&&rejected.status<500,JSON.stringify(rejected))
+      const tool=await sdk.callTool({name:'protocols_enroll_preview',arguments:{...proposal,idempotencyKey:randomUUID()}})
+      assert(tool.isError,JSON.stringify(tool))
+      assert.equal(await previewCount(),priorPreviews)
+      assert.equal(await prisma.protocolEnrollment.count({where:{collectionId}}),0)
+    }
+    console.log('REST and MCP rejected empty, repeated and cross-collection enrollment selections before review')
     const retireInput={collectionId,plantInstanceId:plants[0].id,expectedUpdatedAt:plants[0].updatedAt.toISOString(),
       reason:'RETIRED',reportedByUser:true,occurredAt:new Date().toISOString()}
     const retirePreview=await check('botany/retirement/preview',{...retireInput,idempotencyKey:randomUUID()})
@@ -317,6 +332,13 @@ async function main() {
     const joinRequest={collectionId,previewId:joinId,idempotencyKey:randomUUID()}
     await check('protocols/enroll/commit',joinRequest,409)
     await prisma.integrationMutationPreview.update({where:{id:joinId},data:{approvedAt:new Date()}})
+    const substituted={...joinRequest,enrollProtocol:{...addition,plantInstanceIds:[plants[2].id]}}
+    await check('protocols/enroll/commit',substituted,400)
+    const denied=await sdk.callTool({name:'protocols_enroll_commit',arguments:{...substituted,idempotencyKey:randomUUID()}})
+    assert(denied.isError,JSON.stringify(denied))
+    assert.equal(await prisma.protocolEnrollment.count({where:{campaignId}}),1)
+    assert.equal((await prisma.integrationMutationPreview.findUniqueOrThrow({where:{id:joinId}})).consumedAt,null)
+    console.log('Substituted commit targets rejected by both transports without consuming the original review')
     const joined=await check('protocols/enroll/commit',joinRequest)
     assert.equal(joined.id,campaignId)
     assert.deepEqual(await check('protocols/enroll/commit',joinRequest),joined)

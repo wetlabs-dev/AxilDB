@@ -1,3 +1,4 @@
+import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { protocolAction } from '@/app/workflow-actions'
 import { Scope } from '@/app/workflows/fields'
 import { membershipRole } from '@/lib/collections'
@@ -60,19 +61,22 @@ function TreatmentForm({ collectionSlug, treatment, products, tags }: { collecti
 export default async function TreatmentsPage({ searchParams }: { searchParams: Promise<{ selected?: string; view?: string; product?: string; plant?: string; condition?: string }> }) {
   const context=await requireCollectionGardener()
   const { collection }=context
+  const memberRole=membershipRole(context)
+  const mayEnroll=memberRole==='MANAGER'||memberRole==='GARDENER'
+  const planScope=visiblePlans(context.user.id)
   const canDraft=membershipRole(context)==='MANAGER'&&collection.status==='ACTIVE'
   const sp = await searchParams
   const [treatments, products, tags, plants, conditions, plans, untreatedConditions,protocols] = await Promise.all([
-    prisma.treatmentDefinition.findMany({ where: { collectionId: collection.id }, include: { conditionTypes: true, products: { include: { product: true }, orderBy: { sortOrder: 'asc' } }, cautionTags: true, applications: { where: { voidedAt: null }, include: { outcomes: true } }, planSteps: { include: { plan: { include: { applications: { where: { voidedAt: null }, include: { outcomes: true } } } } } } }, orderBy: [{ active: 'desc' }, { name: 'asc' }] }),
+    prisma.treatmentDefinition.findMany({ where: { collectionId: collection.id }, include: { conditionTypes: true, products: { include: { product: true }, orderBy: { sortOrder: 'asc' } }, cautionTags: true, applications: { where: { voidedAt: null }, include: { outcomes: true } }, planSteps: { where: { plan: planScope }, include: { plan: { include: { applications: { where: { voidedAt: null }, include: { outcomes: true } } } } } } }, orderBy: [{ active: 'desc' }, { name: 'asc' }] }),
     prisma.treatmentProduct.findMany({ where: { collectionId: collection.id }, orderBy: [{ active: 'desc' }, { name: 'asc' }] }),
     prisma.plantTag.findMany({ where: { collectionId: collection.id, active: true }, orderBy: { name: 'asc' } }),
     prisma.plantInstance.findMany({ where: { collectionId: collection.id, status: 'ACTIVE' }, include: { plantDefinition: true }, orderBy: { plantId: 'asc' }, take: 750 }),
     prisma.plantCondition.findMany({ where: { collectionId: collection.id, status: { in: ['OPEN', 'IMPROVING'] } }, include: { plantInstance: { include: { plantDefinition: true } } }, orderBy: { observedAt: 'desc' } }),
-    prisma.treatmentPlan.findMany({ where: { collectionId: collection.id }, include: { plantInstance: { include: { plantDefinition: true } }, condition: true, protocolEnrollment:{select:{context:true}}, steps: true }, orderBy: { updatedAt: 'desc' }, take: 30 }),
+    prisma.treatmentPlan.findMany({ where: { collectionId: collection.id, ...planScope }, include: { plantInstance: { include: { plantDefinition: true } }, condition: true, protocolEnrollment:{select:{context:true}}, steps: true }, orderBy: { updatedAt: 'desc' }, take: 30 }),
     prisma.plantCondition.findMany({ where: { collectionId: collection.id, treatmentPlans: { none: {} } }, select: { category: true, status: true } }),
-    prisma.protocol.findMany({where:{collectionId:collection.id,kind:'TREATMENT',archivedAt:null,published:{not:null}},
+    mayEnroll ? prisma.protocol.findMany({where:{collectionId:collection.id,kind:'TREATMENT',archivedAt:null,published:{not:null}},
       orderBy:[{name:'asc'},{id:'asc'}],take:101,select:{id:true,revisions:{orderBy:{number:'desc'},take:1,
-        select:{id:true,number:true,definition:true}}}}),
+        select:{id:true,number:true,definition:true}}}}) : [],
   ])
   const selectedTreatment = treatments.find((item) => item.id === sp.selected)
   const selectedProduct = products.find((item) => item.id === sp.product)
@@ -103,7 +107,7 @@ export default async function TreatmentsPage({ searchParams }: { searchParams: P
       </div>
       <div className="space-y-4">
         <Card><h3 className="font-serif text-2xl font-semibold">{selectedTreatment ? `Edit ${selectedTreatment.name}` : 'Create treatment'}</h3><div className="mt-3"><TreatmentForm collectionSlug={collection.slug} treatment={selectedTreatment} products={products.filter((item) => item.active)} tags={tags} /></div></Card>
-        <Card id="start-plan"><h3 className="font-serif text-2xl font-semibold">Start a plan</h3>
+        {mayEnroll && <Card id="start-plan"><h3 className="font-serif text-2xl font-semibold">Start a plan</h3>
           <p>Choose a published treatment schedule. Review the recipe, projected dates and safety checks before activation.</p>
           {protocols.length?<form action={collectionPath(collection.slug,'/workflows/enroll')} className="mt-3 grid gap-3">
             <input type="hidden" name="plan" value="1"/>
@@ -124,7 +128,7 @@ export default async function TreatmentsPage({ searchParams }: { searchParams: P
           </form>:<p>{canDraft?'Create a treatment protocol from a recipe and publish it first.':'Ask a collection manager to publish a treatment schedule.'}</p>}
           {protocols.length>100&&<p>Showing the first 100 schedules.</p>}
           <Link className="underline" href={collectionPath(collection.slug,'/workflows?tab=library')}>Protocol library</Link>
-        </Card>
+        </Card>}
         <Card>
           <h3 className="font-serif text-2xl font-semibold">Treatment products</h3>
           <div className="mt-3 grid gap-2">{products.map((product) => <div key={product.id} className="flex items-start justify-between gap-2 rounded-md border border-stone-200 bg-white/60 p-2 text-sm"><div><strong>{product.name}</strong>{product.manufacturer && <span> · {product.manufacturer}</span>}<p className="text-xs text-stone-500">{product.activeIngredient || 'Active ingredient not recorded'}{product.expirationDate ? ` · expires ${product.expirationDate.toLocaleDateString()}` : ''} · {product.active ? 'active' : 'archived'}</p></div><div className="flex gap-2"><Link href={collectionPath(collection.slug, `/treatments?view=products&product=${product.id}`)} className="text-xs font-semibold text-[#2f6b45] underline">Edit</Link><form action={setTreatmentProductActive}><input type="hidden" name="collectionSlug" value={collection.slug} /><input type="hidden" name="id" value={product.id} /><input type="hidden" name="active" value={String(!product.active)} /><button className="text-xs font-semibold text-[#2f6b45] underline">{product.active ? 'Archive' : 'Activate'}</button></form></div></div>)}</div>

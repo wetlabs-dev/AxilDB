@@ -78,7 +78,7 @@ export async function sharedInspectionFixture(db:PrismaClient,worker:PrismaClien
   assert.equal(await read('WATERING'),3)
   await db.inspectionProfile.update({where:{id:profile.id},data:{health:12,version:{increment:1}}})
   assert.equal(await read('GENERAL_INSPECTION'),2)
-  const queue=async()=> (await getCareQueue(db,{...actor,collectionSlug:collection.slug,internalWorkflows:true,
+  const queue=async()=> (await getCareQueue(db,{...actor,collectionSlug:collection.slug,internalWorkflows:true,workflowSessionVerified:true,
     persistQuietPlan:false})).filter(i=>i.plantInstanceId===plantInstanceId)
   const items=await queue()
   const digest=(await getCareQueue(worker,{...actor,collectionSlug:collection.slug,internalWorkflows:true,

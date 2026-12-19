@@ -1,3 +1,4 @@
+import { visiblePlans } from './protocols/plan-scope'
 import { checkBatchMeasurements } from './protocols/volumes'
 import { createHash } from 'node:crypto'
 import { recordRegimenApplication } from './protocols/applications'
@@ -340,7 +341,7 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
   const ids = [...selectedSteps.values()].filter((id): id is string => !!id)
   const steps = ids.length ? await db.treatmentPlanStep.findMany({
     where:{id:{in:ids},collectionId:collection.id,treatmentDefinitionId,stepType:'APPLY_TREATMENT',
-      status:'PENDING',scheduledAt:{lte:appliedAt},plan:{collectionId:collection.id,plantInstanceId:{in:plantIds},status:'ACTIVE'}},
+      status:'PENDING',scheduledAt:{lte:appliedAt},plan:{...visiblePlans(user.id),collectionId:collection.id,plantInstanceId:{in:plantIds},status:'ACTIVE'}},
     select:{id:true,plan:{select:{id:true,plantInstanceId:true,plantConditionId:true}}}
   }) : []
   const byStep = new Map(steps.map(step => [step.id,step]))

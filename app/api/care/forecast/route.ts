@@ -16,7 +16,7 @@ async function timezone(userId?: string) { return timeZoneForPreference(userId ?
 async function getForecast(req: NextRequest) {
   try {
     const context = await requireCollectionViewer(req.nextUrl.searchParams.get('collectionSlug') || '')
-    return json({ ...await loadCareForecast(prisma, { collectionId: context.collection.id, collectionSlug: context.collection.slug, userId: context.user?.id, timezone: await timezone(context.user?.id) }), canManage: canManageCollection(context.user, context) })
+    return json({ ...await loadCareForecast(prisma, { workflowSessionVerified:!!context.user?.twoFactorVerifiedAt, collectionId: context.collection.id, collectionSlug: context.collection.slug, userId: context.user?.id, timezone: await timezone(context.user?.id) }), canManage: canManageCollection(context.user, context) })
   } catch { return json({ error: 'Care forecast is unavailable. Check collection access and try again.' }, 403) }
 }
 async function postForecast(req: NextRequest) {
@@ -26,7 +26,7 @@ async function postForecast(req: NextRequest) {
     const input = await req.json()
     if (typeof input.collectionSlug !== 'string' || !['preview', 'commit'].includes(input.operation)) return json({ error: 'Invalid scheduling operation.' }, 400)
     const context = await requireCollectionManager(input.collectionSlug)
-    const scope = { collectionId: context.collection.id, collectionSlug: context.collection.slug, userId: context.user.id, timezone: await timezone(context.user.id) }
+    const scope = { workflowSessionVerified:!!context.user?.twoFactorVerifiedAt, collectionId: context.collection.id, collectionSlug: context.collection.slug, userId: context.user.id, timezone: await timezone(context.user.id) }
     if (input.operation === 'preview') return json(await previewQuietChange(prisma, scope, input.draft))
     const result = await prisma.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`care-calendar:${scope.collectionId}`}, 0))`

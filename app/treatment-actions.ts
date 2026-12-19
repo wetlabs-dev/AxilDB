@@ -1,5 +1,6 @@
 'use server'
 
+import { visiblePlans, visibleApplications } from '@/lib/protocols/plan-scope'
 import { workflowMember } from '@/lib/protocols/access'
 import { transaction } from '@/lib/protocols/store'
 import { voidRegimenApplication } from '@/lib/protocols/void-application'
@@ -109,7 +110,7 @@ export async function recordTreatmentApplication(fd: FormData) {
   let plantInstanceId = value(fd, 'plantInstanceId'); let conditionId = value(fd, 'plantConditionId') || null
   let treatmentDefinitionId = value(fd, 'treatmentDefinitionId'); let planId: string | null = null
   if (treatmentPlanStepId) {
-    const step = await prisma.treatmentPlanStep.findFirstOrThrow({ where: { id: treatmentPlanStepId, collectionId: collection.id }, include: { plan: true } })
+    const step = await prisma.treatmentPlanStep.findFirstOrThrow({ where: { id: treatmentPlanStepId, collectionId: collection.id, plan: visiblePlans(user.id) }, include: { plan: true } })
     if (step.status !== 'PENDING' || step.stepType !== 'APPLY_TREATMENT' || !step.treatmentDefinitionId) {
       redirect(collectionPath(collection.slug, `/treatments/plans/${step.treatmentPlanId}`))
     }
@@ -184,7 +185,7 @@ export async function recordTreatmentApplication(fd: FormData) {
 export async function completeTreatmentPlanStep(fd: FormData) {
   const { user, collection } = await requireCollectionLogger(value(fd, 'collectionSlug'))
   const id = value(fd, 'treatmentPlanStepId')
-  const step = await prisma.treatmentPlanStep.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'PENDING' }, include: { plan: { include: { plantInstance: { select: { plantId: true } } } } } })
+  const step = await prisma.treatmentPlanStep.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'PENDING', plan: { protocolEnrollment: null } }, include: { plan: { include: { plantInstance: { select: { plantId: true } } } } } })
   if (step.stepType === 'APPLY_TREATMENT') throw new Error('Treatment application steps require application details.')
   if (step.stepType === 'PHOTO') {
     const photo = await prisma.photo.findFirst({ where: { collectionId: collection.id, entityType: 'TREATMENT_PLAN_STEP', entityId: id }, select: { id: true } })
@@ -222,7 +223,7 @@ export async function recordTreatmentOutcome(fd: FormData) {
   const effectiveness = allowed(value(fd, 'effectiveness'), treatmentEffectiveness)
   const applicationOutcome = allowed(value(fd, 'outcome'), treatmentApplicationOutcomes) || 'UNKNOWN'
   if (!effectiveness) throw new Error('Choose an effectiveness rating.')
-  const application = await prisma.treatmentApplication.findFirstOrThrow({ where: { voidedAt: null, id: treatmentApplicationId, collectionId: collection.id }, include: { plantInstance: { select: { plantId: true } } } })
+  const application = await prisma.treatmentApplication.findFirstOrThrow({ where: { ...visibleApplications(user.id), voidedAt: null, id: treatmentApplicationId, collectionId: collection.id }, include: { plantInstance: { select: { plantId: true } } } })
   const outcome = await prisma.$transaction(async (tx) => {
     const eligible=await tx.$queryRaw<{id:string}[]>`SELECT id FROM "TreatmentApplication"
       WHERE id=${treatmentApplicationId} AND "collectionId"=${collection.id} AND "voidedAt" IS NULL FOR UPDATE`
@@ -252,7 +253,7 @@ export async function correctTreatmentApplication(fd: FormData) {
   const id = value(fd, 'treatmentApplicationId')
   const correctionReason = optional(fd, 'correctionReason', 1000)
   if (!correctionReason) throw new Error('Explain why this historical application record is being corrected.')
-  const existing = await prisma.treatmentApplication.findFirstOrThrow({ where: { voidedAt: null, id, collectionId: collection.id }, include: { plantInstance: { select: { plantId: true } } } })
+  const existing = await prisma.treatmentApplication.findFirstOrThrow({ where: { ...visibleApplications(user.id), voidedAt: null, id, collectionId: collection.id }, include: { plantInstance: { select: { plantId: true } } } })
   const batch=!!existing.treatmentApplicationBatchItemId
   if(batch && ['doseAmount','doseUnit','waterVolumeMl','strength','applicationMethod'].some(key=>fd.has(key)))
     throw Error('Shared preparation details cannot be changed on an individual application.')

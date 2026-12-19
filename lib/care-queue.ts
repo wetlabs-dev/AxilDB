@@ -1,3 +1,4 @@
+import { workflowMembership } from './protocols/plan-scope'
 import { sharedInspection } from './protocols/shared-care'
 import { treatmentProgress } from './protocols/progress'
 import { queueBatches,queueCareSettings } from './protocols/queue'
@@ -231,6 +232,7 @@ export async function getCareQueue(
     now = new Date(),
     includeCompleted = false,
     internalWorkflows = false,
+    workflowSessionVerified = false,
     digestOnly = false,
     timezone,
     quietDayOverride,
@@ -243,6 +245,7 @@ export async function getCareQueue(
     now?: Date
     includeCompleted?: boolean
     internalWorkflows?: boolean
+    workflowSessionVerified?: boolean
     digestOnly?: boolean
     timezone?: string
     quietDayOverride?: QuietDate[]
@@ -254,12 +257,14 @@ export async function getCareQueue(
   // exclusive form of this collection lock. Read config, care state and persist
   // decisions in one transaction so a stale reader cannot overwrite a new calendar.
   if ('$transaction' in prisma) {
-    return prisma.$transaction(tx => getCareQueue(tx, { collectionId, collectionSlug, userId, now, includeCompleted, internalWorkflows, digestOnly, timezone, quietDayOverride, quietRuleOverride, persistQuietPlan }), { maxWait: 15000, timeout: 30000 })
+    return prisma.$transaction(tx => getCareQueue(tx, { collectionId, collectionSlug, userId, now, includeCompleted, internalWorkflows, workflowSessionVerified, digestOnly, timezone, quietDayOverride, quietRuleOverride, persistQuietPlan }), { maxWait: 15000, timeout: 30000 })
   }
   await prisma.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${`care-calendar:${collectionId}`}, 0))`
   timezone = normalizeTimeZone(timezone)
+  // Elevated roles require MFA for Workflow reads. The digest runs without a
+  // browser session and still checks the account's current MFA enrollment.
   const staff=internalWorkflows&&userId&&await prisma.collectionMembership.findFirst({
-    where:{collectionId,userId,status:'ACTIVE',user:{disabledAt:null}},select:{id:true}})
+    where:{collectionId,...workflowMembership(userId,workflowSessionVerified||digestOnly)},select:{id:true}})
   const instanceInclude = {
       inspectionProfile: true, inspectionWatches: { where: { endedAt: null } }, careCadenceOverrides: true,
       repottingQueueItems: { where: { status: 'QUEUED' }, select:{sourceReminderId:true} },

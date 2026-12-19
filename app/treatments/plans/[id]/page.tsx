@@ -1,3 +1,4 @@
+import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { measuredVolume } from '@/lib/protocols/volumes'
 import { RegimenProgress } from '@/components/RegimenProgress'
 import { BotanicalName } from '@/components/BotanicalName'
@@ -24,7 +25,7 @@ export default async function TreatmentPlanPage({ params }: { params: Promise<{ 
   const {collection}=context
   const manager=membershipRole(context)==='MANAGER'
   const { id } = await params
-  const plan = await prisma.treatmentPlan.findFirst({ where: { id, collectionId: collection.id }, include: {
+  const plan = await prisma.treatmentPlan.findFirst({ where: { ...visiblePlans(context.user.id), id, collectionId: collection.id }, include: {
     protocolEnrollment:{select:{id:true,version:true}},
     plantInstance: { include: { plantDefinition: { include: { tags: true } } } }, condition: true,
     steps: { include: { treatment: { include: { products: { include: { product: true }, orderBy: { sortOrder: 'asc' } }, conditionTypes: true, cautionTags: true } }, application: { include: { outcomes: { orderBy: { observedAt: 'desc' } } } } }, orderBy: { sortOrder: 'asc' } },

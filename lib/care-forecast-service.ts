@@ -6,7 +6,7 @@ import { careForecast, type CalendarConfig, type QuietDate } from '@/lib/care-ca
 import { scheduleDigest } from '@/lib/care-calendar-store'
 import { addCalendarDays, calendarDayIndexInTimeZone, dateInputValue, normalizeTimeZone, parseDateLocal, startOfDayInTimeZone } from '@/lib/time'
 export type QuietDraft = { kind: 'set'; date: string; moveId?: string } | { kind: 'remove'; id: string } | { kind: 'rule'; careType: string; defaultShiftDirection: string; maxShiftDaysBefore: number; maxShiftDaysAfter: number; active: boolean } | { kind: 'weekly'; locationId?: string | null; weekdays: number[] } | { kind: 'create'; id?: string; locationId?: string | null; name: string; quietType: string; description?: string; active?: boolean; date?: string; startDate?: string; endDate?: string; dayOfWeek?: number }
-export type ForecastScope = { collectionId: string; collectionSlug: string; userId?: string; timezone?: string; now?: Date }
+export type ForecastScope = { workflowSessionVerified?: boolean; collectionId: string; collectionSlug: string; userId?: string; timezone?: string; now?: Date }
 export async function forecastConfiguration(db: PrismaClient | Prisma.TransactionClient, scope: ForecastScope): Promise<CalendarConfig> {
   const [quietDays, rules] = await Promise.all([
     db.collectionQuietDay.findMany({ where: { collectionId: scope.collectionId }, orderBy: { id: 'asc' } }),

@@ -20,7 +20,7 @@ export default async function CareQueuePage({ searchParams }: { searchParams: Pr
   const { grouping, locationSort } = resolveCareView(viewPreference, params)
   const snapshotAt = Date.now()
   const [allItems, substrateRecipeVersions, locations] = await Promise.all([
-    getCareQueue(prisma, { internalWorkflows:true,
+    getCareQueue(prisma, { workflowSessionVerified:!!context.user?.twoFactorVerifiedAt, internalWorkflows:true,
       collectionId: context.collection.id,
       collectionSlug: context.collection.slug,
       userId: context.user?.id,
