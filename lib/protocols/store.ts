@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { z } from 'zod'
 import { collectionRoleAtLeast } from '../roles'
@@ -112,8 +112,12 @@ export async function editProtocol(db: DB, actor: Actor, requestKey: string, raw
     const create = async (name: string, kind: string, body: unknown, starterId?: string) => {
       const data = { name, kind, collectionId, draft: json(body), createdBy:userId, modifiedBy:userId }
       if (starterId) {
-        const existing = await db.protocol.findFirst({ where: { collectionId, id: starterId } })
+        // Serializable prefix lookup also finds the original deterministic IDs.
+        // A new generation must never accept a form for a deleted example.
+        const prefix = starterId.slice(0,32)
+        const existing = await db.protocol.findFirst({ where: { collectionId, id: { startsWith: prefix } } })
         if (existing) return existing
+        starterId = prefix + randomBytes(16).toString('hex')
       }
       return db.protocol.create({ data: { ...data, id: starterId } })
     }

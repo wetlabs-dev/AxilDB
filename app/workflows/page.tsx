@@ -61,6 +61,8 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
     const rows=await prisma.protocol.findMany({where:{collectionId,...(manager?{}:{published:{not:null}})},orderBy:[{name:'asc'},{id:'asc'}],...paginate,
       include:{revisions:{orderBy:{number:'desc'},take:1}}})
     return <section className="space-y-4">{header}
+      <p>Managers edit and publish workflows. Gardeners and managers can enroll accessions.
+        Both operations require two-factor authentication. Each care action still requires its own permissions.</p>
       {manager&&<Card><h2 className="text-xl font-semibold">New workflow</h2>
         <form action={protocolAction} className="grid gap-3"><Scope slug={slug} mode="edit"/>
           <input type="hidden" name="operation" value="CREATE"/>
@@ -97,6 +99,15 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
             {(p.archivedAt?['RESTORE']:['PUBLISH','DUPLICATE','ARCHIVE']).map(op=>
               <form action={protocolAction} key={op}><Scope slug={slug} mode="edit" id={p.id} version={p.version}/>
                 <input type="hidden" name="operation" value={op}/><Button disabled={op==='PUBLISH'&&!complete}>{op[0]+op.slice(1).toLowerCase()}</Button></form>)}</div>}
+          {manager&&!p.archivedAt&&!latest&&p.published===null&&<details>
+            <summary>Delete unused draft</summary>
+            <form action={protocolAction} className="space-y-2">
+              <Scope slug={slug} mode="edit" id={p.id} version={p.version}/>
+              <input type="hidden" name="operation" value="DELETE"/>
+              <label className="block"><input type="checkbox" name="confirmDelete" required value="yes"/> Permanently delete the draft “{prose(p.name)}”</label>
+              <Button>Delete draft</Button>
+            </form>
+          </details>}
         </Card>})}
       {pagination(rows.length)}</section>
   }

@@ -156,3 +156,5 @@ Protocol REST and MCP configuration changes, shared regimen preparations and tre
 The collection manager view summarizes event processing and links to existing enrollment and historical review actions. Raw worker errors, payloads and administrative retry controls are excluded from REST and MCP. Protocol progress and history remain subject to their existing grants. The diagnostic view grants no additional mutation rights.
 
 The manager library’s unfinished draft form and revision comparison are native views. They add no connector permissions or new REST or MCP operations. Browser form validation accepts incomplete descriptive fields only for drafting. Publication still uses the shared definition and domain checks.
+
+Deleting an unused workflow draft requires confirmation in the manager library. REST and MCP keep the existing limited edit operations (add example, rename, duplicate, archive and restore). They cannot delete a draft. Repeated requests retain their original receipts even if the draft has since been removed.

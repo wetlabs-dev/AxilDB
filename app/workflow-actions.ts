@@ -83,6 +83,7 @@ export async function protocolAction(form:FormData) {
     }
     case 'edit': {
       const operation=field('operation')
+      if(operation==='DELETE'&&field('confirmDelete')!=='yes') throw Error('Confirm deletion of the unused draft.')
       if(operation==='CREATE'){
         const name=field('name'),kind=field('kind')
         const draft=editorDraftSchema.parse({

@@ -45,8 +45,27 @@ async function main(){
   const {id:currentLocationId}=await client.location.create({data:{collectionId,locationTypeId,name:'Room',code:'RM'}})
   const plant=(plantId:string)=>client.plantInstance.create({data:{collectionId,plantDefinitionId,plantId,currentLocationId,instanceType:'PLANT'}})
   await plant('A')
+  {
+    const edit=(key:string,input:unknown)=>transaction(client,db=>editProtocol(db,actor,key,input))
+    const example={operation:'STARTER',index:1}
+    const [original,same]=await Promise.all([edit('example-first',example),edit('example-again',example)])
+    assert.deepEqual(original,same)
+    const removed=await edit('example-delete',{operation:'DELETE',...original})
+    const next=await edit('example-readd',example)
+    assert.notEqual(original.id,next.id)
+    assert.deepEqual(await edit('example-delete',{operation:'DELETE',...original}),removed)
+    await assert.rejects(edit('example-old-save',{operation:'SAVE',...original,name:'Stale',draft:{}}))
+    const results=await Promise.allSettled(['First','Second'].map(name=>
+      edit('example-edit-'+name,{operation:'SAVE',...next,name,draft:{}})))
+    assert.equal(results.filter(r=>r.status==='fulfilled').length,1)
+    await assert.rejects(edit('example-old-remove',{operation:'DELETE',...next}))
+    await edit('example-remove',{operation:'DELETE',id:next.id,version:next.version+1})
+    console.log('Concurrent starter creation, deletion replay, recreated identity and stale edits passed')
+  }
   const draft=await transaction(client,db=>editProtocol(db,actor,'fixture-create',{operation:'STARTER',index:0}))
   await transaction(client,db=>editProtocol(db,actor,'fixture-publish',{operation:'PUBLISH',...draft}))
+  await assert.rejects(transaction(client,db=>editProtocol(db,actor,'published-delete',
+    {operation:'DELETE',id:draft.id,version:draft.version+1})),/preserve history/)
   const revision=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
   await assert.rejects(client.protocolRevision.update({where:{id:revision.id},data:{digest:'changed'}}),/immutable/)
   const input={title:'Test',revisionId:revision.id,targets:{by:'LOCATION',id:currentLocationId,descendants:true},values:{}}

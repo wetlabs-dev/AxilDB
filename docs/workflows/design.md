@@ -153,3 +153,9 @@ Collection event counts include care, movement and photo events that may have no
 In Protocol library, a collection manager can create a botanical draft with one manual stage or start from an editable treatment schedule. Review the example schedule before use. Category, description and intended outcome may remain blank while drafting. The editor also accepts optional applicability guidance and an estimate in days. Estimates do not determine when work becomes due.
 
 Saving changes the draft. Publishing checks the full definition and collection references and creates an immutable revision. The library keeps the published name on enrollment links when a draft is renamed. Managers can open Revision history to compare the published definitions, publication dates, actor identifiers and enrollment counts. Existing enrollments keep their revision.
+
+### Retiring or deleting drafts
+
+Archive a published workflow to prevent new enrollments. Restore it to make it available again. Existing enrollments keep their revision in either case. To discard an unpublished draft, open **Delete unused draft**, check the confirmation beside the draft name and select **Delete draft**. The server checks manager access, the current version, archive status and revision history. A stale edit requires a fresh review. The audit entry and retry receipt survive deletion.
+
+Adding the same example twice returns the existing protocol. Adding it after deletion creates a distinct record, so an old tab cannot save over the replacement. Duplicate makes an independent draft from the current draft content.
