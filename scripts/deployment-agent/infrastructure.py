@@ -239,7 +239,8 @@ def resolved(name, ref, *, running=True):
     networks = {n:data['networks'][n] for n in svc['networks']}
     secrets_config = {v['source']:data['secrets'][v['source']] for v in svc.get('secrets',[])}
     if name=='db':
-        require(set(svc)<=set('image networks environment secrets volumes healthcheck restart'.split())
+        require(set(svc)<=set('image networks environment secrets volumes healthcheck restart command entrypoint'.split())
+                and svc.get('command') is None and svc.get('entrypoint') is None
                 and set(volumes)=={'pg'} and volumes['pg']['name']==PROJECT+'_pg'
                 and len(svc['volumes'])==1 and svc['volumes'][0]['target']=='/var/lib/postgresql/data'
                 and set(secrets_config)=={'admin'}, 'Unexpected database service settings')
