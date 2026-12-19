@@ -1,5 +1,6 @@
 'use client'
 
+import { ordinary,RegimenEditor } from './RegimenEditor'
 import { ParameterValue } from './ParameterValue'
 import { checkDraft } from '@/app/workflows/editor/forecast'
 import { Parameters } from './Parameters'
@@ -37,6 +38,8 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
   options:Record<string,{id:string;name:string}[]>
 }){
   const [d,set]=useState(initial)
+  const [advanced,setAdvanced]=useState(false)
+  const simple=ordinary(d)
   const [accession,setAccession]=useState('')
   const [test,setTest]=useState<Record<string,string|number|boolean>>({})
   const [pending,setPending]=useState(false)
@@ -88,6 +91,9 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
       {text('Name',d.name,name=>set({...d,name}))}{text('Category',d.category,category=>set({...d,category}))}
       <label>Description<textarea className={control} value={d.description} onChange={e=>set({...d,description:e.target.value})}/></label>
       <label>Expected outcome<textarea className={control} value={d.outcome} onChange={e=>set({...d,outcome:e.target.value})}/></label></Card>
+    {simple&&<Button type="button" onClick={()=>setAdvanced(!advanced)}>{advanced?'Use schedule editor':'Edit advanced stages'}</Button>}
+    {simple&&!advanced?<RegimenEditor d={d} change={change} options={options} zone={zone}
+      dates={Object.keys(test).length?[]:projection?.stages[0]?.milestones[0]?.dates??[]}/>:<>
     <Card><h2 className="font-serif text-xl">Parameters</h2>
       <Parameters definition={d} change={change} options={options}/>
     </Card>
@@ -171,7 +177,7 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
       const last=c.stages.at(-1)!
       if(last.next==='complete') last.next=key
       c.stages.push({key,title:'New stage',actions:[],care:[],manual:true,anchor:'ENTRY',next:'complete'})
-    })}>Add stage</Button>
+    })}>Add stage</Button></>}
     <Card><h2 className="font-serif text-xl">Earliest schedule · {zone}</h2>
       <p>Assumes immediate action and review. Branches and delays may extend the schedule.</p>
       <div className="my-3 grid gap-3">

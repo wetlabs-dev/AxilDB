@@ -78,3 +78,9 @@ Open Timing and transitions to review the clock anchor and wait. Open each stage
 In Earliest schedule, leave the accession blank to model a hypothetical plant. Enter an exact active accession ID from this collection to compare current temporary care settings, check treatment history and resolve a recommended substrate. Choose **Try other parameter values** to test a different interval or recipe without changing the draft. Choose **Check references and conflicts** after changing any value.
 
 The clock starts at the editor’s initial timestamp. Minimum duration is elapsed time, with one day representing 24 elapsed hours in that summary. Stage dates use the selected timezone and calendar units. Future stages are compared with settings active at the time of the check. The comparison flags potential conflicts even when an existing setting might end before the projected stage. Enrollment and execution recheck current data.
+
+### Creating a reusable treatment schedule
+
+A collection manager can choose **Create treatment protocol** on an active recipe in Treatment Management. The draft uses the existing recipe reference. A configured repeat count excludes the first application, so two repeats produce three applications. Missing timing defaults remain unset. Check the original label before choosing values.
+
+The ordinary schedule editor keeps the first delay, interval from actual application, total count and final evaluation in one place. The initial delay is in calendar days from activation. Enter instructions and early stopping criteria for the operator. Those notes do not automatically cancel work. Check the projected dates and run the reference and conflict review. Publishing creates a reusable revision. Previewing enrollment does not start a plan or record an application.

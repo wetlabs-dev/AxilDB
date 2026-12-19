@@ -36,7 +36,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 28. Canonical action adapters | PARTIAL | events.ts, events/process.ts | Health and pest event replay with four links passed, other adapters pending |
 | ☐ | 29. Treatment Workflow design | PARTIAL | — | — |
 | ☐ | 30. Treatment plan interface and engine relationship | PARTIAL | — | — |
-| ☐ | 31. Treatment recipe integration | PARTIAL | — | — |
+| ☐ | 31. Treatment recipe integration | PARTIAL | recipe-draft.ts, treatments/page.tsx | Chrome created and published a reusable recipe draft. Additional permission and archive cases pending. |
 | ☐ | 32. Treatment application completion | PARTIAL | — | — |
 | ☐ | 33. Shared treatment preparation and batch application | PARTIAL | catalog-service.ts, preparation.ts, applications.ts | Shared consumption, exact membership, omitted plants and unknown allocation tested. Known individual allocation coverage pending. |
 | ☐ | 34. Treatment completion and outcome | PARTIAL | RegimenProgress.tsx, engine.ts | Chrome verified unknown and uncertain outcomes. Broader issue and quarantine regressions pending. |
@@ -51,7 +51,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 43. Accession history integration | PARTIAL | protocols/timeline.ts, PlantHealthTimeline.tsx, engine.ts | Shared care links, stage identity and cancellation tested. Broader source mapping and post-migration labels pending. |
 | ☐ | 44. Workflow editor redesign | PARTIAL | ProtocolEditor, Parameters, ParameterValue | Chrome changed a parameter-bound delay to 36 hours, saved and published. Broader stage routing and keyboard review pending. |
 | ☐ | 45. Protocol simulation and preview | PARTIAL | starters.ts, simulate.ts | Read-only hypothetical and actual accession simulation passed. Additional treatment and substrate reference cases pending. |
-| ☐ | 46. Treatment Workflow editor | PARTIAL | — | — |
+| ☐ | 46. Treatment Workflow editor | PARTIAL | RegimenEditor.tsx, ProtocolEditor.tsx | Chrome schedule, interval check and projected applications passed. Existing standalone plan creation still needs integration. |
 | ☐ | 47. Application-wide hook and entry-point redesign | PARTIAL | — | — |
 | ☐ | 48. Navigation and terminology | PARTIAL | — | — |
 | ☐ | 49. Notifications and attention management | PARTIAL | email-alerts.ts, care-queue.ts, workflow migration | Concurrent digest, preference, retry, restricted worker and restore fixtures passed. Assignment and overlapping care review remain open. |
@@ -315,3 +315,9 @@ Production Chrome added a boolean parameter, replaced a day-based reference with
 ### Read-only draft simulation
 
 The restricted database rehearsal executed the forecast inside a read-only transaction. It rejected an unknown accession, detected a conflicting watering cadence and accepted compatible inspection intervals. Chrome checked a hypothetical scenario and a real fixture accession, cleared stale results after changing the target and an override, and confirmed that enrollment, temporary setting, history, care event, receipt and reminder counts were unchanged. A test-only boolean override stayed out of the published draft. Production build, TypeScript, typography, integration inventory, workflow, browser and restore checks passed.
+
+### Ordinary treatment editor
+
+Chrome created a draft from a synthetic treatment recipe with two repeats, checked three projected applications and an eight-day follow-up interval, edited the initial delay and entered operator instructions. The simulator flagged a five-day interval below the configured seven-day minimum. The corrected draft was published and previewed without creating a plan. Local treatment and workflow checks, TypeScript, typography, integration checks, production build, restricted upgrade, restore and browser tests passed.
+
+The independent Start a plan form still generates standalone treatment steps. Section 30 remains open until creation, condition linkage and existing-plan handling use the shared lifecycle safely.

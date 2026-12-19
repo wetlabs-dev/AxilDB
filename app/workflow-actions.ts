@@ -1,5 +1,6 @@
 'use server'
 
+import { recipeDraft } from '@/lib/protocols/recipe-draft'
 import { previewBulk,commitBulk } from '@/lib/protocols/bulk'
 import { responsibleMembers } from '@/lib/protocols/responsibility'
 import { revalidatePath } from 'next/cache'
@@ -72,6 +73,11 @@ export async function protocolAction(form:FormData) {
         console.warn('Campaign change rejected',code,error instanceof Error?error.name:'unknown')
         destination=root+'?campaign='+encodeURIComponent(field('campaign'))+'&selectionError='+code
       }
+      break
+    }
+    case 'recipeDraft': {
+      const saved=await transaction(prisma,db=>recipeDraft(db,actor,key,field('id')))
+      destination=root+'/editor/'+encodeURIComponent(saved.id)
       break
     }
     case 'edit': {

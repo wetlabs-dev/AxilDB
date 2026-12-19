@@ -29,6 +29,10 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
           {m.overlaps.length>0&&' · Review overlapping settings for '+m.overlaps.map(c=>c.dimension).join(', ')}</p>)}</Card>
       {p.regimen&&<Card><h2>Safety review · {prose(p.regimen.recipe.name)}</h2>
         <p>{p.regimen.count} applications per accession. Check the current label before every application.</p>
+        <p>Application method · {p.regimen.recipe.defaults.applicationMethod?.toLowerCase().replaceAll('_',' ')}</p>
+        {p.projection.stages.map(s=>s.milestones.map(m=><div key={s.key+'-'+m.key}>
+          <p>{prose(m.title)} · projected dates</p>
+          <ol>{m.dates.map((date,i)=><li key={i}>{i+1} · {formatDateTime(date,p.timezone)}</li>)}</ol></div>))}
         <p>{prose(p.regimen.recipe.instructions??'')}</p>
         <pre className="whitespace-pre-wrap break-words">{JSON.stringify(p.regimen.recipe.safety,null,2)}</pre>
         {p.regimen.reviews.map(r=><p key={r.plantId}>{r.plantId} · {r.warnings.map(w=>w.message).join(' · ')||'No configured warnings'}</p>)}</Card>}

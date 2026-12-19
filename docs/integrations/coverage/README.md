@@ -128,3 +128,7 @@ The editor and enrollment form use the existing protocol definition and enrollme
 ### Accession-aware draft simulation
 
 The manager editor can check a hypothetical plant or one active accession in the current collection in a read-only transaction. This uses the shared reference, temporary setting and regimen validators. It does not call enrollment preview or issue an activation receipt. REST and MCP enrollment preview still operates on published revisions. Unsaved draft simulation is not exposed externally.
+
+### Treatment recipe drafts
+
+The contextual draft action uses manager authorization and the existing protocol creation service. The ordinary schedule is a view of the shared definition. No additional schedule or application counter is stored. Recipe-to-draft creation is a browser operation. External treatment enrollment remains withheld pending equivalent safety review. Existing treatment recording permissions are unchanged.

@@ -13,6 +13,8 @@ export async function regimenReview(db:DB,collectionId:string,def:Definition,val
   const recipe=await db.treatmentDefinition.findFirstOrThrow({where:{collectionId,id:treatmentDefinitionId,active:true,archivedAt:null},
     include:{cautionTags:{orderBy:{id:'asc'}},products:{orderBy:{id:'asc'},include:{product:true}}}})
   reviewedDose(recipe)
+  if(recipe.maximumApplications!=null&&count>recipe.maximumApplications)
+    throw Error('This regimen exceeds the configured application limit.')
   if(!recipe.instructions||!recipe.applicationMethod||recipe.products.some(p=>p.collectionId!==collectionId||
       p.product.collectionId!==collectionId||!p.product.active||p.product.archivedAt||
       (p.product.expirationDate&&p.product.expirationDate<=now)))

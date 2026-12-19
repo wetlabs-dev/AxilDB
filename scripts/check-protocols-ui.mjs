@@ -190,6 +190,37 @@ try {
     await expect(page.getByRole('button',{name:'Save draft'})).toBeEnabled()
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
   }
+  const scheduleRecipe=await db.treatmentDefinition.create({data:{collectionId:collection.id,name:'Schedule fixture',
+    slug:'schedule-fixture',category:'OTHER',instructions:'Synthetic regimen only',applicationMethod:'OTHER',
+    defaultDoseAmount:1,defaultDoseUnit:'ML',defaultWaterVolumeMl:1000,minimumIntervalDays:7,
+    defaultRepeatCount:2,maximumApplications:3,defaultRepeatIntervalDays:7,defaultFollowUpDays:8}})
+  const planCount=await db.treatmentPlan.count()
+  await page.goto(base+'/c/protocol-fixture/treatments')
+  const libraryEntry=page.getByRole('heading',{name:'Schedule fixture',exact:true}).locator('xpath=ancestor::article')
+  await libraryEntry.getByRole('button',{name:'Create treatment protocol'}).click()
+  await expect(page.getByRole('heading',{name:'Treatment schedule'})).toBeVisible()
+  await expect(page.getByLabel('Default · Treatment recipe')).toHaveValue(scheduleRecipe.id)
+  await expect(page.getByLabel('Default · Total applications')).toHaveValue('3')
+  await expect(page.getByLabel('Default · Follow-up interval')).toHaveValue('8')
+  await page.getByLabel('Days before first application').fill('2')
+  await page.getByLabel('Application instructions and reasons to stop early').fill('Fixture review instruction')
+  await expect(page.getByRole('heading',{name:'Projected applications'}).locator('..').locator('li')).toHaveCount(3)
+  await page.getByLabel('Default · Application interval').fill('5')
+  await page.getByRole('button',{name:'Check references and conflicts'}).click()
+  await expect(page.getByText(/Check the documented minimum application interval/)).toBeVisible()
+  await page.getByLabel('Default · Application interval').fill('7')
+  await page.getByRole('button',{name:'Check references and conflicts'}).click()
+  await expect(page.getByText('Schedule fixture · 3 projected applications')).toBeVisible()
+  await page.getByRole('button',{name:'Save draft'}).click()
+  const draftCard=page.getByRole('heading',{name:'Schedule fixture treatment'}).locator('..')
+  await draftCard.getByRole('button',{name:'Publish'}).click()
+  await draftCard.getByText('Enroll accessions').click()
+  await page.getByText('BULK1',{exact:true}).locator('input').check()
+  await page.getByRole('button',{name:'Preview enrollment'}).click()
+  await expect(page.getByText('Apply the selected treatment · projected dates')).toBeVisible()
+  await expect(page.getByText('Synthetic regimen only')).toBeVisible()
+  assert.equal(await db.treatmentPlan.count(),planCount)
+  console.log('Recipe draft, repeat conversion, minimum interval review and enrollment schedule passed')
   const assessed=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId:collection.id,status:'COMPLETED',
     treatmentPlanId:{not:null},visits:{some:{obligations:{some:{kind:'EVALUATE',status:'DONE'}}}}}})
   for(const route of [path+'/accessions/'+assessed.id,base+'/c/protocol-fixture/treatments/plans/'+assessed.treatmentPlanId]){
