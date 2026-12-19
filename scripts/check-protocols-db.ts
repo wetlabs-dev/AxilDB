@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { validateDefinition as migrationDefinition } from '../lib/protocols/definition'
 import {sharedInspectionFixture} from './check-shared-inspections'
 import {sendCareQueueDigestAlerts, type CareQueueDigest} from '../lib/email-alerts'
@@ -69,6 +70,12 @@ async function main(){
   assert.equal(await client.protocolContribution.count({where:{endsAt:null}}),2)
   const workerUrl=new URL(url)
   workerUrl.username='axil_worker'
+  const interrupt=(phase:'before'|'after',id:string,when:Date)=>{
+    const child=spawnSync(process.execPath,['--import','tsx','scripts/check-protocol-interruption.ts',
+      phase,collectionId,id,when.toISOString()],{env:{NODE_ENV:'test',PATH:process.env.PATH,DATABASE_URL:workerUrl.href},
+      timeout:30000,encoding:'utf8'})
+    assert.equal(child.status,phase==='before'?81:82,child.error?.message||child.stderr)
+  }
   const worker=new PrismaClient({datasourceUrl:workerUrl.href})
   try {
     const {plantInstanceId}=await client.protocolEnrollment.findUniqueOrThrow({where:{id:two.id}})
@@ -98,6 +105,10 @@ async function main(){
       throw Error('Fixture interruption before clock commit')
     }),/Fixture interruption before clock commit/)
     await worker.$disconnect()
+    assert.deepEqual(await state(),beforeClock)
+    interrupt('before',due.id,next)
+    // Wait for PostgreSQL to observe the lost connection before inspecting the rollback.
+    await client.$queryRaw`SELECT id FROM "ProtocolEnrollment" WHERE id=${due.id} FOR UPDATE`
     assert.deepEqual(await state(),beforeClock)
     const clocks=await Promise.all([tickProtocols(worker,next),tickProtocols(worker,next)])
     assert.equal(clocks.reduce((n,c)=>n+c.failed,0),0)
@@ -259,7 +270,7 @@ async function main(){
   await client.collectionMembership.updateMany({where:actor,data:{role:'MANAGER'}})
   await assert.rejects(batch(1,2),/concentration/)
   assert.equal(await client.treatmentApplicationBatch.count(),0)
-  await batch(1)
+  await Promise.all([batch(1),batch(1)])
   await batch(1)
   assert.equal(await client.treatmentApplication.count(),68)
   assert.equal(await client.treatmentApplication.count({where:{waterVolumeMl:{not:null}}}),0)
@@ -396,13 +407,22 @@ async function main(){
     assert.equal(await client.protocolEvidence.count({where:{sourceId:image.id}}),1)
     const question=await client.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId:picture.id},kind:'EVALUATE'},
       include:{visit:{include:{enrollment:true}}}})
-    const evaluateImage=(photoId?:string)=>transaction(client,db=>decide(db,actor,'photo-evaluate',{command:'EVALUATE',
+    const evaluateImage=(photoId?:string,answer='Uncertain')=>transaction(client,db=>decide(db,actor,'photo-evaluate-'+answer,{command:'EVALUATE',
       enrollmentId:picture.id,version:question.visit.enrollment.version,taskId:question.id,photoId,observedAt:now.toISOString(),
-      answer:'Uncertain'},now))
+      answer},now))
     await assert.rejects(evaluateImage())
     await assert.rejects(evaluateImage(wrong.id))
     await assert.rejects(evaluateImage(stale.id))
-    await evaluateImage(image.id)
+    const answers=['Uncertain','Yes']
+    const evaluations=await Promise.allSettled(answers.map(answer=>evaluateImage(image.id,answer)))
+    assert.equal(evaluations.filter(r=>r.status==='fulfilled').length,1)
+    const winningAnswer=answers[evaluations.findIndex(r=>r.status==='fulfilled')]
+    const recorded=await client.protocolEvidence.findMany({where:{obligationId:question.id}})
+    assert.equal(recorded.length,1)
+    assert.equal((recorded[0].snapshot as {answer:string}).answer,winningAnswer)
+    await evaluateImage(image.id,winningAnswer)
+    assert.equal(await client.protocolEvidence.count({where:{obligationId:question.id}}),1)
+    console.log('Competing evaluation answers and duplicate treatment submissions preserved exactly one outcome each')
     const beforeRemoval=await client.protocolEnrollment.findUniqueOrThrow({where:{id:picture.id}})
     const photoTasks={collectionId,visit:{enrollmentId:picture.id}}
     await assert.rejects(transaction(client,async db=>{
@@ -486,6 +506,36 @@ async function main(){
     assert.equal(await client.protocolEvidence.count({where:{sourceId:water.id,occurredAt:original}}),1)
     console.log('Disputed treatment retirement and watering correction with recalculated eligibility passed')
     await sharedInspectionFixture(client,clockClient,actor,(await plant('SHARED')).id)
+    const interruptedPlant=await plant('Z-INTERRUPT')
+    const cancelledPlant=await plant('Z-CANCEL')
+    await transaction(client,db=>previewEnrollment(db,actor,'clock-race-preview',{title:'Clock recovery',
+      revisionId:clockRevision.id,values:{},targets:{by:'ACCESSION',ids:[interruptedPlant.id,cancelledPlant.id]}},now))
+    const raceBatch=await transaction(client,db=>activate(db,actor,'clock-race-activate','clock-race-preview',now))
+    const raceActive=await client.protocolEnrollment.findMany({where:{campaignId:raceBatch.campaignId}})
+    const raceFirst=raceActive.find(e=>e.plantInstanceId===interruptedPlant.id)!
+    const raceSecond=raceActive.find(e=>e.plantInstanceId===cancelledPlant.id)!
+    const nextDay=new Date(+now+36*3600000)
+    interrupt('after',raceFirst.id,nextDay)
+    const raceCapture=(id:string)=>client.protocolEnrollment.findUniqueOrThrow({where:{id},include:{
+      history:{orderBy:{id:'asc'}},visits:{orderBy:{ordinal:'asc'},include:{contributions:true,obligations:true}}}})
+    const raceCommitted=await raceCapture(raceFirst.id)
+    assert.equal(raceCommitted.visits.length,2)
+    assert.equal(raceCommitted.visits[1].stageKey,'review')
+    await transaction(client,async db=>{
+      await decide(db,actor,'cancel-clock-race',{command:'CANCEL',reason:'Fixture cancel during wake',
+        enrollmentId:raceSecond.id,version:raceSecond.version},nextDay)
+      // Clock sees the last committed due row while cancellation holds its lock.
+      await tickProtocols(clockClient,nextDay)
+    })
+    const raceCancelled=await raceCapture(raceSecond.id)
+    assert.equal(raceCancelled.status,'CANCELLED')
+    assert.equal(raceCancelled.visits.length,1)
+    assert(raceCancelled.visits[0].contributions.every(c=>c.endsAt))
+    await clockClient.$disconnect()
+    await tickProtocols(clockClient,nextDay)
+    assert.deepEqual(await raceCapture(raceFirst.id),raceCommitted)
+    assert.deepEqual(await raceCapture(raceSecond.id),raceCancelled)
+    console.log('Worker exit before and after commit, cancellation under clock contention and restart passed')
   } finally { await clockClient.$disconnect() }
   const legacyPlant=await plant('ARCHIVE')
   const template=await client.workflowTemplate.create({data:{collectionId,name:'Historical custom checklist'}})

@@ -94,7 +94,7 @@ try {
   assert(deferredItems.some(item=>item.source==='derived'&&item.taskType==='HEALTH_CHECK'&&new Date(item.dueAt)>new Date()))
   assert(deferredItems.some(item=>item.source==='protocol'&&item.title==='Check health'&&new Date(item.dueAt)<=new Date()))
   console.log('Schedule sync preserved protocol deadlines and deferred only the reviewed routine item')
-  for(let attempt=0;attempt<(process.env.PROTOCOL_NAV_STRESS==='1'?36:2);attempt++){
+  for(let attempt=0;attempt<(process.env.PROTOCOL_NAV_STRESS==='1'?100:2);attempt++){
     await page.goto(path+'/archive')
     await page.getByRole('link',{name:'All runs'}).click()
     await expect(page.getByRole('link',{name:/Interrupted private checklist/})).toBeVisible()
@@ -218,6 +218,24 @@ try {
   assert.equal(removed.details.assigneeId,null)
   assert.equal(await db.protocolEvidence.count({where:{obligation:{visit:{enrollmentId:assigned.id}}}}),0)
   console.log('Enrollment assignment, manager removal and responsibility history passed')
+  const largeTeam=Array.from({length:101},(_,index)=>({
+    id:'fixtureuser'+String(index).padStart(10,'0'),email:'fixture'+index+'@example.invalid',passwordHash:'disabled'}))
+  await db.user.createMany({data:largeTeam})
+  await db.collectionMembership.createMany({data:largeTeam.map(person=>({
+    id:'zmember'+person.id.slice(-10),collectionId:collection.id,userId:person.id,status:'ACTIVE',role:'GARDENER'}))})
+  const last=largeTeam[100]
+  const memberCode=last.id.slice(-10)
+  await page.goto(path+'/accessions/'+assigned.id)
+  await page.getByText('Change responsibility',{exact:true}).click()
+  assert.equal(await pickerMember.locator('option[value="'+last.id+'"]').count(),0)
+  await pickerMember.selectOption('code')
+  await page.locator('input[name="memberCode"]').fill(memberCode)
+  await page.getByRole('button',{name:'Save assignment'}).click()
+  await expect(page.getByText('Responsible member · gardener · '+memberCode,{exact:true})).toBeVisible()
+  assert.equal((await db.protocolEnrollment.findUniqueOrThrow({where:{id:assigned.id}})).assigneeId,last.id)
+  assert.equal(await db.protocolHistory.count({where:{enrollmentId:assigned.id,kind:'ASSIGN'}}),2)
+  assert(!(await page.locator('main').first().innerText()).includes(last.email))
+  console.log('Large collection assignment resolved a member outside the first 100 without publishing an email')
   const pending=await db.integrationMutationPreview.findFirstOrThrow({where:{
     operation:'protocols.migrate.commit',approvedAt:null,deniedAt:null,consumedAt:null}})
   const approvalUrl=base+'/account/integrations/review/'+pending.id

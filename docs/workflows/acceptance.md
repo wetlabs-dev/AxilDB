@@ -83,7 +83,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | D. Routine care and overlapping obligations | PARTIAL | check-shared-inspections.ts, check-protocols-ui.mjs | Shared checks, snooze, cancellation, configuration restoration and Chrome passed. Manual deferral and stale review rejection passed in Chrome. |
 | ☐ | E. Canonical event interoperability | PARTIAL | events.ts | Explicit ambiguous match, stale choice and replay passed. Transport matrix pending |
 | ☐ | F. Versioning and migration | PARTIAL | migrate.ts | Disposable database passed changed timing, visited-stage rejection, narrowed bounds, concurrent archive, historical readability, blocked enrollment and stale review after restore. |
-| ☐ | G. Recovery and concurrency | PARTIAL | worker.ts, enrollment.ts | Parallel ticks, duplicate activation, interrupted stage transaction and worker reconnection passed. Process termination and further races remain open. |
+| ☐ | G. Recovery and concurrency | PARTIAL | worker.ts, enrollment.ts | Parallel ticks, duplicate activation, interrupted stage transaction and worker reconnection passed. Worker termination and cancellation contention passed. Competing evaluations and concurrent treatment retries passed. Event interruption and bounded catch-up remain open. |
 | ☐ | H. Historical correction | PARTIAL | corrections.ts | Correction blocked one enrollment and retained evidence, resolution pending |
 | ☐ | I. Authorization and privacy | PARTIAL | scripts/check-protocols-api.ts | Membership downgrade and revoked grant tested, full privacy matrix pending |
 | ☐ | J. Legacy migration | PARTIAL | check-protocol-upgrade.sh | Archive equality and concurrent interruption review passed. Broader provenance review pending |
@@ -256,6 +256,22 @@ The full browser run failed on an intermittent React 418 error. Rapid navigation
 
 ### Assignment and authority
 
-The browser now selects an eligible responsible member at enrollment, reviews the assignment and opens the campaign returned by activation. A manager removed responsibility. The audit retained the previous assignee, new null assignment and actor. No evidence of physical work appeared. The assignment selector uses member codes, with a separate lookup on the manager-only members page. The code lookup for more than 100 eligible members still needs exercise.
+The browser now selects an eligible responsible member at enrollment, reviews the assignment and opens the campaign returned by activation. A manager removed responsibility. The audit retained the previous assignee, new null assignment and actor. No evidence of physical work appeared. The assignment selector uses member codes, with a separate lookup on the manager-only members page. The subsequent large collection fixture exercised code lookup beyond the first 100 members.
 
 The disposable REST fixture rejected an out-of-collection target and a demoted assignee with HTTP 409. Restoration of the same role did not revive the stale approval. A fresh preview and replay assigned the member without changing privileges. TypeScript, workflow checks, integration inventory, coverage, typography and production build passed. The full Chrome run failed its error assertion for React 418 on the archive after passing the assignment assertions. Isolating sidebar rendering passed one 36-navigation stress test but failed the second. That layout experiment was reverted.
+
+### Linux assessment at 88c52e3
+
+[Native Linux validation](https://github.com/wetlabs-dev/AxilDB/actions/runs/50417172361) passed the runtime and disposable PostgreSQL checks. Source and image assessment failed with 1,072 candidates and no scanner execution failures. The advisory, component, version and severity sets and per-report counts matched run 50413065817. The assessment artifacts have been retained. This run predates responsibility management and the route rendering change.
+
+### Archive rendering and large collection follow-up
+
+A temporary browser trace recorded the same layout main element being claimed twice during hydration before any click. React had already advanced to its first child. The final layout uses RouteContent to give streamed route children their own component retry point. This renders the original children on the server and client without delaying navigation or suppressing warnings. The diagnostic copy showed no mismatch in 50 navigations. Three subsequent runs of the standalone production build each completed 100 rapid archive navigations and the full Chrome suite without a page error. The fixture still fails on any page error. Run with PROTOCOL_NAV_STRESS=1 and PROTOCOL_UI_BUILD pointing to the production build. Typography, workflow, coverage and type checks passed.
+
+Chrome selected a member beyond the first 100 eligible options by code. It checked the persisted user ID, the displayed member code, the history count and the absence of that member’s email from the page.
+
+### Worker process termination
+
+The PostgreSQL upgrade fixture now launches a separate restricted worker for a single stage transition. It terminates without disconnecting Prisma once before commit and in a separate case immediately after commit. After the pre-commit exit the test waits for the database row lock, verifies unchanged visits, obligations, contributions and history and then runs competing clock ticks. After the post-commit exit it verifies the new stage and compares state again after restarting the clock. Another cancellation holds the row lock while the clock polls, and the fixture checks that no new visit appears and temporary care ends. These fixtures exercise transaction recovery and a skipped locked row. They do not simulate a whole VM restore.
+
+Concurrent application requests used the same 68-plant batch and receipt. Both completed, replay left 68 applications and there was one batch for that date. Two different answers raced for a photo-backed evaluation. Only one committed. Its evidence matched the winning answer and a repeat left one evidence record. These tests use the actual PostgreSQL mutation services with synthetic data.
