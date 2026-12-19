@@ -1,3 +1,4 @@
+import { filterAuthorizedCare } from '@/lib/protocols/authority'
 import { activeProtocolCare } from '@/lib/inspections'
 import {
   comparisons,
@@ -874,6 +875,7 @@ export async function simulation(
       },
     },
   })
+  await filterAuthorizedCare(db,collectionId,plants)
   const metrics: Metric[] = []
   for (const next of profile ? [null, profile] : [null]) {
     const counts = [0, 0]

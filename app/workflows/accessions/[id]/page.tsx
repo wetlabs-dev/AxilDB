@@ -321,6 +321,8 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
         {c.dimension.toLowerCase().replaceAll('_',' ')} · {prose(c.description)} · {c.conflict?'Conflict':resume.hold?'On hold':
           c.deferred?'After required entry work':'On resume'}
       </li>)}</ul>
+      {!!resume.projection.length&&<><h3>Changes on resume</h3>
+        <ul>{resume.projection.map((line,i)=><li key={i}>{prose(line)}</li>)}</ul></>}
       <form action={protocolAction}>{scope()}<input type="hidden" name="preview" value={resume.digest}/><input type="hidden" name="command" value="RESUME"/><Button>Resume</Button></form></Card>}
     {edit&&<details><summary>Manage enrollment</summary>
       {[...(e.status==='ACTIVE'?['PAUSE']:[]),...(canProgress&&role==='MANAGER'&&e.status==='BLOCKED'?['RETRY']:[]),...(role==='MANAGER'?['CANCEL']:[])].map(command=>

@@ -18,7 +18,7 @@ export type PlantMovementInput = {
   compatibilityAcknowledged?: boolean
   compatibilityNote?: string | null
 }
-export async function movePlantsService(db: Prisma.TransactionClient, {user, collection}: CatalogContext, input: PlantMovementInput) {
+export async function movePlantsService(db: Prisma.TransactionClient, {user, collection}: CatalogContext, input: PlantMovementInput, quarantineStartedAt?: Date) {
   const plantIds = Array.from(new Set(input.plantInstanceIds.filter(Boolean)))
   if (!plantIds.length) throw new Error('Select at least one plant to move.')
   const target = input.destinationLocationId
@@ -97,7 +97,7 @@ export async function movePlantsService(db: Prisma.TransactionClient, {user, col
         const quarantine = await tx.plantQuarantine.create({ data: {
           collectionId: collection.id, plantInstanceId: plant.id, quarantineLocationId: target.id,
           reason: input.quarantineReason || 'Quarantine after location move', riskLevel: normalizeQuarantineRiskLevel(input.quarantineRiskLevel),
-          startDate: new Date(), targetReleaseDate, notes: input.note || null,
+          startDate: quarantineStartedAt ?? new Date(), targetReleaseDate, notes: input.note || null,
           checklistJson: quarantineChecklistItems.map((label) => ({ label, done: false })) as any, createdByUserId: user.id,
         } })
         await emitDomainEvent(tx, {

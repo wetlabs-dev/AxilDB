@@ -1547,6 +1547,27 @@ try {
     await details.locator('[name=acknowledgeWarnings]').check()
     const attest=details.locator('[name=physicallyApplied]')
     await expect(attest).not.toBeChecked()
+    const isolated=await page.context().newPage()
+    try{
+      await isolated.goto(page.url())
+      const form=isolated.locator('details').filter({has:isolated.getByText('Record application',{exact:true})}).first()
+      await form.locator('summary').click()
+      await form.locator('[name=doseAmount]').fill('1')
+      await form.locator('[name=waterVolumeMl]').fill('1000')
+      await form.locator('[name=acknowledgeWarnings]').check()
+      await form.locator('[name=physicallyApplied]').check()
+      await form.locator('form').evaluate(el=>{
+        const input=document.createElement('input')
+        input.type='hidden'
+        input.name='startQuarantine'
+        input.value='on'
+        el.append(input)
+      })
+      const rejected=isolated.waitForResponse(r=>r.request().method()==='POST'&&r.url()===page.url())
+      await form.getByRole('button',{name:'Complete application step'}).click()
+      assert.equal((await rejected).status(),500)
+      assert.deepEqual(await history(),[])
+    }finally{await isolated.close()}
     const submit=details.getByRole('button',{name:'Complete application step'})
     await submit.click()
     assert(await attest.evaluate(el=>el.validity.valueMissing))

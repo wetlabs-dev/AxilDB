@@ -1,3 +1,4 @@
+import { filterAuthorizedCare } from '@/lib/protocols/authority'
 import { activeProtocolCare } from '@/lib/inspections'
 import type { Prisma } from '@prisma/client'
 import {
@@ -114,6 +115,7 @@ export async function inspectSchedule(
       husbandryOverride: { include: { fertilizerRecipe: true } },
     },
   })
+  await filterAuthorizedCare(db,collectionId,plants)
   if (plants.length > 50) return fail(422, 'impact_too_large')
   const history = await db.plantCareEvent.groupBy({
     by: ['plantInstanceId'],

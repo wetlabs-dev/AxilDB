@@ -1,3 +1,5 @@
+import { filterAuthorizedCare } from '../lib/protocols/authority'
+import { inspectionInclude, inspectionCadence } from '../lib/inspections'
 import { applyCareQueueMutation } from '../lib/care-queue-mutations'
 import { getCareQueue } from '../lib/care-queue'
 import { clockBoundaries } from './check-protocol-clocks'
@@ -48,7 +50,13 @@ async function check(){
   const {campaignId}=await enroll(original,ids.slice(0,27))
   await enroll(other,ids.slice(27),campaignId)
   const read=()=>db.protocolEnrollment.findFirstOrThrow({where:{collectionId,plantInstanceId:ids[0]}})
-  const count=()=>queueCareSettings(worker,collectionId,now).then(result=>result.size)
+  const count=async()=>{
+    const queue=await queueCareSettings(worker,collectionId,now)
+    const plants=await db.plantInstance.findMany({where:{collectionId},include:inspectionInclude})
+    await filterAuthorizedCare(db,collectionId,plants)
+    for(const plant of plants) assert.equal(inspectionCadence('WATERING',plant,now).source==='Workflow',queue.has(plant.id))
+    return queue.size
+  }
   assert.equal(await db.protocolEnrollment.count({where:{campaignId,nextWakeAt:null}}),28)
   assert.equal(await count(),28)
   await db.userTwoFactor.update({where:{userId:original.userId},data:{enabledAt:null}})
@@ -323,5 +331,26 @@ async function check(){
   assert.equal((await db.protocolEnrollment.findUniqueOrThrow({where:{id:nutritionEnrollmentId}})).status,'COMPLETED')
   console.log('Quick Care fertilizer retained one recipe and one workflow association after duplicate submission and event replay')
 
+  const crowded=await db.plantInstance.create({data:{collectionId,plantId:'MANY',plantDefinitionId,instanceType:'ACQUIRED'}})
+  for(let index=0;index<6;index++){
+    const name='Crowded '+index
+    const draft=await transaction(db,tx=>editProtocol(tx,other,'crowd-create-'+index,{operation:'CREATE',name,kind:'BOTANICAL',
+      draft:{category:'Fixture',description:'Bounded candidate set',outcome:'Review',stages:[{key:'check',title:'Check',
+        actions:Array.from({length:17},(_,n)=>({key:'water'+n,title:'Water '+n,kind:'WATER'})),next:'complete'}]}}))
+    await transaction(db,tx=>editProtocol(tx,other,'crowd-publish-'+index,{operation:'PUBLISH',...draft}))
+    const revision=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+    await transaction(db,tx=>previewEnrollment(tx,other,'crowd-review-'+index,{revisionId:revision.id,title:name,
+      targets:{by:'ACCESSION',ids:[crowded.id]},values:{}},now))
+    await transaction(db,tx=>activate(tx,other,'crowd-start-'+index,'crowd-review-'+index,now))
+  }
+  const watering=await db.plantCareEvent.create({data:{collectionId,plantInstanceId:crowded.id,userId:other.userId,
+    eventType:'WATERED',performedAt:now}})
+  const delivery=await db.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',
+    aggregateId:watering.id,actorUserId:other.userId,occurredAt:now,visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'crowd-record'}})
+  await reconcileProtocolEvent(worker,delivery)
+  await reconcileProtocolEvent(worker,delivery)
+  assert.equal(await db.protocolHistory.count({where:{collectionId,kind:'AMBIGUOUS',details:{path:['eventId'],equals:delivery.id}}}),102)
+  assert.equal(await db.protocolEvidence.count({where:{collectionId,sourceId:watering.id}}),0)
+  console.log('102 competing obligations retained for review once across two deliveries')
 }
 check().finally(async()=>{await worker.$disconnect();await db.$disconnect()})

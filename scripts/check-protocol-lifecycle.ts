@@ -1,3 +1,4 @@
+import { reviewMigration, migrate } from '../lib/protocols/migrate'
 import { inspectProtocol } from '../lib/integrations/protocols'
 import { dashboard } from '../lib/protocols/dashboard'
 import { workflowInsights, changedSubstrateHold } from '../lib/protocols/insights'
@@ -472,7 +473,7 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
       draft:{description:'Manager review interval',category:'Review',outcome:'Ready',stages:[{
         key:'check',title:'Readiness',wait:{unit:'DAY',amount:1},evaluation:{question:'Ready?',reviewEvery:2,
           answers:[{label:'Yes',to:'complete'},{label:'Uncertain',to:'check'}]}}]}}))
-    await transaction(db,tx=>editProtocol(tx,actor,'review-publish',{operation:'PUBLISH',...draft}))
+    const published=await transaction(db,tx=>editProtocol(tx,actor,'review-publish',{operation:'PUBLISH',...draft}))
     const rev=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
     await transaction(db,tx=>previewEnrollment(tx,actor,'review-preview',{...selection,revisionId:rev.id},day(180)))
     const activated=await transaction(db,tx=>activate(tx,actor,'review-start','review-preview',day(180)))
@@ -485,6 +486,16 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
         taskId:task.id,observedAt:day(n).toISOString(),answer},day(n)))
     }
     for(const n of [181,182,183,184,185]){
+      if(n===183){
+        const update=await transaction(db,tx=>editProtocol(tx,actor,'review-update',{operation:'SAVE',...published,
+          name:'ZZ recurring evaluation',draft:{...rev.definition as object,description:'Same stages after migration'}}))
+        await transaction(db,tx=>editProtocol(tx,actor,'review-republish',{operation:'PUBLISH',...update}))
+        const next=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id,number:2}})
+        const input={enrollmentId,version:(await load()).version,revisionId:next.id}
+        const review=await transaction(db,tx=>reviewMigration(tx,actor,input))
+        await transaction(db,tx=>migrate(tx,actor,'review-migrate',input,review.hash))
+        assert.equal((await load()).revisionId,next.id)
+      }
       await tickProtocols(worker,day(n))
       const e=await load()
       if(n===183||n===185){
@@ -506,7 +517,8 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     assert.equal(await db.protocolEvidence.count({where:{obligation:{visit:{enrollmentId}},sourceType:'EVALUATE'}}),5)
     console.log('Review required after answers two and four. Only the fifth explicit answer completed the workflow.')
     const fixture=await db.plantInstance.create({data:{collectionId,plantDefinitionId,plantId:'MEASURE-TEST',instanceType:'ACQUIRED'}})
-    await transaction(db,tx=>previewEnrollment(tx,actor,'measure-preview',{...selection,revisionId:rev.id,
+    const latestRevision=(await load()).revisionId
+    await transaction(db,tx=>previewEnrollment(tx,actor,'measure-preview',{...selection,revisionId:latestRevision,
       targets:{by:'ACCESSION',ids:[fixture.id]}},day(190)))
     await transaction(db,tx=>activate(tx,actor,'measure-start','measure-preview',day(190)))
     await tickProtocols(worker,day(191))

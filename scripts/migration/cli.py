@@ -33,8 +33,18 @@ def stop_services(job, save, external):
     if services: run(['docker', 'compose', 'stop', '-t', '60', *services])
 
 
-def invalidate_external_credentials(db):
-    db.sql("""DO $$ BEGIN
+def invalidate_restored_credentials(db, restored):
+    # Clear snapshot bearer credentials before any web or worker access.
+    role = (Path(__file__).resolve().parents[1] / 'oauth' / 'database-role.sql').read_text() if 'OAuthSecret' in db.tables() else ''
+    browser = """
+    DELETE FROM public."Session";
+    UPDATE public."EmailToken" SET "usedAt"=now() WHERE "usedAt" IS NULL;
+    UPDATE public."TwoFactorChallenge" SET "consumedAt"=now() WHERE "consumedAt" IS NULL;
+    UPDATE public."TwoFactorRecoveryCode" SET "usedAt"=now() WHERE "usedAt" IS NULL;
+    UPDATE public."UserTwoFactor" SET "recoveryCodesCiphertext"=NULL
+      WHERE "recoveryCodesCiphertext" IS NOT NULL;
+    """ if restored else ''
+    db.sql("BEGIN;" + browser + """DO $$ BEGIN
       IF to_regclass('public."OAuthArtifact"') IS NOT NULL THEN
         DELETE FROM "OAuthArtifact";
         DELETE FROM "OAuthConsent";
@@ -47,9 +57,8 @@ def invalidate_external_credentials(db):
         UPDATE public."IntegrationMutationPreview" SET "deniedAt"=NOW()
           WHERE operation='documents.share.commit' AND "deniedAt" IS NULL;
       END IF;
-    END $$""")
-    if 'OAuthSecret' in db.tables():
-        db.sql((Path(__file__).resolve().parents[1] / 'oauth' / 'database-role.sql').read_text())
+    END $$;
+    """ + role + "\nCOMMIT;")
 
 
 def preserve_revocations(uploads, job):
@@ -295,6 +304,15 @@ def main():
     if cmd in ('recover','release'):
         if not args.file or not __import__('re').fullmatch('[a-f0-9]{32}', args.file): p.error('Job ID required')
         jobfile = jobs / (args.file + '.json'); job = json.loads(jobfile.read_text())
+        if job.get('id') != args.file:
+            raise ValueError('Migration journal identity mismatch')
+        if job.get('releasedAt'):
+            if cmd == 'release':
+                print('Already released. No changes made.')
+                return
+            raise ValueError('Cannot recover a released job')
+        if cmd == 'recover' and job.get('releasePreparedAt'):
+            raise ValueError('Resume the prepared release instead of reversing it')
         connection = job.get('connection', {})
         if connection and connection != {'database': engine.db.name, 'user': engine.db.user, 'container': engine.db.container}:
             raise ValueError('Use the same --database, --user and --container settings recorded for this operation')
@@ -312,11 +330,19 @@ def main():
             if not args.confirm_destination_configuration: p.error('Release requires --confirm-destination-configuration after mail/AI/timezone review')
             if job['status'] not in ('SUCCEEDED','RECOVERED','FAILED_RECOVERED'): raise ValueError('Only verified or recovered operations can be released')
             if job.get('command') == 'restore':
-                # Restoring an old snapshot must not resurrect revoked external credentials.
-                if job['status'] == 'SUCCEEDED':
-                    preserve_revocations(engine.uploads, job)
-                invalidate_external_credentials(engine.db)
-            (engine.control / 'outbound-hold.json').unlink(missing_ok=True)
+                if not job.get('releasePreparedAt'):
+                    if not hold.is_file():
+                        raise ValueError('Missing restore hold')
+                    if job['status'] == 'SUCCEEDED':
+                        preserve_revocations(engine.uploads, job)
+                    invalidate_restored_credentials(engine.db, job['status'] == 'SUCCEEDED')
+                    # On retry after service startup, leave newly issued credentials intact.
+                    job['releasePreparedAt'] = now()
+                    save()
+                hold.unlink(missing_ok=True)
+                sync_directory(engine.control)
+            elif job.get('command') != 'create' or not job.get('keepStopped'):
+                raise ValueError('No pending cutover to release')
             restart_services(job)
             job['releasedAt'] = now(); save()
         return
@@ -326,6 +352,8 @@ def main():
     # Never proceed after interrupted restore/cutover without explicit recovery.
     for f in jobs.glob('*.json'):
         record = json.loads(f.read_text())
+        if record.get('releasePreparedAt') and not record.get('releasedAt'):
+            raise ValueError('Finish the prepared release for ' + record['id'])
         if record.get('keepStopped') and record.get('status') == 'SUCCEEDED' and not record.get('releasedAt'):
             raise ValueError('Source cutover is held by ' + record['id'] + '; explicitly release it before another operation')
         if record.get('status') == 'RUNNING':

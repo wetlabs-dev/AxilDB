@@ -5,7 +5,7 @@ NAME = '20261217200000_longitudinal_protocols'
 SQL = 'prisma/migrations/' + NAME + '/migration.sql'
 CHECKSUM = 'cc69aa4b933da12072ea7b54251a65f2b6f11ab4323a4ecfbf5339772ddcfb14'
 BLOBS = {
-    'scripts/migration/cli.py': '836b5360fb076d0641046e6f5067a6b5288c3599',
+    'scripts/migration/cli.py': '14b2a8f852018d8ade0893eafa31674b2d0ddd2b',
     'README.md': '5771dcf89955429da212808a3b3f05b683290da2',
     SQL: 'fdf97df7b07f7ea11d46ce77d804699dcf5a0dd1',
     'prisma/schema.prisma': 'c0b5cf16e3ea336845ad4218e769e3b7045cd176',
@@ -84,6 +84,8 @@ def write_drift_sql(*, preflight=False):
     relation = "format('public.%I', name)::regclass"
     if preflight:
         relation = "to_regclass(format('public.%I', name))"
+    # Before the migration the worker can legitimately have no MFA reads.
+    require_markers = 'false' if preflight else 'true'
     return f"""
 WITH policy(name, may_insert, writable) AS (VALUES
     ('ProtocolEnrollment', false, ARRAY['status','attention','nextWakeAt','attempts','version','endedAt','updatedAt']),
@@ -106,6 +108,14 @@ SELECT EXISTS (
     SELECT FROM checked
     WHERE relation IS NOT NULL AND (
           has_table_privilege('axil_worker',relation,'DELETE,TRUNCATE,TRIGGER')
+       OR (name='UserTwoFactor' AND (
+           EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid=relation AND a.attnum>0
+               AND NOT a.attisdropped AND a.attname NOT IN ('id','userId','enabledAt')
+               AND has_column_privilege('axil_worker',relation,a.attnum,'SELECT'))
+           OR ({require_markers} AND EXISTS (
+               SELECT FROM unnest(ARRAY['id','userId','enabledAt']) col
+               WHERE NOT has_column_privilege('axil_worker',relation,col,'SELECT')))
+       ))
        OR has_table_privilege('axil_backup',relation,'DELETE,TRUNCATE,TRIGGER')
        OR has_any_column_privilege('axil_backup',relation,'INSERT,UPDATE')
        OR has_any_column_privilege('axil_worker',relation,'INSERT') <> may_insert

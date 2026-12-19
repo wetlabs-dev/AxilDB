@@ -71,6 +71,8 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
         await change(second.id,product.id)
         await assert.rejects(postpone('2025-02-04'),/same recipe or product/)
         assert.equal(await db.protocolEvidence.count({where:{obligationId:task.id}}),0)
+        await db.treatmentPlan.update({where:{id:concurrent.id},data:{status:'REVIEW'}})
+        await assert.rejects(postpone('2025-02-04'),/same recipe or product/)
         await db.treatmentPlan.update({where:{id:concurrent.id},data:{status:'CANCELLED'}})
         await postpone('2025-02-04','resolved-overlap')
         await db.treatmentPlan.update({where:{id:concurrent.id},data:{status:'BLOCKED'}})

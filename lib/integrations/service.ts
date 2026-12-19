@@ -1,3 +1,4 @@
+import { filterAuthorizedCare } from '@/lib/protocols/authority'
 import {after} from 'next/server'
 import {drainDocument} from './artifacts'
 import {reportAccess} from './report-access'
@@ -75,6 +76,7 @@ async function executeWithinTransaction(context: IntegrationContext, op: Operati
     if(op.handler==='inspection'){
       const plant=await db.plantInstance.findFirst({where:{id:String(input.plantInstanceId),collectionId,status:'ACTIVE'},include:inspectionInclude})
       if(!plant) return fail(404,'resource_not_found')
+      await filterAuthorizedCare(db,collectionId,[plant])
       const now=new Date()
       const pref=await db.emailPreference.findUnique({where:{userId:context.user.id}})
       return op.outputSchema.parse({

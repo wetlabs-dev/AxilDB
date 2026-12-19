@@ -1,3 +1,4 @@
+import { filterAuthorizedCare } from '@/lib/protocols/authority'
 import { activeProtocolCare } from '@/lib/inspections'
 import type { Prisma } from '@prisma/client'
 import { createHash } from 'node:crypto'
@@ -263,6 +264,7 @@ export async function drill(
       },
     })
     if (plants.length > 5000) return fail(422, 'audit_scope_too_large')
+    await filterAuthorizedCare(db,collectionId,plants)
     const items = plants.map((p) => {
       const d = p.plantDefinition
       const f = effectiveFertilizerAssignment(

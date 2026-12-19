@@ -8,7 +8,7 @@ export async function hasTreatmentConflict(db:DB,collectionId:string,plantIds:st
   treatmentDefinitionId:string,productIds:string[],ownPlanIds:string[]=[]) {
   if(!plantIds.length) return false
   const overlap=await db.treatmentPlan.findFirst({
-    where:{collectionId,plantInstanceId:{in:plantIds},status:{in:['ACTIVE','PAUSED','BLOCKED']},
+    where:{collectionId,plantInstanceId:{in:plantIds},status:{in:['ACTIVE','PAUSED','BLOCKED','REVIEW']},
       ...(ownPlanIds.length?{id:{notIn:ownPlanIds}}:{}),
       OR:[
         {steps:{some:{collectionId,OR:[

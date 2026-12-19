@@ -28,6 +28,9 @@ def run(container,database):
                 'Templates 2 (custom 1', 'Runs 2 (active 1, completed 1', 'Steps 2 (interrupted 1, affected runs 1')):
             raise ValueError('Historical inventory did not match the pre-upgrade fixture')
         if database=='before_protocols':
+            change = 'GRANT SELECT ("recoveryCodesCiphertext") ON "UserTwoFactor" TO axil_worker'
+            if query(container, f'BEGIN; {change}; {workflow.BASELINE_WRITE_DRIFT}; ROLLBACK;')!='t':
+                raise AssertionError('Preflight allowed worker recovery code access')
             # Drift on a baseline table must abort the same transaction as the
             # new schema, before the successful migration marker is recorded.
             query(container, 'GRANT UPDATE(status) ON "TreatmentPlan" TO axil_worker')
@@ -52,6 +55,8 @@ def run(container,database):
         web.migrate_target(container,count,True)
         # Each test grant is local to one rolled-back fixture transaction.
         for change in (
+            'GRANT SELECT ("recoveryCodesCiphertext") ON "UserTwoFactor" TO axil_worker',
+            'REVOKE SELECT ("enabledAt") ON "UserTwoFactor" FROM axil_worker',
             'GRANT UPDATE(status) ON "TreatmentPlan" TO axil_worker',
             'GRANT INSERT(id) ON "TreatmentApplication" TO axil_worker',
             'GRANT UPDATE(parameters) ON "ProtocolEnrollment" TO axil_worker',

@@ -1,3 +1,4 @@
+import { maxPendingActions } from './definition'
 import { evidenceAttention, clearResolvedAlerts } from './evidence-review'
 import { sharedInspection } from './shared-care'
 import type { DomainEvent, PrismaClient } from '@prisma/client'
@@ -66,11 +67,14 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
     const candidates=await db.protocolObligation.findMany({where:{collectionId,status:'PENDING',kind,eligibleAt:{lte:occurredAt},
       visit:{enteredAt:{lte:fact.createdAt},exitedAt:null,enrollment:{plantInstanceId,OR:[
         {status:'ACTIVE'},{status:'BLOCKED',attention:missedReviewAttention}] }}},
-      orderBy:{id:'asc'},take:101,include:{visit:{include:{enrollment:{include:{revision:true,campaign:{select:{initiatedBy:true}}}}}}}})
-    if(candidates.length>100) throw Error('Too many workflow candidates')
+      orderBy:{id:'asc'},take:maxPendingActions+1,include:{visit:{include:{enrollment:{include:{revision:true,campaign:{select:{initiatedBy:true}}}}}}}})
+    if(candidates.length>maxPendingActions) throw Error('Too many workflow candidates')
+    const definitions=new Map<string,ReturnType<typeof validateDefinition>>()
     const matches=candidates.flatMap(task=>{
       const e=task.visit.enrollment
-      const stage=validateDefinition(e.revision.definition).stages.find(s=>s.key===task.visit.stageKey)!
+      const definition=definitions.get(e.revisionId)??validateDefinition(e.revision.definition)
+      definitions.set(e.revisionId,definition)
+      const stage=definition.stages.find(s=>s.key===task.visit.stageKey)!
       const action=stage.actions.find(a=>a.key===task.actionKey)
       if(!action||action.kind!==kind) return []
       if(action.reference && (e.parameters as Values)[action.reference]!==fact.reference) return []
@@ -132,11 +136,13 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
       return
     }
     if(!choice&&(held||matches.length>1||prior.length)){
+      const alerted=new Set<string>()
       for(const {e,task} of matches){
         if(blocked.has(e.id)||recorded(e.id,task.id)) continue
         await history(db,e,'system:protocol-events','AMBIGUOUS',{eventId:event.id,taskId:task.id,
           sourceType,sourceId,occurredAt:occurredAt.toISOString(),reference:fact.reference,deferred:e.status==='BLOCKED'})
-        if(e.attention) continue
+        if(e.attention||alerted.has(e.id)) continue
+        alerted.add(e.id)
         await db.protocolEnrollment.updateMany({where:{id:e.id,version:e.version},
           data:{attention:evidenceAttention,version:{increment:1}}})
       }

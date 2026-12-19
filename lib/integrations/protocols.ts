@@ -187,6 +187,7 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
     ...(resume.hold?[resume.hold+' Resuming will block this workflow and leave temporary settings off.']:[]),
     ...resume.pending.map(t=>t.title+' · occurrence '+t.occurrence+(t.overdue?' · Overdue ':' · Due ')+t.due.toISOString()+
       (t.review?' · Manager review required':'')+(resume.omitted.includes(t.id)?' · Optional repotting will be skipped.':'')),
+    ...resume.projection,
     ...resume.care.map(c=>c.dimension+' · '+c.description+' · '+(c.conflict?'Conflict':resume.hold?'On hold':c.deferred?'After required entry work':'On resume'))
   ]:[])],
     decision:resume?{...decision,preview:resume.digest}:decision}

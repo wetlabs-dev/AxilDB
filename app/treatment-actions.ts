@@ -1,5 +1,7 @@
 'use server'
 
+import { movePlantsService } from '@/lib/plant-movement-service'
+import { isQuarantineLocation } from '@/lib/locations'
 import { visiblePlans, visibleApplications } from '@/lib/protocols/plan-scope'
 import { workflowMember } from '@/lib/protocols/access'
 import { transaction } from '@/lib/protocols/store'
@@ -105,7 +107,10 @@ async function applicationContext(collectionId: string, plantInstanceId: string,
 }
 
 export async function recordTreatmentApplication(fd: FormData) {
-  const { user, collection } = await requireCollectionLogger(value(fd, 'collectionSlug'))
+  const wantsQuarantine=checked(fd,'startQuarantine')
+  const moveToQuarantine=checked(fd,'moveToQuarantine')
+  if(moveToQuarantine&&!wantsQuarantine) throw Error('Select Start quarantine before recording a move.')
+  const { user, collection } = await (wantsQuarantine?requireCollectionGardener:requireCollectionLogger)(value(fd, 'collectionSlug'))
   const treatmentPlanStepId = value(fd, 'treatmentPlanStepId') || null
   let plantInstanceId = value(fd, 'plantInstanceId'); let conditionId = value(fd, 'plantConditionId') || null
   let treatmentDefinitionId = value(fd, 'treatmentDefinitionId'); let planId: string | null = null
@@ -129,10 +134,12 @@ export async function recordTreatmentApplication(fd: FormData) {
   const product = productId ? context.treatment.products.find((item) => item.product.id === productId)?.product : null
   if (productId && !product) throw new Error('The selected product is not linked to this treatment.')
   const followUpDueAt = parseDateLocal(value(fd, 'followUpDueAt'), timezone) || (context.treatment.defaultFollowUpDays ? addTreatmentDays(appliedAt, context.treatment.defaultFollowUpDays, timezone) : null)
-  const startQuarantine = checked(fd, 'startQuarantine') && !context.activeQuarantine
   const quarantineLocationId = value(fd, 'quarantineLocationId') || null
-  const quarantineLocation = startQuarantine && quarantineLocationId ? await prisma.location.findFirstOrThrow({ where: { id: quarantineLocationId, collectionId: collection.id, status: 'ACTIVE' } }) : null
-  const moveToQuarantine = startQuarantine && checked(fd, 'moveToQuarantine') && Boolean(quarantineLocation)
+  if(treatmentPlanStepId&&(wantsQuarantine||quarantineLocationId))
+    throw Error('Record quarantine separately from a scheduled application.')
+  if(wantsQuarantine&&(!context.treatment.requiresQuarantine||context.activeQuarantine))
+    throw Error('Review the current quarantine before continuing.')
+  if(moveToQuarantine&&!quarantineLocationId) throw Error('Choose the quarantine destination.')
   const application = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collection.id + ':catalog'}, 0))`
     const recipe=await tx.treatmentDefinition.findFirstOrThrow({where:{id:treatmentDefinitionId,collectionId:collection.id,
@@ -165,13 +172,27 @@ export async function recordTreatmentApplication(fd: FormData) {
       checked(fd,'physicallyApplied')?{performedBy:user.id}:{})
     await emitDomainEvent(tx, { eventType: 'treatment.applied', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role }, occurredAt: appliedAt, idempotencyKey: `treatment-application:${created.id}`, payload: { subjectId: created.id, plantInstanceId, plantId: context.plant.plantId, displayName: context.treatment.name, treatmentPlanId: planId, adverseReaction: created.adverseReaction } })
     if (created.adverseReaction) await emitDomainEvent(tx, { eventType: 'treatment.adverse_reaction_recorded', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role }, occurredAt: appliedAt, idempotencyKey: `treatment-adverse:${created.id}`, payload: { subjectId: created.id, plantInstanceId, plantId: context.plant.plantId, displayName: context.treatment.name, summary: created.adverseReactionNotes || 'Adverse reaction recorded' } })
-    if (startQuarantine) {
-      const quarantine = await tx.plantQuarantine.create({ data: { collectionId: collection.id, plantInstanceId, quarantineLocationId, reason: `Required for ${context.treatment.name}`, riskLevel: 'UNKNOWN', startDate: appliedAt, targetReleaseDate: followUpDueAt || addTreatmentDays(appliedAt, 14, timezone), notes: `Started from treatment application ${created.id}.`, createdByUserId: user.id } })
-      await emitDomainEvent(tx, { eventType: 'quarantine.started', collectionId: collection.id, aggregateId: quarantine.id, actor: { id: user.id, role: user.role }, idempotencyKey: `quarantine:${quarantine.id}:started`, payload: { subjectId: quarantine.id, plantInstanceId, plantId: context.plant.plantId, displayName: context.plant.plantId, summary: quarantine.reason } })
-      if (moveToQuarantine && quarantineLocation) {
-        const move = await tx.plantLocationMove.create({ data: { collectionId: collection.id, plantInstanceId, fromLocationId: context.plant.currentLocationId, toLocationId: quarantineLocation.id, movedByUserId: user.id, notes: `Moved for ${context.treatment.name} treatment quarantine.` } })
-        await tx.plantInstance.update({ where: { id: plantInstanceId }, data: { currentLocationId: quarantineLocation.id } })
-        await emitDomainEvent(tx, { eventType: 'plant.location_moved', collectionId: collection.id, aggregateId: plantInstanceId, actor: { id: user.id, role: user.role }, idempotencyKey: `location-move:${move.id}`, payload: { subjectId: move.id, plantInstanceId, plantId: context.plant.plantId, displayName: context.plant.plantId, toLocation: { id: quarantineLocation.id, name: quarantineLocation.name, code: quarantineLocation.code }, summary: move.notes || undefined } })
+    if(wantsQuarantine){
+      const reason='Required for '+context.treatment.name
+      const notes='Started from treatment application '+created.id+'.'
+      const targetReleaseDate=followUpDueAt||addTreatmentDays(appliedAt,14,timezone)
+      if(moveToQuarantine){
+        const result=await movePlantsService(tx,{user,collection},{collectionSlug:collection.slug,plantInstanceIds:[plantInstanceId],
+          destinationLocationId:quarantineLocationId,startQuarantine:true,quarantineReason:reason,note:notes,
+          quarantineTargetReleaseDate:targetReleaseDate.toISOString()},appliedAt)
+        if(result.quarantineStartedCount!==1) throw Error('Review the existing quarantine before continuing.')
+      }else{
+        await tx.$queryRaw`SELECT id FROM "PlantInstance" WHERE id=${plantInstanceId} AND "collectionId"=${collection.id} FOR UPDATE`
+        await tx.plantInstance.findFirstOrThrow({where:{id:plantInstanceId,collectionId:collection.id,status:'ACTIVE'}})
+        if(await tx.plantQuarantine.findFirst({where:{collectionId:collection.id,plantInstanceId,status:'ACTIVE'}}))
+          throw Error('Review the existing quarantine before continuing.')
+        if(quarantineLocationId&&!isQuarantineLocation(await tx.location.findFirst({where:{id:quarantineLocationId,
+          collectionId:collection.id,status:'ACTIVE'},include:{locationType:true}}))) throw Error('Choose a quarantine location.')
+        const quarantine=await tx.plantQuarantine.create({data:{collectionId:collection.id,plantInstanceId,quarantineLocationId,
+          reason,riskLevel:'UNKNOWN',startDate:appliedAt,targetReleaseDate,notes,createdByUserId:user.id}})
+        await emitDomainEvent(tx,{eventType:'quarantine.started',collectionId:collection.id,aggregateId:quarantine.id,occurredAt:appliedAt,
+          actor:{id:user.id,role:user.role},idempotencyKey:`quarantine:${quarantine.id}:started`,
+          payload:{subjectId:quarantine.id,plantInstanceId,plantId:context.plant.plantId,displayName:context.plant.plantId,summary:reason}})
       }
     }
     if (followUpDueAt && checked(fd, 'createFollowUpReminder')) await tx.reminder.create({ data: { collectionId: collection.id, userId: user.id, title: `Treatment follow-up: ${context.plant.plantId}`, body: `Review ${context.treatment.name} outcome.`, category: 'TREATMENT', entityType: 'TREATMENT_APPLICATION', entityId: created.id, dueAt: followUpDueAt, nextSendAt: followUpDueAt } })

@@ -22,7 +22,7 @@ type Assignment = {
 }
 export const activeProtocolCare = {
   where: { status:'ACTIVE', endedAt:null },
-  select: { visits:{where:{exitedAt:null},select:{contributions:{
+  select: { id:true, visits:{where:{exitedAt:null},select:{contributions:{
     where:{endsAt:null},select:{dimension:true,value:true,startsAt:true}
   }}}}
 } as const

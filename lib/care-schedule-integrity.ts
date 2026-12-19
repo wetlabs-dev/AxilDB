@@ -1,3 +1,4 @@
+import { filterAuthorizedCare } from '@/lib/protocols/authority'
 import { activeProtocolCare } from '@/lib/inspections'
 import { inspectionCadence } from '@/lib/inspections'
 import type { Prisma, PrismaClient } from '@prisma/client'
@@ -27,6 +28,7 @@ export async function auditCareScheduleBatch(db: PrismaClient | Prisma.Transacti
       plantDefinition: { include: { inspectionProfile: true, careCadences: true, husbandryGuide: { include: { fertilizerRecipe: true } } } },
       husbandryOverride: { include: { fertilizerRecipe: true } } },
   })
+  await filterAuthorizedCare(db,collectionId,plants)
   const events = plants.length ? await db.plantCareEvent.groupBy({ by: ['plantInstanceId', 'eventType'], where: { collectionId, plantInstanceId: { in: plants.map(p => p.id) }, eventType: { in: cadenceActivities.map(c => c.event) } }, _max: { performedAt: true } }) : []
   const last = new Map(events.map(e => [`${e.plantInstanceId}:${e.eventType}`, e._max.performedAt]))
   const config = await forecastConfiguration(db, { collectionId, collectionSlug: options.collectionSlug, timezone })

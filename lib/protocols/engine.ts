@@ -1,3 +1,4 @@
+import { maxActiveSettings } from './definition'
 import { destinationConflict,destinationHold } from './destinations'
 import { evidenceAttention, openMatches } from './evidence-review'
 import { changedSubstrateHold, conflictPrefix, substrateHold } from './insights'
@@ -73,9 +74,9 @@ async function applyCare(db: DB,e: ProtocolEnrollment,visit: ProtocolVisit,stage
   if (!desired.length) return
   const existing = await db.protocolContribution.findMany({
     where:{collectionId:e.collectionId,endsAt:null,visit:{enrollment:{plantInstanceId:e.plantInstanceId}}},
-    take:101,
+    take:maxActiveSettings+1,
   })
-  if (existing.length > 100) throw Error('Too many active care contributions')
+  if (existing.length > maxActiveSettings) throw Error('Too many active care contributions')
   const values = e.parameters as Values
   const pending = []
   for (const c of desired) {
@@ -119,14 +120,18 @@ export async function reviewRepot(db:DB,collectionId:string,plantDefinitionId:st
     where:{collectionId,visitId:visit.id,status:'PENDING',actionKey:{in:keys}},
     orderBy:{id:'asc'},select:{id:true,required:true}})
   if(!recommendations.length) return null
+  const pinned=(visit.context as {substrate?:string}).substrate??null
+  return {recommendations,...await resolveSubstrate(db,collectionId,plantDefinitionId,pinned)}
+}
+
+async function resolveSubstrate(db:DB,collectionId:string,plantDefinitionId:string,pinned:string|null){
   const options=await db.plantDefinitionSubstrateRecommendation.findMany({
     where:{collectionId,plantDefinitionId,suitability:'RECOMMENDED',
       recipeVersion:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null},recipe:{collectionId,archivedAt:null}}},
     orderBy:[{rank:'asc'},{id:'asc'}],take:2,select:{rank:true,substrateRecipeVersionId:true}})
   const substrate=options.length&&options[0].rank!==options[1]?.rank?options[0].substrateRecipeVersionId:null
-  const pinned=(visit.context as {substrate?:string}).substrate??null
   const reason=!substrate?substrateHold:pinned&&pinned!==substrate?changedSubstrateHold:null
-  return {recommendations,substrate,pinned,reason}
+  return {substrate,pinned,reason}
 }
 
 export async function advance(db:DB, collectionId:string, id:string, actorId:string, now:Date, retimeGate=false) {
@@ -244,7 +249,8 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
         const interval=stage.evaluation?.reviewEvery
         if(interval){
           const answers=await db.protocolObligation.count({where:{collectionId,kind:'EVALUATE',status:'DONE',
-            visit:{enrollmentId:id,revisionId:e.revisionId,stageKey:stage.key}}})
+            // A compatible migration preserves every visited stage and its review interval.
+            visit:{enrollmentId:id,stageKey:stage.key}}})
           if(answers>0&&answers%interval===0){
             await removeCare(db,e,actorId,now,visitId)
             await history(db,e,actorId,'EVALUATION_REVIEW',{visitId,stage:stage.key,answers,interval})
@@ -338,15 +344,16 @@ export async function resumePreview(db:DB,collectionId:string,id:string,now:Date
   const e=await lockEnrollment(db,collectionId,id)
   if(e.status!=='PAUSED') throw Error('Only paused enrollments can resume.')
   const visit=e.visits[0]
-  const stage=validateDefinition(e.revision.definition).stages.find(s=>s.key===visit.stageKey)!
+  const {stages}=validateDefinition(e.revision.definition)
+  const stage=stages.find(s=>s.key===visit.stageKey)!
   const pending=await db.protocolObligation.findMany({where:{visitId:visit.id,status:'PENDING'},orderBy:{id:'asc'}})
   const values=e.parameters as Values
   const references=(e.context as {references?:Record<string,unknown>}).references
-  const existing=stage.care.length?await db.protocolContribution.findMany({
+  const existing=stages.some(s=>s.care.length)?await db.protocolContribution.findMany({
     where:{collectionId,endsAt:null,visit:{enrollment:{plantInstanceId:e.plantInstanceId}}},
-    select:{dimension:true,value:true},take:101
+    select:{dimension:true,value:true},take:maxActiveSettings+1
   }):[]
-  if(existing.length>100) throw Error('Too many active care contributions')
+  if(existing.length>maxActiveSettings) throw Error('Too many active care contributions')
   const tasks=pending.map(t=>{
     const action=stage.actions.find(a=>a.key===t.actionKey)
     const window=recurrenceWindow(e,visit,t,action)
@@ -362,10 +369,67 @@ export async function resumePreview(db:DB,collectionId:string,id:string,now:Date
   const repot=await reviewRepot(db,collectionId,e.plant.plantDefinitionId,visit,stage)
   const required=repot?.recommendations.some(t=>t.required)
   const omitted=repot?.reason&&!required?repot.recommendations.map(t=>t.id):[]
-  const hold=care.some(c=>c.conflict)?'A temporary setting conflicts with another workflow.':
+  let hold=care.some(c=>c.conflict)?'A temporary setting conflicts with another workflow.':
     required&&repot?.reason?repot.reason:
     tasks.some(t=>t.review)?'A missed recurrence requires manager review.':await destinationConflict(db,e,visit.id,stage,omitted)
-  const preview={id,version:e.version,care,pending:tasks,hold,repot,omitted,eligibleAt:visit.eligibleAt,
+  // Follow only automatic edges. Relative deadlines are bound as durations so
+  // an unchanged approval remains usable between rendering and submission.
+  const projection:string[]=[]
+  let current=stage
+  let ready=!!visit.eligibleAt&&visit.eligibleAt<=now&&!pending.some(t=>t.required)
+  const describeDelay=(delay:Stage['wait'])=>delay?
+    quantityOf(delay.amount,values)+' '+delay.unit.toLowerCase()+'(s) later':'immediately'
+  const projectActions=async (actions:Action[],replace:boolean)=>{
+    const pinned=replace?null:repot?.substrate??(visit.context as {substrate?:string}).substrate??null
+    const choice=actions.some(a=>a.recommendedSubstrate)?
+      await resolveSubstrate(db,collectionId,e.plant.plantDefinitionId,pinned):null
+    const keys:string[]=[]
+    for(const a of actions){
+      const target=a.recommendedSubstrate?choice?.substrate:a.reference?values[a.reference]:null
+      const skip=a.recommendedSubstrate&&choice?.reason&&!a.required
+      projection.push([a.phase==='EXIT'?'Exit':'Entry',a.title,a.required?'Required':'Optional',
+        skip?'Skipped':describeDelay(a.initial),target,a.recommendedSubstrate&&choice?.reason].filter(Boolean).join(' · '))
+      if(!skip) keys.push(a.key)
+      if(a.recommendedSubstrate&&choice?.reason&&a.required) hold??=choice.reason
+    }
+    hold??=await destinationConflict(db,e,visit.id,current,omitted,{keys,substrate:choice?.substrate??null,replace})
+  }
+  for(let i=0;!hold&&ready&&i<stages.length;i++){
+    const exits=current.actions.filter(a=>a.phase==='EXIT')
+    if(exits.length&&(i||!await db.protocolObligation.count({where:{visitId:visit.id,actionKey:{in:exits.map(a=>a.key)}}}))){
+      await projectActions(i?current.actions:exits,i>0)
+      break
+    }
+    if(current.evaluation||current.manual){
+      projection.push(current.evaluation?.question??'Manual advancement required')
+      const interval=current.evaluation?.reviewEvery
+      if(interval){
+        const answers=await db.protocolObligation.count({where:{collectionId,kind:'EVALUATE',status:'DONE',
+          visit:{enrollmentId:id,stageKey:current.key}}})
+        if(answers&&answers%interval===0) hold='Manager review required before another evaluation. Previous answers · '+answers
+      }
+      break
+    }
+    if(current.next==='complete'){projection.push('Workflow completes on resume.');break}
+    const next=stages.find(s=>s.key===current.next)
+    if(!next) throw Error('Missing transition')
+    current=next
+    projection.push('Enter · '+current.title)
+    const entry=current.actions.filter(a=>a.phase!=='EXIT')
+    const open=entry.some(a=>a.required)
+    for(const c of current.care){
+      const {value,conflict}=compareSetting(c,values,references,existing)
+      const deferred=c.start==='AFTER_ACTIONS'&&open
+      projection.push([c.dimension,settingDescription(value),deferred?'After required entry work':conflict?'Conflict':'On entry'].join(' · '))
+      if(!deferred&&conflict) hold='A temporary setting conflicts with another workflow.'
+    }
+    const anchor=anchorDate(current,now,e.activatedAt!,now,values,e.timezone)
+    const due=after(anchor,current.wait,values,e.timezone)
+    ready=!open&&due<=now
+    if(!open&&!ready) projection.push('Wait · '+(['DATE','ACTIVATION'].includes(current.anchor)?due.toISOString():describeDelay(current.wait)))
+    if(!ready||!current.actions.some(a=>a.phase==='EXIT')) await projectActions(entry,true)
+  }
+  const preview={id,version:e.version,projection,care,pending:tasks,hold,repot,omitted,eligibleAt:visit.eligibleAt,
     elapsed:!!visit.eligibleAt && visit.eligibleAt<=now,
     policy:'Time continued during the pause. Existing due dates stay fixed. Resuming does not record missed work.'}
   return {...preview,digest:await reviewDigest(db,preview)}

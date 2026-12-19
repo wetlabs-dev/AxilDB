@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { legacyReviewNote } from '@/lib/protocols/legacy'
+import { legacyReviewNote, uncertainStep } from '@/lib/protocols/legacy'
 import { workflowMember } from '@/lib/protocols/access'
 import { collectionPath } from '@/lib/collections'
 import { prisma } from '@/lib/prisma'
@@ -30,8 +30,13 @@ export default async function ArchivedRun({ params, searchParams }: {
   const interrupted = !active && run.status !== 'RETIRED' && await prisma.workflowRunStep.count({
     where: { collectionId, runId: id, status: 'COMPLETING' },
   })
-  const reviewed = interrupted || run.status === 'RETIRED' ? await prisma.auditLog.findFirst({
-    where: { collectionId, entityType: 'WorkflowRun', entityId: id, action: interrupted ? 'REVIEW_LEGACY_INTERRUPTION' : 'RETIRE_LEGACY_RUN' },
+  const partial = !active && run.status !== 'RETIRED' && await prisma.workflowRunStep.findMany({
+    where: {collectionId,runId:id,...uncertainStep,status:{not:'COMPLETING'}},select:{id:true},
+    orderBy:[{sortOrder:'asc'},{id:'asc'}],take:1,
+  })
+  const uncertain = Boolean(interrupted || (partial && partial.length))
+  const reviewed = uncertain || run.status === 'RETIRED' ? await prisma.auditLog.findFirst({
+    where: { collectionId, entityType: 'WorkflowRun', entityId: id, action: uncertain ? 'REVIEW_LEGACY_INTERRUPTION' : 'RETIRE_LEGACY_RUN' },
     select: { createdAt: true, metadata: role === 'MANAGER' },
   }) : null
   const reviewNote = reviewed && role === 'MANAGER' ? legacyReviewNote(reviewed.metadata) : null
@@ -39,6 +44,7 @@ export default async function ArchivedRun({ params, searchParams }: {
     <Link className="underline" href={collectionPath(collection.slug, '/workflows/archive')}>Historical checklists</Link>
     <h1 className="font-serif text-3xl font-semibold">{formatTypography(run.title)}</h1>
     <p>{run.status} · {run.startedAt.toISOString()}</p>
+    {partial && partial.length > 0 && <p>Some unfinished steps have recorded output. Check the underlying records before repeating any work.</p>}
     {run.summary && <p>{formatTypography(run.summary)}</p>}
     <p>{run.plants.slice(0,50).map(entry => entry.plantInstance.plantId).join(', ')}</p>
     {run.steps.slice(0,50).map(step => <Card key={step.id}>
@@ -52,21 +58,21 @@ export default async function ArchivedRun({ params, searchParams }: {
     {offset > 0 && <Link className="mr-6 underline" href={`?page=${offset-1}`}>Previous</Link>}
     {Math.max(run.steps.length, run.plants.length) > 50 && <Link className="underline" href={`?page=${offset+1}`}>Next</Link>}
     {reviewed && <Card>
-      <p>{interrupted ? 'Interrupted steps reviewed on' : 'Checklist retired on'} {reviewed.createdAt.toISOString()}. Original results preserved.</p>
+      <p>{interrupted ? 'Interrupted steps reviewed on' : uncertain ? 'Possible effects reviewed on' : 'Checklist retired on'} {reviewed.createdAt.toISOString()}. Original results preserved.</p>
       {reviewNote && <><h2 className="font-semibold">Manager review note</h2>
         <p className="whitespace-pre-wrap">{formatTypography(reviewNote)}</p></>}
     </Card>}
-    {role === 'MANAGER' && (active || Boolean(interrupted)) && !reviewed && collection.status === 'ACTIVE' &&
+    {role === 'MANAGER' && (active || uncertain) && !reviewed && collection.status === 'ACTIVE' &&
       <form action={reviewLegacyRun} className="grid gap-3">
         <input type="hidden" name="collectionSlug" value={collection.slug} />
         <input type="hidden" name="runId" value={run.id} />
         <input type="hidden" name="updatedAt" value={run.updatedAt.toISOString()} />
         <input type="hidden" name="disposition" value={active ? 'retire' : 'acknowledge'} />
         <p>{active ? 'Retiring a run closes the checklist. It preserves all step results and does not record care.' :
-          'This checklist is closed. Acknowledging the interruption removes it from review and leaves all original results unchanged.'}</p>
+          'This checklist is closed. Acknowledging the review removes it from review and leaves all original results unchanged.'}</p>
         <label>Review notes<textarea className="block w-full rounded border p-2" required maxLength={1000} name="reason" /></label>
         <label><input type="checkbox" name="reviewed" required /> I reviewed the original records and any uncertain steps.</label>
-        <Button>{active ? 'Retire checklist' : 'Acknowledge interruption'}</Button>
+        <Button>{active ? 'Retire checklist' : interrupted ? 'Acknowledge interruption' : 'Acknowledge review'}</Button>
       </form>}
   </section>
 }

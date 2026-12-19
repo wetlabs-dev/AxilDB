@@ -1,3 +1,4 @@
+import { maxActiveSettings } from './definition'
 import { compareSetting } from './care-conflict'
 import { parameters,validateDefinition } from './definition'
 import { regimenReview } from './regimen'
@@ -21,8 +22,8 @@ export async function forecast(db:DB,actor:Actor,protocolId:string,accession:str
   if(plant?.protocolEnrollments.length) warnings.push('This accession is already enrolled in this protocol.')
   const existing=plant?await db.protocolContribution.findMany({
     where:{collectionId,endsAt:null,visit:{enrollment:{plantInstanceId:plant.id}}},
-    select:{dimension:true,value:true},take:101}):[]
-  if(existing.length>100) throw Error('Review concurrent enrollments first.')
+    select:{dimension:true,value:true},take:maxActiveSettings+1}):[]
+  if(existing.length>maxActiveSettings) throw Error('Review concurrent enrollments first.')
   for(const stage of def.stages){
     for(const setting of stage.care){
       if(compareSetting(setting,values,references,existing).conflict)

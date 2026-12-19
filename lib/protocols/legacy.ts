@@ -1,5 +1,13 @@
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { authorize } from './store'
+
+// Match the installer’s count of interrupted steps and other possible effects.
+export const uncertainStep: Prisma.WorkflowRunStepWhereInput = {OR:[
+  {status:'COMPLETING'},
+  {status:{notIn:['COMPLETED','COMPLETING']},OR:[
+    {createdRecordId:{not:null}},{outputJson:{not:Prisma.DbNull}},{completedAt:{not:null}},
+  ]},
+]}
 
 export function legacyReviewRequest(form:FormData){
   function field(name:string){
@@ -53,7 +61,9 @@ export async function pendingLegacyReviews(db: Prisma.TransactionClient, collect
       r.status = 'ACTIVE' OR (
         r.status <> 'RETIRED' AND EXISTS (
           SELECT 1 FROM "WorkflowRunStep" s WHERE s."collectionId" = r."collectionId"
-          AND s."runId" = r.id AND s.status = 'COMPLETING'
+          AND s."runId" = r.id AND (s.status = 'COMPLETING' OR
+            (s.status NOT IN ('COMPLETED','COMPLETING') AND
+              (s."createdRecordId" IS NOT NULL OR s."outputJson" IS NOT NULL OR s."completedAt" IS NOT NULL)))
         ) AND NOT EXISTS (
           SELECT 1 FROM "AuditLog" a WHERE a."collectionId" = r."collectionId"
           AND a."entityType" = 'WorkflowRun' AND a."entityId" = r.id AND a.action = 'REVIEW_LEGACY_INTERRUPTION'
@@ -71,14 +81,14 @@ export async function acknowledgeInterruption(db: Prisma.TransactionClient,
   await authorize(db, { collectionId, userId }, 'MANAGER')
   const run = await db.workflowRun.findFirst({
     where: { id: runId, collectionId, updatedAt, status: { notIn: ['ACTIVE','RETIRED'] },
-      steps: { some: { collectionId, status: 'COMPLETING' } } },
+      steps: { some: { collectionId, ...uncertainStep } } },
     select: { status: true },
   })
   if (!run) throw Error('The interrupted checklist has changed. Review it again.')
   await db.auditLog.create({ data: {
     id: 'legacy-review-' + runId, collectionId, userId, action: 'REVIEW_LEGACY_INTERRUPTION',
     entityType: 'WorkflowRun', entityId: runId,
-    summary: 'Reviewed interrupted steps without changing the original checklist or recording physical work.',
+    summary: 'Reviewed uncertain steps without changing the original checklist or recording physical work.',
     metadata: JSON.stringify({ reason, previousStatus: run.status, updatedAt }),
   } })
 }

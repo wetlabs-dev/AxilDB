@@ -968,3 +968,13 @@ The remote main branch was at `a06d2c1bb892ec3596aca3c267992ff26d0c073b` during 
 ### First migration approval during shutdown · §§53, 68
 
 The controller repeats the approval check after stopping writers and rehearsing the backup, before live DDL. The isolated staged tree passed 12 web controller tests and two rebuild tests. The new test changes the interrupted-step inventory during shutdown, verifies that only the recovery images start and requires fresh approval. A second run substituted a PostgreSQL 16 fixture for the inventory, schema, permissions and migration mocks. It changed a synthetic interrupted step on the restored baseline, retained 153 tables on refusal and reached 163 only after fresh approval. The original fixture archive was unchanged. Container activation remained simulated. The earlier paired rehearsal exercised actual image replacement on the previous controller.
+
+### Independent review of the complete assignment
+
+Three separate read-only reviews covered §§1–28, §§29–55 and §§56–76. They reviewed implementation and evidence without modifying the branch or querying production. This supersedes the pending source review in the preceding release decisions. Production checks remain open.
+
+- Recurring review counts now span compatible revisions. Resume approvals include automatic successor settings and actions. Matching uses the bounded enrollment and stage limits. Effective schedule readers recheck authority even before the worker runs.
+- Plans under review retain product conflicts. The legacy review queue includes unfinished steps with output, completion timestamps or record references. Scheduled treatment submissions reject quarantine changes. Standalone quarantine moves require gardener access and use the movement service.
+- Logical restore release now invalidates browser and recovery credentials and protects retries. The migration controller checks worker access to MFA markers and rejects unexpected access to private fields.
+
+The isolated PostgreSQL suite passed the 102-obligation ambiguity replay, cross-revision review, effective authority, treatment and archive checks. Restore tests exercised missing and mismatched holds, a failed transaction, interrupted release and repeated release after sign-in. The staged controller passed 12 deployment and two rebuild tests. No production credentials were used.

@@ -39,10 +39,16 @@ const evaluation = z.strictObject({
   question: label, photo: z.enum(['NONE','OPTIONAL','REQUIRED']).default('OPTIONAL'),
   answers: z.array(z.strictObject({ label, to: key })).min(2).max(10),
 })
+// One open visit per enrollment, one pending occurrence per action.
+export const maxOpenEnrollments=21
+const actionsPerStage=20
+const settingsPerStage=6
+export const maxPendingActions=maxOpenEnrollments*actionsPerStage
+export const maxActiveSettings=maxOpenEnrollments*settingsPerStage
 const stage = z.strictObject({
   key, title: label, instructions: note.optional(),
-  actions: z.array(action).max(20).default([]),
-  care: z.array(contribution).max(6).default([]),
+  actions: z.array(action).max(actionsPerStage).default([]),
+  care: z.array(contribution).max(settingsPerStage).default([]),
   wait: delay.optional(), anchor: z.enum(['ENTRY','ACTIONS','ACTIVATION','DATE']).default('ENTRY'),
   dateParameter: key.optional(), evaluation: evaluation.optional(),
   manual: z.boolean().default(false), next: key.optional(),

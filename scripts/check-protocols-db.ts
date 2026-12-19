@@ -312,6 +312,21 @@ async function main(){
     const paused=await decide(db,actor,'clock-pause',{command:'PAUSE',enrollmentId,version:existing.version,reason:'Review'},now)
     const initial=await resumePreview(db,collectionId,enrollmentId,now)
     assert.equal(initial.hold,null)
+    const future=await editProtocol(db,actor,'elapsed-clock',{operation:'CREATE',name:'Elapsed interval',kind:'BOTANICAL',
+      draft:{category:'Test',description:'Conflict',outcome:'Review',stages:[
+        {key:'wait',title:'Wait',wait:{amount:1,unit:'DAY'},next:'inspect'},
+        {key:'inspect',title:'Inspect',manual:true,care:[{dimension:'WATERING',days:3}],next:'complete'}]}})
+    await editProtocol(db,actor,'elapsed-publish',{operation:'PUBLISH',...future})
+    const latest=await db.protocolRevision.findFirstOrThrow({where:{protocolId:future.id}})
+    await previewEnrollment(db,actor,'elapsed-preview',{...input,revisionId:latest.id,targets:{by:'ACCESSION',ids:[existing.plantInstanceId]}},now)
+    const futureId=(await activate(db,actor,'elapsed-start','elapsed-preview',now)).enrollments[0].id
+    const futureState=await db.protocolEnrollment.findUniqueOrThrow({where:{id:futureId}})
+    await decide(db,actor,'elapsed-pause',{command:'PAUSE',enrollmentId:futureId,version:futureState.version,reason:'Review'},now)
+    const later=new Date(+now+48*3600000)
+    const projected=await resumePreview(db,collectionId,futureId,later)
+    assert.equal(projected.hold,null)
+    assert.match(projected.projection.join(' '),/Inspect.*3 days.*Manual advancement/)
+    assert.equal(await db.protocolVisit.count({where:{enrollmentId:futureId}}),1)
     const rival=await editProtocol(db,actor,'other-clock',{operation:'CREATE',name:'Competing interval',kind:'BOTANICAL',
       draft:{category:'Test',description:'Conflict',outcome:'Review',stages:[{key:'hold',title:'Hold',manual:true,
         care:[{dimension:'WATERING',days:4}],next:'complete'}]}})
@@ -319,6 +334,11 @@ async function main(){
     const rev=await db.protocolRevision.findFirstOrThrow({where:{protocolId:rival.id}})
     await previewEnrollment(db,actor,'other-preview',{...input,revisionId:rev.id,targets:{by:'ACCESSION',ids:[existing.plantInstanceId]}},now)
     const competing=await activate(db,actor,'other-start','other-preview',now)
+    const changedProjection=await resumePreview(db,collectionId,futureId,later)
+    assert.match(changedProjection.hold??'',/conflicts/)
+    assert.notEqual(changedProjection.digest,projected.digest)
+    await assert.rejects(decide(db,actor,'elapsed-stale',{command:'RESUME',enrollmentId:futureId,version:projected.version,
+      preview:projected.digest},later),/Review the resume preview/)
     const changed=await resumePreview(db,collectionId,enrollmentId,now)
     assert(changed.hold&&changed.care[0].conflict)
     assert.notEqual(changed.digest,initial.digest)
@@ -1306,6 +1326,15 @@ async function main(){
   }
   const pendingIds=async()=> (await pendingLegacyReviews(client,collectionId,0)).map(row=>row.id)
   assert.ok((await pendingIds()).includes(interrupted.id))
+  for(const effect of [{outputJson:{result:'unknown'}},{createdRecordId:'possible'},{completedAt:now}]){
+    const partial=await client.workflowRun.create({data:{collectionId,title:'Partial evidence',status:'CANCELLED',
+      startedByUserId:userId,steps:{create:{collectionId,stepType:'WATER',title:'Check',status:'SKIPPED',...effect}}},
+      include:{steps:true}})
+    assert.ok((await pendingIds()).includes(partial.id))
+    await acknowledge(partial)
+    assert.ok(!(await pendingIds()).includes(partial.id))
+    assert.deepEqual(await client.workflowRun.findUnique({where:{id:partial.id},include:{steps:true}}),partial)
+  }
   await assert.rejects(acknowledge({...interrupted,updatedAt:new Date(0)}),/changed/)
   await assert.rejects(acknowledge({...interrupted,id:run.id,updatedAt:run.updatedAt}),/changed/)
   const reviews=await Promise.allSettled([acknowledge(),acknowledge()])

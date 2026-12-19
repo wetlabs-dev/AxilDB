@@ -27,3 +27,17 @@ export async function authorizedRegimens(db:Prisma.TransactionClient,collectionI
       AND ${authorizedInitiator}`
   return new Set(rows.map(r=>r.id))
 }
+
+// Apply the same live authority check as the queue to each bounded read batch.
+// Do not copy campaign identities or MFA records into the returned plant objects.
+export async function filterAuthorizedCare<T extends {id:string}>(db:Prisma.TransactionClient,
+  collectionId:string,plants:Array<{protocolEnrollments:T[]}>){
+  const ids=plants.flatMap(p=>p.protocolEnrollments.map(e=>e.id))
+  if(!ids.length) return
+  const rows=await db.$queryRaw<{id:string}[]>`
+    SELECT e.id FROM "ProtocolEnrollment" e
+    WHERE e."collectionId"=${collectionId} AND e.id=ANY(${ids}::text[])
+      AND e.status='ACTIVE' AND e."endedAt" IS NULL AND ${authorizedInitiator}`
+  const allowed=new Set(rows.map(e=>e.id))
+  for(const plant of plants) plant.protocolEnrollments=plant.protocolEnrollments.filter(e=>allowed.has(e.id))
+}

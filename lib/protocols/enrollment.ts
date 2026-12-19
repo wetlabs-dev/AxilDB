@@ -1,3 +1,4 @@
+import { maxOpenEnrollments } from './definition'
 import { settingsOverlap } from './care-conflict'
 import { routineContexts } from './context'
 import { Prisma } from '@prisma/client'
@@ -66,7 +67,7 @@ export async function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
       targets.by==='DEFINITION'?{plantDefinitionId:targets.id}:
       {plantDefinition:{collectionId,tags:{some:{collectionId,plantTagId:targets.id,plantTag:{collectionId,active:true,archivedAt:null}}}}})},
     orderBy:{id:'asc'},take:101,select:{id:true,plantId:true,status:true,currentLocationId:true,plantDefinitionId:true,
-      protocolEnrollments:{where:{collectionId,endedAt:null},take:21,orderBy:{id:'asc'},
+      protocolEnrollments:{where:{collectionId,endedAt:null},take:maxOpenEnrollments,orderBy:{id:'asc'},
         select:{id:true,version:true,protocolId:true,status:true,visits:{where:{exitedAt:null},select:{
           contributions:{where:{endsAt:null},orderBy:{dimension:'asc'},select:{dimension:true,value:true}}}}}}}})
   if(rows.length>100) throw Error('Select at most 100 accessions.')
@@ -75,7 +76,7 @@ export async function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
   const dimensions=Array.from(new Set(def.stages.flatMap(s=>s.care.map(c=>c.dimension))))
   const routine=await routineContexts(db,collectionId,rows.map(r=>r.id),now,timezone)
   const members=rows.map(row=>{
-    if(row.protocolEnrollments.length>20) throw Error('Review concurrent enrollments first.')
+    if(row.protocolEnrollments.length>=maxOpenEnrollments) throw Error('Review concurrent enrollments first.')
     const excluded=input.exclude.includes(row.id)?'Excluded by operator':row.status!=='ACTIVE'?'Inactive accession':
       row.protocolEnrollments.some(e=>e.protocolId===revision.protocolId)?'Already enrolled':null
     const overlaps=row.protocolEnrollments.flatMap(e=>e.visits.flatMap(v=>v.contributions.filter(c=>dimensions.some(d=>settingsOverlap(d,c.dimension)))))

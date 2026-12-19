@@ -248,3 +248,7 @@ Treatment plan review and linked regimen preparation reject a second open plan u
 Workflow control review includes the resolved recommended substrate for a pending repotting step during resume and retry. A changed selection requires fresh review. The existing insights substrate count also includes changed recommendations and conflicting substrate destinations. No permission or operation was added. Resume and retry cannot record repotting.
 
 Bloom and propagation confirmation from a Workflow stage uses the server’s pending obligation time to distinguish a fresh inspection from an earlier check. This is a signed-in form decision. No external parameter can select the eligibility time. REST and MCP retain their existing factual record operations and the shared event consumer. Queue grouping does not confer permission to record or resolve evidence.
+
+### Workflow review and effective care
+
+The existing resume operation now includes automatic transitions, temporary settings, work opening on entry or exit, and any immediate conflict in its reviewed state. A changed projection requires fresh approval. The same check applies to REST, MCP and the web form. Routine schedule projections recheck initiating authority before using temporary care. A plan awaiting correction continues to reserve its products. These changes add no operation or permission. Linked applications cannot be used to authorize a quarantine move.

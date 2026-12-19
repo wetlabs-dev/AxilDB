@@ -1,3 +1,4 @@
+import { filterAuthorizedCare } from '@/lib/protocols/authority'
 import { visiblePlans } from '@/lib/protocols/plan-scope'
 import './inspection.css'
 import { randomUUID } from 'node:crypto'
@@ -122,6 +123,7 @@ export default async function Inspections({
       },
     }),
   ])
+  await filterAuthorizedCare(prisma,collectionId,plants)
   const plant = plants.find((p) => p.id === query.plant)
   const definition = definitions.find(
     (d) => d.id === (plant?.plantDefinitionId || query.definition)
