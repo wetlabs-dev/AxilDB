@@ -47,6 +47,9 @@ export async function RecipeReview({recipe,userId}:{recipe:ReviewedRecipe;userId
     {safety.reentryIntervalHours!=null&&<p>Reentry interval · {safety.reentryIntervalHours} {safety.reentryIntervalHours===1?'hour':'hours'}</p>}
     {safety.temperatureMinC!=null&&<p>Minimum temperature · {formatTemperature(safety.temperatureMinC,temperatureUnit)}</p>}
     {safety.temperatureMaxC!=null&&<p>Maximum temperature · {formatTemperature(safety.temperatureMaxC,temperatureUnit)}</p>}
+    {safety.precautions&&<p className="whitespace-pre-wrap">Precautions · {prose(safety.precautions)}</p>}
+    {safety.incompatibilities&&<p className="whitespace-pre-wrap">Incompatibilities · {prose(safety.incompatibilities)}</p>}
+    {safety.disposalNotes&&<p className="whitespace-pre-wrap">Disposal · {prose(safety.disposalNotes)}</p>}
     {safety.contraindications&&<p className="whitespace-pre-wrap">Contraindications · {prose(safety.contraindications)}</p>}
     {safety.safetyNotes&&<p className="whitespace-pre-wrap">Safety notes · {prose(safety.safetyNotes)}</p>}
   </div>

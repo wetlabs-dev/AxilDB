@@ -839,6 +839,7 @@ try {
   }
   const scheduleRecipe=await db.treatmentDefinition.create({data:{collectionId:collection.id,name:'Schedule fixture',
     slug:'schedule-fixture',category:'OTHER',instructions:'Synthetic regimen only',applicationMethod:'OTHER',
+    precautions:'Fixture precaution',incompatibilities:'Fixture conflict',disposalNotes:'Fixture disposal',
     defaultDoseAmount:1,defaultDoseUnit:'ML',defaultWaterVolumeMl:1000,minimumIntervalDays:7,
     defaultRepeatCount:2,maximumApplications:3,defaultRepeatIntervalDays:7,defaultFollowUpDays:8}})
   const planCount=await db.treatmentPlan.count()
@@ -863,6 +864,8 @@ try {
   await expect(reviewPanel).toContainText('Minimum interval · 7 days')
   await expect(reviewPanel).toContainText('Maximum applications · 3')
   await expect(reviewPanel).toContainText('Protective equipment · Not recorded')
+  for(const label of ['Precautions · Fixture precaution','Incompatibilities · Fixture conflict','Disposal · Fixture disposal'])
+    await expect(reviewPanel).toContainText(label)
   await page.getByLabel('Default · Application interval').fill('5')
   await page.getByRole('button',{name:'Check references and conflicts'}).click()
   await expect(page.getByText(/Check the documented minimum application interval/)).toBeVisible()
@@ -1557,6 +1560,10 @@ try {
     const [application]=rows
     assert.equal(application.appliedByUserId,user.id)
     assert.equal(application.treatmentPlanStepId,before.steps[0].id)
+    for(const key of ['precautions','incompatibilities','disposalNotes']){
+      await expect(card).toContainText(scheduleRecipe[key])
+      assert.equal(application.safetySnapshotJson[key],scheduleRecipe[key])
+    }
     assert.equal(application.treatmentDefinitionId,scheduleRecipe.id)
     assert.equal(application.plantInstanceId,target.id)
     assert.equal(application.doseAmount,1)

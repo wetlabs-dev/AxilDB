@@ -1,3 +1,4 @@
+import { treatmentSnapshot } from '../treatments'
 import { authorizedRegimens } from '../protocols/authority'
 import { applicationDelay } from '../protocols/treatment-timing'
 import { checkVolumes, measuredVolume } from '../protocols/volumes'
@@ -93,6 +94,11 @@ export async function reviewPreparation(
       recipe.applicationMethod!==mix.applicationMethod||!recipe.defaultWaterVolumeMl)
       return fail(409,'review_regimen_recipe')
     checkPreparation(recipe,quantities(mix))
+    // The regimen operation independently requires recipe read access.
+    // Keep the approved formulation and all recorded safeguards together.
+    const snapshot=treatmentSnapshot(recipe)
+    summary.push(...[snapshot.instructions,snapshot.manufacturerDoseText].filter((v):v is string=>!!v),
+      JSON.stringify(snapshot.safety))
     try {
       checkVolumes(p.applications, quantities(mix).waterVolumeMl)
     } catch {

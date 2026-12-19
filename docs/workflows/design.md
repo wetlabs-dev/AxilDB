@@ -560,3 +560,9 @@ The history keeps the note’s date, the quarantine start date and its status at
 A visit records TEMPORARY_CARE_STARTED when it adds settings and TEMPORARY_CARE_ENDED when it closes them. Each entry identifies the enrollment, visit, revision, stage, effective time, actor and affected contribution IDs and dimensions. Resolve private values through the retained contribution. The history does not duplicate instructions. A second check with no change produces no entry.
 
 The actor is the person or process that changed the setting. A care event may have been recorded by a gardener and processed later by a worker. The evidence retains the gardener’s identity and the original occurrence time. The administrative entry identifies the worker that applied or removed the temporary care. Neither entry records additional physical care.
+
+### Treatment safety text and historical records
+
+Review the recipe’s recorded precautions, incompatibilities and disposal instructions along with its dose, method and safety restrictions. The editor review, enrollment review and saved regimen use the same recipe snapshot. The saved application also captures the safety text at recording time. Later recipe changes do not rewrite either record. Older records that lack these fields remain unchanged. Missing text does not imply the absence of a hazard.
+
+A schedule cannot authorize a change in concentration. The current workflow supports the documented reference dose or a proportional preparation at the same concentration. A different formulation requires separate recipe review. The current recipe model provides a minimum interval and a maximum application count. It does not define a maximum interval. The system does not derive one from the planned cadence.

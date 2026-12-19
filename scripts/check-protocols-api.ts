@@ -511,7 +511,8 @@ async function main() {
     console.log('REST and MCP history matched across a single-entry boundary and excluded a foreign cursor')
     console.log('Scoped issue evidence, stale review, revoked read, historical mismatch and zero measurement passed')
     const product=await prisma.treatmentProduct.create({data:{collectionId,name:'Fixture product'}})
-    const recipe=await prisma.treatmentDefinition.create({data:{collectionId,name:'Fixture',slug:'mix',category:'OTHER',
+    const safeguards={precautions:'Fixture precaution',incompatibilities:'Fixture conflict',disposalNotes:'Fixture disposal'}
+    const recipe=await prisma.treatmentDefinition.create({data:{collectionId,name:'Fixture',slug:'mix',category:'OTHER',...safeguards,
       instructions:'Test only',applicationMethod:'OTHER',minimumIntervalDays:7,maximumApplications:3,
       defaultWaterVolumeMl:1000,
       products:{create:{collectionId,treatmentProductId:product.id,amount:1,unit:'ML'}}}})
@@ -539,11 +540,31 @@ async function main() {
     const incompatible=await prisma.protocolRevision.findFirstOrThrow({where:{protocolId:changed.id}})
     const rejected=await check('care/plans/preview',{...draft,revisionId:incompatible.id,idempotencyKey:randomUUID()},409)
     assert(JSON.stringify(rejected).includes('incompatible_treatment_schedule'))
+    const denyTreatmentGrants=async(endpoint:string,body:Record<string,unknown>)=>{
+      const plan=endpoint.startsWith('care/')
+      const phase=endpoint.endsWith('preview')?'preview':'commit'
+      const permissions=[endpoint.replaceAll('/','.'),'protocols.templates.read','protocols.progress.read',
+        'plants.instances.read','plants.definitions.read','locations.read','recipes.read','products.read',
+        'care.plans.read','treatments.history.read',...(plan?['botany.blooms.read','protocols.enroll.'+phase]:
+          ['treatments.record.preview','treatments.record.commit','treatments.preparation.read',
+            'treatments.preparation.preview','treatments.preparation.commit'])]
+      for(const permission of permissions){
+        await setGrants(withoutGrant(permission))
+        const input={...body,idempotencyKey:randomUUID()}
+        const denied=await check(endpoint,input,403)
+        const tool=await sdk.callTool({name:endpoint.replaceAll('/','_'),arguments:input})
+        assert(tool.isError,permission)
+        for(const text of Object.values(safeguards)) assert(!JSON.stringify([denied,tool]).includes(text))
+      }
+      await setGrants(grants)
+    }
+    await denyTreatmentGrants('care/plans/preview',draft)
     const propose=()=>sdk.callTool({name:'care_plans_preview',arguments:{...draft,idempotencyKey:randomUUID()}})
     await check('care/plans/preview',{...draft,repeatIntervalDays:2,idempotencyKey:randomUUID()},400)
     await check('care/plans/preview',{...draft,startDate:'2099-01-01',idempotencyKey:randomUUID()},409)
     const old=await propose()
     assert(!old.isError,JSON.stringify(old))
+    for(const text of Object.values(safeguards)) assert(JSON.stringify(old.structuredContent).includes(text))
     const oldId=(old.structuredContent as {previewId:string}).previewId
     await prisma.integrationMutationPreview.update({where:{id:oldId},data:{approvedAt:new Date()}})
     await prisma.treatmentDefinition.update({where:{id:recipe.id},data:{instructions:'Reviewed fixture instructions'}})
@@ -557,9 +578,7 @@ async function main() {
     const planRequest={collectionId,previewId:review.previewId,idempotencyKey:randomUUID()}
     await check('care/plans/commit',planRequest,409)
     await prisma.integrationMutationPreview.update({where:{id:planRequest.previewId},data:{approvedAt:new Date()}})
-    await setGrants(withoutGrant('protocols.enroll.commit'))
-    assert((await call('care/plans/commit',planRequest)).status>=400)
-    await setGrants(grants)
+    await denyTreatmentGrants('care/plans/commit',planRequest)
     assert.equal(await prisma.treatmentPlan.count({where:{plantInstanceId:single.id}}),0)
     const saved=await check('care/plans/commit',planRequest)
     assert.deepEqual(await check('care/plans/commit',planRequest),saved)
@@ -620,8 +639,10 @@ async function main() {
       assert((await call(path,{...payload,...diff,idempotencyKey:randomUUID()})).status>=400)
     }
     await check('treatments/preparation/preview',{...payload,idempotencyKey:randomUUID()},400)
+    await denyTreatmentGrants(path,payload)
     const proposal=await sdk.callTool({name:'treatments_regimen_preview',arguments:{...payload,idempotencyKey:randomUUID()}})
     assert(!proposal.isError,JSON.stringify(proposal))
+    for(const text of Object.values(safeguards)) assert((proposal.structuredContent as {summary:string[]}).summary.some(line=>line.includes(text)))
     assert((proposal.structuredContent as {summary:string[]}).summary.some(line=>line.includes('125.5 mL applied')))
     assert.equal((proposal.structuredContent as {warnings:string[]}).warnings.filter(w=>w.includes('late · scheduled')).length,2)
     const rxPreview=(proposal.structuredContent as {previewId:string}).previewId
@@ -632,9 +653,7 @@ async function main() {
     await toggleInitiator('VIEWER')
     await check(applyPath,confirm,409)
     await toggleInitiator('GARDENER')
-    await setGrants(withoutGrant('care.plans.read'))
-    assert((await call(applyPath,confirm)).status>=400)
-    await setGrants(grants)
+    await denyTreatmentGrants(applyPath,confirm)
     assert.equal(await prisma.treatmentApplication.count({where:{collectionId}}),0)
     const result=await check(applyPath,confirm)
     assert.deepEqual(await check(applyPath,confirm),result)
@@ -695,6 +714,13 @@ async function main() {
     assert.equal(await prisma.treatmentApplication.count({where:{collectionId,plantInstanceId:omitted.plantInstanceId}}),0)
     assert.equal(await prisma.protocolEvidence.count({where:{collectionId,obligationId:omittedStep}}),0)
     assert.equal((await prisma.treatmentPlanStep.findUniqueOrThrow({where:{id:omittedStep}})).status,'PENDING')
+    await prisma.treatmentDefinition.update({where:{id:recipe.id},data:{precautions:'Later revision'}})
+    for(const {id} of applied){
+      const saved=await prisma.treatmentApplication.findUniqueOrThrow({where:{id}})
+      const safety=saved.safetySnapshotJson as Record<string,unknown>
+      for(const [key,text] of Object.entries(safeguards)) assert.equal(safety[key],text)
+    }
+    console.log('Regimen plan, preparation and historical application retained the reviewed safety text')
     console.log('Changed product expiry invalidated an approved MCP preparation and fresh REST preview without recording treatment')
     console.log('MCP regimen selection, concentration checks, grant revocation, exact membership and REST retry passed')
     await setGrants(withoutGrant('protocols.progress.read'))

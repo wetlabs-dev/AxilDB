@@ -55,6 +55,9 @@ export type TreatmentSnapshotSource = {
   ppeRequirementsJson?: unknown
   safetyNotes?: string | null
   contraindications?: string | null
+  precautions?: string | null
+  incompatibilities?: string | null
+  disposalNotes?: string | null
 }
 
 export function treatmentSnapshot(treatment: TreatmentSnapshotSource) {
@@ -89,6 +92,9 @@ export function treatmentSnapshot(treatment: TreatmentSnapshotSource) {
       ppeRequirements: treatment.ppeRequirementsJson || [],
       safetyNotes: treatment.safetyNotes || null,
       contraindications: treatment.contraindications || null,
+      precautions: treatment.precautions || null,
+      incompatibilities: treatment.incompatibilities || null,
+      disposalNotes: treatment.disposalNotes || null,
     },
   }
 }
