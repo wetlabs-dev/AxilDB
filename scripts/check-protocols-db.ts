@@ -315,6 +315,14 @@ async function main(){
     assert.equal((await readCare(next)).cadence?.interval,11)
     const committedClock=await state()
     assert.equal(committedClock.visits.length,2)
+    for(const [index,visit] of committedClock.visits.entries()){
+      const entries=committedClock.history.filter(row=>row.kind==='ENTER'&&
+        (row.details as {visitId:string}).visitId===visit.id)
+      assert.equal(entries.length,1)
+      assert.equal(entries[0].actorId,index===0?userId:'system:protocol-clock')
+      assert.equal((entries[0].details as {recordedStage:string}).recordedStage,visit.stageKey)
+      assert.equal((entries[0].details as {recordedRevisionId:string}).recordedRevisionId,visit.revisionId)
+    }
     await worker.$disconnect()
     assert.deepEqual(await tickProtocols(worker,next),{advanced:0,failed:0})
     assert.deepEqual(await state(),committedClock)

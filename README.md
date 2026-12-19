@@ -34,7 +34,7 @@ It is designed for real collection work: messy taxonomy, acquisition names, alia
 - Weekly greenhouse checklist generation from the care queue, grouped by location and covering overdue, due-today, and upcoming care tasks.
 - Plant sitter mode with expiring/revocable token links that expose only selected plants and tasks, allow limited checklist completion, and log sitter actions back into AxilDB.
 - Plant instances with generated plant IDs, specimen-specific acquisition labels, lifecycle-aware dates, source/distributor metadata, hierarchical locations, archive status, notes, photos, Seed/Corm/Tissue Culture transitional lifecycle states, explicit Mark established transitions, and irreversible **Pot Together** lifecycle merges. A merge preserves the survivor's ID/QR code, keeps constituent IDs searchable as read-only historical records, aggregates their timelines with origin labels, and carries unresolved operational records forward.
-- Collection-scoped Location mapping with customizable location types, stable generated codes, direct/nested plant views, batch moves, move history, quarantine workflow records, and QR labels.
+- Collection-scoped Location mapping with customizable location types, stable generated codes, direct/nested plant views, batch moves, move history, quarantine records, and QR labels.
 - Sunshine appreciation for plant instances only, as a quiet appreciation/bookmark marker with private giver identity, public counts on plant records, subtle Well Loved treatment at five sunshine, My Sunshine history, dashboard activity, and optional email/push alerts that default off.
 - Plant Health Timeline on specimen pages, combining existing accession, propagation, care, condition, bloom, photo, note, reminder, archive, and sport records into a compact horizontal history with deterministic insights and a Life Story list.
 - Unified Event Engine with durable, versioned, collection-aware domain events, transactional outbox writes, retryable asynchronous processing, manual historical entries, collection activity browsing, and server-admin monitoring. AxilDB remains state-based, not event-sourced.
@@ -459,7 +459,7 @@ Core models:
 - `LocationType`: collection-defined location categories such as Room, Cabinet, Shelf, or Greenhouse, with stable abbreviations used for location codes.
 - `Location`: collection-scoped hierarchical locations with stable generated codes such as `LOC-SH-01`; locations can contain other locations and direct plant assignments.
 - `PlantLocationMove`: move history for plants reassigned between hierarchical Locations.
-- `PlantQuarantine`: plant-level quarantine workflow records with risk level, checklist, target release review date, release/cancel status, and optional quarantine location.
+- `PlantQuarantine`: plant-level quarantine records with risk level, checklist, target release review date, release/cancel status, and optional quarantine location.
 - `PropagationEvent`: a propagation action with parent and child links.
 - `ParentageLink` and `PropagationChild`: graph edges for lineage.
 - `BloomEvent`: bloom lifecycle records.
@@ -476,7 +476,8 @@ Core models:
 - `Reminder` and `ReminderDelivery`: reminder scheduling metadata and delivery history.
 - `Follow` and `FollowNotification`: event-based subscriptions and delivery history for followed specimens, plant types, and lineages.
 - `CareSheet`, `CareSheetPlant`, `CareSheetTask`, and `CareSheetAccessLog`: generated care sheets, weekly checklists, limited sitter sessions, token access logs, and interactive checklist task state.
-- `WorkflowTemplate`, `WorkflowStep`, `WorkflowRun`, `WorkflowRunPlant`, and `WorkflowRunStep`: collection-scoped greenhouse workflow templates, typed procedure blocks, active/completed manual runs, scoped plants, and step completion output.
+- `Protocol` and `ProtocolRevision` hold drafts and published definitions. `ProtocolCampaign` groups individual `ProtocolEnrollment` records. `ProtocolVisit`, `ProtocolObligation` and `ProtocolEvidence` track progression and links to recorded facts.
+- `WorkflowTemplate`, `WorkflowStep`, `WorkflowRun`, `WorkflowRunPlant` and `WorkflowRunStep` preserve earlier checklists and their recorded results.
 - `ServerMetricSnapshot`: rolling 36-hour best-effort server metrics and storage estimates.
 - `ServerIncident`, `ServerIncidentNote`, and `ServerIncidentNotification`: durable server incident history, notes/postmortems, graph markers, resolution state, and server-health alert traceability.
 - `BackupRun`: sitewide backup request, worker status, output path, logs, and manifest metadata.
@@ -498,13 +499,13 @@ Magic Fill husbandry can suggest ranked existing recipe versions or a new recipe
 
 ## Greenhouse Workflows
 
-Open **Workflows** from the collection sidebar to manage repeatable greenhouse operating procedures. AxilDB provides read-only starter templates for new-arrival quarantine, weekly greenhouse rounds, pest response, seasonal moves, bloom review, and propagation checks. Collection managers can create custom templates, copy starter templates before editing, drag steps into order with keyboard move fallbacks, and archive or delete unused custom templates that should no longer be used.
+Open **Workflows → Protocol library** to create a Botanical or Treatment protocol. Managers can add editable examples for tissue culture, bare-root establishment, propagation, rehabilitation and multi-application treatment. Check the settings, timing and required records before publishing. Existing enrollments retain their original revision unless explicitly migrated.
 
-Workflow runs are manual in v1 and can be scoped to the whole collection, a location with child locations included by default, or selected plant instances. Runs can be started from Workflows, the Dashboard workflow launchpad, Care Queue, the plant list selection bar, specimen pages, location pages, and quarantine context. Gardeners can start and cancel/complete runs; loggers can complete steps when the step creates records they are already allowed to create. Viewers and public visitors cannot run workflows. A whole run can be assigned to a user, while per-step assignment is intentionally deferred.
+Choose **Enroll accessions** to review an exact set of plants. A campaign groups them for oversight. Each accession has its own stage, timing, evaluation and history. Moving a plant does not change campaign membership. Open the accession to review progress or use the collection dashboard to investigate blocked enrollments.
 
-Typed workflow steps can create real AxilDB records: care events, notes, reminders, photo records, plant location moves, quarantine records, quarantine releases, and condition records. Photo steps upload through the same photo processing pipeline used elsewhere and complete after linking the image to the selected plant, location, or collection. Workflow-created care events clear matching due care queue items/reminders where appropriate. Workflow-created care events and move/quarantine records appear in Plant Health Timeline, and timeline entries also show workflow start/completion events for involved plants.
+The Care Queue combines routine work with relevant protocol obligations. A timer can make an action due. Only a qualifying record or explicit report can establish that physical care occurred. Record treatment applications in Treatments and review the actual response separately. Manage quarantine through the accession’s quarantine controls.
 
-Workflow templates include trigger placeholder fields (`triggerType`, `triggerConfigJson`, and `isTriggerEnabled`) so future schedule/season/weather/location-condition automation can be added without replacing the v1 schema. Automatic triggers are not enabled yet.
+Earlier checklist runs and templates remain available as read-only history. Review interrupted work before deciding whether to enroll a plant in a new protocol. See the [Workflow guide](docs/workflows/design.md) for authoring, access, evidence, recovery and release limitations.
 
 ## Location Mapping
 
@@ -520,7 +521,7 @@ Plant husbandry guides and specimen overrides include matching structured enviro
 
 The original hierarchy backfill is followed by a canonical-location migration. It links each remaining legacy value to a unique exact Location match or creates a clearly marked `Legacy Imported Location` reconciliation record, verifies that no value is unresolved, and then removes both obsolete PlantInstance text columns. New code reads and writes only `currentLocationId`.
 
-The Care Queue is location-first: care-type filters are followed by dynamic Location chips, and visible work is grouped into collapsible Location sections. Parent-grouped, flat-path, and hierarchy views are available, along with tree/alphabetical/workload sorting. Section expansion is remembered for the browser session, and location sections can launch scoped workflows or open the existing bulk-care review.
+The Care Queue is location-first: care-type filters are followed by dynamic Location chips, and visible work is grouped into collapsible Location sections. Parent-grouped, flat-path, and hierarchy views are available, along with tree/alphabetical/workload sorting. Section expansion is remembered for the browser session, and location sections show actionable Workflow obligations alongside routine tasks and retain bulk-care review.
 
 Location QR labels are generated through the existing bulk label PDF endpoint and include the collection name, location name, code, type, and breadcrumb when space allows. Bulk Tags can export plant labels, location labels, or both from one selection list. A location QR opens the location detail page and shows the plants currently assigned directly or through child locations. The Plant Instances page can filter by a location with optional child-location inclusion.
 
@@ -528,7 +529,7 @@ Batch location moves support direct-only or direct-plus-nested scope. The Locati
 
 Drag/drop is an enhancement, not the only movement path. The Location Manager keeps dropdown/button fallbacks for mobile and keyboard workflows. Manager location drags prevent cycles, preserve descendants and assigned plants, ask for confirmation when moving populated locations, normalize sibling sort order, and audit the move. Plant drags write one `PlantLocationMove` per moved plant and can move selected plant groups by dragging one selected plant.
 
-Quarantine is modeled as a plant-level workflow record and can optionally reference a quarantine location. Moving into a quarantine-type location does not silently start quarantine; drag/drop shows a prompt to start quarantine, move only, or cancel the move, and specimen pages also show a prompt to start a record. Active quarantine records include reason, risk level, checklist, start date, target release review date, notes, release/cancel controls, and a care queue review item when the target date is due or overdue. Plant cards, specimen pages, location detail pages, care queue, and Plant Health Timeline surface active quarantine state.
+Quarantine is modeled as a separate plant-level record and can optionally reference a quarantine location. Moving into a quarantine-type location does not silently start quarantine; drag/drop shows a prompt to start quarantine, move only, or cancel the move, and specimen pages also show a prompt to start a record. Active quarantine records include reason, risk level, checklist, start date, target release review date, notes, release/cancel controls, and a care queue review item when the target date is due or overdue. Plant cards, specimen pages, location detail pages, care queue, and Plant Health Timeline surface active quarantine state.
 
 Collection Update Digest is intentionally separate from the Care Queue Digest. It covers reference/governance/library changes, currently site-wide validated plant definition edits only. A validated definition is considered "in use" by a collection when that collection has at least one plant instance linked to it. Managers and gardeners can receive one daily email and/or push digest for the previous local day; loggers, viewers, and public visitors do not receive or view the v1 digest. The digest includes a concise old/new table, changed date/time, links to changed validated definitions, and affected instance counts without member emails or unrelated private notes.
 

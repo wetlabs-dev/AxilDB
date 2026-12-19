@@ -4,7 +4,7 @@
 
 **Release blocked.** The feature branch replaces the checklist editor with versioned Botanical and Treatment protocols. It tracks each accession separately and uses the existing Care Queue and treatment records. A campaign groups participants for review. No participant inherits another plant’s evaluation, treatment or completion. Timing and approvals alone cannot establish that physical work occurred.
 
-Use the [acceptance record](acceptance.md) for individual dispositions, measured results, test commands and release blockers. The latest published checkpoint at this review was `098abbc` on `codex/longitudinal-workflows`. It is not a final release. Unrelated updater cleanup changes in the working tree are outside the feature commits. Neither promotion to main nor production deployment has been authorized.
+Use the [acceptance record](acceptance.md) for individual dispositions, measured results, test commands and release blockers. The dashboard and quarantine checkpoint was published as `b0b01ff` on `codex/longitudinal-workflows`. It is not a final release. Unrelated updater cleanup changes in the working tree are outside the feature commits. Neither promotion to main nor production deployment has been authorized.
 
 ### Execution model
 
@@ -339,3 +339,17 @@ Use **Workflows** in the sidebar for the protocol library, campaigns, bulk enrol
 - **Treatments → Start a plan** uses a treatment protocol. Review the selected recipe and dates before activation.
 
 A composite integration operation submits a reviewed set of changes. It does not create a botanical Workflow by itself. An actual care record submitted through such an operation can satisfy an eligible milestone through the same event matching used for the web interface.
+
+### Selecting across searches
+
+In **Workflows → Protocol library → Enroll accessions**, choose **Checked accessions**. Search by accession identifier and check the plants you want. Search again to find other plants. Earlier choices stay under **Selected outside these results**, where you can uncheck them. Each result list shows up to 100 plants. A single preview accepts up to 100 explicit selections.
+
+Changing the selection method changes which targets are submitted. For example, **Location** submits the selected location and the optional descendant setting. It does not add previously checked plants to the location. Review the names, exclusions, overlaps and timing before activating. If the reviewed membership or settings change, prepare a new preview.
+
+### Reviewing who did what
+
+A template change produces an audit entry for the acting user, operation, protocol and version. A preview produces a collection- and actor-scoped receipt. Activation consumes that preview once and records its key on each enrollment. A preview alone cannot establish that care took place.
+
+Follow the enrollment history from activation through stage entries, transitions, decisions and completion. Match each visit to its revision and stage. The clock uses `system:protocol-clock` for timed progression. The event processor uses `system:protocol-events` for administrative holds and ambiguous matches. For a care milestone, follow the evidence link to the original record and its reporter. Do not interpret the time a worker processed the event as the time the work occurred.
+
+Older development builds could record the preceding stage in the fallback `recordedStage` field of an entry written during a transition. Use the explicit stage key and linked visit for those entries. The correction applies to new entries and leaves stored history intact.

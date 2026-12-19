@@ -4,7 +4,7 @@ See [the follow-up refinement](CARE_QUEUE_REFINEMENT.md) for the compact toolbar
 
 The Care Queue is an operational page: heading/date and compact summaries, primary actions, filters/search/view controls, care groups and tasks, then the complete Care forecast. Forecast is a client-loaded planning module, independent of the server-rendered actionable queue. Its existing seven-day data, location selector, Quiet Day controls, conflict details and deconfliction remain available. A top Forecast link includes the live conflict count and scrolls to planning without duplicating the forecast above care.
 
-Global **Start workflow** is a compact disclosure with a collection-scoped selector. Group headers retain a separate location-scoped workflow disclosure and their existing nested-location behavior. Bulk care, schedule sync and weekly checklist links remain available. Empty states distinguish a clear today view, hidden/filtered care and unresolved scheduling attention.
+Use **Workflows** for bulk enrollment. The queue and location board show obligations and contextual links on the affected care cards. Bulk care, schedule sync and weekly checklist links remain available. Empty states distinguish a clear today view, hidden/filtered care and unresolved scheduling attention.
 
 ## Personal view settings
 
@@ -17,7 +17,7 @@ Authenticated users have two startup modes:
 
 **Save current view as default** saves the pair and enables saved-default mode. **Restore saved default** applies that pair immediately without changing the chosen startup mode. **Reset to application defaults** clears only this user’s Care Queue preference for this collection and applies Parent grouped / Tree order. Flat paths is an option, not a universal new default.
 
-Only grouping and location order persist. Search text, task category, location filter, completed filter, selections, notes, workflow choice, forecast date and staged deconfliction are not added to long-term preferences. A normal `/care` visit defaults to Today across all locations. Contextual URLs and in-page operations may intentionally retain those transient filters.
+Only grouping and location order persist. Search text, task category, location filter, completed filter, selections, notes, forecast date and staged deconfliction are not added to long-term preferences. A normal `/care` visit defaults to Today across all locations. Contextual URLs and in-page operations may intentionally retain those transient filters.
 
 Startup precedence is resolved on the server:
 
@@ -52,7 +52,7 @@ Use the guarded disposable database for `npm run check:care-view` and `npm run c
 
 Preference menus use native disclosures and labeled controls, with Escape closing and returning focus to the summary. DOM order places actions and filters before care and forecast afterward; CSS does not visually reorder those sections. Existing theme tokens, botanical rendering and category colors are retained. Physical PWA devices and hardware screen readers are not independently certified by desktop browser emulation.
 
-Deploy through **Web deployment**. No migration, host configuration, new worker or environment variable is required. Existing users keep Parent grouped / Tree order until they choose a different personal view. Production preferences/data were not accessed during this work.
+The original view preference change required no migration. The Workflow redesign has separate [migration and release requirements](workflows/design.md). Existing users keep Parent grouped / Tree order until they choose a different personal view. Production preferences/data were not accessed during this work.
 
 ### Measured review — November 25, 2026
 

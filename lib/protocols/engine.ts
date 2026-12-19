@@ -13,9 +13,12 @@ import { reviewDigest, enrollmentAuthorized, json, once, type Actor, type DB } f
 export const missedReviewAttention='Missed recurring work. A manager must review the schedule and retry. The occurrence remains pending.'
 
 export async function history(db: DB, e: ProtocolEnrollment, actorId: string, kind: string, details: unknown) {
+  // A clock tick can cross several stages while the locked enrollment still holds its initial visit.
+  const event=details as {stage?:string;from?:string}
+  const stage=kind==='TRANSITION'?event.from:event.stage
   await db.protocolHistory.create({ data: { collectionId: e.collectionId, enrollmentId:e.id, actorId,kind,details:json({
     ...details as object,recordedRevisionId:e.revisionId,
-    recordedStage:(e as ProtocolEnrollment & {visits?:ProtocolVisit[]}).visits?.[0]?.stageKey
+    recordedStage:stage??(e as ProtocolEnrollment & {visits?:ProtocolVisit[]}).visits?.[0]?.stageKey
   }) } })
 }
 
@@ -113,7 +116,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
       if(pinned&&pinned!==substrate) return save(null,'Recommended substrate changed. Review before repotting.')
       if(!pinned){
         await db.protocolVisit.update({where:{id:visitId},data:{context:json({...current.context as object,substrate})}})
-        await history(db,e,actorId,'SUBSTRATE_SELECTED',{visitId,substrate})
+        await history(db,e,actorId,'SUBSTRATE_SELECTED',{visitId,stage:stage.key,substrate})
       }
     }
     // A full recurrence interval without a record is a missed window.
@@ -136,7 +139,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
         flagged[action.key]=task.id
         changed=true
         review ||= action.repeat.missed==='REVIEW'&&task.required
-        await history(db,e,actorId,'MISSED_WINDOW',{visitId,taskId:task.id,title:action.title,
+        await history(db,e,actorId,'MISSED_WINDOW',{visitId,stage:stage.key,taskId:task.id,title:action.title,
           occurrence:task.occurrence,dueAt:task.dueAt,deadline,policy:action.repeat.missed})
       }
       if(changed) await db.protocolVisit.update({where:{id:visitId},data:{context:json({...context,missedWindows:flagged})}})

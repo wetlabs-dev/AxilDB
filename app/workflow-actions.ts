@@ -9,6 +9,15 @@ import { acknowledgeInterruption, retireLegacyRun } from '@/lib/protocols/legacy
 import { prisma } from '@/lib/prisma'
 import { collectionPath } from '@/lib/collections'
 
+export async function findEnrollmentAccessions(slug:string, term:string){
+  if(typeof slug!=='string'||!slug||typeof term!=='string'||term.length>160) throw Error('Invalid search')
+  const {collection}=await workflowMember('GARDENER',slug)
+  return prisma.plantInstance.findMany({
+    where:{collectionId:collection.id,status:'ACTIVE',plantId:{contains:term,mode:'insensitive'}},
+    orderBy:[{plantId:'asc'},{id:'asc'}],take:101,select:{plantId:true,id:true,plantDefinitionId:true},
+  })
+}
+
 export async function reviewLegacyRun(form: FormData) {
   const { collection, user } = await workflowMember('MANAGER', String(form.get('collectionSlug')))
   const runId = String(form.get('runId'))

@@ -5,6 +5,7 @@ NAME = '20261217200000_longitudinal_protocols'
 SQL = 'prisma/migrations/' + NAME + '/migration.sql'
 CHECKSUM = 'cc69aa4b933da12072ea7b54251a65f2b6f11ab4323a4ecfbf5339772ddcfb14'
 BLOBS = {
+    'README.md': '5771dcf89955429da212808a3b3f05b683290da2',
     SQL: 'fdf97df7b07f7ea11d46ce77d804699dcf5a0dd1',
     'prisma/schema.prisma': 'c0b5cf16e3ea336845ad4218e769e3b7045cd176',
     'docker/phase2/roles.sql': '0ccf771c7c50e8f84dd71179a7c7e91ded2f1a8f',

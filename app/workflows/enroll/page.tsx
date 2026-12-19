@@ -1,3 +1,4 @@
+import { Accessions } from './Accessions'
 import { RoutineSettings } from '@/components/workflows/RoutineSettings'
 import { ProtocolRequirements } from '@/components/workflows/ProtocolRequirements'
 import { ParameterValue } from '@/components/workflows/ParameterValue'
@@ -98,7 +99,6 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
     {def.applicability&&<p>Applicability · {prose(def.applicability)}</p>}
     {def.estimatedDays&&<p>Estimated duration · {def.estimatedDays} {def.estimatedDays===1?'day':'days'}</p>}
     <ProtocolRequirements definition={def}/>
-    {!single&&<form>{campaign&&<input type="hidden" name="campaign" value={campaign.id}/>}<input type="hidden" name="revision"  value={revision.id}/><Field name="search" label="Find accessions" defaultValue={q.search}/><Button>Search</Button></form>}
     <form action={protocolAction} className="grid gap-4"><Scope slug={slug} mode="preview"/>
       <input type="hidden" name="revisionId" value={revision.id}/>
       {campaign?<><input type="hidden" name="campaignId" value={campaign.id}/>
@@ -110,16 +110,13 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
         <input type="hidden" name="plant" value={plants[0].id}/><input type="hidden" name="condition" value={condition?.id??''}/>
         <p>{plants[0].plantId} · {condition?condition.category+' · '+condition.severity:'No linked condition'}</p>
         <Field name="description" label="Plan description" maxLength={2000}/>
-      </Card>:<Card className="space-y-3"> {campaign?<input type="hidden" name="by" value="ACCESSION"/>:<Select name="by"  label="Select by">
-        <option value="ACCESSION">Checked accessions</option><option value="DEFINITION">Same definition as an accession</option>
-        <option value="LOCATION">Location</option><option value="TAG">Tag</option></Select>}
-        {plants.length>100&&<p>Showing the first 100. Narrow your search to see more.</p>}
-        <div className="max-h-64 overflow-auto">{plants.slice(0,100).map(p=><label key={p.id} className="block py-2">
-          <input type="checkbox" name="plant" defaultChecked={p.id===q.plant} value={p.id}/> {p.plantId}</label>)}</div>
-        {!campaign&&<><Select label="Definition of" name="DEFINITION"><option value="">Choose an accession</option>{plants.map(p=><option key={p.id} value={p.plantDefinitionId}>{p.plantId}</option>)}</Select>
+      </Card>:<Card className="space-y-3">
+        <Accessions key={JSON.stringify([slug,revision.id,campaign?.id,q.plant,q.search])}
+          slug={slug} initial={plants} target={q.plant} search={q.search} campaign={!!campaign} location={<>
         <Select label="Location" name="LOCATION"><option value="">Choose a location</option>{locations.map(l=><option key={l.id} value={l.id}>{prose(l.name)}</option>)}</Select>
-        <label><input type="checkbox" name="descendants"/> Include child locations</label>
-        <Select label="Tag" name="TAG"><option value="">Choose a tag</option>{tags.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select></>}</Card>}
+        <label><input type="checkbox" name="descendants"/> Include child locations</label></>} tag={
+        <Select label="Tag" name="TAG"><option value="">Choose a tag</option>{tags.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select>
+        }/></Card>}
       {!campaign&&<Card className="grid gap-3 sm:grid-cols-2">
         {def.parameters.length>0&&<p className="sm:col-span-2">Blank optional fields use the revision’s default when available. Review the resolved settings before activation.</p>}
         {def.parameters.map(p=>{

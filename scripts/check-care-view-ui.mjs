@@ -30,6 +30,10 @@ try{
  for(const theme of ['light','dark'])for(const width of [390,1440]){
   await page.setViewportSize({width,height:900});await page.goto(`${base}/c/${f.slug}/care`,{waitUntil:'networkidle'});await page.evaluate(t=>{localStorage.setItem('axildb-theme',t);document.documentElement.dataset.theme=t},theme)
   const heading=await page.getByRole('heading',{name:'Today’s Care',exact:true}).boundingBox(),first=await page.locator('[data-care-key]').first().boundingBox()
+  if(phase==='after'){
+    await expect(page.locator('[data-care-workflow],a[href*="/workflows/enroll"]')).toHaveCount(0)
+    await expect(page.getByText(/^Start (?:a )?workflow/i)).toHaveCount(0)
+  }
   measurements.push({theme,width,firstTaskTop:first.y,headingToTask:first.y-heading.y});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await page.screenshot({path:`${out}/${theme}-${width}.png`})
  }
@@ -70,11 +74,9 @@ try{
    await page.getByRole('link',{name:/^Care queue$/i}).click();await page.waitForLoadState('networkidle');await expect(page.getByLabel('Grouping',{exact:true})).toHaveValue('flat')
   }
   await page.locator('#care-forecast').scrollIntoViewIfNeeded();await page.screenshot({path:`${out}/forecast.png`});await page.evaluate(()=>scrollTo(0,0))
-  const workflow=page.locator('[data-care-workflow]');await workflow.locator('summary').click();await expect(workflow.getByRole('button',{name:'Start workflow',exact:true})).toBeVisible();await page.screenshot({path:`${out}/workflow.png`})
   const guest=await browser.newContext();assert.notEqual((await guest.request.post(base+'/api/care/view',{headers:{Origin:base},data:{collectionSlug:f.slug,action:'reset'}})).status(),200);await guest.close()
   assert.equal((await context.request.post(base+'/api/care/view',{headers:{Origin:'https://unrelated.test'},data:{collectionSlug:f.slug,action:'reset'}})).status(),403)
   assert.equal(await db.plantCareEvent.count({where:{collectionId:f.collectionId}}),0)
-  await workflow.locator('summary').click()
   const careCount=await page.locator('[data-care-key]:visible').count()
   await page.locator('[data-care-key]').first().getByRole('button',{name:'Complete',exact:true}).filter({visible:true}).click()
   await expect.poll(()=>db.plantCareEvent.count({where:{collectionId:f.collectionId}})).toBe(1)
