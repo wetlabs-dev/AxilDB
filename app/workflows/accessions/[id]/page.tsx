@@ -26,7 +26,7 @@ import { protocolAction } from '@/app/workflow-actions'
 import { historyPage } from '@/lib/protocols/history'
 import { Scope } from '../../fields'
 
-export default async function Enrollment({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{resume?:string;schedule?:string;older?:string;newer?:string}>}){
+export default async function Enrollment({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{inspection?:string;resume?:string;schedule?:string;older?:string;newer?:string}>}){
   const {collection:{id:collectionId,slug},role,user:viewer}=await workflowMember()
   const {id}=await params
   const e=await enrollmentDetail(prisma,collectionId,id)
@@ -230,6 +230,12 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
           <form action={protocolAction} className="grid gap-3">{scope()}<input type="hidden" name="taskId" value={t.id}/>
             {report?<><label><input type="checkbox" name="confirmed" required/> I completed this action now for {e.plant.plantId}.</label>
               <input type="hidden" name="command" value="REPORT"/><Button>Record completed action</Button></>:
+              ['BLOOM_CHECK','PROPAGATION_CHECK'].includes(t.kind)?<>
+                <input type="hidden" name="command" value="INSPECT"/>
+                <input type="hidden" name="inspectionKind" value={t.kind}/>
+                <label><input type="checkbox" name="confirmed" required/> I performed the {t.kind==='BLOOM_CHECK'?'bloom':'propagation'} inspection for {e.plant.plantId} now.</label>
+                <p>Only the inspection will be recorded. Record any findings separately on the accession.</p>
+                <Button>Record inspection</Button></>:
               t.kind==='EVALUATE'&&question?<><Select name="answer" required label="Observed result"><option value="">Choose a result</option>
                 {question.answers.map(a=><option key={a.label} value={a.label}>{prose(a.label)}</option>)}</Select>
                 {question.photo!=='NONE'&&<fieldset>
@@ -256,6 +262,8 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
             <Field required maxLength={1000} name="reason" label="Reason to waive"/><input type="hidden" name="command" value="WAIVE"/><Button>Waive without recording work</Button></form>}
         </>}
       </Card>})}
+    {query.inspection==='existing'&&<p role="status">A matching inspection already exists today. Review the accession history before recording more work.</p>}
+    {query.inspection==='saved'&&<p role="status">Check the accession history for the inspection. Workflow progress updates after event processing.</p>}
     {query.schedule&&<p role="alert">{query.schedule==='later'?'Choose a future time later than the current application date.':
       query.schedule==='clock'?'Choose a local time outside the clock change.':
       'Could not postpone this application. Review the current step, missed work, product expiry, recipe and application limits.'}</p>}

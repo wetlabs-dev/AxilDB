@@ -141,6 +141,7 @@ function domainEventTitle(type: string) {
 
 function semanticType(type: string) {
   const map: Record<string, string> = {
+    PROPAGATION_CHECK: 'care.propagation_checked', BLOOM_CHECK: 'care.bloom_checked',
     WATERED: 'care.watered', FERTILIZED: 'care.fertilized', REPOTTED: 'care.repotting_completed', PEST_CHECK: 'care.pest_checked', HEALTH_CHECK: 'care.health_checked',
     CONDITION_OBSERVED: 'condition.opened', CONDITION_RESOLVED: 'condition.resolved', BLOOM_STARTED: 'bloom.started', BLOOM_PEAK: 'bloom.peaked', BLOOM_ENDED: 'bloom.closed',
     LOCATION_MOVE: 'plant.location_moved', QUARANTINE_STARTED: 'quarantine.started', QUARANTINE_UPDATED: 'quarantine.updated', QUARANTINE_RELEASED: 'quarantine.released', QUARANTINE_CANCELLED: 'quarantine.cancelled',

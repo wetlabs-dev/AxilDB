@@ -23,7 +23,7 @@ function elapsed(start:string,end:string){
     minutes&&minutes+(minutes===1?' minute':' minutes')].filter(Boolean).join(' ')
 }
 const control='ax-control rounded-md border p-2 min-w-0 w-full'
-const kinds:Action['kind'][]=['MANUAL','DEFLASK','RINSE','PLANT','VENT','UNCOVER','WATER','HEALTH_CHECK','PEST_CHECK',
+const kinds:Action['kind'][]=['MANUAL','DEFLASK','RINSE','PLANT','VENT','UNCOVER','WATER','HEALTH_CHECK','PEST_CHECK','BLOOM_CHECK','PROPAGATION_CHECK',
   'FERTILIZE','MOVE','REPOT','PHOTO','OBSERVE','TREAT']
 const uid=()=> 'key_'+crypto.randomUUID().replaceAll('-','')
 function text(label:string,value:string,change:(v:string)=>void){

@@ -19,7 +19,7 @@ const delay = z.strictObject({ amount: quantity, unit: z.enum(['DAY','HOUR']) })
 const action = z.strictObject({
   key, title: label, instructions: note.optional(),
   kind: z.enum(['DEFLASK','RINSE','PLANT','VENT','UNCOVER','MOVE','REPOT','WATER','FERTILIZE',
-    'PEST_CHECK','HEALTH_CHECK','TREAT','PHOTO','OBSERVE','MANUAL']),
+    'PEST_CHECK','HEALTH_CHECK','BLOOM_CHECK','PROPAGATION_CHECK','TREAT','PHOTO','OBSERVE','MANUAL']),
   phase: z.enum(['ENTRY','EXIT']).optional(),
   required: z.boolean().default(true), waivable: z.boolean().default(false),
   reference: key.optional(), recommendedSubstrate: z.boolean().default(false),

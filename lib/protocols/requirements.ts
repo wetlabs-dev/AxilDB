@@ -27,6 +27,8 @@ const records:Record<Exclude<Action['kind'],typeof reportKinds[number]>,string> 
   FERTILIZE:'Record fertilizer application.',
   HEALTH_CHECK:'Record a health inspection.',
   PEST_CHECK:'Record a pest inspection.',
+  BLOOM_CHECK:'Record a bloom inspection.',
+  PROPAGATION_CHECK:'Record a propagation inspection.',
   PHOTO:'Add an accession photo.',
   TREAT:'Record the actual treatment application against the linked plan.',
 }

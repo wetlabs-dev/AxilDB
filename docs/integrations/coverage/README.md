@@ -218,3 +218,7 @@ The shared treatment service records only a supplied product ID. An unlinked app
 Linked plans carry internal protocol details. Web treatment pages, reports, inspection links, dashboard counts and the Green Thumb context limit those plans to active collection members. Server administration alone retains ordinary treatment permissions. The care queue and forecast check the member’s role and session before returning Workflow items or temporary cadence contributions. A digest has no browser session and checks current membership and required MFA enrollment.
 
 The existing REST and MCP routine care projection filters out treatment plan steps. Regimen operations keep their independent protocol, recipe, product and application checks. This change adds no operation or grant.
+
+### Bloom and propagation inspection milestones
+
+The protocol definition accepts BLOOM_CHECK and PROPAGATION_CHECK. An inspection records only that the check occurred. Neither marks a bloom as opened nor a propagation as successful. The signed-in enrollment form uses the existing Care Queue service. REST and MCP progress can display these obligations. External physical reporting remains restricted to its published action list. The new checks require the canonical care record and cannot be submitted as generic milestone reports. No new external write permission is granted.

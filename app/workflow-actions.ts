@@ -1,5 +1,6 @@
 'use server'
 
+import { recordInspection } from '@/lib/protocols/inspection-record'
 import { recipeDraft } from '@/lib/protocols/recipe-draft'
 import { previewBulk,commitBulk } from '@/lib/protocols/bulk'
 import { responsibleMembers } from '@/lib/protocols/responsibility'
@@ -92,7 +93,8 @@ export async function previewAction(form:FormData) {
 
 export async function protocolAction(form:FormData) {
   const field=(key:string)=>String(form.get(key)??'')
-  const {collection,user}=await workflowMember('GARDENER',field('collectionSlug'))
+  const context=await workflowMember('GARDENER',field('collectionSlug'))
+  const {collection,user}=context
   const actor={collectionId:collection.id,userId:user.id}
   const root=collectionPath(collection.slug,'/workflows')
   const key=field('requestKey')
@@ -235,6 +237,13 @@ export async function protocolAction(form:FormData) {
     }
     case 'decision': {
       const command=field('command')
+      if(command==='INSPECT'){
+        const result=await transaction(prisma,db=>recordInspection(db,context,key,{
+          enrollmentId:field('id'),version:Number(field('version')),taskId:field('taskId'),
+          kind:field('inspectionKind'),confirmed:field('confirmed')==='on'},now))
+        destination=root+'/accessions/'+encodeURIComponent(result.id)+'?inspection='+(result.skipped?'existing':'saved')
+        break
+      }
       const value=field('measuredValue').trim(),unit=field('measuredUnit')
       const measurement=value||unit?{value:value?Number(value):NaN,unit}:undefined
       const input={command,version:Number(field('version')),enrollmentId:field('id'),

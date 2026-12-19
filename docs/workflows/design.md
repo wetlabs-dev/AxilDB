@@ -499,3 +499,9 @@ python3 -IB scripts/deployment-agent/web_rehearsal.py --workflows-amd64
 ```
 
 The first command after export tests fresh provisioning, worker startup and recovery with the candidate. The second one checks the two image sets, exercises owner preflight on a synthetic baseline, restores a backup and starts each release on the same upgraded copy twice. It checks that the second preflight offers no duplicate migration. Both use disposable projects. Neither establishes what code is installed on a production host. Verify release discovery separately with `python3 -IB scripts/check-workflow-discovery.py` and retain the security assessment even when it fails.
+
+### Bloom and propagation inspections
+
+Choose a bloom check or propagation check as a stage action. On the enrolled accession, select the confirmation only after performing the named inspection, then choose Record inspection. The form uses the Care Queue service for this accession. The next event processing pass links the record. Check the accession history before repeating work. Record bloom timing, propagation success and establishment separately through their existing controls.
+
+A same-day routine check can carry the Workflow link when it matches a single eligible inspection. A plant with multiple open blooms keeps separate bloom entries. The application never chooses a particular bloom for a plant-level milestone. The existing external care action list excludes these two types. Extending the list would broaden existing grants and would require a separate review of occurrence identity and physical attestation.

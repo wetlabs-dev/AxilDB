@@ -51,6 +51,8 @@ const domainEventForCare = (eventType: string) => {
   if (eventType === 'FERTILIZED') return 'care.fertilized' as const
   if (eventType === 'REPOTTED') return 'care.repotting_completed' as const
   if (eventType === 'PEST_CHECK') return 'care.pest_checked' as const
+  if (eventType === 'PROPAGATION_CHECK') return 'care.propagation_checked' as const
+  if (eventType === 'BLOOM_CHECK') return 'care.bloom_checked' as const
   return 'care.health_checked' as const
 }
 const queueTaskForBulkCare = (careType?: string | null) => {

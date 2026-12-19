@@ -652,6 +652,16 @@ export async function getCareQueue(
     const plants=new Map(instances.map(i=>[i.id,i]))
     const routine=new Map(plan.filter(i=>i.source==='derived'&&!i.conditionId&&!i.completedAt&&i.key===i.taskType+':'+i.plantInstanceId)
       .map(i=>[i.key,i]))
+    // Bloom tasks are keyed by bloom ID. A plant-level check cannot choose
+    // among multiple open blooms, even when only one is scheduled today.
+    const bloomsByPlant=new Map<string,number>()
+    for(const bloom of openBlooms)
+      bloomsByPlant.set(bloom.plantInstanceId,(bloomsByPlant.get(bloom.plantInstanceId)??0)+1)
+    for(const item of plan){
+      if(item.taskType==='BLOOM_CHECK'&&item.source==='derived'&&!item.completedAt&&item.plantInstanceId&&
+          item.bloomEventId&&bloomsByPlant.get(item.plantInstanceId)===1)
+        routine.set('BLOOM_CHECK:'+item.plantInstanceId,item)
+    }
     for await(const prepared of queueBatches(prisma,collectionId,[...plants.keys()])){
       const groups=new Map<string,Parameters<typeof sharedInspection>[0]>()
       for(const {e,visit,stage} of prepared){
@@ -678,7 +688,7 @@ export async function getCareQueue(
           const group=groups.get(key)??[]
           const compatible=task.dueAt<=through && (group.length===1 || sharedInspection(group))
           const candidate=routine.get(key)
-          const routineMatch=compatible && candidate && ['WATER','FERTILIZE','HEALTH_CHECK','PEST_CHECK'].includes(task.kind) &&
+          const routineMatch=compatible && candidate && ['WATER','FERTILIZE','HEALTH_CHECK','PEST_CHECK','PROPAGATION_CHECK','BLOOM_CHECK'].includes(task.kind) &&
             dateInputValue(candidate.dueAt,timezone)===dateInputValue(dueAt,timezone) ? candidate : undefined
           const shared=compatible ? routineMatch??combined.get(key) : undefined
           const href=collectionPath(collectionSlug,'/workflows/accessions/'+e.id)

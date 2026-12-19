@@ -7,6 +7,8 @@ import { enrollmentAuthorized, once, transaction, type Actor, type DB } from './
 const care=new Map([
   ['care.watered',['WATERED','WATER']],['care.fertilized',['FERTILIZED','FERTILIZE']],
   ['care.health_checked',['HEALTH_CHECK','HEALTH_CHECK']],['care.pest_checked',['PEST_CHECK','PEST_CHECK']],
+  ['care.bloom_checked',['BLOOM_CHECK','BLOOM_CHECK']],
+  ['care.propagation_checked',['PROPAGATION_CHECK','PROPAGATION_CHECK']],
   ['care.repotting_completed',['REPOTTED','REPOT']],
 ])
 export const workflowEventTypes=[...care.keys(),'plant.location_moved','plant.photo_added']

@@ -25,7 +25,7 @@ import { voidRegimenApplication } from '../lib/protocols/void-application'
 import { starters, treatmentExample } from '../lib/protocols/starters'
 import { acknowledgeInterruption, legacyReviewRequest, legacyReviewNote, pendingLegacyReviews, retireLegacyRun } from '../lib/protocols/legacy'
 import { historyPage } from '../lib/protocols/history'
-import { lifecycle } from "./check-protocol-lifecycle"
+import { inspectionChecks,lifecycle } from "./check-protocol-lifecycle"
 import { reviewMigration, migrate } from '../lib/protocols/migrate'
 import { getCareQueue } from '../lib/care-queue'
 import { reviewCorrection, resolveCorrection } from '../lib/protocols/corrections'
@@ -911,6 +911,7 @@ async function main(){
     const visible=await getCareQueue(client,{...scope,userId,now:new Date(+now+30*86400000)})
     assert.deepEqual(due.map(i=>i.key).sort(),visible.map(i=>i.key).sort())
     await lifecycle(client,clockClient,actor,future.updated.id)
+    await inspectionChecks(client,clockClient,actor)
     for(let i=0;i<2;i++) assert.equal((await tickProtocols(clockClient,new Date(+now+3*86400000))).failed,0)
     const outcome=await tickProtocols(clockClient,new Date(+now+3*86400000))
     assert.equal(outcome.failed,0)
