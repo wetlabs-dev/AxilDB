@@ -162,3 +162,5 @@ Deleting an unused workflow draft requires confirmation in the manager library. 
 The browser and connector report contract share the six directly reportable milestone kinds with the execution service. This does not expand any connector grant. Treatment defaults are validated in the shared publication transaction for browser and connector requests. Actual dose, safety and accession checks still apply at enrollment.
 
 Protocol parameter bounds are checked in the shared definition validator. The same enrollment resolver handles explicit false, zero, omitted optional values and revision defaults. The browser’s labeled enrollment review adds no API permission. Machine keys and values remain unchanged in the connector contracts.
+
+Enrollment review now binds the normal care snapshot to the same approval as the exact accession list. The native comparison view requires gardener or manager access. Connector summaries do not expose the additional profile, location and substrate details. The registry and permissions are unchanged.

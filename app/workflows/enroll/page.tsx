@@ -1,3 +1,4 @@
+import { RoutineSettings } from '@/components/workflows/RoutineSettings'
 import { ProtocolRequirements } from '@/components/workflows/ProtocolRequirements'
 import { ParameterValue } from '@/components/workflows/ParameterValue'
 import { Responsibility } from '../Responsibility'
@@ -34,6 +35,10 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
         <p>Responsible member · {p.assignee?responsibilityLabel(p.assignee,user.id):'Unassigned'}</p>
         {p.members.map(m=><p key={m.id}>{m.plantId} · {m.excluded??'Included'} · {m.protocolEnrollments.length} existing enrollments
           {m.overlaps.length>0&&' · Review overlapping settings for '+m.overlaps.map(c=>c.dimension).join(', ')}</p>)}</Card>
+      <details><summary>Normal settings before enrollment</summary>
+        <p>These settings exclude workflow contributions. Activation checks them again and saves a snapshot.</p>
+        {p.members.filter(m=>!m.excluded&&m.routine).map(m=><Card key={m.id}><RoutineSettings settings={m.routine}/></Card>)}
+      </details>
       {p.input.singlePlan&&<Card><h2>Treatment plan review</h2>
         <p>{p.condition?[p.condition.category,p.condition.severity,p.condition.status].join(' · '):'No linked condition'}</p>
         {p.input.singlePlan.description&&<p>{prose(p.input.singlePlan.description)}</p>}

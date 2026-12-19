@@ -1,3 +1,4 @@
+import { routineContexts } from './context'
 import { Prisma } from '@prisma/client'
 import { emitDomainEvent } from '../events/emit'
 import { regimenReview } from './regimen'
@@ -71,12 +72,13 @@ export async function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
   if((targets.by==='ACCESSION'&&rows.length!==targets.ids.length)||input.exclude.some(k=>!rows.some(r=>r.id===k)))
     throw Error('The selection could not be resolved in this collection.')
   const dimensions=new Set<string>(def.stages.flatMap(s=>s.care.map(c=>c.dimension)))
+  const routine=await routineContexts(db,collectionId,rows.map(r=>r.id),now,timezone)
   const members=rows.map(row=>{
     if(row.protocolEnrollments.length>20) throw Error('Review concurrent enrollments first.')
     const excluded=input.exclude.includes(row.id)?'Excluded by operator':row.status!=='ACTIVE'?'Inactive accession':
       row.protocolEnrollments.some(e=>e.protocolId===revision.protocolId)?'Already enrolled':null
     const overlaps=row.protocolEnrollments.flatMap(e=>e.visits.flatMap(v=>v.contributions.filter(c=>dimensions.has(c.dimension))))
-    return {...row,excluded,overlaps}
+    return {...row,excluded,overlaps,routine:routine.get(row.id)!}
   })
   const count=members.filter(m=>!m.excluded).length
   if(!count) throw Error('No eligible accessions selected.')
@@ -128,7 +130,7 @@ export async function activate(db:DB,actor:Actor,key:string,previewKey:string,no
         plantConditionId:plan.condition?.id,description:input.singlePlan?.description,
         startedAt:now,createdByUserId:userId,updatedByUserId:userId,assignedToUserId:assigneeId}})).id:undefined
       const e=await db.protocolEnrollment.create({data:{collectionId,protocolId,revisionId,campaignId,
-        plantInstanceId:member.id,treatmentPlanId,context:json({initiatedBy:userId,regimen:regimen?{recipe:regimen.recipe,count:regimen.count}:null,references,plantId:member.plantId,location:member.currentLocationId}),
+        plantInstanceId:member.id,treatmentPlanId,context:json({routine:member.routine,initiatedBy:userId,regimen:regimen?{recipe:regimen.recipe,count:regimen.count}:null,references,plantId:member.plantId,location:member.currentLocationId}),
         parameters:json(values),timezone,assigneeId,status:'ACTIVE',activatedAt:now}})
       await history(db,e,userId,'ACTIVATE',{previewKey,revisionId,assigneeId,at:now})
       const state=await advance(db,collectionId,e.id,userId,now)

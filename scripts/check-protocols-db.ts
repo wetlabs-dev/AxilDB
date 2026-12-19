@@ -1,3 +1,4 @@
+import { routineContexts } from '../lib/protocols/context'
 import { deleteAccessionRecords } from '../lib/accession-deletion'
 import { archiveAccession } from '../lib/botanical-lifecycle'
 import { acceptPlantTransferPackage, buildPlantTransferPreview } from '../lib/transfers'
@@ -73,6 +74,10 @@ async function main(){
   assert.equal((await preview('preview-1')).count,1)
   await plant('B')
   await assert.rejects(transaction(client,db=>activate(db,actor,'activate-1','preview-1',now)),/changed/)
+  await preview('preview-location')
+  await client.location.update({where:{id:currentLocationId},data:{name:'Updated room'}})
+  await assert.rejects(transaction(client,db=>activate(db,actor,'location-stale','preview-location',now)),/changed/)
+  await client.location.update({where:{id:currentLocationId},data:{name:'Room'}})
   assert.equal((await preview('preview-2')).count,2)
   const enroll=()=>transaction(client,db=>activate(db,actor,'activate-2','preview-2',now))
   const enrolled=await enroll()
@@ -128,6 +133,15 @@ async function main(){
     assert.equal((await readCare(now)).cadence?.interval,2)
     await client.plantDefinitionCareCadence.create({data:{plantDefinitionId,activity:'WATERING',interval:11,unit:'DAY'}})
     assert.equal((await readCare(now)).source,'Workflow')
+    const routine=(await routineContexts(client,collectionId,[plantInstanceId],now,'UTC')).get(plantInstanceId)!
+    const saved=(await client.protocolEnrollment.findUniqueOrThrow({where:{id:two.id}})).context as {routine:typeof routine}
+    assert.equal(saved.routine.watering.cadence,null)
+    assert.equal(saved.routine.location?.name,'Room')
+    assert.equal(routine.definitionWatering.cadence?.interval,11)
+    assert.equal(routine.watering.cadence?.interval,11)
+    assert.equal((await readCare(now)).cadence?.interval,2)
+    await assert.rejects(routineContexts(client,'wrong-collection',[plantInstanceId],now,'UTC'))
+    console.log('Snapshot preserved, location drift rejected and normal watering excludes workflow settings')
     const occurredAt=new Date(+now+1000)
     const fact=await client.plantCareEvent.create({data:{collectionId,plantInstanceId,userId,eventType:'HEALTH_CHECK',performedAt:occurredAt}})
     const event=await client.domainEvent.create({data:{collectionId,eventType:'care.health_checked',aggregateType:'PlantCareEvent',

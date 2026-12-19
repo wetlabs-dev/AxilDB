@@ -1,0 +1,45 @@
+import { resolveCadence } from '../care-cadences'
+import { inspectionCadence } from '../inspections'
+import type { DB } from './store'
+
+// Never include protocolEnrollments here. Routine settings must exclude every
+// workflow contribution, including those from other concurrent enrollments.
+export async function routineContexts(db:DB,collectionId:string,ids:string[],now:Date,zone:string){
+  if(ids.length>100) throw Error('Review at most 100 accessions.')
+  const rows=await db.plantInstance.findMany({
+    where:{collectionId,id:{in:ids},plantDefinition:{collectionId}},
+    select:{id:true,plantId:true,currentLocation:{select:{id:true,collectionId:true,name:true}},
+      inspectionProfile:true,inspectionAssignedAt:true,inspectionWatches:{where:{endedAt:null}},careCadenceOverrides:true,
+      currentSubstrate:{select:{collectionId:true,substrateMode:true,recipeVersion:{select:{
+        id:true,collectionId:true,versionNumber:true,recipe:{select:{name:true,collectionId:true}}}}}},
+      plantDefinition:{select:{inspectionProfile:true,inspectionAssignedAt:true,careCadences:true,
+        substrateRecommendations:{where:{collectionId,suitability:'RECOMMENDED',recipeVersion:{
+          collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null},recipe:{collectionId}}},
+          orderBy:[{rank:'asc'},{id:'asc'}],take:2,select:{rank:true,recipeVersion:{select:{
+            id:true,versionNumber:true,recipe:{select:{name:true}}}}}}}}}})
+  if(rows.length!==ids.length) throw Error('Review the accession and its definition in this collection.')
+  return new Map(rows.map(row=>{
+    const def=row.plantDefinition
+    const substrate=row.currentSubstrate
+    const version=substrate?.recipeVersion
+    for(const ref of [row.currentLocation,def.inspectionProfile,row.inspectionProfile,substrate,version,version?.recipe]){
+      if(ref&&ref.collectionId!==collectionId) throw Error('Review the accession’s collection references.')
+    }
+    const [first,second]=def.substrateRecommendations
+    const recommended=first&&first.rank!==second?.rank?first.recipeVersion:null
+    const summary=(result:ReturnType<typeof inspectionCadence>)=>({
+      status:result.status,source:result.source,cadence:result.cadence
+    })
+    const recipe=(v:typeof recommended)=>v?{id:v.id,name:v.recipe.name,version:v.versionNumber}:null
+    return [row.id,{
+      plantId:row.plantId,location:row.currentLocation?{id:row.currentLocation.id,name:row.currentLocation.name}:null,
+      substrateMode:substrate?.substrateMode??null,current:recipe(version??null),recommended:recipe(recommended),
+      recommendationAmbiguous:!!first&&!recommended,
+      definitionWatering:summary(resolveCadence('WATERING',def.careCadences)),
+      watering:summary(resolveCadence('WATERING',def.careCadences,row.careCadenceOverrides)),
+      health:summary(inspectionCadence('GENERAL_INSPECTION',row,now,zone)),
+      pest:summary(inspectionCadence('PEST_INSPECTION',row,now,zone))
+    }] as const
+  }))
+}
+export type RoutineContext = Awaited<ReturnType<typeof routineContexts>> extends Map<string,infer T>?T:never

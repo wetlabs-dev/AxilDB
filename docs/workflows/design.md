@@ -173,3 +173,11 @@ Use a stable parameter key to connect a value to more than one stage. Renaming i
 Integer bounds must be safe whole numbers. Durations use positive whole days or hours. Decimal measurements retain the unit’s capitalization. A measurement unit describes the value and does not convert it. Date and time values require an explicit offset. Before activation, check **Enrollment settings** for the resolved values. Changing a simulation value does not change a draft or enrollment.
 
 The reference types accept identifiers, then check availability within the collection. An identifier alone does not establish that a location, treatment, substrate version or inspection profile is available.
+
+### Comparing normal care
+
+Open **Normal settings before enrollment** during review. Activation rechecks the selected accessions and saves the resolved routine settings in each enrollment. If a location, normal cadence or substrate recommendation changes the reviewed values, preview again.
+
+On an accession workflow, gardeners and managers can open **Compare normal care settings**. The enrollment snapshot stays fixed. The current column resolves the accession’s own overrides, plant definition, applicable inspection profiles and active inspection watches each time the page opens. Both columns exclude contributions from all workflows. Older enrollments without snapshots show that gap explicitly. No historical values are inferred from current settings.
+
+A recommended substrate in this comparison is informational. A repotting stage resolves the recommendation at entry. Missing or tied primary recommendations require review. Only the actual recorded repotting establishes which substrate was used.

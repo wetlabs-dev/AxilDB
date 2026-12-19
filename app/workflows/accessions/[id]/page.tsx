@@ -1,3 +1,5 @@
+import { routineContexts,type RoutineContext } from '@/lib/protocols/context'
+import { RoutineSettings } from '@/components/workflows/RoutineSettings'
 import { acceptsReport } from '@/lib/protocols/requirements'
 import { Responsibility } from '../../Responsibility'
 import { responsibilityLabel, responsibleMembers } from '@/lib/protocols/responsibility'
@@ -57,12 +59,22 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
     {enrollmentId:id,version:e.version,revisionId:target.id})).catch(()=>null):null
   const responsible=e.assigneeId?await prisma.collectionMembership.findFirst({where:{
     ...responsibleMembers(collectionId),userId:e.assigneeId},select:{id:true,userId:true,role:true}}):null
+  const captured=(e.context as {routine?:RoutineContext}).routine
+  const routine=collectionRoleAtLeast(role,'GARDENER')?
+    (await routineContexts(prisma,collectionId,[e.plantInstanceId],now,e.timezone)).get(e.plantInstanceId):null
   const plant=collectionPath(slug,'/instances/'+e.plantInstanceId)
   return <section className="space-y-4">
     <Link className="underline" href={collectionPath(slug,'/workflows')}>Workflows</Link>
     <h1 className="font-serif text-3xl"><Link href={plant}>{e.plant.plantId}</Link> · {prose(def.name)}</h1>
     <p>{prose(e.campaign.title)} · Revision {e.revision.number} · {e.status.toLowerCase()}</p>
     <p>Responsible member · {responsible?responsibilityLabel(responsible,viewer.id):e.assigneeId?'Needs reassignment':'Unassigned'}</p>
+    {routine&&<details><summary>Compare normal care settings</summary>
+      <p>These values exclude workflow changes. A repotting stage checks the recommendation again at entry.</p>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Card><h2>At enrollment</h2>{captured?<RoutineSettings settings={captured}/>:<p>No snapshot recorded.</p>}</Card>
+        <Card><h2>Current settings</h2><RoutineSettings settings={routine}/></Card>
+      </div>
+    </details>}
     {edit&&role==='MANAGER'&&<details><summary>Change responsibility</summary>
       <form action={protocolAction} className="grid gap-3">{scope()}
         <input type="hidden" name="command" value="ASSIGN"/>
