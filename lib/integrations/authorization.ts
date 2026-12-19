@@ -67,15 +67,15 @@ export async function resourceWhere(context: IntegrationContext, op: Operation, 
 }
 
 /** Verify requested targets now; access is checked again against live relationships on every read. */
-export async function validateScopeTargets(user: AuthUser, grants: Grants) {
-  for (const scopes of Object.values(grants)) for (const scope of scopes) {
-    if (!('ids' in scope)) continue
-    const unique = [...new Set(scope.ids)]
-    const count = scope.type === 'collection'
-      ? await prisma.collection.count({ where: { AND: [visibleCollections(user), { id: { in: unique } }] } })
-      : scope.type === 'location'
-        ? await prisma.location.count({ where: { id: { in: unique }, collection: visibleCollections(user) } })
-        : await prisma.plantInstance.count({ where: { id: { in: unique }, collection: visibleCollections(user) } })
-    if (count !== unique.length) return fail(400, 'invalid_scope_target')
+export async function validateScopeTargets(user: AuthUser, grants: Grants,db:Prisma.TransactionClient=prisma) {
+  const targets={collection:new Set<string>(),location:new Set<string>(),resource:new Set<string>()}
+  for(const scopes of Object.values(grants))for(const scope of scopes)if('ids' in scope) for(const id of scope.ids) targets[scope.type].add(id)
+  for(const type of ['collection','location','resource'] as const){
+    const ids=Array.from(targets[type])
+    if(!ids.length)continue
+    const id={in:ids},collection=visibleCollections(user)
+    const count=type==='collection'?await db.collection.count({where:{AND:[collection,{id}]}}):
+      type==='location'?await db.location.count({where:{id,collection}}):await db.plantInstance.count({where:{id,collection}})
+    if(count!==ids.length)return fail(400,'invalid_scope_target')
   }
 }

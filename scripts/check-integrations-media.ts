@@ -400,6 +400,10 @@ async function main() {
       assert.equal(publicExhibitPath(published), qr)
       assert.equal(await isPublishedExhibitVisible(published, published.token), false)
       assert.equal(await isPublishedExhibitVisible({ ...published, accessMode: 'PUBLIC' }), false)
+      const withoutSharing = Object.fromEntries(Object.entries(grants).filter(([id]) => !id.startsWith('documents.share.')))
+      await setGrants(withoutSharing)
+      await check('documents/share/preview', { collectionId, idempotencyKey: randomUUID(), plantInstanceIds: [plants[0].id], hours: 1 }, 403)
+      await setGrants(grants)
       const { previewId } = await check('documents/share/preview', {
         collectionId,
         idempotencyKey: randomUUID(),

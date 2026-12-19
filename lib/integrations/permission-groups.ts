@@ -1,0 +1,478 @@
+// Presentation only. Never persist a group as a grant.
+export const permissionGroups = [
+  {
+    id: 'core',
+    label: 'Core Access',
+    description: 'Account details, collections and approval status.',
+    capabilities: [
+      {
+        id: 'account-and-connection',
+        label: 'Account and connection',
+        ids: ['site.info.read', 'account.profile.read'],
+      },
+      {
+        id: 'collection-discovery',
+        label: 'Collection discovery',
+        ids: ['collections.list', 'collections.read'],
+      },
+      {
+        id: 'approval-status',
+        label: 'Approval status',
+        ids: ['mutations.preview.read'],
+      },
+    ],
+  },
+  {
+    id: 'collection',
+    label: 'Collection Management',
+    description: 'Manage accessions, plant records and locations.',
+    capabilities: [
+      {
+        id: 'plant-records',
+        label: 'Plant records',
+        ids: [
+          'care.accessions.query',
+          'botany.accessions.read',
+          'plants.instances.search',
+          'plants.instances.read',
+          'plants.definitions.search',
+          'plants.definitions.read',
+          'botany.provisional.commit',
+          'botany.provisional.preview',
+        ],
+      },
+      {
+        id: 'acquisition-and-provenance',
+        label: 'Acquisition and provenance',
+        ids: [
+          'botany.acquisition.commit',
+          'botany.acquisition.preview',
+          'botany.provenance.read',
+        ],
+      },
+      {
+        id: 'wishlist',
+        label: 'Wishlist',
+        ids: [
+          'botany.wishlist.list',
+          'botany.wishlist.commit',
+          'botany.wishlist.preview',
+        ],
+      },
+      {
+        id: 'locations',
+        label: 'Locations',
+        ids: [
+          'locations.list',
+          'locations.read',
+          'locations.types.list',
+          'locations.create.commit',
+          'locations.create.preview',
+          'intelligence.locations.preview',
+          'intelligence.locations.commit',
+        ],
+      },
+      {
+        id: 'movement-and-retirement',
+        label: 'Movement and retirement',
+        ids: [
+          'plants.instances.move',
+          'plants.instances.move.preview',
+          'plants.instances.move.commit',
+          'botany.retirement.preview',
+          'botany.retirement.commit',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'care',
+    label: 'Care & Husbandry',
+    description: 'Record routine care, plan schedules and manage repotting.',
+    capabilities: [
+      {
+        id: 'care-queue-and-history',
+        label: 'Care queue and history',
+        ids: ['care.tasks.read', 'care.history.read', 'care.queue.read'],
+      },
+      {
+        id: 'record-care',
+        label: 'Record care',
+        ids: [
+          'care.record.preview',
+          'care.record.commit',
+          'care.group.preview',
+          'care.group.commit',
+          'care.watering.correction.preview',
+          'care.watering.correction.commit',
+        ],
+      },
+      {
+        id: 'care-settings-and-schedules',
+        label: 'Care settings and schedules',
+        ids: [
+          'care.schedule.read',
+          'care.schedule.preview',
+          'care.schedule.commit',
+          'intelligence.guides.preview',
+          'intelligence.guides.commit',
+          'intelligence.cadences.preview',
+          'intelligence.cadences.commit',
+          'intelligence.overrides.preview',
+          'intelligence.overrides.commit',
+          'care.configuration.recipe.read',
+          'care.configuration.recipe.assign',
+        ],
+      },
+      {
+        id: 'reminders',
+        label: 'Reminders',
+        ids: [
+          'care.reminders.list',
+          'care.reminders.control.preview',
+          'care.reminders.control.commit',
+          'care.reminders.preview',
+          'care.reminders.commit',
+        ],
+      },
+      {
+        id: 'repotting-and-substrate-history',
+        label: 'Repotting and substrate history',
+        ids: [
+          'care.repot.commit',
+          'care.repot.preview',
+          'substrates.history.read',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'health',
+    label: 'Health & Treatments',
+    description: 'Inspect plants, track issues and record treatments.',
+    capabilities: [
+      {
+        id: 'inspections',
+        label: 'Inspections',
+        ids: [
+          'care.profiles.read',
+          'care.inspections.read',
+          'care.inspections.assign.preview',
+          'care.inspections.assign.commit',
+          'care.inspections.monitor',
+          'intelligence.profiles.preview',
+          'intelligence.profiles.commit',
+          'intelligence.inspections.read',
+        ],
+      },
+      {
+        id: 'issues-and-pests',
+        label: 'Issues and pests',
+        ids: [
+          'care.issues.read',
+          'care.issues.observe',
+          'intelligence.pests.read',
+          'intelligence.pests.record',
+        ],
+      },
+      {
+        id: 'treatment-plans',
+        label: 'Treatment plans',
+        ids: [
+          'care.plans.read',
+          'care.plans.preview',
+          'care.plans.commit',
+          'care.plans.control.preview',
+          'care.plans.control.commit',
+        ],
+      },
+      {
+        id: 'prepare-treatments',
+        label: 'Prepare treatments',
+        ids: [
+          'treatments.preparation.read',
+          'treatments.preparation.preview',
+          'treatments.preparation.commit',
+        ],
+      },
+      {
+        id: 'record-treatments',
+        label: 'Record treatments',
+        ids: [
+          'treatments.history.read',
+          'treatments.record.preview',
+          'treatments.record.commit',
+          'treatments.regimen.preview',
+          'treatments.regimen.commit',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'lifecycle',
+    label: 'Botanical Lifecycle',
+    description: 'Track propagation, flowering, parentage and cultivars.',
+    capabilities: [
+      {
+        id: 'propagation-and-lineage',
+        label: 'Propagation and lineage',
+        ids: [
+          'botany.lineage.read',
+          'botany.propagations.read',
+          'botany.propagations.preview',
+          'botany.propagations.commit',
+          'botany.propagations.outcome',
+          'botany.parentage.preview',
+          'botany.parentage.commit',
+          'botany.accessions.milestone',
+        ],
+      },
+      {
+        id: 'flowering',
+        label: 'Flowering',
+        ids: [
+          'botany.blooms.read',
+          'botany.blooms.start',
+          'botany.blooms.update',
+        ],
+      },
+      {
+        id: 'sports-and-cultivars',
+        label: 'Sports and cultivars',
+        ids: [
+          'botany.sports.report',
+          'botany.sports.read',
+          'botany.sports.observe',
+          'botany.cultivars.preview',
+          'botany.cultivars.commit',
+          'botany.definitions.registration',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'recipes',
+    label: 'Products & Recipes',
+    description: 'Manage products, formulas and reusable substrates.',
+    capabilities: [
+      {
+        id: 'products',
+        label: 'Products',
+        ids: [
+          'products.search',
+          'products.read',
+          'products.update',
+          'products.create',
+        ],
+      },
+      {
+        id: 'recipes-and-scaling',
+        label: 'Recipes and scaling',
+        ids: [
+          'recipes.search',
+          'recipes.read',
+          'recipes.update',
+          'recipes.create',
+          'recipes.validate',
+          'recipes.scale',
+          'recipes.usage.read',
+          'recipes.compare',
+          'substrates.list',
+          'substrates.scale',
+        ],
+      },
+      {
+        id: 'recipe-lifecycle',
+        label: 'Recipe lifecycle',
+        ids: [
+          'recipes.archive',
+          'recipes.activate',
+          'recipes.restore',
+          'recipes.consolidate.preview',
+          'recipes.consolidate.commit',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'intelligence',
+    label: 'Intelligence & Research',
+    description: 'Analyze trends, request research and review recommendations.',
+    capabilities: [
+      {
+        id: 'collection-analysis',
+        label: 'Collection analysis',
+        ids: [
+          'intelligence.sources.read',
+          'intelligence.details.read',
+          'intelligence.patterns.read',
+          'intelligence.summary.read',
+          'intelligence.attention.read',
+          'intelligence.history.read',
+          'intelligence.environment.read',
+          'intelligence.acquisitions.read',
+          'intelligence.workload.read',
+        ],
+      },
+      {
+        id: 'research-and-recommendations',
+        label: 'Research and recommendations',
+        ids: [
+          'intelligence.curator.read',
+          'intelligence.recommendations.read',
+          'intelligence.recommendations.submit',
+          'intelligence.research.request',
+        ],
+      },
+      {
+        id: 'watches-and-monitoring',
+        label: 'Watches and monitoring',
+        ids: [
+          'intelligence.watches.preview',
+          'intelligence.watches.commit',
+          'intelligence.monitor.configure',
+          'intelligence.monitor.run',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'media',
+    label: 'Media & Documentation',
+    description:
+      'Manage photos, generate documents and control public sharing.',
+    capabilities: [
+      {
+        id: 'photos-and-timelines',
+        label: 'Photos and timelines',
+        ids: [
+          'media.search',
+          'media.events.read',
+          'media.details.read',
+          'media.timeline.read',
+          'media.compare.read',
+          'media.image.read',
+          'media.audit.read',
+        ],
+      },
+      {
+        id: 'captions-and-visual-evidence',
+        label: 'Captions and visual evidence',
+        ids: [
+          'media.metadata.preview',
+          'media.metadata.commit',
+          'media.caption.update',
+          'media.suggestions.create',
+          'media.suggestions.read',
+        ],
+      },
+      {
+        id: 'documents-and-exports',
+        label: 'Documents and exports',
+        ids: [
+          'documents.templates.read',
+          'documents.report.preview',
+          'documents.report.generate',
+          'documents.artifacts.queue',
+          'documents.artifacts.read',
+          'documents.artifacts.list',
+          'documents.artifacts.download',
+          'documents.artifacts.cancel',
+        ],
+      },
+      {
+        id: 'exhibit-sharing',
+        label: 'Exhibit sharing',
+        ids: [
+          'documents.share.preview',
+          'documents.share.commit',
+          'documents.share.revoke',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'workflows',
+    label: 'Workflows & Automation',
+    description: 'Design protocols, enroll plants and manage progression.',
+    capabilities: [
+      {
+        id: 'protocol-definitions',
+        label: 'Protocol definitions',
+        ids: [
+          'protocols.templates.read',
+          'protocols.edit.preview',
+          'protocols.edit.commit',
+          'protocols.publish.preview',
+          'protocols.publish.commit',
+        ],
+      },
+      {
+        id: 'campaigns-and-progress',
+        label: 'Campaigns and progress',
+        ids: [
+          'protocols.progress.read',
+          'protocols.campaigns.read',
+          'protocols.insights.read',
+          'protocols.history.read',
+        ],
+      },
+      {
+        id: 'enrollment-and-control',
+        label: 'Enrollment and control',
+        ids: [
+          'protocols.enroll.preview',
+          'protocols.enroll.commit',
+          'protocols.migrate.preview',
+          'protocols.migrate.commit',
+          'protocols.control.preview',
+          'protocols.control.commit',
+        ],
+      },
+      {
+        id: 'evaluations-and-reports',
+        label: 'Evaluations and reports',
+        ids: [
+          'protocols.evaluate.preview',
+          'protocols.evaluate.commit',
+          'protocols.observation.preview',
+          'protocols.observation.commit',
+          'protocols.evidence.preview',
+          'protocols.evidence.commit',
+          'protocols.report.preview',
+          'protocols.report.commit',
+        ],
+      },
+    ],
+  },
+]
+const index = new Map<string, { group: string; capability: string }>()
+for (const group of permissionGroups)
+  for (const cap of group.capabilities)
+    for (const id of cap.ids) {
+      if (index.has(id)) throw Error('Duplicate permission grouping ' + id)
+      index.set(id, { group: group.id, capability: cap.id })
+    }
+export function grouping(id: string) {
+  const found = index.get(id)
+  if (!found) throw Error('Classify integration operation ' + id)
+  return found
+}
+export function validateGroups(rows: readonly { id: string }[]) {
+  const keys = new Set(rows.map((r) => r.id))
+  if (
+    keys.size !== rows.length ||
+    index.size !== keys.size ||
+    new Set(permissionGroups.map((g) => g.id)).size !== permissionGroups.length
+  )
+    throw Error('Permission inventory mismatch')
+  for (const g of permissionGroups) {
+    if (
+      !g.capabilities.length ||
+      new Set(g.capabilities.map((c) => c.id)).size !== g.capabilities.length ||
+      g.capabilities.some((c) => !c.ids.length)
+    )
+      throw Error('Invalid permission subdivision')
+  }
+  for (const id of keys) grouping(id)
+}

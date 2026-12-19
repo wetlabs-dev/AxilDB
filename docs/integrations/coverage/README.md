@@ -1,5 +1,7 @@
 # External integration coverage
 
+Each inventory operation includes a presentation group and capability. See the [grouping guide and acceptance results](../permission-groups.md). Browser permission management remains intentionally internal. This change adds no external grant-management tool, REST endpoint or MCP scope. The original coverage baseline follows.
+
 The baseline for this work is commit `74a16ac`: ten read operations covering server/account context, collections, locations, accessions and botanical definitions. Products, recipes, treatment applications and care execution were web-only. OAuth already worked and remains unchanged. This baseline records the initial audit; it does not claim the previous implementation covered application workflows.
 
 `inventory.json` is generated from the authoritative operation registry and every application page, route and action-file surface. It includes exact schemas, HTTP methods, MCP names, default-denied permissions, scope support, risk and dependencies. `domains.json` supplies the human-reviewed classification. A generated surface listing is an index, not proof that every branch of a page has an external equivalent.

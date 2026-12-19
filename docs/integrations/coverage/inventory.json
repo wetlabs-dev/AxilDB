@@ -1340,6 +1340,10 @@
         "recipes.read",
         "products.read"
       ],
+      "presentation": {
+        "group": "workflows",
+        "capability": "protocol-definitions"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1575,6 +1579,10 @@
         "protocols.templates.read",
         "treatments.history.read"
       ],
+      "presentation": {
+        "group": "workflows",
+        "capability": "campaigns-and-progress"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1836,6 +1844,10 @@
         "protocols.progress.read",
         "treatments.history.read"
       ],
+      "presentation": {
+        "group": "workflows",
+        "capability": "campaigns-and-progress"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2112,6 +2124,10 @@
         "protocols.progress.read",
         "treatments.history.read"
       ],
+      "presentation": {
+        "group": "workflows",
+        "capability": "campaigns-and-progress"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2224,6 +2240,10 @@
         "protocols.progress.read",
         "treatments.history.read"
       ],
+      "presentation": {
+        "group": "workflows",
+        "capability": "campaigns-and-progress"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2388,6 +2408,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "enrollment-and-control"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2519,6 +2543,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "enrollment-and-control"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2613,6 +2641,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "enrollment-and-control"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2788,6 +2820,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "enrollment-and-control"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2882,6 +2918,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "protocol-definitions"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3070,6 +3110,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "protocol-definitions"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3164,6 +3208,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "protocol-definitions"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3289,6 +3337,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "protocol-definitions"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3383,6 +3435,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "enrollment-and-control"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3648,6 +3704,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "enrollment-and-control"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3742,6 +3802,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "evaluations-and-reports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3908,6 +3972,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "evaluations-and-reports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4005,6 +4073,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "evaluations-and-reports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4185,6 +4257,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "evaluations-and-reports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4281,6 +4357,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "evaluations-and-reports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4455,6 +4535,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "evaluations-and-reports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4549,6 +4633,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "evaluations-and-reports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4708,6 +4796,10 @@
         "treatments.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "workflows",
+        "capability": "evaluations-and-reports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4808,6 +4900,10 @@
         "treatments.preparation.commit"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "record-treatments"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5071,6 +5167,10 @@
         "treatments.preparation.commit"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "record-treatments"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5164,6 +5264,10 @@
         "treatments.preparation.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "prepare-treatments"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5257,6 +5361,10 @@
         "treatments.preparation.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "prepare-treatments"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5466,6 +5574,10 @@
         "treatments.history.read",
         "plants.instances.read"
       ],
+      "presentation": {
+        "group": "health",
+        "capability": "prepare-treatments"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5675,6 +5787,10 @@
         "care.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "record-care"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5792,6 +5908,10 @@
         "care.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "record-care"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5938,6 +6058,10 @@
       "dependencies": [
         "locations.read"
       ],
+      "presentation": {
+        "group": "collection",
+        "capability": "locations"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6036,6 +6160,10 @@
       "dependencies": [
         "plants.definitions.read"
       ],
+      "presentation": {
+        "group": "collection",
+        "capability": "wishlist"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6136,6 +6264,10 @@
         "locations.types.list"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "locations"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6224,6 +6356,10 @@
         "locations.types.list"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "locations"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6342,6 +6478,10 @@
         "locations.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "acquisition-and-provenance"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6456,6 +6596,10 @@
         "locations.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "acquisition-and-provenance"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6597,6 +6741,10 @@
         "botany.wishlist.list"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "wishlist"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6685,6 +6833,10 @@
         "botany.wishlist.list"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "wishlist"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6799,6 +6951,10 @@
         "plants.definitions.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6886,6 +7042,10 @@
         "plants.definitions.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6996,6 +7156,10 @@
         "botany.blooms.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "treatment-plans"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7089,6 +7253,10 @@
         "botany.blooms.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "treatment-plans"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7243,6 +7411,10 @@
         "botany.blooms.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "treatment-plans"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7340,6 +7512,10 @@
         "botany.blooms.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "treatment-plans"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7481,6 +7657,10 @@
         "recipes.read",
         "products.read"
       ],
+      "presentation": {
+        "group": "health",
+        "capability": "treatment-plans"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7634,6 +7814,10 @@
         "care.plans.read",
         "botany.blooms.read"
       ],
+      "presentation": {
+        "group": "care",
+        "capability": "care-queue-and-history"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7816,6 +8000,10 @@
         "substrates.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "repotting-and-substrate-history"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7910,6 +8098,10 @@
         "substrates.history.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "repotting-and-substrate-history"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8035,6 +8227,10 @@
         "care.history.read",
         "substrates.list"
       ],
+      "presentation": {
+        "group": "care",
+        "capability": "repotting-and-substrate-history"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8241,6 +8437,10 @@
         "care.history.read",
         "care.inspections.read"
       ],
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8485,6 +8685,10 @@
       },
       "handler": "substrateList",
       "dependencies": [],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipes-and-scaling"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8589,6 +8793,10 @@
       "dependencies": [
         "substrates.list"
       ],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipes-and-scaling"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8714,6 +8922,10 @@
       },
       "handler": "reminderList",
       "dependencies": [],
+      "presentation": {
+        "group": "care",
+        "capability": "reminders"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8821,6 +9033,10 @@
         "care.reminders.list"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "reminders"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8933,6 +9149,10 @@
         "care.reminders.list"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "reminders"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9020,6 +9240,10 @@
         "care.reminders.list"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "reminders"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9141,6 +9365,10 @@
         "care.reminders.list"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "reminders"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9230,6 +9458,10 @@
         "care.history.read",
         "care.inspections.read"
       ],
+      "presentation": {
+        "group": "care",
+        "capability": "care-settings-and-schedules"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9491,6 +9723,10 @@
         "care.schedule.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "record-care"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9615,6 +9851,10 @@
         "care.schedule.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "record-care"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9706,6 +9946,10 @@
         "care.schedule.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "care-settings-and-schedules"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9857,6 +10101,10 @@
         "care.schedule.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "care-settings-and-schedules"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9946,6 +10194,10 @@
         "media.timeline.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "media",
+        "capability": "captions-and-visual-evidence"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10193,6 +10445,10 @@
         "media.metadata.preview"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "media",
+        "capability": "captions-and-visual-evidence"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10277,6 +10533,10 @@
         "care.history.read",
         "treatments.history.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "photos-and-timelines"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10438,6 +10698,10 @@
         "care.history.read",
         "treatments.history.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "photos-and-timelines"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10657,6 +10921,10 @@
         "plants.definitions.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "media",
+        "capability": "exhibit-sharing"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10757,6 +11025,10 @@
         "documents.share.preview"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "media",
+        "capability": "exhibit-sharing"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10833,6 +11105,10 @@
       },
       "handler": "visualRecords",
       "dependencies": [],
+      "presentation": {
+        "group": "media",
+        "capability": "exhibit-sharing"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10912,6 +11188,10 @@
         "plants.instances.read",
         "botany.blooms.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "photos-and-timelines"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11067,6 +11347,10 @@
         "media.timeline.read",
         "media.image.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "photos-and-timelines"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11166,6 +11450,10 @@
         "botany.blooms.read",
         "media.timeline.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "photos-and-timelines"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11270,6 +11558,10 @@
         "care.issues.read",
         "media.timeline.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "photos-and-timelines"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11393,6 +11685,10 @@
         "botany.blooms.read",
         "media.timeline.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "captions-and-visual-evidence"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11503,6 +11799,10 @@
         "care.issues.read",
         "botany.propagations.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "captions-and-visual-evidence"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11628,6 +11928,10 @@
         "care.issues.read",
         "botany.propagations.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "captions-and-visual-evidence"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11755,6 +12059,10 @@
       "dependencies": [
         "plants.instances.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "documents-and-exports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11834,6 +12142,10 @@
       "dependencies": [
         "plants.instances.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "documents-and-exports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12038,6 +12350,10 @@
         "plants.instances.read",
         "documents.report.preview"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "documents-and-exports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12242,6 +12558,10 @@
         "documents.report.preview",
         "documents.report.generate"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "documents-and-exports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12436,6 +12756,10 @@
       },
       "handler": "visualRecords",
       "dependencies": [],
+      "presentation": {
+        "group": "media",
+        "capability": "documents-and-exports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12549,6 +12873,10 @@
       },
       "handler": "visualRecords",
       "dependencies": [],
+      "presentation": {
+        "group": "media",
+        "capability": "documents-and-exports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12669,6 +12997,10 @@
       "dependencies": [
         "documents.artifacts.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "documents-and-exports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12752,6 +13084,10 @@
       },
       "handler": "visualRecords",
       "dependencies": [],
+      "presentation": {
+        "group": "media",
+        "capability": "documents-and-exports"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12831,6 +13167,10 @@
         "plants.instances.read",
         "media.timeline.read"
       ],
+      "presentation": {
+        "group": "media",
+        "capability": "photos-and-timelines"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12975,6 +13315,10 @@
         "botany.provenance.read",
         "intelligence.acquisitions.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "collection-analysis"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -13098,6 +13442,10 @@
         "care.inspections.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "inspections"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -13254,6 +13602,10 @@
         "care.inspections.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "inspections"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -13343,6 +13695,10 @@
         "care.inspections.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "care-settings-and-schedules"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -13483,6 +13839,10 @@
         "care.inspections.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "care-settings-and-schedules"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -13572,6 +13932,10 @@
         "care.inspections.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "intelligence",
+        "capability": "watches-and-monitoring"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -13688,6 +14052,10 @@
         "care.inspections.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "intelligence",
+        "capability": "watches-and-monitoring"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -13778,6 +14146,10 @@
         "intelligence.environment.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "locations"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -13915,6 +14287,10 @@
         "intelligence.environment.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "locations"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -14004,6 +14380,10 @@
         "intelligence.environment.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "care-settings-and-schedules"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -14140,6 +14520,10 @@
         "intelligence.environment.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "care-settings-and-schedules"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -14229,6 +14613,10 @@
         "intelligence.curator.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "care-settings-and-schedules"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -14344,6 +14732,10 @@
         "intelligence.curator.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "care-settings-and-schedules"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -14438,6 +14830,10 @@
         "botany.sports.read",
         "intelligence.environment.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "collection-analysis"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -14726,6 +15122,10 @@
       "dependencies": [
         "locations.read"
       ],
+      "presentation": {
+        "group": "health",
+        "capability": "issues-and-pests"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -14845,6 +15245,10 @@
         "locations.read",
         "intelligence.pests.read"
       ],
+      "presentation": {
+        "group": "health",
+        "capability": "issues-and-pests"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -14964,6 +15368,10 @@
         "care.inspections.read",
         "care.profiles.read"
       ],
+      "presentation": {
+        "group": "health",
+        "capability": "inspections"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -15070,6 +15478,10 @@
         "care.issues.read",
         "locations.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "collection-analysis"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -15169,6 +15581,10 @@
         "plants.instances.read",
         "plants.definitions.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "collection-analysis"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -15272,6 +15688,10 @@
         "locations.read",
         "botany.sports.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "collection-analysis"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -15375,6 +15795,10 @@
         "care.issues.read",
         "treatments.history.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "collection-analysis"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -15475,6 +15899,10 @@
         "plants.definitions.read",
         "locations.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "collection-analysis"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -15575,6 +16003,10 @@
         "plants.definitions.read",
         "botany.provenance.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "collection-analysis"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -15679,6 +16111,10 @@
         "care.issues.read",
         "treatments.history.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "collection-analysis"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -15784,6 +16220,10 @@
         "plants.instances.read",
         "plants.definitions.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -15976,6 +16416,10 @@
         "plants.instances.read",
         "plants.definitions.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -16175,6 +16619,10 @@
         "plants.definitions.read",
         "intelligence.recommendations.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -16336,6 +16784,10 @@
         "plants.definitions.read",
         "intelligence.recommendations.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -16445,6 +16897,10 @@
         "botany.sports.read",
         "intelligence.attention.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "watches-and-monitoring"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -16574,6 +17030,10 @@
         "botany.sports.read",
         "intelligence.attention.read"
       ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "watches-and-monitoring"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -16689,6 +17149,10 @@
         "botany.propagations.read",
         "botany.sports.read"
       ],
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "sports-and-cultivars"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -16781,6 +17245,10 @@
         "plants.instances.read",
         "plants.definitions.read"
       ],
+      "presentation": {
+        "group": "collection",
+        "capability": "acquisition-and-provenance"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -16922,6 +17390,10 @@
         "care.inspections.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "movement-and-retirement"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17071,6 +17543,10 @@
         "care.inspections.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "movement-and-retirement"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17164,6 +17640,10 @@
         "botany.propagations.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "sports-and-cultivars"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17290,6 +17770,10 @@
         "botany.propagations.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "sports-and-cultivars"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17378,6 +17862,10 @@
       "dependencies": [
         "plants.definitions.read"
       ],
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "sports-and-cultivars"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17539,6 +18027,10 @@
         "botany.propagations.read",
         "botany.sports.read"
       ],
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "sports-and-cultivars"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17663,6 +18155,10 @@
         "plants.definitions.read",
         "botany.accessions.read"
       ],
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "propagation-and-lineage"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17810,6 +18306,10 @@
         "botany.lineage.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "propagation-and-lineage"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -17952,6 +18452,10 @@
         "botany.lineage.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "propagation-and-lineage"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18041,6 +18545,10 @@
         "plants.instances.read",
         "plants.definitions.read"
       ],
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18251,6 +18759,10 @@
         "plants.instances.read",
         "botany.propagations.read"
       ],
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "propagation-and-lineage"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18412,6 +18924,10 @@
       "dependencies": [
         "plants.instances.read"
       ],
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "propagation-and-lineage"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18582,6 +19098,10 @@
       "dependencies": [
         "plants.instances.read"
       ],
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "flowering"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18764,6 +19284,10 @@
         "plants.instances.read",
         "botany.propagations.read"
       ],
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "sports-and-cultivars"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -18906,6 +19430,10 @@
         "plants.instances.read",
         "botany.blooms.read"
       ],
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "flowering"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -19057,6 +19585,10 @@
         "plants.instances.read",
         "botany.blooms.read"
       ],
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "flowering"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -19224,6 +19756,10 @@
         "plants.instances.read",
         "botany.propagations.read"
       ],
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "propagation-and-lineage"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -19340,6 +19876,10 @@
         "botany.propagations.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "propagation-and-lineage"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -19513,6 +20053,10 @@
         "botany.propagations.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "lifecycle",
+        "capability": "propagation-and-lineage"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -19613,6 +20157,10 @@
       },
       "handler": "profiles",
       "dependencies": [],
+      "presentation": {
+        "group": "health",
+        "capability": "inspections"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -19739,6 +20287,10 @@
         "plants.instances.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "inspections"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -19883,6 +20435,10 @@
         "plants.instances.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "inspections"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -19971,6 +20527,10 @@
       "dependencies": [
         "plants.instances.read"
       ],
+      "presentation": {
+        "group": "health",
+        "capability": "inspections"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -20117,6 +20677,10 @@
         "care.inspections.read",
         "care.issues.read"
       ],
+      "presentation": {
+        "group": "health",
+        "capability": "inspections"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -20244,6 +20808,10 @@
       "dependencies": [
         "plants.instances.read"
       ],
+      "presentation": {
+        "group": "health",
+        "capability": "issues-and-pests"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -20453,6 +21021,10 @@
         "plants.instances.read",
         "care.issues.read"
       ],
+      "presentation": {
+        "group": "health",
+        "capability": "issues-and-pests"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -20606,6 +21178,10 @@
         }
       },
       "handler": "info",
+      "presentation": {
+        "group": "core",
+        "capability": "account-and-connection"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -20663,6 +21239,10 @@
         }
       },
       "handler": "me",
+      "presentation": {
+        "group": "core",
+        "capability": "account-and-connection"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -20711,6 +21291,10 @@
         }
       },
       "handler": "collections",
+      "presentation": {
+        "group": "core",
+        "capability": "collection-discovery"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -20836,6 +21420,10 @@
         }
       },
       "handler": "collection",
+      "presentation": {
+        "group": "core",
+        "capability": "collection-discovery"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -20913,6 +21501,10 @@
         }
       },
       "handler": "locations",
+      "presentation": {
+        "group": "collection",
+        "capability": "locations"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -21047,6 +21639,10 @@
         }
       },
       "handler": "location",
+      "presentation": {
+        "group": "collection",
+        "capability": "locations"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -21128,6 +21724,10 @@
         }
       },
       "handler": "instances",
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -21300,6 +21900,10 @@
         }
       },
       "handler": "instance",
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -21405,6 +22009,10 @@
         }
       },
       "handler": "definitions",
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -21551,6 +22159,10 @@
         }
       },
       "handler": "definition",
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -21648,6 +22260,10 @@
       },
       "handler": "products",
       "dependencies": [],
+      "presentation": {
+        "group": "recipes",
+        "capability": "products"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -21808,6 +22424,10 @@
       },
       "handler": "product",
       "dependencies": [],
+      "presentation": {
+        "group": "recipes",
+        "capability": "products"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -21932,6 +22552,10 @@
       "dependencies": [
         "products.read"
       ],
+      "presentation": {
+        "group": "recipes",
+        "capability": "products"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "oneOf": [
@@ -22205,6 +22829,10 @@
       },
       "handler": "productCreate",
       "dependencies": [],
+      "presentation": {
+        "group": "recipes",
+        "capability": "products"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "oneOf": [
@@ -22456,6 +23084,10 @@
       },
       "handler": "recipes",
       "dependencies": [],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipes-and-scaling"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -22728,6 +23360,10 @@
       "dependencies": [
         "products.read"
       ],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipes-and-scaling"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -22963,6 +23599,10 @@
         "recipes.read",
         "products.read"
       ],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipes-and-scaling"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -23201,6 +23841,10 @@
       "dependencies": [
         "products.read"
       ],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipes-and-scaling"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -23427,6 +24071,10 @@
       "dependencies": [
         "products.read"
       ],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipes-and-scaling"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -23520,6 +24168,10 @@
       "dependencies": [
         "products.read"
       ],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipes-and-scaling"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -23684,6 +24336,10 @@
       },
       "handler": "careHistory",
       "dependencies": [],
+      "presentation": {
+        "group": "care",
+        "capability": "care-queue-and-history"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -23812,6 +24468,10 @@
       },
       "handler": "treatmentHistory",
       "dependencies": [],
+      "presentation": {
+        "group": "health",
+        "capability": "record-treatments"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -23968,6 +24628,10 @@
       },
       "handler": "careQueue",
       "dependencies": [],
+      "presentation": {
+        "group": "care",
+        "capability": "care-queue-and-history"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -24101,6 +24765,10 @@
         "care.record.commit"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "record-care"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -24289,6 +24957,10 @@
       "handler": "careCommit",
       "dependencies": [],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "care",
+        "capability": "record-care"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -24389,6 +25061,10 @@
         "products.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "record-treatments"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -24585,6 +25261,10 @@
         "products.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "health",
+        "capability": "record-treatments"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -24682,6 +25362,10 @@
       "dependencies": [
         "locations.read"
       ],
+      "presentation": {
+        "group": "collection",
+        "capability": "movement-and-retirement"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -24827,6 +25511,10 @@
         "locations.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "movement-and-retirement"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -24992,6 +25680,10 @@
         "locations.read"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "movement-and-retirement"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -25084,6 +25776,10 @@
         "plants.definitions.read",
         "care.history.read"
       ],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipes-and-scaling"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -25284,6 +25980,10 @@
         "recipes.read",
         "products.read"
       ],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipes-and-scaling"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -25445,6 +26145,10 @@
         "recipes.read",
         "products.read"
       ],
+      "presentation": {
+        "group": "care",
+        "capability": "care-settings-and-schedules"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -25603,6 +26307,10 @@
         "products.read",
         "care.configuration.recipe.read"
       ],
+      "presentation": {
+        "group": "care",
+        "capability": "care-settings-and-schedules"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -25721,6 +26429,10 @@
         "care.history.read",
         "recipes.usage.read"
       ],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipe-lifecycle"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -25822,6 +26534,10 @@
         "recipes.read",
         "products.read"
       ],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipe-lifecycle"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -25923,6 +26639,10 @@
         "recipes.read",
         "products.read"
       ],
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipe-lifecycle"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -26032,6 +26752,10 @@
         "recipes.consolidate.commit"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipe-lifecycle"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -26180,6 +26904,10 @@
         "recipes.archive"
       ],
       "confirmation": "axildb",
+      "presentation": {
+        "group": "recipes",
+        "capability": "recipe-lifecycle"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -26265,6 +26993,10 @@
       },
       "handler": "previewStatus",
       "dependencies": [],
+      "presentation": {
+        "group": "core",
+        "capability": "approval-status"
+      },
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

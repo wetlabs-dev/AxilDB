@@ -81,6 +81,8 @@ A permission can have multiple scope entries; scopes union within that permissio
 
 ## Management and activity
 
+See [Managing integration permissions](permission-groups.md) for the nine groups, resource limits, review, troubleshooting and validation.
+
 Account → Integrations manages existing OAuth grants and personal tokens. Users see their own grants and activity; administrators retain the existing MFA requirement and site policy/client controls. Personal tokens remain optional, use the same live operation/resource checks, are displayed once, and are stored only as hashes. New OAuth grants must originate in the protocol consent flow. Revoked or expired OAuth authorizations must reconnect through the client; the management screen cannot revive them.
 
 OAuth consent, authorization, issuance/error and grant-revocation events join the existing integration activity interface. Events record identifiers and outcomes where available, never raw codes, tokens, cookies, private keys, client secrets, request bodies, or result data. Protocol failures without a resolved actor remain administrator-visible only. Client metadata returned to the management UI explicitly excludes the stored OAuth metadata/secret payload. Activity retention defaults to 90 days; expired consent/rate rows and old activity are pruned opportunistically or with `npm run integrations:prune`. OAuth artifacts are pruned in bounded batches every minute. An already-running read may finish when a grant is revoked; the next request uses current state.
@@ -128,7 +130,7 @@ See [the first-party implementation report](first-party-oauth-report.md) for exe
 
 ## Extending the framework
 
-1. Add a stable operation/permission with input/output Zod schemas, scopes, risk, lifecycle, GET path and MCP metadata to `registry.ts`.
+1. Add a stable operation/permission with input/output Zod schemas, scopes, risk, lifecycle, GET path and MCP metadata to `registry.ts`. Assign the exact ID to one capability in `permission-groups.ts`. Run `node --import tsx scripts/check-permission-groups.ts` and regenerate the integration inventory.
 2. Add its handler to the typed handler catalog and shared service; use query-level authorization and intentional DTOs. Validate all related data independently.
 3. Extend authorization resolution only for genuinely new resource types; fail closed when a relationship is unknown.
 4. The REST dispatcher, MCP discovery, permission UI and OpenAPI derive the entry automatically. Existing client maxima and user grants still exclude it.

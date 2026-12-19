@@ -48,7 +48,8 @@ async function main() {
     const [a,b,denied] = fixtures
     const client = await prisma.integrationClient.create({ data: { name: 'Test reader', type: 'PERSONAL', maxPermissions: JSON.stringify(operations.map(op => op.permission)) } }); clients.push(client.id)
     const grants: Grants = Object.fromEntries(operations.map(op => [op.permission, [{ type: op.supportedScopes.includes('collection') ? 'collection' : 'self', ...(op.supportedScopes.includes('collection') ? { ids: [a.collection.id] } : {}) }]])) as Grants
-    const created = await manage(user, { action: 'authorize', clientId: client.id, grants, days: 1 })
+    const revision=async()=>{const data=await managementData(user,new URLSearchParams());assert.ok('clients' in data);return data.clients!.find(x=>x.id===client.id)!.revision}
+    const created = await manage(user, { action: 'authorize', expected:await revision(), clientId: client.id, grants, days: 1 })
     assert.ok('token' in created && typeof created.token === 'string')
     const token = 'token' in created && typeof created.token === 'string' ? created.token : ''
     const authorization = await prisma.integrationAuthorization.findUniqueOrThrow({ where: { tokenHash: hashToken(token) } })
@@ -129,7 +130,7 @@ async function main() {
     await prisma.user.update({ where: { id: user.id }, data: { disabledAt: null } })
     await assert.rejects(manage(other, { action: 'revoke', id: authorization.id }))
     await assert.rejects(manage(user, { action: 'policy', enabled: false, disabledOperations: [] }))
-    await assert.rejects(manage(user, { action: 'authorize', clientId: client.id, grants: { 'plants.instances.read': [{ type: 'resource', ids: [denied.instances[0].id] }] }, days: 1 }))
+    await assert.rejects(manage(user, { action: 'authorize', expected:await revision(), clientId: client.id, grants: { 'plants.instances.read': [{ type: 'resource', ids: [denied.instances[0].id] }] }, days: 1 }))
     const otherData = await managementData(other, new URLSearchParams())
     assert.ok('authorizations' in otherData && otherData.authorizations?.length === 0)
     process.env.AXILDB_INTEGRATION_RATE_LIMIT = '1'
@@ -144,6 +145,37 @@ async function main() {
     assert.equal((await invalidMcp(JSON.stringify('x'.repeat(70000)))).status, 413)
     const noAuth = await mcpRequest(new Request(`${base}/mcp`, { method: 'POST' }))
     assert.equal(noAuth.status, 401); assert.ok(noAuth.headers.get('www-authenticate')?.includes('resource_metadata'))
+    // Reuse the existing session and token so cached discovery cannot hide a failed revoke.
+    const edit = async () => ({
+      action: 'authorize' as const, clientId: client.id, id: authorization.id, days: 1, keepExpiry: true,
+      expected: await revision(),
+      version: (await prisma.integrationAuthorization.findUniqueOrThrow({ where: { id: authorization.id } })).version,
+      grants
+    })
+    const stale = await edit()
+    await prisma.collectionMembership.update({ where: { collectionId_userId: { collectionId: a.collection.id, userId: user.id } }, data: { status: 'REMOVED' } })
+    await assert.rejects(manage(user, stale))
+    await prisma.collectionMembership.update({ where: { collectionId_userId: { collectionId: a.collection.id, userId: user.id } }, data: { status: 'ACTIVE' } })
+    const prior = await edit()
+    await prisma.integrationPolicy.update({ where: { id: 'default' }, data: { disabledOperations: '["account.profile.read"]' } })
+    await assert.rejects(manage(user, prior))
+    await manage(user, await edit()) // preserve a previously saved but restricted permission
+    assert.equal((await rest('me')).status, 403)
+    const reduced = { ...grants }
+    delete reduced['account.profile.read']
+    const snapshot = await edit()
+    await manage(user, { ...snapshot, grants: reduced })
+    await assert.rejects(manage(user, await edit())) // cannot restore a disabled operation
+    await prisma.integrationPolicy.update({ where: { id: 'default' }, data: { disabledOperations: '[]' } })
+    await assert.rejects(manage(user, { ...snapshot, expected: await revision() }))
+    const me = operations.find(o => o.permission === 'account.profile.read')!.mcp.toolName
+    assert.equal((await rest('me')).status, 403)
+    assert.ok(!(await clientSdk.listTools()).tools.some(t => t.name === me))
+    assert.ok((await clientSdk.callTool({ name: me, arguments: {} })).isError)
+    const history = await prisma.auditLog.findMany({ where: { entityId: authorization.id, action: 'PERMISSIONS' } })
+    assert.ok(history.some(h => { const m = JSON.parse(h.metadata!); return m.before['account.profile.read'] && !m.after['account.profile.read'] }))
+    await manage(user, await edit())
+    assert.equal((await rest('me')).status, 200)
     await manage(user, { action: 'revoke', id: authorization.id })
     assert.equal((await rest('me')).status, 401)
     await assert.rejects(clientSdk.listTools())

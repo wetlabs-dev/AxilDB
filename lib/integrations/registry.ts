@@ -1,3 +1,4 @@
+import {grouping,validateGroups} from './permission-groups'
 import * as protocols from './protocol-contracts'
 import * as media from './media-contracts'
 import * as audit from './audit-contracts'
@@ -263,9 +264,15 @@ export function validateRegistry(registry: readonly Operation[] = operations) {
     operationMetadata(op)
     if (!op.description || !op.displayName || !op.category || !/^[a-z][a-z.]+$/.test(op.permission) || !op.supportedScopes.length || op.defaultGrant !== false || !op.inputSchema || !op.outputSchema || !op.handler || !op.path.startsWith('/api/v1/') || !['GET','POST'].includes(op.method) || op.supportedScopes.some(s => !['site','collection','location','resource','self','global'].includes(s))) throw new Error(`Invalid operation ${op.id}`)
   }
+  validateGroups(registry)
 }
 validateRegistry()
 export function operationMetadata(op: Operation) {
   const { inputSchema, outputSchema, ...metadata } = op
-  return { ...metadata, inputSchema: z.toJSONSchema(inputSchema, { io: 'input' }), outputSchema: z.toJSONSchema(outputSchema) }
+  return { ...metadata, presentation:grouping(op.id), inputSchema: z.toJSONSchema(inputSchema, { io: 'input' }), outputSchema: z.toJSONSchema(outputSchema) }
+}
+
+// The editor needs authorization metadata, not the REST and MCP payload schemas.
+export function permissionEntry({inputSchema: _input, outputSchema: _output, ...entry}: Operation) {
+  return entry
 }
