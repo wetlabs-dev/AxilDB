@@ -26,6 +26,8 @@ try {
   page.on('pageerror',e=>console.error('Browser error',page.url(),e.stack?.slice(0,900)))
   await page.goto(path+'?tab=library')
   assert(!await page.getByText('Editable examples').count())
+  const diagnostics=path+'?tab=diagnostics&filter=corrections'
+  assert(!(await (await page.request.get(diagnostics)).text()).includes('Workflow diagnostics'))
   const archived=await db.workflowRun.create({data:{collectionId:collection.id,title:'Interrupted private checklist',
     status:'COMPLETED',completedAt:new Date(),startedByUserId:user.id,steps:{create:{collectionId:collection.id,
       title:'Review original work',stepType:'WATER',status:'COMPLETING',notes:'Private historical care notes'}}},
@@ -192,6 +194,28 @@ try {
   assert.equal(await db.protocolObligation.count({where:{visit:{enrollmentId:photographed.id},status:'REVIEW'}}),2)
   assert.equal(await db.protocolEvidence.count({where:{obligation:{visit:{enrollmentId:photographed.id}}}}),2)
   console.log('Photo removal retained both evidence links and opened correction review')
+  const stale=await db.domainEvent.create({data:{collectionId:collection.id,eventType:'plant.photo_added',
+    actorUserId:user.id,aggregateType:'PlantInstance',aggregateId:photographed.plantInstanceId,
+    visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'diagnostic-photo',occurredAt:new Date(),
+    updatedAt:new Date(Date.now()-3600000),processingStatus:'PROCESSING',lastProcessingError:'private-worker-detail'}})
+  const diagnosticResponse=await page.goto(diagnostics)
+  assert(!(await diagnosticResponse.text()).includes(stale.lastProcessingError))
+  await expect(page.getByRole('heading',{name:'Workflow diagnostics'})).toBeVisible()
+  await expect(page.getByText(/Claims older than 15 minutes · 1$/)).toBeVisible()
+  await expect(page.locator('main a[href$="/accessions/'+photographed.id+'"]')).toBeVisible()
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth))
+  const fixtureMembership={collectionId:collection.id,userId:user.id}
+  try {
+    for(const role of ['GARDENER','VIEWER']){
+      await db.collectionMembership.updateMany({where:fixtureMembership,data:{role}})
+      const response=await page.request.get(diagnostics)
+      const text=await response.text()
+      assert(!text.includes('Claims older than')&&!text.includes(photographed.id))
+    }
+  } finally {
+    await db.collectionMembership.updateMany({where:fixtureMembership,data:{role:'MANAGER'}})
+  }
+  console.log('Manager diagnostics linked disputed evidence, hid processing errors and excluded other roles')
   for(const [decision,summary,reason] of [
     ['ACCEPT_DATE','Accepted corrected watering date','Verified watering log'],
     ['RETIRE','Retired after evidence review','Insufficient evidence'],

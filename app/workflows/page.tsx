@@ -1,5 +1,6 @@
 import { BulkControls,BulkReview } from './Bulk'
 import { Campaign } from './Campaign'
+import { Diagnostics } from './Diagnostics'
 import Link from 'next/link'
 import { dashboard,dateBounds,pageSize } from '@/lib/protocols/dashboard'
 import { workflowMember } from '@/lib/protocols/access'
@@ -32,7 +33,9 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
   const header=<><h1 className="font-serif text-3xl font-semibold">Workflows</h1>
     <nav className="flex flex-wrap gap-4">{Object.entries({active:'In progress',history:'History',library:'Protocol library'}).map(([k,v])=>
       <Link className="underline" key={k} aria-current={tab===k?'page':undefined} href={root+'?tab='+k}>{v}</Link>)}
-      <Link className="underline" href={root+'/archive'}>Historical checklists</Link></nav></>
+      <Link className="underline" href={root+'/archive'}>Historical checklists</Link>
+      {manager&&<Link className="underline" aria-current={tab==='diagnostics'?'page':undefined} href={root+'?tab=diagnostics'}>Diagnostics</Link>}</nav></>
+  if(tab==='diagnostics') return <section className="space-y-4">{header}<Diagnostics slug={slug} page={page} filter={q.filter}/></section>
   if(tab==='library'){
     const rows=await prisma.protocol.findMany({where:{collectionId},orderBy:[{name:'asc'},{id:'asc'}],...paginate,
       include:{revisions:{orderBy:{number:'desc'},take:1}}})

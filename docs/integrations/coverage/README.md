@@ -150,3 +150,7 @@ The existing single-accession retirement preview and commit reject ongoing workf
 ### Workflow approvals after recovery
 
 Protocol REST and MCP configuration changes, shared regimen preparations and treatment plan enrollment now include the database review generation in their preview comparison. After a logical database restore, request a fresh preview and browser approval for outstanding work. A stale review cannot be committed even while unexpired. Reconcile physical work before submitting a replacement request. The normal permission and exact-target checks still apply. No operation or grant was added. Other integration domains require their own recovery review.
+
+### Workflow diagnostics
+
+The collection manager view summarizes event processing and links to existing enrollment and historical review actions. Raw worker errors, payloads and administrative retry controls are excluded from REST and MCP. Protocol progress and history remain subject to their existing grants. The diagnostic view grants no additional mutation rights.

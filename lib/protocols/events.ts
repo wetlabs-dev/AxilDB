@@ -9,6 +9,7 @@ const care=new Map([
   ['care.health_checked',['HEALTH_CHECK','HEALTH_CHECK']],['care.pest_checked',['PEST_CHECK','PEST_CHECK']],
   ['care.repotting_completed',['REPOTTED','REPOT']],
 ])
+export const workflowEventTypes=[...care.keys(),'plant.location_moved','plant.photo_added']
 async function canonical(db:DB,event:DomainEvent,collectionId:string){
   const expected=care.get(event.eventType)
   if(expected){
@@ -34,7 +35,7 @@ async function canonical(db:DB,event:DomainEvent,collectionId:string){
 }
 
 export async function reconcileProtocolEvent(client:PrismaClient,event:DomainEvent,now=new Date()){
-  if(!event.collectionId||(!care.has(event.eventType)&&!['plant.location_moved','plant.photo_added'].includes(event.eventType))) return
+  if(!event.collectionId||!workflowEventTypes.includes(event.eventType)) return
   return transaction(client,async db=>{await matchEvent(db,event,now)})
 }
 

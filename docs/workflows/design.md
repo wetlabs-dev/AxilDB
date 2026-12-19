@@ -130,3 +130,11 @@ Resolve any active historical checklist separately. Request or accept the transf
 A logical PostgreSQL restore refreshes the single-row materialized view `public.protocol_review_epoch`. Its random UUID distinguishes restored reviews from current ones. The workflow migration creates the view. The application reads it when comparing pending enrollment, campaign, resume and revision migration reviews, protocol integration approvals, treatment plan enrollment and shared regimen preparations. A missing or unpopulated view blocks these comparisons. No network service is involved.
 
 After restoring, discard old review pages. Recheck what actually happened and request fresh previews for any remaining changes. Completed request receipts retain their original identity for safe retries. A service restart or whole-machine checkpoint restore preserves the captured database generation. This mechanism does not invalidate credentials, replace a host recovery hold or protect against rollback of the entire machine.
+
+### Diagnosing delayed work
+
+Collection managers can open Workflows → Diagnostics. Each filter counts enrollments in this collection. A blocked enrollment can also have a care conflict, so the counts overlap. Transitions due shows administrative checks whose scheduled time has arrived. A human task can still be waiting even when there are no transitions due.
+
+Open a listed accession to resolve ambiguous evidence, review a correction or address a temporary care conflict. Check the original records before retrying. A retry evaluates the workflow again. It does not attest to an application or another physical action. Use Historical checklists for interrupted legacy work.
+
+Collection event counts include care, movement and photo events that may have no workflow association. The claim age uses the event worker threshold configured for the web process. A worker that stops after recording evidence can leave an unacknowledged event. Let the worker reclaim it. If failures persist, a server administrator can review failed deliveries in Server Management → Events. Do not repeat a treatment because an event is late.

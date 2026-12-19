@@ -106,6 +106,9 @@ DATABASE_URL="${DATABASE_URL%/*}/after_protocols" node --import tsx scripts/chec
 mkdir -p "$temp/held/.migration" "$temp/released"
 printf '{}\n' >"$temp/held/.migration/outbound-hold.json"
 AXILDB_BACKUP_ROOT="$temp/held" RELEASED_FIXTURE_ROOT="$temp/released" node --import tsx scripts/check-protocol-recovery.ts verify
+node --import tsx scripts/check-protocol-recovery.ts interrupt
+snapshot after_claims
+AXILDB_BACKUP_ROOT="$temp/released" node --import tsx scripts/check-protocol-recovery.ts recover
 
 if [[ -n "${PROTOCOL_UI_BUILD:-}" ]]; then
   source scripts/check-protocol-browser.sh

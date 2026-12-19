@@ -126,7 +126,104 @@ async function verify(){
         status:present?'DONE':'PENDING'}}),1)
     }
     console.log('Restore hold prevented consumption. Only the backed-up watering progressed and replay added no evidence.')
+    await backlog(restored,worker,actor)
   } finally { await Promise.all([worker.$disconnect(),restored.$disconnect()]) }
 }
-assert(['seed','verify'].includes(process.argv[2]))
-void (process.argv[2]==='seed'?seed():verify()).finally(()=>source.$disconnect())
+
+async function backlog(db:PrismaClient,worker:PrismaClient,actor:{collectionId:string;userId:string}){
+  const {collectionId}=actor
+  const parent=await db.plantInstance.findFirstOrThrow({where:{collectionId,plantId:'BEFORE'},
+    select:{plantDefinitionId:true,currentLocationId:true}})
+  const ids:string[]=[]
+  for(let i=0;i<28;i++){
+    const row=await db.plantInstance.create({data:{collectionId,...parent,plantId:'CLOCK-'+i,instanceType:'PLANT'}})
+    ids.push(row.id)
+  }
+  const draft=await transaction(db,tx=>editProtocol(tx,actor,'backlog-create',{operation:'CREATE',
+    kind:'BOTANICAL',name:'Delayed checks',draft:{category:'Test',description:'Test',outcome:'Water',stages:[
+      {key:'hold',title:'Wait',wait:{unit:'DAY',amount:1},next:'water'},
+      {key:'water',title:'Water',actions:[{key:'water',kind:'WATER',title:'Water'}],next:'complete'},
+    ]}}))
+  await transaction(db,tx=>editProtocol(tx,actor,'backlog-publish',{operation:'PUBLISH',...draft}))
+  const revision=await db.protocolRevision.findFirstOrThrow({where:{collectionId,protocolId:draft.id}})
+  // Use an isolated historical clock so unrelated fixtures are not due.
+  const start=new Date('2001-01-01T12:00:00Z')
+  const wake=new Date('2001-02-01T12:00:00Z')
+  await transaction(db,tx=>previewEnrollment(tx,actor,'backlog-preview',{revisionId:revision.id,
+    title:'Delayed checks',targets:{by:'ACCESSION',ids},values:{}},start))
+  const group=await transaction(db,tx=>activate(tx,actor,'backlog-activate','backlog-preview',start))
+  const scope={collectionId,campaignId:group.campaignId}
+  for(const [advanced,remaining] of [[25,3],[3,0],[0,0]]){
+    assert.deepEqual(await tickProtocols(worker,wake),{advanced,failed:0})
+    assert.equal(await db.protocolEnrollment.count({where:{...scope,nextWakeAt:{lte:wake}}}),remaining)
+    assert.equal(await db.protocolObligation.count({where:{collectionId,visit:{enrollment:scope},
+      kind:'WATER',status:'PENDING',eligibleAt:wake}}),28-remaining)
+  }
+  assert.equal(await db.plantCareEvent.count({where:{collectionId,plantInstanceId:{in:ids}}}),0)
+  assert.equal(await db.protocolEvidence.count({where:{collectionId,obligation:{visit:{enrollment:scope}}}}),0)
+  console.log('A month of downtime advanced 28 accessions in bounded batches without inventing physical care.')
+}
+
+// Capture both crash windows in a second dump. One workflow committed before
+// its event acknowledgement. The other worker stopped immediately after claim.
+async function interrupt(){
+  const {id:collectionId}=await source.collection.findUniqueOrThrow({where:{slug}})
+  const events=await source.domainEvent.findMany({where:{collectionId,eventType:'care.watered',processingStatus:'PENDING'},
+    orderBy:{recordedAt:'asc'}})
+  assert.equal(events.length,2)
+  const startedAt=new Date(Date.now()-120000)
+  for(const event of events){
+    await source.domainEvent.update({where:{id:event.id},data:{
+      processingStatus:'PROCESSING',processingAttempts:1,updatedAt:startedAt}})
+    await source.domainEventProcessingAttempt.create({data:{eventId:event.id,attempt:1,status:'PROCESSING',startedAt}})
+  }
+  const workerUrl=new URL(url)
+  workerUrl.username='axil_worker'
+  const worker=new PrismaClient({datasourceUrl:workerUrl.href})
+  try {await reconcileProtocolEvent(worker,events[0])} finally {await worker.$disconnect()}
+  assert.equal(await source.protocolEvidence.count({where:{collectionId}}),1)
+}
+
+async function recoverClaims(){
+  url.pathname='/after_claims'
+  const restored=new PrismaClient({datasourceUrl:url.href})
+  url.username='axil_worker'
+  const worker=new PrismaClient({datasourceUrl:url.href})
+  try {
+    const {id:collectionId}=await restored.collection.findUniqueOrThrow({where:{slug}})
+    const events=await restored.domainEvent.findMany({where:{collectionId,eventType:'care.watered',processingStatus:'PROCESSING'},
+      orderBy:{recordedAt:'asc'}})
+    assert.equal(events.length,2)
+    const evidence=await restored.protocolEvidence.findFirstOrThrow({where:{collectionId}})
+    assert.equal(evidence.sourceId,events[0].aggregateId)
+    const userId=events[0].actorUserId!
+    await restored.collectionMembership.updateMany({where:{collectionId,userId},data:{role:'VIEWER'}})
+    await restored.domainEvent.updateMany({where:{processingStatus:{in:['PENDING','FAILED']}},
+      data:{nextAttemptAt:new Date(Date.now()+3600000)}})
+    const config={batchSize:2,maxAttempts:3,staleMinutes:15}
+    assert.equal((await processDomainEventBatch(worker,config)).claimed,0)
+    const result=await processDomainEventBatch(worker,{...config,staleMinutes:1})
+    assert.equal(result.staleRecovered,2)
+    assert.equal(result.processed,2)
+    assert.equal((await processDomainEventBatch(worker,config)).claimed,0)
+    for(const event of events){
+      const saved=await restored.domainEvent.findUniqueOrThrow({where:{id:event.id}})
+      assert.equal(saved.processingAttempts,2)
+      assert.equal(saved.processingStatus,'PROCESSED')
+      assert.equal(await restored.domainEventProcessingAttempt.count({
+        where:{eventId:event.id,status:'PROCESSED',attempt:2}}),1)
+    }
+    await tickProtocols(worker,new Date(+events[0].occurredAt+7200000))
+    assert.deepEqual(await restored.protocolEvidence.findMany({where:{collectionId}}),[evidence])
+    assert.equal(await restored.plantCareEvent.count({where:{collectionId}}),2)
+    assert.equal(await restored.protocolEnrollment.count({where:{collectionId,status:'BLOCKED',
+      attention:'Enrollment authority requires review',nextWakeAt:null}}),2)
+    assert.equal(await restored.protocolContribution.count({where:{collectionId,endsAt:null}}),0)
+    assert.equal(await restored.protocolHistory.count({where:{collectionId,kind:'TRANSITION'}}),0)
+    console.log('Restored claims respected the lease and revoked authority before both event and clock progression.')
+  } finally {await Promise.all([restored.$disconnect(),worker.$disconnect()])}
+}
+
+const action=new Map([['seed',seed],['verify',verify],['interrupt',interrupt],['recover',recoverClaims]]).get(process.argv[2])
+assert(action)
+void action().finally(()=>source.$disconnect())
