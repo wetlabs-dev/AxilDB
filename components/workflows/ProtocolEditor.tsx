@@ -1,6 +1,7 @@
 'use client'
 
-import { ordinary,RegimenEditor } from './RegimenEditor'
+import { ordinary } from '@/lib/protocols/regimen-editor'
+import { RegimenEditor } from './RegimenEditor'
 import { ProtocolRequirements } from '@/components/workflows/ProtocolRequirements'
 import { ParameterValue } from './ParameterValue'
 import { checkDraft } from '@/app/workflows/editor/forecast'
@@ -132,7 +133,7 @@ export function ProtocolEditor({initial,slug,id,version,requestKey,start,zone,op
     <ProtocolRequirements definition={d}/>
     {simple&&<Button type="button" onClick={()=>setAdvanced(!advanced)}>{advanced?'Use schedule editor':'Edit advanced stages'}</Button>}
     {simple&&!advanced?<RegimenEditor d={d} change={change} options={options} zone={zone}
-      dates={!showSchedule||Object.keys(test).length?[]:projection?.stages[0]?.milestones[0]?.dates??[]}/>:<>
+      dates={!showSchedule||Object.keys(test).length?[]:projection?.stages.find(s=>s.key==='applications')?.milestones[0]?.dates??[]}/>:<>
     <Card><h2 className="font-serif text-xl">Parameters</h2>
       <Parameters definition={d} change={change} options={options}/>
     </Card>

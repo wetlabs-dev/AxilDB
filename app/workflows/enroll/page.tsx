@@ -1,3 +1,4 @@
+import { ordinary } from '@/lib/protocols/regimen-editor'
 import { RecipeReview } from '@/components/workflows/RecipeReview'
 import { Accessions } from './Accessions'
 import { PreviewForm } from './PreviewForm'
@@ -55,6 +56,8 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
       {p.regimen&&<Card><h2>Safety review · {prose(p.regimen.recipe.name)}</h2>
         <p>{p.regimen.count} applications per accession. Check the current label before every application.</p>
         <RecipeReview recipe={p.regimen.recipe} userId={user.id}/>
+        {ordinary(definition)&&definition.stages[0].key==='readiness'&&
+          <p>Projected dates assume an immediate Ready assessment. No application is scheduled until the assessment permits treatment.</p>}
         {p.projection.stages.map(s=>s.milestones.map(m=><div key={s.key+'-'+m.key}>
           <p>{prose(m.title)} · projected dates</p>
           <ol>{m.dates.map((date,i)=><li key={i}>{i+1} · {formatDateTime(date,p.timezone)}</li>)}</ol></div>))}
@@ -67,6 +70,11 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{planE
           const work=visitWorkload(stage,p.projection.values,p.count)
           return <div key={s.key}>
             <p>{prose(s.title)} · {formatDateTime(s.entry,p.timezone)}</p>
+            {stage.evaluation&&<div>
+              <p>{prose(stage.evaluation.question)}</p>
+              <ul>{stage.evaluation.answers.map(answer=><li key={answer.label}>{prose(answer.label)} → {answer.to==='complete'
+                ?'Finish protocol':prose(definition.stages.find(item=>item.key===answer.to)!.title)}</li>)}</ul>
+            </div>}
             <p>Per accession · {work.required} required · {work.optional} optional</p>
             {p.count>1&&<p>If all {p.count} reach this stage · {work.totalRequired} required · {work.totalOptional} optional</p>}
           </div>

@@ -1,3 +1,4 @@
+import { readinessStages, ordinary } from '../lib/protocols/regimen-editor'
 import { requirements, acceptsReport, visitWorkload } from '../lib/protocols/requirements'
 import { applicationDelay, postponedTime } from '../lib/protocols/treatment-timing'
 import { checkVolumes, measuredVolume, checkBatchMeasurements } from '../lib/protocols/volumes'
@@ -184,3 +185,19 @@ console.log('All 15 parameter types, defaults, omissions and impossible bounds p
 assert.throws(()=>postponedTime('2026-11-01T01:30','America/New_York'),/unambiguous/)
 assert.throws(()=>postponedTime('2026-03-08T02:30','America/New_York'),/unambiguous/)
 assert.equal(postponedTime('2026-03-08T03:30','America/New_York').toISOString(),'2026-03-08T07:30:00.000Z')
+
+
+for(const followUp of [false,true]){
+  const schedule=treatmentExample(followUp)
+  assert(ordinary(schedule))
+  schedule.stages.unshift(...readinessStages('Is the plant ready?',3))
+  const saved=validateDefinition(JSON.parse(JSON.stringify(schedule)))
+  assert(ordinary(saved))
+  const projected=simulate(saved,{recipe:'fixture'},start,zone,7)
+  assert.equal(projected.stages.find(stage=>stage.key==='applications')!.milestones[0].dates.length,3)
+  saved.stages[0].evaluation!.answers[1].to='applications'
+  assert(!ordinary(saved))
+  saved.stages[0].evaluation!.answers[1].to='complete'
+  assert.throws(()=>validateDefinition(saved),/skips the required application/)
+}
+console.log('Treatment assessments with and without follow-up preserve conditional routes and cannot bypass applications')

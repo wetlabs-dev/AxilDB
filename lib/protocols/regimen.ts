@@ -46,7 +46,11 @@ export async function regimenReview(db:DB,collectionId:string,def:Definition,val
       treatmentApplications:{where:{collectionId,treatmentDefinitionId,voidedAt:null},orderBy:{appliedAt:'desc'},take:1,select:{appliedAt:true}},
       _count:{select:{treatmentApplications:{where:{collectionId,treatmentDefinitionId,voidedAt:null}}}}}})
   if(plants.length!==plantIds.length||await db.treatmentPlan.count({where:{collectionId,plantInstanceId:{in:plantIds},
-    status:{in:['ACTIVE','PAUSED','BLOCKED']},steps:{some:{treatmentDefinitionId}}}})) throw Error('Review existing treatment plans.')
+    status:{in:['ACTIVE','PAUSED','BLOCKED']},OR:[
+      {steps:{some:{treatmentDefinitionId}}},
+      // A pre-treatment assessment can leave the plan without a step for days.
+      {protocolEnrollment:{is:{collectionId,context:{path:['regimen','recipe','id'],equals:treatmentDefinitionId}}}},
+    ]}})) throw Error('Review existing treatment plans.')
   const reviews=plants.map(p=>{
     if(recipe.maximumApplications!==null&&p._count.treatmentApplications+count>recipe.maximumApplications)
       throw Error('This regimen exceeds the configured application limit.')

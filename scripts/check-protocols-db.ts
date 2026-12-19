@@ -1,3 +1,4 @@
+import { readinessStages } from '../lib/protocols/regimen-editor'
 import { recipeDraft } from '../lib/protocols/recipe-draft'
 import { checkQueuePages } from './check-protocol-queue'
 import { workflowInsights } from '../lib/protocols/insights'
@@ -505,6 +506,55 @@ async function main(){
   const regimen=await transaction(client,db=>editProtocol(db,actor,'fixture-regimen',{operation:'STARTER',index:4}))
   await transaction(client,db=>editProtocol(db,actor,'fixture-publish-regimen',{operation:'PUBLISH',...regimen}))
   const rx=await client.protocolRevision.findFirstOrThrow({where:{protocolId:regimen.id}})
+  await assert.rejects(transaction(client,async db=>{
+    const definition=treatmentExample(false)
+    definition.stages[0].actions[0].initial={unit:'DAY',amount:2}
+    definition.stages.unshift(...readinessStages('Is the plant ready?',3))
+    const draft=await editProtocol(db,actor,'assess-create',{operation:'CREATE',name:'Conditional treatment',kind:'TREATMENT',draft:definition})
+    await editProtocol(db,actor,'assess-publish',{operation:'PUBLISH',...draft})
+    const revision=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+    const target=await db.plantInstance.create({data:{collectionId,plantDefinitionId,plantId:'ASSESS',instanceType:'ACQUIRED'}})
+    const proposal={title:'Pre-treatment check',revisionId:revision.id,
+      targets:{by:'ACCESSION',ids:[target.id]},values:{recipe:recipe.id,count:1}}
+    const at=(days:number)=>new Date(Date.UTC(2025,1,1+days,12))
+    await previewEnrollment(db,actor,'assess-preview',proposal,at(0))
+    const result=await activate(db,actor,'assess-activate','assess-preview',at(0))
+    const enrollmentId=result.enrollments[0].id
+    const state=()=>db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId},include:{
+      treatmentPlan:{include:{steps:true}},visits:{where:{exitedAt:null},include:{obligations:{where:{status:'PENDING'}}}}}})
+    const assess=async(answer:string,days:number)=>{
+      const current=await state()
+      const task=current.visits[0].obligations[0]
+      assert.equal(task.kind,'EVALUATE')
+      const command={command:'EVALUATE',enrollmentId,version:current.version,taskId:task.id,answer,observedAt:at(days).toISOString()}
+      for(let retry=0;retry<2;retry++) await decide(db,actor,'assess-'+days,command,at(days))
+    }
+    const duplicate=()=>previewEnrollment(db,actor,'assess-other',{...proposal,revisionId:rx.id},at(0))
+    assert.equal((await state()).treatmentPlan!.steps.length,0)
+    await assert.rejects(duplicate(),/existing treatment plans/)
+    for(const [day,answer] of [[0,'Uncertain'],[3,'Not ready']] as const){
+      await assess(answer,day)
+      await advance(db,collectionId,enrollmentId,'system:protocol-clock',at(day+2))
+      assert.equal((await state()).visits[0].stageKey,'reassess')
+      await advance(db,collectionId,enrollmentId,'system:protocol-clock',at(day+3))
+      assert.equal((await state()).visits[0].stageKey,'readiness')
+      assert.equal((await state()).treatmentPlan!.steps.length,0)
+      await assert.rejects(duplicate(),/existing treatment plans/)
+    }
+    await assess('Ready',6)
+    const ready=await state()
+    assert.equal(ready.treatmentPlan!.steps.length,1)
+    assert.equal(+ready.treatmentPlan!.steps[0].scheduledAt,+at(8))
+    await decide(db,actor,'assess-cancel',{command:'CANCEL',enrollmentId,version:ready.version,reason:'Stop before application'},at(7))
+    const stopped=await state()
+    assert.equal(stopped.treatmentPlan!.status,'CANCELLED')
+    assert.equal(stopped.treatmentPlan!.steps[0].status,'CANCELLED')
+    assert.equal(await db.treatmentApplication.count({where:{plantInstanceId:target.id}}),0)
+    assert.equal(await db.protocolEvidence.count({where:{obligation:{visit:{enrollmentId}},sourceType:'EVALUATE'}}),3)
+    assert.equal((await duplicate()).count,1)
+    throw Error('Discard pre-treatment assessment fixture')
+  }),/Discard pre-treatment assessment fixture/)
+  console.log('Readiness, repeated deferral, delayed first step, duplicate-plan rejection and early cancellation passed')
   await checkTreatmentSafety(client,actor,rx.id,plantDefinitionId)
   for(const [field,value,error] of [['interval',5,/minimum/],['count',4,/application limit/]] as const){
     const unsafe=migrationDefinition(rx.definition)

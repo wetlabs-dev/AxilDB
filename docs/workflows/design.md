@@ -389,3 +389,12 @@ In Treatment Management, choose **Create treatment protocol** on an active recip
 Choose **Check references and conflicts** to see the recipe, its precautions and the projected dates. An unchecked or rejected treatment schedule shows no dates. Changing a field or test value clears the previous check, even if you later restore its original value. Use an accession ID to include plant-specific cautions. Publishing and enrollment each recheck the current records. If the recipe is archived or its dose is incomplete, review the draft before publishing again.
 
 **Duplicate** creates a separate unpublished draft. Changing its timing leaves the original revision and enrolled plants unchanged. A single-accession external care plan can use the ordinary series with customized instructions and follow-up question. Review the full wording when approving the plan. The external operation still requires the standard application sequence, evaluation choices and completion routes.
+
+### Assessing readiness for treatment
+
+The standard treatment editor offers two independent choices.
+
+- **Require an assessment before treatment** adds a question and a wait before reassessment. The one-day starting value is an editable reminder interval. It does not describe a safe application interval. Choose a review cadence appropriate for the collection. **Ready** opens the application schedule for that accession and starts its initial delay. **Not ready** and **Uncertain** both wait for a new assessment. Elapsed time cannot answer the question. Pause or cancel the regimen if it should stop. The same recipe cannot start a second ongoing plan on that accession during the wait.
+- **Require a follow-up evaluation** keeps the enrollment open after the series for an observation. When disabled, the final recorded application can finish the regimen. An assessment made before treatment cannot establish a response to treatment. Neither setting resolves a linked issue automatically.
+
+A treatment preview assumes an immediate positive readiness assessment when projecting the earliest dates. Review the actual question and branches before activation. The editor stores these choices as ordinary versioned stages and obligations. It leaves custom stage rules in the advanced editor. The dedicated external care plan operation still supports only the reviewed standard series with follow-up.
