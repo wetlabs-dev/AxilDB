@@ -1,6 +1,6 @@
 'use server'
 
-import { guardWorkflowHistory } from '@/lib/protocols/retention'
+import { lockMergeSelection } from '@/lib/protocols/retention'
 import { Prisma } from '@prisma/client'
 import { redirect } from 'next/navigation'
 import { audit } from '@/lib/auth'
@@ -32,6 +32,7 @@ export async function mergePlantInstances(formData: FormData) {
   const selections = Object.fromEntries(selectionFields.map((field) => [field, value(formData, `${field}SourceId`) || survivingPlantInstanceId]))
 
   const result = await prisma.$transaction(async (tx) => {
+    await lockMergeSelection(tx,collection.id,selectedIds,survivingPlantInstanceId)
     const instances = await tx.plantInstance.findMany({
       where: { id: { in: selectedIds }, collectionId: collection.id },
       include: { mergeConstituent: true, currentSubstrate: true, husbandryOverride: true },
@@ -160,7 +161,6 @@ export async function mergePlantInstances(formData: FormData) {
         if (entries.length > 1) await tx.collectionExhibitPlant.deleteMany({ where: { id: { in: entries.slice(1).map((entry) => entry.id) } } })
       }
     }
-    await guardWorkflowHistory(tx,collection.id,constituentIds)
     for (const constituent of constituentPlants) {
       const origin = `Originally recorded on ${constituent.plantId}.`
       const [conditions, treatmentPlans, quarantines] = await Promise.all([

@@ -1,5 +1,16 @@
 import type { DB } from './store'
 
+// Lock the entire selection before reading the merge snapshot. Enrollment takes
+// shared locks in the same order. The survivor retains its own active workflows.
+export async function lockMergeSelection(db:DB,collectionId:string,ids:string[],survivor:string){
+  if(ids.length<2||!ids.includes(survivor)) throw Error('Choose the surviving specimen and its constituents.')
+  const active=await db.$queryRaw<{id:string}[]>`SELECT id FROM "PlantInstance"
+    WHERE "collectionId"=${collectionId} AND id=ANY(${ids}::text[]) AND status='ACTIVE'
+    ORDER BY id FOR UPDATE`
+  if(active.length!==ids.length) throw Error('Every selected specimen must still be active and unmerged.')
+  await guardWorkflowHistory(db,collectionId,ids.filter(id=>id!==survivor))
+}
+
 // Merges explicitly move active standalone plans to the survivor.
 export async function guardWorkflowHistory(db:DB,collectionId:string,ids:string[],deleting=false,receiving=false){
   if(!ids.length) return

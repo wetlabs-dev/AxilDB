@@ -27,7 +27,7 @@ import { lifecycle } from "./check-protocol-lifecycle"
 import { reviewMigration, migrate } from '../lib/protocols/migrate'
 import { getCareQueue } from '../lib/care-queue'
 import { reviewCorrection, resolveCorrection } from '../lib/protocols/corrections'
-import { guardAccessions } from '../lib/protocols/retention'
+import { guardAccessions, lockMergeSelection } from '../lib/protocols/retention'
 import { recordBatchTreatmentApplicationsService } from '../lib/catalog-service'
 import { inspectionCadence, inspectionInclude } from '../lib/inspections'
 import { reconcileApprovedPhotos, reconcileProtocolEvent, resolveEvidence } from '../lib/protocols/events'
@@ -1281,7 +1281,22 @@ async function main(){
       const result=await transaction(client,db=>activate(db,actor,key+'-activate',key+'-preview',now))
       return client.protocolEnrollment.findUniqueOrThrow({where:{id:result.enrollments[0].id}})
     }
+    const survivor=await plant('MERGE-SURVIVOR')
+    const selection=[survivor.id,moving.id]
+    await transaction(client,db=>previewEnrollment(db,actor,'merge-race-preview',{revisionId:botanical.id,
+      values:{},title:'Merge race',targets:{by:'ACCESSION',ids:[moving.id]}},now))
+    await client.$transaction(async tx=>{
+      await lockMergeSelection(tx,collectionId,selection,survivor.id)
+      await assert.rejects(transaction(client,async db=>{
+        await db.$executeRaw`SET LOCAL lock_timeout = '250ms'`
+        return activate(db,actor,'merge-race-activation','merge-race-preview',now)
+      }),/55P03|lock timeout/)
+    })
+    assert.equal(await client.protocolEnrollment.count({where:{collectionId,plantInstanceId:moving.id}}),0)
     const first=await enroll('moving-botanical',botanical.id,{})
+    await assert.rejects(client.$transaction(db=>lockMergeSelection(db,collectionId,selection,survivor.id)),/active enrollments/)
+    await client.$transaction(db=>lockMergeSelection(db,collectionId,selection,moving.id))
+    console.log('Merge locked the selection against activation and blocked an enrolled constituent while retaining the survivor')
     const second=await enroll('moving-regimen',rx.id,{recipe:recipe.id})
     const scope={visit:{enrollmentId:{in:[first.id,second.id]}}}
     assert(await client.protocolContribution.count({where:{...scope,endsAt:null}})>0)
