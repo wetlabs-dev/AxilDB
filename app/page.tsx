@@ -398,7 +398,7 @@ export default async function Dashboard({
       orderBy: { archiveDate: 'desc' },
       include: { plantDefinition: true },
     }),
-    getCareQueue(prisma, { collectionId: collection.id, collectionSlug: collection.slug, userId: context.user?.id, timezone: preferences?.timezone }),
+    getCareQueue(prisma, { internalWorkflows: true, collectionId: collection.id, collectionSlug: collection.slug, userId: context.user?.id, timezone: preferences?.timezone }),
     prisma.sunshine.findMany({
       where: { ...collectionWhere, targetType: 'PLANT_INSTANCE' },
       orderBy: { createdAt: 'desc' },

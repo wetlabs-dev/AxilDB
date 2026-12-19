@@ -799,6 +799,32 @@ try {
     await expect(card).toContainText('Outcome unknown')
   }
   console.log('Both regimen views distinguish scheduled applications, pending evaluation, observed response and linked issue state')
+  {
+    const weekly=home+'/care/checklist'
+    const forecast=base+'/api/care/forecast?collectionSlug=protocol-fixture'
+    const guest=await browser.newContext()
+    try{
+      for(const url of [weekly,forecast]){
+        const response=await guest.request.get(url)
+        assert(response.ok())
+        const body=await response.text()
+        for(const id of [savedPlan.id,moved.id,followUp.id]) assert(!body.includes(id))
+      }
+    }finally{await guest.close()}
+    const visible=await page.request.get(forecast)
+    assert(visible.ok())
+    assert((await visible.text()).includes(moved.id))
+    await page.goto(weekly)
+    const application=page.locator('[data-care-key="TREATMENT:'+moved.id+'"]')
+    await expect(application.getByRole('link',{name:'Continue plan'})).toBeVisible()
+    await expect(application.locator('time')).toHaveAttribute('datetime',moved.scheduledAt.toISOString())
+    await expect(application.locator('form')).toHaveCount(0)
+    const evaluation=page.locator('[data-care-key^="PROTOCOL:"]').filter({has:page.locator('a[href$="/workflows/accessions/'+followUp.id+'"]')})
+    await expect(evaluation.getByRole('link',{name:'Review workflow'})).toBeVisible()
+    await expect(evaluation).toContainText('Evaluation ·')
+    await expect(evaluation.locator('form')).toHaveCount(0)
+    console.log('Weekly checklist preserved treatment time and evaluation controls, public checklist and forecast excluded internal records')
+  }
   const bench=await db.location.findFirstOrThrow({where:{collectionId:collection.id,code:'GB'}})
   await standaloneRegimen(token,followUp.id,bench)
   for(const width of [360,1440]){

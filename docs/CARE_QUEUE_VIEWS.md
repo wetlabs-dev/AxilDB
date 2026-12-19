@@ -6,6 +6,12 @@ The Care Queue is an operational page: heading/date and compact summaries, prima
 
 Use **Workflows** for bulk enrollment. The queue and location board show obligations and contextual links on the affected care cards. Bulk care, schedule sync and weekly checklist links remain available. Empty states distinguish a clear today view, hidden/filtered care and unresolved scheduling attention.
 
+### Workflow dates and completion
+
+The queue and weekly checklist show a calendar date for planning. **Eligible from** gives the earliest scheduled time in your time zone. Check the plan’s current safety requirements before treating a plant, even after that time. Use **Continue plan** to record an application. Use **Review workflow** for a milestone, evaluation or blocked stage. Opening either link leaves the task pending.
+
+When two compatible protocols and routine care request the same inspection, the daily digest counts that inspection once. A combined health and pest check still counts as two distinct checks. Assignment coordinates responsibility within the collection. It does not change the recipient’s access or notification preferences.
+
 ## Personal view settings
 
 Open **View** next to Search to change grouping or location order. Choices apply immediately in the browser, preserve the current filters and update the URL without a scheduling request. The current care data is regrouped locally. Search still uses the existing explicit submission; category/location filters retain their existing navigation.

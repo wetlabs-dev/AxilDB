@@ -1,5 +1,6 @@
 'use client'
 import { BotanicalText } from '@/components/BotanicalName'
+import { WorkflowTaskSummary } from './WorkflowTaskSummary'
 
 import { formatTypography } from '@/lib/typography'
 import Link from 'next/link'
@@ -384,6 +385,7 @@ export function CareQueueItemCard({
         <div className="grid gap-2 p-4">
           <MetaRow item={item} timezone={timezone} />
           <PlantHeading item={item} collectionSlug={collectionSlug} />
+          <WorkflowTaskSummary item={item} timezone={timezone} />
           <p className="text-sm text-stone-700">{formatTypography(item.reason)}</p>
           <WorkflowLinks item={item} />
           <QuietDayNotice item={item} />
@@ -402,6 +404,7 @@ export function CareQueueItemCard({
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
               <PlantHeading item={item} collectionSlug={collectionSlug} />
             </div>
+            <WorkflowTaskSummary item={item} timezone={timezone} />
             <p className="line-clamp-1 text-sm text-stone-700">{formatTypography(summary)}</p>
             <WorkflowLinks item={item} />
             <QuietDayNotice item={item} />

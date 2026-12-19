@@ -23,7 +23,7 @@ export async function loadCareForecast(db: PrismaClient | Prisma.TransactionClie
   await db.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${`care-calendar:${scope.collectionId}`}, 0))`
   const config = await forecastConfiguration(db, scope)
   const locations = await db.location.findMany({ where: { collectionId: scope.collectionId }, select: { id: true, name: true }, orderBy: { name: 'asc' } })
-  const items = suppliedItems || await getCareQueue(db, { ...scope, timezone: config.timezone })
+  const items = suppliedItems || await getCareQueue(db, { ...scope, internalWorkflows: true, timezone: config.timezone })
   return { timezone: config.timezone, days: careForecast(items, config, scope.now), quietDays: config.quietDays.filter(day => day.active), allQuietDays: config.quietDays, locations }
 }
 export function proposedQuietDays(config: CalendarConfig, draft: QuietDraft, collectionId: string): QuietDate[] {

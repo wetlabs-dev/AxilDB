@@ -47,6 +47,7 @@ export async function sharedInspectionFixture(db:PrismaClient,worker:PrismaClien
       console.log('Read-only forecast detected conflicting watering and accepted identical inspections')
     }
     await transaction(db,tx=>previewEnrollment(tx,actor,'preview-'+label,{revisionId:revision.id,title:label,
+      ...(label==='Alpha'?{assigneeId:userId}:{}),
       targets:{by:'ACCESSION',ids:[plantInstanceId]},values:{}},now))
     const result=await transaction(db,tx=>activate(tx,actor,'activate-'+label,'preview-'+label,now))
     const id=result.enrollments[0].id
@@ -79,12 +80,20 @@ export async function sharedInspectionFixture(db:PrismaClient,worker:PrismaClien
   const queue=async()=> (await getCareQueue(db,{...actor,collectionSlug:collection.slug,internalWorkflows:true,
     persistQuietPlan:false})).filter(i=>i.plantInstanceId===plantInstanceId)
   const items=await queue()
+  const digest=(await getCareQueue(worker,{...actor,collectionSlug:collection.slug,internalWorkflows:true,
+    digestOnly:true,persistQuietPlan:false})).filter(i=>i.plantInstanceId===plantInstanceId)
+  assert.equal(digest.filter(i=>i.source==='protocol').length,0)
   assert.equal(items.filter(i=>i.source==='protocol').length,0)
   for(const kind of ['HEALTH_CHECK','PEST_CHECK']){
     const matches=items.filter(i=>i.taskType===kind)
     assert.equal(matches.length,1)
     assert.equal(matches[0].workflows?.length,2)
+    const notifications=digest.filter(i=>i.taskType===kind)
+    assert.equal(notifications.length,1)
+    assert.equal(notifications[0].key,matches[0].key)
+    assert.deepEqual(notifications[0].workflows,matches[0].workflows)
   }
+  console.log('Restricted digest merged assigned and unassigned inspections with routine care once per dimension')
   const defer=new FormData()
   defer.set('plantInstanceId',plantInstanceId)
   defer.set('taskType','HEALTH_CHECK')

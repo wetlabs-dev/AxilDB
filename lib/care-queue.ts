@@ -60,6 +60,7 @@ export type CareQueueItem = {
   taskType: CareTaskType
   source: 'derived' | 'reminder' | 'treatment-plan' | 'protocol'
   workflows?: { label:string; href:string }[]
+  workflowTiming?: { type: 'Evaluation' | 'Milestone' | 'Stage confirmation' | 'Review' | 'Treatment application'; eligibleAt: string | null }
   title: string
   reason: string
   dueAt: Date
@@ -564,6 +565,9 @@ export async function getCareQueue(
       key: `TREATMENT:${step.id}`,
       taskType: 'TREATMENT',
       source: 'treatment-plan',
+      ...(staff && step.plan.protocolEnrollment ? { workflowTiming: {
+        type: 'Treatment application' as const, eligibleAt: step.scheduledAt.toISOString()
+      }} : {}),
       title: step.title,
       reason: step.instructions || `Continue ${step.plan.title}.`,
       dueAt,
@@ -657,7 +661,7 @@ export async function getCareQueue(
       for(const {e,visit,def,stage} of prepared){
         const instance=plants.get(e.plantInstanceId)
         if(!instance) continue
-        const tasks=e.attention?[{kind:'REVIEW',dueAt:e.updatedAt,id:e.id,actionKey:''}]:visit?.obligations??[]
+        const tasks=e.attention?[{kind:'REVIEW',dueAt:e.updatedAt,eligibleAt:null,id:e.id,actionKey:''}]:visit?.obligations??[]
         for(const task of tasks){
           const dueAt=task.dueAt
           const title=e.attention??stage?.actions.find(a=>a.key===task.actionKey)?.title??
@@ -677,6 +681,8 @@ export async function getCareQueue(
           }
           const overdueDays=Math.max(0,daysBetween(now,dueAt,timezone))
           const item:(typeof plan)[number]={key:'PROTOCOL:'+task.id,source:'protocol',quietDayReason:null,taskType:'REMINDER',title,manualSchedule:true,
+            workflowTiming:{type:task.kind==='REVIEW'?'Review':task.kind==='EVALUATE'?'Evaluation':
+              task.kind==='ADVANCE'?'Stage confirmation':'Milestone',eligibleAt:task.eligibleAt?.toISOString()??null},
             reason:'Workflow · '+def.name+' · '+(stage?.title??'Review'),dueAt,overdueDays,priority:clampPriority(90+overdueDays*10),
             plantInstanceId:instance.id,plantId:instance.plantId,plantName:formatPlantDisplayName(instance.plantDefinition),
             ...itemLocation(instance),image:photosByInstance[instance.id],href}
