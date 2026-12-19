@@ -1,11 +1,11 @@
 import Link from 'next/link'
-import type { Prisma } from '@prisma/client'
+import { dashboard,dateBounds,pageSize } from '@/lib/protocols/dashboard'
 import { workflowMember } from '@/lib/protocols/access'
 import { collectionPath } from '@/lib/collections'
 import { prisma } from '@/lib/prisma'
 import { formatTypography as prose } from '@/lib/typography'
 import { collectionRoleAtLeast } from '@/lib/roles'
-import { formatDateTime } from '@/lib/time'
+import { formatDateTime,timeZoneForPreference } from '@/lib/time'
 import { starters } from '@/lib/protocols/starters'
 import { validateDefinition } from '@/lib/protocols/definition'
 import { Card,Button,Field,Select } from '@/components/ui'
@@ -13,11 +13,15 @@ import { protocolAction } from '@/app/workflow-actions'
 import { Scope } from './fields'
 
 export default async function Workflows({searchParams}:{searchParams:Promise<Record<string,string>>}) {
-  const { collection:{id:collectionId,slug},role } = await workflowMember()
+  const { collection:{id:collectionId,slug},user,role } = await workflowMember()
   const root=collectionPath(slug,'/workflows')
   const manager=role==='MANAGER'
-  const q=await searchParams
-  const page=/^\d{1,4}$/.test(q.page)?Number(q.page):0
+  const q:Record<string,string>={}
+  for(const [key,value] of Object.entries(await searchParams)){
+    if(typeof value!=='string') return <Link href={root}>Repeated filter. Reset workflows</Link>
+    if(value) q[key]=value
+  }
+  const page=/^\d{1,6}$/.test(q.page)?Number(q.page):0
   const paginate={skip:page*25,take:26}
   const tab=q.tab||'active'
   const next=(n:number)=>'?'+new URLSearchParams({...q,page:String(n)})
@@ -52,38 +56,64 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
         </Card>})}
       {pagination(rows.length)}</section>
   }
-  const now=new Date()
-  const where:Prisma.ProtocolEnrollmentWhereInput={collectionId,endedAt:tab==='history'?{not:null}:null,
-    campaignId:q.campaign||undefined,protocolId:q.protocol||undefined,revisionId:q.revision||undefined,
-    assigneeId:q.assignee||undefined,status:q.status||undefined,plantInstanceId:q.plant||undefined,
-    plant:{collectionId,currentLocationId:q.location||undefined,plantDefinitionId:q.definition||undefined,
-      plantId:q.search?{contains:q.search,mode:'insensitive'}:undefined},
-    revision:{protocol:{kind:q.kind||undefined},...(q.category?{definition:{path:['category'],equals:q.category}}:{})},
-    ...(q.stage?{visits:{some:{stageKey:q.stage,exitedAt:null}}}:{})}
-  const pending={collectionId,status:'PENDING',visit:{exitedAt:null,enrollment:{...where,status:'ACTIVE'}}}
-  const [rows,total,blocked,overdue,evaluations,completed]=await Promise.all([
-    prisma.protocolEnrollment.findMany({where,...paginate,orderBy:[{campaignId:'asc'},{id:'asc'}],
-      include:{plant:{select:{plantId:true}},campaign:{select:{title:true}},revision:true,
-        visits:{orderBy:{ordinal:'desc'},take:1,include:{obligations:{where:{status:'PENDING'},orderBy:{dueAt:'asc'},take:1}}}}}),
-    prisma.protocolEnrollment.count({where}),prisma.protocolEnrollment.count({where:{...where,status:'BLOCKED'}}),
-    prisma.protocolObligation.count({where:{...pending,dueAt:{lt:now}}}),
-    prisma.protocolObligation.count({where:{...pending,kind:'EVALUATE',eligibleAt:{lte:now}}}),
-    prisma.protocolEnrollment.count({where:{collectionId,status:'COMPLETED'}})])
-  return <section className="space-y-4">{header}
-    <Card><p>{total} enrollments · {blocked} blocked · {overdue} overdue tasks · {evaluations} evaluations due · {completed} completed across the collection</p>
-      <form className="mt-4 flex flex-wrap items-end gap-3"><input type="hidden" name="tab" value={tab}/>
-        <Field label="Accession" name="search" defaultValue={q.search}/>
-        <Select label="Type" name="kind" defaultValue={q.kind}><option value="">All</option><option value="BOTANICAL">Botanical</option><option value="TREATMENT">Treatment</option></Select>
-        <Field label="Category" name="category" defaultValue={q.category}/><Button>Filter</Button></form></Card>
-    {!rows.length&&<p>No matching enrollments. Open the protocol library to review examples.</p>}
-    {rows.slice(0,25).map((e,i)=>{
-      const visit=e.visits[0]
-      const def=validateDefinition(e.revision.definition)
-      const due=visit?.obligations[0]?.dueAt??e.nextWakeAt
-      return <section key={e.id}>{rows[i-1]?.campaignId!==e.campaignId&&
-        <h2 className="mb-2 font-serif text-xl font-semibold"><Link href={root+'?tab='+tab+'&campaign='+e.campaignId}>{prose(e.campaign.title)}</Link></h2>}
-        <Card><Link className="font-semibold underline" href={root+'/accessions/'+e.id}>{e.plant.plantId} · {prose(def.name)}</Link>
-          <p>{prose(def.stages.find(s=>s.key===visit?.stageKey)?.title??'Pending')} · {e.status.toLowerCase()} · revision {e.revision.number}</p>
-          {e.attention&&<p>{prose(e.attention)}</p>}{due&&<p>Next milestone · {formatDateTime(due,e.timezone)}</p>}</Card></section>})}
-    {pagination(rows.length)}</section>
+  const zone=timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:user.id},select:{timezone:true}}))
+  const history=tab==='history'
+  const valid=dateBounds(q,zone)
+  const result=valid?await dashboard(prisma,collectionId,user.id,q,zone):null
+  const options=(name:string,label:string,values:Record<string,string>)=>
+    <Select name={name} label={label} defaultValue={q[name]}>
+      {Object.entries(values).map(([value,text])=><option key={value} value={value}>{text}</option>)}
+    </Select>
+  const pinned=['campaign','protocol','revision','plant','definition','location','stage','assignee'].filter(key=>q[key])
+  return <section className="space-y-4 break-words">{header}
+    <Card>
+      {result?<div aria-live="polite" className="space-y-1">
+        <p className="font-semibold">{result.total} enrollments · {result.campaigns} campaigns · {result.accessions} distinct accessions</p>
+        {history?<p>{result.completed} completed</p>:<>
+          <p>{result.active} active accessions · {result.attention} enrollments need attention · {result.blocked} blocked</p>
+          <p>{result.overdue} overdue tasks · {result.evaluations} evaluations due · {result.upcoming} upcoming milestones</p>
+        </>}
+      </div>:<p role="alert">Review the due dates. The end must be on or after the start.</p>}
+      <form action={root} className="mt-4 space-y-3"><input type="hidden" name="tab" value={tab}/>
+        {pinned.map(key=><input type="hidden" key={key} name={key} value={q[key]}/>)}
+        {pinned.length>0&&<p>Limited by {pinned.join(', ')}</p>}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Accession" name="search" defaultValue={q.search}/>
+          {options('kind','Type',{'':'All',BOTANICAL:'Botanical',TREATMENT:'Treatment'})}
+          {options('status','Status',history?{'':'All',COMPLETED:'Completed',CANCELLED:'Cancelled'}:
+            {'':'All',ACTIVE:'Active',PAUSED:'Paused',BLOCKED:'Blocked'})}
+          {options('sort','Sort by',{'':'Campaign',accession:'Accession',recent:'Latest activation',...(!history?{due:'Next milestone'}:{})})}
+        </div>
+        <details open={['category','template','number','campaignName','taxon','place','stageName','member','owner','attention','from','through'].some(k=>q[k])}>
+          <summary className="cursor-pointer">More filters</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {Object.entries({category:'Category',template:'Protocol name',number:'Revision number',campaignName:'Campaign name',
+              taxon:'Plant definition',place:'Current location',stageName:history?'Last stage':'Current stage',member:'Member code'}).map(([name,label])=>
+              <Field key={name} name={name} label={label} defaultValue={q[name]}/>)}
+            {options('owner','Assignee',{'':'Any',mine:'Assigned to me',none:'Unassigned'})}
+            {!history&&<>
+              {options('attention','Attention',{'':'All',review:'Needs review',clear:'No review needed',overdue:'Overdue',evaluation:'Evaluation due',upcoming:'Upcoming'})}
+              <Field type="date" label="Due from" name="from" defaultValue={q.from}/>
+              <Field type="date" label="Due through" name="through" defaultValue={q.through}/>
+            </>}
+          </div>
+          {!history&&<p className="mt-2 text-sm">Dates include open tasks and timed transitions in {zone}. Task totals reflect the selected dates.</p>}
+        </details>
+        <div className="flex items-center gap-4"><Button>Filter</Button><Link className="underline" href={root+'?tab='+tab}>Clear filters</Link></div>
+      </form>
+    </Card>
+    {result&&!result.rows.length&&<p>No matching enrollments on this page.</p>}
+    {result?.rows.map((e,i)=>
+      <section key={e.id}>{result.rows[i-1]?.campaignId!==e.campaignId&&
+        <h2 className="mb-2 font-serif text-xl font-semibold"><Link href={root+'?tab='+tab+'&campaign='+encodeURIComponent(e.campaignId)}>{prose(e.campaign)}</Link></h2>}
+        <Card><Link className="font-semibold underline" href={root+'/accessions/'+e.id}>{e.accession} · {prose(e.name)}</Link>
+          <p>{prose(e.stage??'Pending')} · {e.status.toLowerCase()} · revision {e.revision}</p>
+          {e.entered!=null&&<p>Entered stage · {formatDateTime(new Date(e.entered),zone)}</p>}
+          <p>{e.unavailable?'Assignee unavailable':e.member?(e.mine?'You · ':'Member · ')+e.member:'Unassigned'}</p>
+          {e.planned!=null&&<p>{e.completed} of {e.planned} applications recorded</p>}
+          {e.attention&&<p>{prose(e.attention)}</p>}
+          {(e.overdue>0||e.evaluations>0)&&<p>{e.overdue} overdue tasks · {e.evaluations} evaluations due</p>}
+          {e.next!=null&&<p>Next milestone · {formatDateTime(new Date(e.next),zone)}</p>}
+        </Card></section>)}
+    {result&&pagination(result.total-page*pageSize)}</section>
 }

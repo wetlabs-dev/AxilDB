@@ -44,9 +44,9 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 36. Background execution architecture | PARTIAL | worker.ts, process-domain-events.ts, roles.sql | Concurrent clocks passed, worker secret read denied |
 | ☐ | 37. Automatic execution boundaries | PARTIAL | worker.ts, process-domain-events.ts, roles.sql | Concurrent clocks passed, worker secret read denied |
 | ☐ | 38. Transactional integrity and recovery | PARTIAL | store.ts, engine.ts | Concurrent replay and downgraded membership tested |
-| ☐ | 39. Progress reporting | PARTIAL | workflows/page.tsx, enroll and accessions routes | TypeScript passed, browser review pending |
-| ☐ | 40. Workflow dashboard | PARTIAL | workflows/page.tsx, enroll and accessions routes | TypeScript passed, browser review pending |
-| ☐ | 41. Campaign detail | PARTIAL | workflows/page.tsx, enroll and accessions routes | TypeScript passed, browser review pending |
+| ☐ | 39. Progress reporting | PARTIAL | workflows/page.tsx, protocols/dashboard.ts | Restricted PostgreSQL counts and Chrome mobile campaign filters passed. Full filter matrix and performance review pending |
+| ☐ | 40. Workflow dashboard | PARTIAL | workflows/page.tsx, protocols/dashboard.ts | Restricted PostgreSQL counts and Chrome mobile campaign filters passed. Full filter matrix and performance review pending |
+| ☐ | 41. Campaign detail | PARTIAL | workflows/page.tsx, protocols/dashboard.ts | Restricted PostgreSQL counts and Chrome mobile campaign filters passed. Full filter matrix and performance review pending |
 | ☐ | 42. Accession detail integration | PARTIAL | — | — |
 | ☐ | 43. Accession history integration | PARTIAL | — | — |
 | ☐ | 44. Workflow editor redesign | PARTIAL | — | — |
@@ -275,3 +275,11 @@ Chrome selected a member beyond the first 100 eligible options by code. It check
 The PostgreSQL upgrade fixture now launches a separate restricted worker for a single stage transition. It terminates without disconnecting Prisma once before commit and in a separate case immediately after commit. After the pre-commit exit the test waits for the database row lock, verifies unchanged visits, obligations, contributions and history and then runs competing clock ticks. After the post-commit exit it verifies the new stage and compares state again after restarting the clock. Another cancellation holds the row lock while the clock polls, and the fixture checks that no new visit appears and temporary care ends. These fixtures exercise transaction recovery and a skipped locked row. They do not simulate a whole VM restore.
 
 Concurrent application requests used the same 68-plant batch and receipt. Both completed, replay left 68 applications and there was one batch for that date. Two different answers raced for a photo-backed evaluation. Only one committed. Its evidence matched the winning answer and a repeat left one evidence record. These tests use the actual PostgreSQL mutation services with synthetic data.
+
+### Dashboard verification
+
+The production build, TypeScript, typography, workflow checks and integration coverage passed locally. A disposable database upgrade under the application role showed three ongoing enrollments across two campaigns and two distinct accessions. The cancelled enrollment appeared in history. Filtering by paused status excluded upcoming milestones from active enrollments. An unrelated collection returned no rows. Chrome at 390 pixels preserved the campaign and revision when filtering active enrollments and sorting by milestone, with no horizontal overflow.
+
+The native Linux run for 462d148 predates the dashboard changes. Local checks cannot establish eligibility for production.
+
+The 68-accession treatment campaign returned pages of 25, 25 and 18 unique enrollments. Each row showed one recorded application after concurrent duplicate requests. The restricted upgrade and restore suite passed again.

@@ -100,3 +100,7 @@ A manager opens the approval link issued for the requesting account. The review 
 ### Responsibility changes
 
 Use the existing manager-only protocol control preview and commit with the ASSIGN command. Supply the eligible member’s user ID, or null to remove responsibility. The preview checks current collection membership, account availability and role. Membership changes invalidate the review, even if the original role is restored. The approval identifies the accession and a collection member code. A manager can match codes in Collection Members without putting staff email addresses in connector summaries. Assignment changes no permission or membership. Enrollment through the website also supports selecting responsibility up front. External enrollment and assignment remain separate operations.
+
+### Workflow dashboard
+
+The browser groups enrollments by campaign and distinguishes enrollment totals from distinct accession counts. Its date range uses the viewer’s timezone and covers pending tasks and timed transitions. Existing scoped progress reads remain available externally. The dashboard’s aggregate counts, member-code search, milestone filters and sorting are still browser-only. No new grant or write authority is implied.

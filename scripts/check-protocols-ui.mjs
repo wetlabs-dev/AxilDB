@@ -39,6 +39,18 @@ try {
   await page.setViewportSize({width:390,height:950})
   const moving=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId:collection.id,
     revision:{number:4},status:'ACTIVE',campaign:{title:'Test'}}})
+  await page.goto(path+'?campaign='+moving.campaignId)
+  await page.getByText('More filters',{exact:true}).click()
+  await page.locator('[name=number]').fill('4')
+  await page.locator('[name=status]').selectOption('ACTIVE')
+  await page.locator('[name=sort]').selectOption('due')
+  await page.getByRole('button',{name:'Filter',exact:true}).click()
+  await page.waitForURL(url=>url.searchParams.get('sort')==='due')
+  assert.equal(new URL(page.url()).searchParams.get('campaign'),moving.campaignId)
+  await expect(page.locator('a[href$="/accessions/'+moving.id+'"]')).toBeVisible()
+  await expect(page.locator('[name=number]')).toHaveValue('4')
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth))
+  console.log('Mobile workflow filters preserved campaign scope and pinned revision')
   const readVisits=()=>db.protocolVisit.findMany({where:{enrollmentId:moving.id},orderBy:{ordinal:'asc'},
     include:{obligations:{orderBy:{id:'asc'}}}})
   const originalVisits=await readVisits()
