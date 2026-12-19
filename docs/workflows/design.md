@@ -144,6 +144,10 @@ The care queue excludes settings from an unauthorized initiator immediately. Eac
 
 Managers review competing matches in pages of 25. A link claims a factual record once. Other obligations stay open. An alert remains while another eligible, unclaimed match exists for that enrollment. The original ambiguous matches remain in history.
 
+### Conflicting destinations
+
+Open move requests for one accession must agree on the location. Open repotting requests must agree on the substrate version, including a version selected from a recommendation. Future stages and unopened exit actions do not reserve a destination. Compare active Workflows on the accession before acting. If targets differ, the enrollment opening the conflict is blocked and its temporary settings end. Resolve the other request or cancel the conflicting enrollment. A manager can retry with a reason. Resume previews also check the open destinations. A retry does not move or repot a plant. Matching targets still require the normal evidence checks.
+
 ### Managing a campaign
 
 Open Workflows, then select a campaign heading. The overview covers the whole campaign, including past participants. The list below it reflects the selected filters. Open **Stage and activation distributions** to drill into a stage on a specific revision. Activation dates use the viewer’s timezone. Each distribution row uses the database end marker to open current records or history. **History** includes retired enrollments and a separate review filter for corrected evidence. For gardeners and managers, a treatment campaign groups the latest observation for each nonvoided application on a linked step. Equal observation times are ordered by entry time and then record ID. No outcome recorded is separate from an explicitly unknown assessment. The default-denied [campaign summary operation](../integrations/coverage/README.md#longitudinal-workflows) shares these counts with REST and MCP. A completed application records an action and does not establish a treatment outcome.

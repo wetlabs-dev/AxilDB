@@ -1,3 +1,4 @@
+import { destinationHold } from '@/lib/protocols/destinations'
 import { openMatches,evidencePageSize } from '@/lib/protocols/evidence-review'
 import { VisitProgress } from '@/components/workflows/VisitProgress'
 import { enrollmentDetail } from '@/lib/protocols/history'
@@ -151,12 +152,16 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
     {e.treatmentPlanId&&<RegimenProgress userId={viewer.id} collectionId={collectionId} enrollmentId={id} planId={e.treatmentPlanId}/>}
     {edit&&!canProgress&&<p role="alert">Progression is on hold. Check the initiating member’s access and two-factor authentication. A manager can cancel this enrollment.</p>}
     {e.attention&&<p role="alert">{prose(e.attention)}</p>}
+    {e.attention?.startsWith(destinationHold)&&<p>
+      <Link className="underline" href={plant}>Compare Workflows on this accession</Link>. Review the pending actions before moving or repotting.
+      A manager can cancel the conflicting enrollment or retry under Manage enrollment after resolving the conflict.
+    </p>}
     {repot&&<Card>
       <h2>Substrate for this stage</h2>
       {version?<p>{prose(version.recipe.name)} · version {version.versionNumber}</p>:<p>No recipe selected for this stage.</p>}
       {pinned&&pinned!==routine?.recommended?.id&&<p role="alert">The recommendation has changed. Review the stage before repotting. A different recipe cannot satisfy this milestone.</p>}
       {role==='MANAGER'&&<Link className="underline" href={collectionPath(slug,'/plants/'+e.plant.plantDefinitionId+'/edit#substrate-recommendations')}>Review substrate recommendations</Link>}
-      {e.status==='BLOCKED'&&<p>After resolving the recommendation, a manager can retry under Manage enrollment. If the selected recipe is no longer appropriate, cancel and review a new enrollment.</p>}
+      {e.status==='BLOCKED'&&!e.attention?.startsWith(destinationHold)&&<p>After resolving the recommendation, a manager can retry under Manage enrollment. If the selected recipe is no longer appropriate, cancel and review a new enrollment.</p>}
     </Card>}
     {!!disputed.length&&<Card className="space-y-3">
       <h2 className="text-xl font-semibold">Review corrected evidence</h2>

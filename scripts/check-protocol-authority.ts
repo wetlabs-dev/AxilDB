@@ -148,5 +148,57 @@ async function check(){
   }
   assert.equal(await db.protocolEvidence.count({where:{collectionId}}),5)
   console.log('Independent review alerts survived partial resolution and bounded pages excluded claimed evidence')
+  const {id:locationTypeId}=await db.locationType.create({data:{collectionId,name:'Room',abbreviation:'RM'}})
+  async function target(kind:string,code:string){
+    if(kind==='MOVE') return (await db.location.create({data:{collectionId,locationTypeId,code,name:code}})).id
+    const recipe=await db.substrateRecipe.create({data:{collectionId,name:code,slug:code.toLowerCase()}})
+    const version=await db.substrateRecipeVersion.create({data:{collectionId,substrateRecipeId:recipe.id,versionNumber:1,status:'ACTIVE'}})
+    await db.substrateRecipe.update({where:{id:recipe.id},data:{activeVersionId:version.id}})
+    return version.id
+  }
+  for(const kind of ['MOVE','REPOT']){
+    const leftTarget=await target(kind,'AA'),rightTarget=await target(kind,'BB')
+    async function enroll(suffix:string,destination:string){
+      const name=kind+'-'+suffix
+      const draft=await transaction(db,tx=>editProtocol(tx,other,'create-'+name,{operation:'CREATE',name,kind:'BOTANICAL',
+        draft:{category:'Test',description:'Exclusive actions',outcome:'Reviewed',
+          parameters:[{key:'target',label:'Target',type:kind==='MOVE'?'LOCATION':'SUBSTRATE'}],
+          stages:[{key:'change',title:'Change',actions:[{key:'do',kind,title:'Change',reference:'target'}],
+            care:[{dimension:'WATERING',days:4}],next:'complete'}]}}))
+      await transaction(db,tx=>editProtocol(tx,other,'publish-'+name,{operation:'PUBLISH',...draft}))
+      const revision=await db.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})
+      await transaction(db,tx=>previewEnrollment(tx,other,'preview-'+name,{title:name,revisionId:revision.id,
+        targets:{by:'ACCESSION',ids:[plantInstanceId]},values:{target:destination}},now))
+      return (await transaction(db,tx=>activate(tx,other,'activate-'+name,'preview-'+name,now))).enrollments[0].id
+    }
+    const active=await enroll('original',leftTarget),same=await enroll('same',leftTarget)
+    assert.equal((await current(same)).status,'ACTIVE')
+    const conflict=await enroll('conflict',rightTarget)
+    const held=await current(conflict)
+    assert.equal(held.status,'BLOCKED')
+    assert.match(held.attention!,/Conflicting workflow destinations/)
+    assert.equal(await db.protocolContribution.count({where:{visit:{enrollmentId:conflict},endsAt:null}}),0)
+    for(const id of [active,same]){
+      const {version}=await current(id)
+      await transaction(db,tx=>decide(tx,other,'cancel-'+id,{enrollmentId:id,version,command:'CANCEL',reason:'Resolve conflict'},now))
+    }
+    await transaction(db,tx=>decide(tx,other,'retry-'+kind,{enrollmentId:conflict,version:held.version,command:'RETRY',reason:'Reviewed targets'},now))
+    assert.equal((await current(conflict)).status,'ACTIVE')
+    assert.equal(await db.protocolContribution.count({where:{visit:{enrollmentId:conflict},endsAt:null}}),1)
+  }
+  const optional=await transaction(db,tx=>editProtocol(tx,other,'optional-repot-create',{operation:'CREATE',
+    name:'Optional repot',kind:'BOTANICAL',draft:{category:'Test',description:'No recommendation',outcome:'No work',
+      stages:[{key:'optional',title:'Optional',next:'complete',actions:[
+        {key:'repot',title:'Repot',kind:'REPOT',recommendedSubstrate:true,required:false}]}]}}))
+  await transaction(db,tx=>editProtocol(tx,other,'optional-publish',{operation:'PUBLISH',...optional}))
+  const optionalRev=await db.protocolRevision.findFirstOrThrow({where:{protocolId:optional.id}})
+  await transaction(db,tx=>previewEnrollment(tx,other,'optional-preview',{title:'Optional',revisionId:optionalRev.id,
+    targets:{by:'ACCESSION',ids:[plantInstanceId]},values:{}},now))
+  const optionalId=(await transaction(db,tx=>activate(tx,other,'optional-start','optional-preview',now))).enrollments[0].id
+  assert.equal((await current(optionalId)).status,'COMPLETED')
+  assert.equal(await db.protocolObligation.count({where:{visit:{enrollmentId:optionalId},status:'SUPERSEDED'}}),1)
+  assert.equal(await db.plantLocationMove.count({where:{collectionId}}),0)
+  assert.equal(await db.plantCareEvent.count({where:{collectionId,eventType:'REPOTTED'}}),0)
+  console.log('Conflicting movement and substrate destinations held until explicit retry without recording work')
 }
 check().finally(async()=>{await worker.$disconnect();await db.$disconnect()})

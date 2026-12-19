@@ -1,3 +1,4 @@
+import { destinationConflict,destinationHold } from './destinations'
 import { evidenceAttention, openMatches } from './evidence-review'
 import { conflictPrefix, substrateHold } from './insights'
 import { reviewApplicationDate } from './application-review'
@@ -118,20 +119,36 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
       return save(null,conflictPrefix+conflict)
     }
     const recommendedKeys=stage.actions.filter(a=>a.recommendedSubstrate&&a.kind==='REPOT').map(a=>a.key)
-    if(recommendedKeys.length&&await db.protocolObligation.count({where:{visitId,status:'PENDING',required:true,actionKey:{in:recommendedKeys}}})){
+    const recommendations=recommendedKeys.length?await db.protocolObligation.findMany({
+      where:{visitId,status:'PENDING',actionKey:{in:recommendedKeys}},select:{id:true,required:true}}):[]
+    if(recommendations.length){
       const options=await db.plantDefinitionSubstrateRecommendation.findMany({
         where:{collectionId,plantDefinitionId:e.plant.plantDefinitionId,suitability:'RECOMMENDED',
           recipeVersion:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null}}},
         orderBy:[{rank:'asc'},{id:'asc'}],take:2,select:{rank:true,substrateRecipeVersionId:true}})
-      if(!options.length||options[0].rank===options[1]?.rank)
-        return save(null,substrateHold)
-      const substrate=options[0].substrateRecipeVersionId
+      const substrate=options.length&&options[0].rank!==options[1]?.rank?options[0].substrateRecipeVersionId:null
       const pinned=(current.context as {substrate?:string}).substrate
-      if(pinned&&pinned!==substrate) return save(null,'Recommended substrate changed. Review before repotting.')
-      if(!pinned){
+      if(!substrate||(pinned&&pinned!==substrate)){
+        const reason=substrate?'Recommended substrate changed. Review before repotting.':substrateHold
+        if(recommendations.some(t=>t.required)){
+          await removeCare(db,visitId,now)
+          return save(null,reason)
+        }
+        // A missing optional target must neither block exit nor invite an unverified repot.
+        const ids=recommendations.map(t=>t.id)
+        await db.protocolObligation.updateMany({where:{visitId,id:{in:ids},status:'PENDING',required:false},
+          data:{status:'SUPERSEDED',resolvedAt:now}})
+        await history(db,e,actorId,'OPTIONAL_REPOT_SUPERSEDED',{visitId,stage:stage.key,ids,reason})
+      }else if(!pinned){
         await db.protocolVisit.update({where:{id:visitId},data:{context:json({...current.context as object,substrate})}})
         await history(db,e,actorId,'SUBSTRATE_SELECTED',{visitId,stage:stage.key,substrate})
       }
+    }
+    const destination=await destinationConflict(db,e,visitId,stage)
+    if(destination){
+      await removeCare(db,visitId,now)
+      await history(db,e,actorId,'CONFLICT',{visitId,stage:stage.key,conflict:destination})
+      return save(null,destination)
     }
     // A full recurrence interval without a record is a missed window.
     // Keep one live occurrence and remember which windows were already flagged.
@@ -313,7 +330,7 @@ export async function resumePreview(db:DB,collectionId:string,id:string,now:Date
     return {dimension:c.dimension,description:settingDescription(value),deferred,conflict:!deferred&&conflict}
   })
   const hold=care.some(c=>c.conflict)?'A temporary setting conflicts with another workflow.':
-    tasks.some(t=>t.review)?'A missed recurrence requires manager review.':null
+    tasks.some(t=>t.review)?'A missed recurrence requires manager review.':await destinationConflict(db,e,visit.id,stage)
   const preview={id,version:e.version,care,pending:tasks,hold,eligibleAt:visit.eligibleAt,
     elapsed:!!visit.eligibleAt && visit.eligibleAt<=now,
     policy:'Time continued during the pause. Existing due dates stay fixed. Resuming does not record missed work.'}
@@ -421,7 +438,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
     } else {
       await db.protocolEnrollment.update({where,data:{status:'ACTIVE',pausedAt:null}})
       const updated=await advance(db,collectionId,e.id,userId,now)
-      if(p.command==='RETRY'&&e.attention?.startsWith(conflictPrefix)&&updated.status!=='BLOCKED')
+      if(p.command==='RETRY'&&(e.attention?.startsWith(conflictPrefix)||e.attention?.startsWith(destinationHold))&&updated.status!=='BLOCKED')
         await history(db,e,userId,'CONFLICT_RESOLVED',{visitId:visit.id})
     }
     return {id:e.id,version:e.version+1}
