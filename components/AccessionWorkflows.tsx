@@ -7,8 +7,8 @@ import { regimenTotal } from '@/lib/protocols/progress'
 import { formatDateTime } from '@/lib/time'
 import { formatTypography as prose } from '@/lib/typography'
 
-export async function AccessionWorkflows({collectionId,slug,plantId,zone,canEnroll}:{
-  collectionId:string;slug:string;plantId:string;zone:string;canEnroll:boolean
+export async function AccessionWorkflows({collectionId,slug,plantId,zone,canEnroll,canViewTreatmentRecords}:{
+  collectionId:string;slug:string;plantId:string;zone:string;canEnroll:boolean;canViewTreatmentRecords:boolean
 }){
   const root=collectionPath(slug,'/workflows')
   const query='plant='+encodeURIComponent(plantId)
@@ -30,6 +30,11 @@ export async function AccessionWorkflows({collectionId,slug,plantId,zone,canEnro
       kind:{in:['TREAT','EVALUATE']},status:{in:['PENDING','REVIEW']}},
     select:{kind:true,visit:{select:{enrollmentId:true}}}
   }) : []
+  const standalone=canEnroll&&canViewTreatmentRecords?await prisma.treatmentPlan.findMany({
+    where:{collectionId,plantInstanceId:plantId,protocolEnrollment:null,status:{notIn:['COMPLETED','CANCELLED']}},
+    select:{id:true,title:true,_count:{select:{steps:{where:{status:'PENDING'}}}}},
+    orderBy:[{startedAt:'asc'},{id:'asc'}]
+  }):[]
   return <Card id="active-workflows" className="space-y-2 break-words xl:col-span-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-bold">Active workflows</h3>
@@ -39,6 +44,14 @@ export async function AccessionWorkflows({collectionId,slug,plantId,zone,canEnro
       </nav>
     </div>
     {!rows.length&&<p className="text-sm">No ongoing enrollments.</p>}
+    {standalone.length>0&&<details className="text-sm">
+      <summary className="cursor-pointer underline">Review {standalone.length} earlier treatment {standalone.length===1?'plan':'plans'} before archive or transfer</summary>
+      <p>Cancel any plan that will stop. Only mark completed work as done.</p>
+      {standalone.map(plan=><Link className="block underline" key={plan.id}
+        href={collectionPath(slug,'/treatments/plans/'+encodeURIComponent(plan.id))}>
+        {prose(plan.title)} · Pending steps · {plan._count.steps}
+      </Link>)}
+    </details>}
     {rows.slice(0,6).map(e=>{
       const def=validateDefinition(e.revision.definition)
       const visit=e.visits[0]

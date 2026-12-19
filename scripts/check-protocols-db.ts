@@ -6,6 +6,9 @@ import {previewBulk,commitBulk} from '../lib/protocols/bulk'
 import { campaignSummary } from '../lib/protocols/campaign'
 import { dashboard, dateBounds } from '../lib/protocols/dashboard'
 import { spawnSync } from 'node:child_process'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { validateDefinition as migrationDefinition } from '../lib/protocols/definition'
 import {sharedInspectionFixture} from './check-shared-inspections'
 import {sendCareQueueDigestAlerts, type CareQueueDigest} from '../lib/email-alerts'
@@ -679,6 +682,45 @@ async function main(){
     const request=await client.plantTransferRequest.create({data:{connectionId:connection.id,sourceCollectionId:collectionId,
       sourcePlantInstanceId:moving.id,targetCollectionId:target.id,requestedById:userId,previewSnapshot}})
     const accept=()=>acceptPlantTransferPackage({requestId:request.id,reviewedBy:sender})
+    const originalDirectory=process.cwd()
+    const sandbox=await mkdtemp(join(tmpdir(),'ax-transfer-'))
+    const uploads=join(sandbox,'public','uploads')
+    const asset=await client.photo.create({data:{collectionId,entityId:moving.id,entityType:'PLANT_INSTANCE',
+      uploadedByUserId:userId,path:'/uploads/fixture.jpg',filename:'fixture.jpg'}})
+    const legacyPlan=await (async()=>{
+      let pending:Promise<void>|undefined
+      try {
+        await mkdir(uploads,{recursive:true})
+        await writeFile(join(uploads,'fixture.jpg'),'original')
+        process.chdir(sandbox)
+        const plan=await client.$transaction(async tx=>{
+          await tx.$queryRaw`SELECT id FROM "PlantInstance" WHERE id=${moving.id} FOR UPDATE`
+          const created=await tx.treatmentPlan.create({data:{collectionId,plantInstanceId:moving.id,
+            title:'Outstanding legacy treatment'}})
+          // Acceptance sees the previous committed state until it attempts the row lock.
+          pending=assert.rejects(accept(),/source collection needs to review/)
+          const until=Date.now()+3500
+          while((await readdir(uploads)).length===1 && Date.now()<until)
+            await new Promise(resolve=>setTimeout(resolve,20))
+          assert.equal((await readdir(uploads)).length,2)
+          return created
+        })
+        await pending
+        assert.deepEqual(await readdir(uploads),['fixture.jpg'])
+        assert.equal(await readFile(join(uploads,'fixture.jpg'),'utf8'),'original')
+        return plan
+      } finally {
+        process.chdir(originalDirectory)
+        await rm(sandbox,{recursive:true,force:true})
+        await client.photo.delete({where:{id:asset.id}})
+      }
+    })()
+    await assert.rejects(buildPlantTransferPreview(collectionId,moving.id),/outstanding treatment/)
+    await assert.rejects(accept(),/source collection needs to review/)
+    await client.treatmentPlan.update({where:{id:legacyPlan.id},data:{status:'CANCELLED',cancelledAt:now,
+      finalNotes:'Cancelled before transfer'}})
+    await guardAccessions(client,collectionId,[moving.id])
+    await assert.rejects(guardAccessions(client,collectionId,[moving.id],true),/retains treatment history/)
     const draft=await transaction(client,db=>editProtocol(db,actor,'moving-draft',{operation:'STARTER',index:3}))
     await transaction(client,db=>editProtocol(db,actor,'moving-publish',{operation:'PUBLISH',...draft}))
     const botanical=await client.protocolRevision.findFirstOrThrow({where:{protocolId:draft.id}})

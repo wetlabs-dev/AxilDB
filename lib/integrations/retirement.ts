@@ -57,7 +57,7 @@ export async function retirementState(
         pausedAt: null,
       },
     }),
-    db.treatmentPlan.count({ where: { ...scope, status: 'ACTIVE' } }),
+    db.treatmentPlan.count({ where: { ...scope, status: { notIn: ['COMPLETED', 'CANCELLED'] } } }),
     db.bloomEvent.count({ where: { ...scope, bloomEndDate: null } }),
     db.propagationEvent.count({
       where: {

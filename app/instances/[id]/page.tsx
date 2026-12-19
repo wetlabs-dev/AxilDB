@@ -1126,6 +1126,7 @@ export default async function InstanceDetail({
 
 
         {showWorkflows&&<AccessionWorkflows collectionId={collection.id} slug={collection.slug} plantId={id}
+          canViewTreatmentRecords={canViewTreatmentRecords}
           zone={timeZoneForPreference(preferences)} canEnroll={elevated&&canEditRecords&&i.status==='ACTIVE'&&collection.status==='ACTIVE'}/>}
         <div className="xl:col-span-2">{careCard}</div>
 

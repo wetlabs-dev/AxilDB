@@ -145,4 +145,4 @@ The regimen preview compares reported application time with each selected obliga
 
 ### Retirement and transfer
 
-The existing single-accession retirement preview and commit reject ongoing workflow enrollment. Prior approval cannot override enrollment started later. Review and resolve active work in AxilDB before obtaining a fresh preview. The transfer safeguards apply to the existing native owner-to-owner process. No cross-collection transfer permission or new external operation was introduced.
+The existing single-accession retirement preview and commit reject ongoing workflow enrollment and unresolved treatment plans, including plans created before workflow enrollment was available. Prior approval cannot override enrollment started later. Review and resolve active work in AxilDB before obtaining a fresh preview. The transfer safeguards apply to the existing native owner-to-owner process. No cross-collection transfer permission or new external operation was introduced.

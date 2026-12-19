@@ -41,9 +41,12 @@ try {
   const ongoing=bulkPlants.find(p=>p.protocolEnrollments.some(e=>e.status==='ACTIVE'))
   const ended=bulkPlants.find(p=>p.protocolEnrollments.some(e=>e.status==='CANCELLED'))
   assert(ongoing&&ended)
+  const standalone=await db.treatmentPlan.create({data:{collectionId:collection.id,plantInstanceId:ongoing.id,
+    title:'Confidential transfer blocker'}})
   const anonymous=await page.goto(instanceUrl(ongoing.id))
   assert(anonymous.ok())
   const html=await anonymous.text()
+  assert(!html.includes(standalone.title)&&!html.includes(standalone.id))
   assert(!html.includes('active-workflows')&&!html.includes(ongoing.protocolEnrollments[0].id))
   await ctx.addCookies([{name:'axildb_session',value:token,url:base}])
   await page.setViewportSize({width:390,height:950})
@@ -51,6 +54,10 @@ try {
   await page.goto(instanceUrl(ongoing.id))
   await expect(panel).toContainText('Botanical · Wait · active')
   await expect(panel).toContainText('Stage check')
+  await panel.getByText('Review 1 earlier treatment plan before archive or transfer').click()
+  await expect(panel.getByRole('link',{name:/Confidential transfer blocker/})).toHaveAttribute('href',
+    '/c/protocol-fixture/treatments/plans/'+standalone.id)
+  await db.treatmentPlan.update({where:{id:standalone.id},data:{status:'CANCELLED',cancelledAt:new Date()}})
   await panel.getByText('Review before archive or transfer').first().click()
   await expect(panel).toContainText('Temporary settings')
   await expect(panel).toContainText('Pending evaluations')

@@ -1,6 +1,6 @@
 import { activeParent } from './botanical-lifecycle'
 import { guardAccessions } from './protocols/retention'
-import { copyFile, mkdir, stat } from 'fs/promises'
+import { constants, copyFile, mkdir, stat, unlink } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import type { Prisma, PrismaClient } from '@prisma/client'
@@ -43,7 +43,7 @@ async function copyPhotoAsset(photo: { path: string; filename: string }) {
   const extension = path.extname(photo.filename || photo.path) || '.jpg'
   const filename = `${Date.now()}-${randomUUID()}${extension}`
   const targetPath = path.join(uploadsDir, filename)
-  await copyFile(sourcePath, targetPath)
+  await copyFile(sourcePath, targetPath, constants.COPYFILE_EXCL)
   return { filename, path: `/uploads/${filename}` }
 }
 
@@ -510,10 +510,19 @@ export async function acceptPlantTransferPackage(options: {
 
   const result = await prisma.$transaction(async (tx) => {
     // A workflow can start after the request or while assets are being prepared.
-    await activeParent(tx,sourceCollectionId,sourceInstance.id)
-    await guardAccessions(tx,sourceCollectionId,[sourceInstance.id],false,true)
-    await tx.collectionTransferConnection.findFirstOrThrow({where:{id:request.connectionId,
-      sourceCollectionId,targetCollectionId,status:'ACTIVE'},select:{id:true}})
+    try {
+      await activeParent(tx,sourceCollectionId,sourceInstance.id)
+      await guardAccessions(tx,sourceCollectionId,[sourceInstance.id],false,true)
+      await tx.collectionTransferConnection.findFirstOrThrow({where:{id:request.connectionId,
+        sourceCollectionId,targetCollectionId,status:'ACTIVE'},select:{id:true}})
+    } catch (error) {
+      // Only discard this attempt’s exclusive copies before any destination writes.
+      // A later commit error could be ambiguous and must never remove referenced media.
+      for (const copy of copiedPhotos.values()) {
+        await unlink(path.join(process.cwd(), 'public', 'uploads', copy.filename))
+      }
+      throw error
+    }
     const originCollectionSlug = sourceInstance.originCollectionSlug || request.sourceCollection.slug
     const originPlantId = sourceInstance.originPlantId || sourceInstance.plantId
     const returnedOriginal = originCollectionSlug === request.targetCollection.slug
