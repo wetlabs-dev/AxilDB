@@ -1035,3 +1035,24 @@ SSH as the ordinary operator confirmed the public revision, active agent, listen
 All six rebuilt images had zero raw matches. Independent artifact checks verified the amd64 image IDs, scan counts and SHA-256 digests of the six reports and six component inventories. All had BusyBox 1.37.0-r35 and both backup images had sqlite-libs 3.54.1-r1. The retained archive is `security-artifacts/workflow-pair-50530282580.tar.gz`. The rebuild does not establish the contents of running images.
 
 **Do not promote yet.** Remote main and observed production remain at `a06d2c1`. Resolve or formally disposition the broader assessment, including the current tunnel severity change and installed proxy evidence. The original updater cannot deliver the schema. Verify a fresh protected recovery point and obtain separate approval before the controller maintenance described in design.md. Confirm the installed controller through authenticated discovery, then repeat release checks on the approved target before authorizing publication or production changes. Keep the database ownership, worker permissions, backup verification and scan guards in place.
+
+### Installed proxy and remaining security decisions, December 19
+
+This closes the installed proxy evidence gap above. A read-only export by immutable image digest matched the reported production OCI index `sha256:2a7de8f9e32351d512041c76daddc545044051bc8b08dd67922bfa6115204bcd`. The Linux amd64 manifest, configuration and seven layer hashes were verified against the index. Trivy identified configuration `sha256:7ec1a8e1da27eacbc7985960c6e71c881b531956922d47eb6259d3353f94dbc6`. Direct and CycloneDX scans using the December 19 database agreed on all 18 matches, including versions, severity and listed fixes.
+
+| Installed proxy | High | Medium | Low | Required disposition |
+| --- | ---: | ---: | ---: | --- |
+| busybox, busybox-binsh and ssl_client 1.37.0-r32 | 6 | 6 | 3 | The scanner lists fixes through 1.37.0-r35 for CVE-2026-124747, CVE-2026-38754, CVE-2026-38753, CVE-2026-38755 and CVE-2025-60876. Review a separately rebuilt proxy, verify routing and rollback, and rescan the exact replacement before any authorized maintenance. |
+| go-jose/v3 v3.0.5 | 1 | 2 | 0 | CVE-2026-116587, CVE-2026-116585 and CVE-2026-116586 remain in both installed and rebuilt Caddy. No fix was listed in the report. |
+
+These installed findings are separate from the native assessment. Do not add the two totals. The application updater leaves the proxy unchanged. No live image or service was modified.
+
+| Native assessment scope | Critical | High | Evidence and decision needed |
+| --- | ---: | ---: | --- |
+| PostgreSQL | 1 | 34 | The Go runtime in gosu accounts for 31, including CVE-2025-68121. The other four are BusyBox packages and krb5-libs. Review a patched database image separately with restore and ownership checks. |
+| Tunnel | 0 | 11 | Eight matches previously unknown are now high in x/net and the Go runtime. The six affected IDs are CVE-2026-97044, CVE-2026-97047 through CVE-2026-97050 and CVE-2026-97053. Review the updated exposure before relying on any prior decision. |
+| Rebuilt proxy | 0 | 1 | The go-jose finding above remains. |
+| Source, builder and documentation | 0 | 21 | These are shared tar 7.5.24 matches from the bundled npm toolchain. Counted once. Test npm compatibility before any major version substitution. |
+| Documentation only | 0 | 2 | CVE-2025-3887 affects two GStreamer packages. Keep the optional image outside production. |
+
+Of the 70 native high or critical rows, 67 matched the December 17 baseline by advisory, package, version and severity. Three additional high rows are CVE-2026-124747 on the unchanged database image. The private comparison is `security-artifacts/workflow-decisions-20261219.csv`. The proxy reports and component inventory are in `security-artifacts/workflow-proxy-20261219.tar.gz` with SHA-256 `00b498df47e5f32789f42579a70f38b091ffaefff1cffcfd5bfca54747724c14`. This analysis does not establish exploitability, approve exceptions or authorize changes. The broader release hold remains in effect.
