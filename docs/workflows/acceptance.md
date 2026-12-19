@@ -881,3 +881,5 @@ The production build, worker bundle, inventory and integration coverage, typogra
 ### Fertilizer adapter · §§25–28
 
 The restricted authority fixture recorded a fertilizer application through Quick Care using an existing recipe. Submitting the same action again returned one skipped item. The database retained one fertilizer event with the intended recipe. Two deliveries to the restricted worker completed the enrollment with one link to that care record. TypeScript passed with the expanded fixture.
+
+Offline discovery initially rejected the updated manual. Review of the generated public manual confirmed one added warning about overlapping treatments. The candidate controller pins that exact file at `4181fb9fc829c06fc9238210e5db256a44e53b6a`. The migration, grants and runtime policy are unchanged.
