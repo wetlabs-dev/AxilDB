@@ -21,6 +21,26 @@ cp -R prisma/migrations/2026* "$temp/migrations/"
 cp prisma/migrations/migration_lock.toml "$temp/migrations/"
 mv "$temp/migrations/20261217200000_longitudinal_protocols" "$temp/"
 node_modules/.bin/prisma migrate deploy --schema "$temp/schema.prisma"
+# Reproduce aggregate counts only, with no copy of any production record.
+docker exec "$db" createdb -U postgres -T axildb_integrations observed_archive
+DATABASE_URL="${DATABASE_URL%/*}/observed_archive" node --input-type=module <<'ARCHIVE'
+import {PrismaClient} from '@prisma/client'
+const db=new PrismaClient()
+const {id:collectionId}=await db.collection.create({data:{name:'Synthetic archive',slug:'legacy-pre-upgrade'}})
+const {id:startedByUserId}=await db.user.create({data:{email:'closed@example.invalid',passwordHash:'disabled'}})
+for(let i=0;i<6;i++){
+  const {id:templateId}=await db.workflowTemplate.create({data:{name:'Example '+i,collectionId,isBuiltIn:true}})
+  if(i)continue
+  const {id:runId}=await db.workflowRun.create({data:{title:'Cancelled fixture',status:'CANCELLED',
+    cancelledAt:new Date(),startedByUserId,collectionId,templateId}})
+  for(let sortOrder=0;sortOrder<4;sortOrder++){
+    const step={sortOrder,title:'Example '+sortOrder,stepType:'WATER'}
+    const {id:templateStepId}=await db.workflowStep.create({data:{...step,templateId}})
+    await db.workflowRunStep.create({data:{...step,collectionId,templateStepId,runId,notes:'Keep closed'}})
+  }
+}
+await db.$disconnect()
+ARCHIVE
 node --input-type=module <<'SEED'
 import {PrismaClient} from '@prisma/client'
 const db=new PrismaClient()
@@ -74,6 +94,9 @@ snapshot() {
   docker exec "$db" pg_dump -Fc -U axil_backup axildb_integrations >"$temp/$1.dump"
   docker exec "$db" createdb -U postgres "$1"
   docker exec -i "$db" pg_restore -U postgres --exit-on-error --no-owner --no-acl -d "$1" <"$temp/$1.dump"
+  provision_fixture "$1"
+}
+provision_fixture() {
   (
     echo 'BEGIN;'
     sed "s/ON DATABASE axildb /ON DATABASE $1 /g" docker/phase2/roles.sql
@@ -98,6 +121,10 @@ archive() {
     SELECT to_jsonb(r) FROM "AuditLog" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;
     SELECT to_jsonb(r) FROM "DomainEvent" r JOIN "Collection" c ON c.id=r."collectionId" WHERE c.slug=$$legacy-pre-upgrade$$ ORDER BY r.id;'
 }
+provision_fixture observed_archive
+archive observed_archive >"$temp/cancelled"
+python3 -IB scripts/check-protocol-controller.py "$db" observed_archive
+archive observed_archive | diff "$temp/cancelled" -
 archive axildb_integrations >"$temp/original"
 python3 -IB scripts/check-protocol-release-gate.py "$db" seed
 snapshot before_protocols

@@ -12,7 +12,7 @@ import workflow_release as workflow
 
 
 def run(container,database):
-    if not re.fullmatch('[0-9a-f]{64}',container) or database not in ('before_protocols','after_protocols'):
+    if not re.fullmatch('[0-9a-f]{64}',container) or database not in ('before_protocols','after_protocols','observed_archive'):
         raise ValueError('Ephemeral database required')
     def query(db,sql):
         if db!=container:
@@ -21,7 +21,7 @@ def run(container,database):
             '-U','postgres',database],input=sql,text=True,capture_output=True,check=True).stdout.strip()
     with patch.object(workflow,'query',query),patch.object(web,'query',query):
         count=web.schema(container)
-        expected=153 if database=='before_protocols' else 163
+        expected=163 if database=='after_protocols' else 153
         if count!=expected:
             raise ValueError('Unexpected fixture schema')
         audit=runpy.run_path(str(Path(__file__).with_name('check-workflow-host.py')))
@@ -33,6 +33,10 @@ def run(container,database):
         if database=='before_protocols' and [before[k] for k in (
              'templates','custom','runs','active','completed','steps','interrupted','affectedRuns')]!=[2,1,2,1,1,2,1,1]:
             raise AssertionError('Host evidence missed historical records')
+        if database=='observed_archive':
+            expected_counts={'templates':6,'runs':1,'cancelled':1,'steps':4,'tables':153,'migrateOwned':153}
+            if {k:v for k,v in before.items() if v}!=expected_counts:
+                raise AssertionError('Cancelled archive fixture does not match owner counts')
         original=workflow.legacy_inventory(container)
         if database=='before_protocols' and not all(item in original for item in (
                 'Templates 2 (custom 1', 'Runs 2 (active 1, completed 1', 'Steps 2 (interrupted 1, affected runs 1')):
@@ -63,6 +67,14 @@ def run(container,database):
             if web.schema(container)!=count or workflow.legacy_inventory(container)!=original:
                 raise AssertionError('Rejected migration changed the database')
         web.migrate_target(container,count,True)
+        if database=='observed_archive':
+            if query(container,'''SELECT (SELECT count(*) FROM "ProtocolEnrollment"),
+                (SELECT count(*) FROM "PlantCareEvent"), (SELECT count(*) FROM "DomainEvent")''')!='0|0|0':
+                raise AssertionError('Cancelled checklist produced new effects')
+            if workflow.legacy_inventory(container)!=original or host_counts()!={**before,'tables':163,'migrateOwned':163}:
+                raise AssertionError('Cancelled archive changed')
+            print('Six built-ins, one cancelled run and four steps preserved without execution')
+            return
         # Each test grant is local to one rolled-back fixture transaction.
         for change in (
             'GRANT SELECT ("recoveryCodesCiphertext") ON "UserTwoFactor" TO axil_worker',
