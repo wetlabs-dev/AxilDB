@@ -119,3 +119,63 @@ jobs:
           path: security-artifacts/
           retention-days: 30
           if-no-files-found: error
+
+  paired-security-rehearsal:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/workflow-security-fixes' && github.repository == 'wetlabs-dev/AxilDB'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    env:
+      AXILDB_WORKFLOW_REHEARSAL: cc50838d1556ea2d3da162e4bc5f5cf63e37673c
+      BASELINE: a06d2c1bb892ec3596aca3c267992ff26d0c073b
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: cc50838d1556ea2d3da162e4bc5f5cf63e37673c
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify controller inputs, release ancestry and offline discovery
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$AXILDB_WORKFLOW_REHEARSAL"
+          python3 -IB scripts/check-workflow-discovery.py
+          for suite in test_security_inputs.py test_rebuild.py test_web_release.py; do
+            python3 -IB -m unittest discover -s scripts/deployment-agent -p "$suite"
+          done
+          sudo python3 -IB -m unittest discover -s scripts/deployment-agent -p test_workflow_maintenance.py
+      - name: Exercise the release controller's paired rebuild and scan
+        run: |
+          set -eu
+          mkdir web-fixture
+          python3 -IB -u - <<'PY'
+          import os, sys, subprocess
+          from pathlib import Path
+          sys.path.insert(0,'scripts/deployment-agent')
+          import web_release as web
+          web.CACHE=Path.cwd()/'.git'
+          dest=Path.cwd()/'web-fixture'
+          target=os.environ['AXILDB_WORKFLOW_REHEARSAL']
+          old={'revision':os.environ['BASELINE']}
+          new,recovery=web.build(dest,old,target)
+          for name,release in [('recovery',recovery),('incoming',new)]:
+              revision=release['revision']
+              for kind,image in release['ids'].items():
+                  subprocess.run(['docker','tag',image,'axil-workflow-test:'+revision+'-'+kind],check=True)
+              subprocess.run(['docker','build','--target','builder','-f',dest/(name+'.Dockerfile'),
+                  '--build-arg','GIT_COMMIT='+revision,'-t','axil-workflow-test:'+revision+'-builder',dest/name],check=True)
+          PY
+      - name: Rehearse backup, migration, rollback and forward retry
+        run: |
+          set -eu
+          df -h /tmp
+          sudo env AXILDB_WORKFLOW_REHEARSAL="$AXILDB_WORKFLOW_REHEARSAL" GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$PWD" \
+            /usr/bin/python3 -IB scripts/deployment-agent/web_rehearsal.py --workflows-amd64
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && !cancelled()
+        with:
+          name: paired-runtime-assessment
+          path: web-fixture/assessment/*.json
+          retention-days: 30
+          if-no-files-found: error
