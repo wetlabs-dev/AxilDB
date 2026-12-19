@@ -23,7 +23,7 @@ export const history=scope.extend({...page,enrollmentId:id})
 export const timeline=z.strictObject({more:z.boolean(),items:z.array(z.strictObject({id,at:z.string(),kind:z.string(),
   answer:z.string().optional(),taskId:id.optional(),sourceId:z.string().optional()}))})
 const base=scope.extend(writeIdentity)
-export const enroll=base.extend({enrollProtocol:z.strictObject({revisionId:id,title:z.string().trim().min(1).max(160),
+export const enroll=base.extend({enrollProtocol:z.strictObject({revisionId:id,campaignId:id.optional(),title:z.string().trim().min(1).max(160),
   plantInstanceIds:z.array(id).min(1).max(50),values:z.array(z.strictObject({key:id,value:z.union([z.boolean(),z.number(),z.string().max(2000)])})).max(50)})})
 const target={enrollmentId:id,version:z.number().int().positive()}
 const reason=z.string().trim().min(1).max(1000)

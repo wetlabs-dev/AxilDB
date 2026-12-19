@@ -233,6 +233,23 @@ async function main() {
     const campaignId=await run('enroll',{enrollProtocol:{revisionId:published.revisionId,title:'Photo evaluation',
       values:[],plantInstanceIds:[plants[0].id]}})
     const photoTarget=(await check('protocols/progress/read',{collectionId,campaignId})).items[0]
+    const addition={revisionId:published.revisionId,campaignId,title:'Photo evaluation',values:[],plantInstanceIds:[plants[1].id]}
+    assert((await call('protocols/enroll/preview',{collectionId,idempotencyKey:randomUUID(),
+      enrollProtocol:{...addition,title:'Wrong campaign title'}})).status>=400)
+    const joinPreview=await sdk.callTool({name:'protocols_enroll_preview',
+      arguments:{collectionId,idempotencyKey:randomUUID(),enrollProtocol:addition}})
+    assert(!joinPreview.isError,JSON.stringify(joinPreview))
+    const joinId=(joinPreview.structuredContent as {previewId:string}).previewId
+    assert(joinId)
+    const joinRequest={collectionId,previewId:joinId,idempotencyKey:randomUUID()}
+    await check('protocols/enroll/commit',joinRequest,409)
+    await prisma.integrationMutationPreview.update({where:{id:joinId},data:{approvedAt:new Date()}})
+    const joined=await check('protocols/enroll/commit',joinRequest)
+    assert.equal(joined.id,campaignId)
+    assert.deepEqual(await check('protocols/enroll/commit',joinRequest),joined)
+    const participants=(await check('protocols/progress/read',{collectionId,campaignId})).items
+    assert.deepEqual(participants.map((item:{plantInstanceId:string})=>item.plantInstanceId).sort(),[plants[0].id,plants[1].id].sort())
+    console.log('Campaign addition rejected changed settings and retained exact participants on replay')
     const createPhoto=(entityId:string)=>prisma.photo.create({data:{collectionId,entityId,entityType:'PLANT_INSTANCE',
       uploadedByUserId:user.id,path:'/uploads/fixture.jpg',filename:'fixture.jpg',moderationStatus:'APPROVED'}})
     const photo=await createPhoto(plants[0].id)

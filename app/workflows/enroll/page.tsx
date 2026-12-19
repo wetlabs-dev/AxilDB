@@ -12,7 +12,7 @@ import { Card,Button,Field,Select } from '@/components/ui'
 import { protocolAction } from '@/app/workflow-actions'
 import { Scope } from '../fields'
 
-export default async function Enroll({searchParams}:{searchParams:Promise<{preview?:string;revision?:string;search?:string;plant?:string}>}){
+export default async function Enroll({searchParams}:{searchParams:Promise<{preview?:string;campaign?:string;revision?:string;search?:string;plant?:string}>}){
   const {collection:{id:collectionId,slug},user}=await workflowMember('GARDENER')
   const q=await searchParams
   const root=collectionPath(slug,'/workflows')
@@ -22,7 +22,7 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
     const p=receipt.result as unknown as Awaited<ReturnType<typeof previewEnrollment>>
     if(p.type!=='ENROLL'||p.expiresAt<=Date.now()) return <section>{back}<p>Preview expired. Select accessions again.</p></section>
     return <section className="space-y-4">{back}<h1 className="font-serif text-3xl">Review {prose(p.input.title)}</h1>
-      <Card><h2>{p.count} selected · revision {p.revision}</h2>
+      <Card>{p.input.campaignId&&<p>Adding to the existing campaign · {prose(p.input.title)}</p>}<h2>{p.count} selected · revision {p.revision}</h2>
         <p>Responsible member · {p.assignee?responsibilityLabel(p.assignee,user.id):'Unassigned'}</p>
         {p.members.map(m=><p key={m.id}>{m.plantId} · {m.excluded??'Included'} · {m.protocolEnrollments.length} existing enrollments
           {m.overlaps.length>0&&' · Review overlapping settings for '+m.overlaps.map(c=>c.dimension).join(', ')}</p>)}</Card>
@@ -41,6 +41,8 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
         <Button>Activate {p.count} {p.count === 1 ? 'enrollment' : 'enrollments'}</Button></form></section>
   }
   if(!q.revision) return back
+  const campaign=q.campaign?await prisma.protocolCampaign.findFirstOrThrow({
+    where:{collectionId,id:q.campaign,revisionId:q.revision},select:{id:true,title:true}}):null
   const revision=await prisma.protocolRevision.findFirstOrThrow({where:{collectionId,id:q.revision,protocol:{archivedAt:null}}})
   const def=validateDefinition(revision.definition)
   const [plants,locations,tags,treatments]=await Promise.all([
@@ -50,27 +52,29 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
     prisma.plantTag.findMany({where:{collectionId,active:true,archivedAt:null},take:100,orderBy:{name:'asc'}}),
     prisma.treatmentDefinition.findMany({where:{collectionId,active:true,archivedAt:null},take:250,orderBy:{name:'asc'},select:{id:true,name:true}})])
   return <section className="space-y-4">{back}<h1 className="font-serif text-3xl">Enroll in {prose(def.name)}</h1>
-    <form><input type="hidden" name="revision" value={revision.id}/><Field name="search" label="Find accessions" defaultValue={q.search}/><Button>Search</Button></form>
+    <form>{campaign&&<input type="hidden" name="campaign" value={campaign.id}/>}<input type="hidden" name="revision"  value={revision.id}/><Field name="search" label="Find accessions" defaultValue={q.search}/><Button>Search</Button></form>
     <form action={protocolAction} className="grid gap-4"><Scope slug={slug} mode="preview"/>
       <input type="hidden" name="revisionId" value={revision.id}/>
-      <Field name="title" required label="Campaign name" defaultValue={def.name}/>
+      {campaign?<><input type="hidden" name="campaignId" value={campaign.id}/>
+        <p>Add to {prose(campaign.title)} · original revision {revision.number} and shared settings</p></>:
+        <Field name="title" required label="Campaign name" defaultValue={def.name}/>}
       <Responsibility collectionId={collectionId} viewerId={user.id}/>
-      <Card className="space-y-3"><Select name="by" label="Select by">
+      <Card className="space-y-3"> {campaign?<input type="hidden" name="by" value="ACCESSION"/>:<Select name="by"  label="Select by">
         <option value="ACCESSION">Checked accessions</option><option value="DEFINITION">Same definition as an accession</option>
-        <option value="LOCATION">Location</option><option value="TAG">Tag</option></Select>
+        <option value="LOCATION">Location</option><option value="TAG">Tag</option></Select>}
         {plants.length>100&&<p>Showing the first 100. Narrow your search to see more.</p>}
         <div className="max-h-64 overflow-auto">{plants.slice(0,100).map(p=><label key={p.id} className="block py-2">
           <input type="checkbox" name="plant" defaultChecked={p.id===q.plant} value={p.id}/> {p.plantId}</label>)}</div>
-        <Select label="Definition of" name="DEFINITION"><option value="">Choose an accession</option>{plants.map(p=><option key={p.id} value={p.plantDefinitionId}>{p.plantId}</option>)}</Select>
+        {!campaign&&<><Select label="Definition of" name="DEFINITION"><option value="">Choose an accession</option>{plants.map(p=><option key={p.id} value={p.plantDefinitionId}>{p.plantId}</option>)}</Select>
         <Select label="Location" name="LOCATION"><option value="">Choose a location</option>{locations.map(l=><option key={l.id} value={l.id}>{prose(l.name)}</option>)}</Select>
         <label><input type="checkbox" name="descendants"/> Include child locations</label>
-        <Select label="Tag" name="TAG"><option value="">Choose a tag</option>{tags.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select></Card>
-      <Card className="grid gap-3 sm:grid-cols-2">{def.parameters.map(p=>{
+        <Select label="Tag" name="TAG"><option value="">Choose a tag</option>{tags.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select></>}</Card>
+      {!campaign&&<Card className="grid gap-3 sm:grid-cols-2">{def.parameters.map(p=>{
         if(p.type==='TREATMENT') return <Select key={p.key} label={p.label} name={'param.'+p.key} required defaultValue={p.default}>
           <option value="">Choose a recipe</option>{treatments.map(t=><option key={t.id} value={t.id}>{prose(t.name)}</option>)}</Select>
         const numeric=['INTEGER','DECIMAL','DURATION'].includes(p.type)
         return <div key={p.key}>{numeric&&<input type="hidden" name={'number.'+p.key} value="true"/>}
           <Field name={'param.'+p.key} type={numeric?'number':'text'} label={prose(p.label)+(p.unit?' · '+p.unit.toLowerCase():'')}
-            min={p.min} max={p.max} defaultValue={p.default} required={p.required}/></div>})}</Card>
+            min={p.min} max={p.max} defaultValue={p.default} required={p.required}/></div>})}</Card>}
       <Button>Preview enrollment</Button></form></section>
 }

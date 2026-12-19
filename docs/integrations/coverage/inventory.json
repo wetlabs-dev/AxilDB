@@ -2201,6 +2201,11 @@
                 "minLength": 1,
                 "maxLength": 100
               },
+              "campaignId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
               "title": {
                 "type": "string",
                 "minLength": 1,

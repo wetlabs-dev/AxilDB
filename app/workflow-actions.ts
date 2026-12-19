@@ -64,8 +64,15 @@ export async function protocolAction(form:FormData) {
       const values=Object.fromEntries([...form.entries()].filter(([k,v])=>k.startsWith('param.')&&v!=='')
         .map(([k,v])=>[k.slice(6),form.has('number.'+k.slice(6))?Number(v):v]))
       const assigneeId=(await selectedMember())??undefined
-      await transaction(prisma,db=>previewEnrollment(db,actor,key,{title:field('title'),revisionId:field('revisionId'),
-        targets,values,assigneeId,campaignId:field('campaignId')||undefined},now))
+      await transaction(prisma,async db=>{
+        const campaignId=field('campaignId')||undefined
+        const revisionId=field('revisionId')
+        if(campaignId&&by!=='ACCESSION') throw Error('Check each accession to add.')
+        const original=campaignId?await db.protocolCampaign.findFirstOrThrow({
+          where:{id:campaignId,collectionId:collection.id,revisionId},select:{title:true,parameters:true}}):null
+        return previewEnrollment(db,actor,key,{title:original?.title??field('title'),revisionId,
+          targets,values:original?original.parameters:values,assigneeId,campaignId},now)
+      })
       destination=root+'/enroll?preview='+encodeURIComponent(key)
       break
     }

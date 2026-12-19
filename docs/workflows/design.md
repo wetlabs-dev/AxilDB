@@ -48,3 +48,9 @@ Open Workflows → Historical checklists → Needs review. Inspect the original 
 ### Enrollment authority
 
 Both scheduled and event-driven progression check the initiator’s current collection membership, role, account state and MFA. If authority has lapsed, the worker blocks progression and ends temporary configuration. The underlying botanical event remains intact. Restore legitimate authority before retrying. A manager may cancel the enrollment instead. Reviewing a block cannot confer the initiator’s former permissions on another user.
+
+### Managing a campaign
+
+Open Workflows, then select a campaign heading. The overview covers the whole campaign, including past participants. The list below it reflects the selected filters. Open **Stage and activation distributions** to drill into a stage on a specific revision. Activation dates use the viewer’s timezone. A completed application records an action and does not establish a treatment outcome.
+
+To extend an existing campaign, choose **Add accessions**, check the individual plants and preview the selection. Review the original settings, exclusions, temporary care overlaps and any treatment warnings before activation. Published revisions can diverge after enrollment. Adding a participant uses the original campaign revision and leaves existing enrollments in place. An archived protocol cannot accept new participants.

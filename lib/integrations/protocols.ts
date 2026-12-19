@@ -92,7 +92,8 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
       values:Object.fromEntries(values.map(v=>[v.key,v.value]))})
     const plan=await resolve(db,actor,input,now)
     if(plan.regimen||plan.count!==plantInstanceIds.length) throw Error('Use native safety review or select eligible accessions.')
-    return {state:plan,summary:[plan.def.name+' · revision '+plan.revision,plan.input.title,plan.timezone,
+    return {state:plan,summary:[plan.def.name+' · revision '+plan.revision,plan.input.title,
+      input.campaignId?'Add to existing campaign · '+input.campaignId:'Create a new campaign',plan.timezone,
       ...plan.members.map(m=>m.plantId+' · '+m.id+' · '+m.overlaps.length+' overlapping settings'),
       JSON.stringify(plan.values),...plan.def.stages.map(s=>s.title+' · '+JSON.stringify(s.care))],input}
   }

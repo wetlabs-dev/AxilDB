@@ -46,7 +46,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 38. Transactional integrity and recovery | PARTIAL | store.ts, engine.ts | Concurrent replay and downgraded membership tested |
 | ☐ | 39. Progress reporting | PARTIAL | workflows/page.tsx, protocols/dashboard.ts | Restricted PostgreSQL counts and Chrome mobile campaign filters passed. Full filter matrix and performance review pending |
 | ☐ | 40. Workflow dashboard | PARTIAL | workflows/page.tsx, protocols/dashboard.ts | Restricted PostgreSQL counts and Chrome mobile campaign filters passed. Full filter matrix and performance review pending |
-| ☐ | 41. Campaign detail | PARTIAL | workflows/page.tsx, protocols/dashboard.ts | Restricted PostgreSQL counts and Chrome mobile campaign filters passed. Full filter matrix and performance review pending |
+| ☐ | 41. Campaign detail | PARTIAL | Campaign.tsx, campaign.ts, enrollment and integration services | Summary, explicit participant addition and approval replay passed. Bulk control, richer outcomes and aggregate API review pending. |
 | ☐ | 42. Accession detail integration | PARTIAL | — | — |
 | ☐ | 43. Accession history integration | PARTIAL | — | — |
 | ☐ | 44. Workflow editor redesign | PARTIAL | — | — |
@@ -283,3 +283,9 @@ The production build, TypeScript, typography, workflow checks and integration co
 The native Linux run for 462d148 predates the dashboard changes. Local checks cannot establish eligibility for production.
 
 The 68-accession treatment campaign returned pages of 25, 25 and 18 unique enrollments. Each row showed one recorded application after concurrent duplicate requests. The restricted upgrade and restore suite passed again.
+
+### Campaign verification
+
+The disposable PostgreSQL fixture rejected cross-collection summary access and separated cancelled and active participants. A treatment campaign counted 68 completed applications across 68 accessions. The production Chrome test opened the stage distribution and added one checked participant, preserving the original pair of accession IDs expected after addition and the campaign revision. MCP proposed an addition. REST rejected the commit without approval and replayed the approved result without duplicating membership. The API fixture sets the approval timestamp directly. It does not exercise the browser approval screen for this operation.
+
+The production build, type checks, integration inventory, typography, workflow tests, restricted upgrade and restore rehearsal passed locally. The campaign overview reports counts for the entire campaign separately from filtered results. Conflict counts currently use the engine’s temporary-setting message prefix. Other blocked reasons remain visible on individual enrollments.

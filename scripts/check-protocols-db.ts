@@ -1,3 +1,4 @@
+import { campaignSummary } from '../lib/protocols/campaign'
 import { dashboard, dateBounds } from '../lib/protocols/dashboard'
 import { spawnSync } from 'node:child_process'
 import { validateDefinition as migrationDefinition } from '../lib/protocols/definition'
@@ -69,6 +70,12 @@ async function main(){
   await transaction(client,db=>previewEnrollment(db,actor,'preview-clock',{...input,revisionId:clockRevision.id},now))
   await transaction(client,db=>activate(db,actor,'activate-clock','preview-clock',now))
   const view=(q:Record<string,string>)=>dashboard(client,collectionId,userId,q,'UTC',now)
+  assert.equal(await campaignSummary(client,'outside',enrolled.campaignId,'UTC'),null)
+  const originalGroup=await campaignSummary(client,collectionId,enrolled.campaignId,'UTC')
+  assert(originalGroup)
+  assert.deepEqual(originalGroup.summary.groups.map(g=>g.status).sort(),['ACTIVE','CANCELLED'])
+  assert.equal(originalGroup.summary.cancelled,1)
+  assert.equal(originalGroup.summary.dates[0].count,2)
   const overview=await view({})
   assert.deepEqual([overview.total,overview.campaigns,overview.accessions],[3,2,2])
   assert.equal((await view({tab:'history',status:'CANCELLED'})).total,1)
@@ -289,6 +296,9 @@ async function main(){
   assert.deepEqual(pages.map(p=>p.rows.length),[25,25,18])
   assert(pages.every(p=>p.total===68&&p.accessions===68&&p.campaigns===1))
   const allRows=pages.flatMap(p=>p.rows)
+  const treatmentGroup=await campaignSummary(client,collectionId,allRows[0].campaignId,'UTC')
+  assert.equal(treatmentGroup?.summary.applications,68)
+  assert.equal(treatmentGroup?.summary.accessions,68)
   assert.equal(new Set(allRows.map(r=>r.id)).size,68)
   assert(allRows.every(r=>r.completed===1&&r.planned!=null))
   await batch(10)

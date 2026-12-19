@@ -1,3 +1,4 @@
+import { Campaign } from './Campaign'
 import Link from 'next/link'
 import { dashboard,dateBounds,pageSize } from '@/lib/protocols/dashboard'
 import { workflowMember } from '@/lib/protocols/access'
@@ -66,6 +67,7 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
     </Select>
   const pinned=['campaign','protocol','revision','plant','definition','location','stage','assignee'].filter(key=>q[key])
   return <section className="space-y-4 break-words">{header}
+    {q.campaign&&<Campaign collectionId={collectionId} root={root} q={q} zone={zone} canEnroll={collectionRoleAtLeast(role,'GARDENER')}/>}
     <Card>
       {result?<div aria-live="polite" className="space-y-1">
         <p className="font-semibold">{result.total} enrollments · {result.campaigns} campaigns · {result.accessions} distinct accessions</p>
