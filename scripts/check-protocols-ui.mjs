@@ -79,6 +79,24 @@ try {
     assert.equal(await db.protocolObligation.count({where:{collectionId,visit:{enrollmentId:blocked.id},kind:'REPOT',status:'PENDING'}}),1)
     console.log('Blocked repotting linked to the correct definition, retry pinned the selected version without recording care')
   }
+  {
+    const collectionId=collection.id
+    const held=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,status:'BLOCKED',plant:{plantId:'CULTURE-DRIFT'}}})
+    await page.goto(path+'/accessions/'+held.id)
+    await expect(page.getByText(/A matching record arrived during review/)).toBeVisible()
+    const link=page.getByRole('button',{name:'Link this record to this obligation'})
+    await expect(link).toHaveCount(0)
+    await page.getByText('Manage enrollment',{exact:true}).click()
+    await page.getByLabel('Reason to retry').fill('Review the existing watering')
+    await page.getByRole('button',{name:'Retry enrollment'}).click()
+    await expect(page.getByText(/This record arrived during a missed interval review/)).toBeVisible()
+    await link.click()
+    await expect(page.getByText(/Occurrence 2 of 2/)).toBeVisible()
+    await expect(link).toHaveCount(0)
+    assert.equal(await db.plantCareEvent.count({where:{collectionId,plantInstanceId:held.plantInstanceId}}),1)
+    assert.equal(await db.protocolEvidence.count({where:{collectionId,obligation:{visit:{enrollmentId:held.id}}}}),1)
+    console.log('Chrome required retry before linking delayed evidence without duplicating watering')
+  }
   const panel=page.locator('#active-workflows')
   await page.goto(instanceUrl(ongoing.id))
   await expect(panel).toContainText('Botanical · Wait · active')

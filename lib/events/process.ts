@@ -30,7 +30,9 @@ export async function recoverStaleEventClaims(prisma: PrismaClient, staleMinutes
   const before = new Date(Date.now() - staleMinutes * 60_000)
   return prisma.domainEvent.updateMany({
     where: { processingStatus: 'PROCESSING', updatedAt: { lt: before } },
-    data: { processingStatus: 'PENDING', nextAttemptAt: new Date(), lastProcessingError: 'Recovered stale processing claim.' },
+    // An expired lease is immediately claimable. A worker timestamp can
+    // otherwise be ahead of PostgreSQL NOW() during the recovery batch.
+    data: { processingStatus: 'PENDING', nextAttemptAt: null, lastProcessingError: 'Recovered stale processing claim.' },
   })
 }
 

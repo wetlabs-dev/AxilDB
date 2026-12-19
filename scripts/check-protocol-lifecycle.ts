@@ -6,7 +6,7 @@ import { addCalendarDays, dateInputValue } from '../lib/time'
 import { transaction, editProtocol, type Actor } from '../lib/protocols/store'
 import { activate, previewEnrollment } from '../lib/protocols/enrollment'
 import { decide } from '../lib/protocols/engine'
-import { reconcileProtocolEvent } from '../lib/protocols/events'
+import { reconcileProtocolEvent,resolveEvidence } from '../lib/protocols/events'
 import { tickProtocols } from '../lib/protocols/worker'
 
 export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,revisionId:string){
@@ -168,4 +168,47 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     assert.equal((await db.protocolObligation.findUniqueOrThrow({where:{id:second.id}})).status,'CANCELLED')
   }
   console.log('Missed windows, manager review, retry, distinct recurrence anchors, report replay and cancellation passed')
+
+  const lateDraft=await transaction(db,tx=>editProtocol(tx,actor,'held-create',{operation:'CREATE',kind:'BOTANICAL',name:'ZZ late watering',
+    draft:{description:'Record review',category:'Review',outcome:'Watering',stages:[{key:'water',title:'Water',next:'complete',
+      actions:[{key:'watering',kind:'WATER',title:'Water the accession',
+        repeat:{count:2,interval:{unit:'DAY',amount:2},anchor:'COMPLETION',missed:'REVIEW'}}]}]}}))
+  await transaction(db,tx=>editProtocol(tx,actor,'held-publish',{operation:'PUBLISH',...lateDraft}))
+  const lateRevision=await db.protocolRevision.findFirstOrThrow({where:{protocolId:lateDraft.id}})
+  await transaction(db,tx=>previewEnrollment(tx,actor,'held-preview',{...selection,revisionId:lateRevision.id},day(150)))
+  const held=await transaction(db,tx=>activate(tx,actor,'held-activate','held-preview',day(150)))
+  const enrollmentId=held.enrollments[0].id
+  const load=()=>db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})
+  await tickProtocols(worker,day(152))
+  const stopped=await load()
+  assert.equal(stopped.status,'BLOCKED')
+  const fact=await db.plantCareEvent.create({data:{collectionId,plantInstanceId,userId,eventType:'WATERED',performedAt:day(151)}})
+  const event=await db.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',
+    aggregateId:fact.id,actorUserId:userId,occurredAt:day(151),visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'held-water'}})
+  for(let i=0;i<2;i++) await reconcileProtocolEvent(worker,event,day(152))
+  assert.deepEqual(await load(),stopped)
+  assert.equal(await db.protocolHistory.count({where:{enrollmentId,kind:'AMBIGUOUS'}}),1)
+  const task=await db.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId},status:'PENDING'}})
+  const link=(version:number)=>transaction(db,tx=>resolveEvidence(tx,actor,'held-link',{enrollmentId,taskId:task.id,eventId:event.id,version},day(152)))
+  await assert.rejects(link(stopped.version),/evidence or obligation/)
+  await transaction(db,tx=>decide(tx,actor,'held-retry',{enrollmentId,version:stopped.version,command:'RETRY',reason:'Review record'},day(152)))
+  await reconcileProtocolEvent(worker,event,day(152))
+  assert.equal(await db.protocolEvidence.count({where:{sourceId:fact.id}}),0)
+  const active=await load()
+  await assert.rejects(link(stopped.version),/evidence or obligation/)
+  await link(active.version)
+  await link(active.version)
+  await reconcileProtocolEvent(worker,event,day(152))
+  assert.equal(await db.protocolEvidence.count({where:{sourceId:fact.id}}),1)
+  const following=await db.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId},status:'PENDING'}})
+  assert.equal(+following.dueAt,+day(153))
+  await transaction(db,tx=>decide(tx,actor,'held-cancel',{enrollmentId,version:active.version+1,command:'CANCEL',reason:'Fixture complete'},day(152)))
+  await transaction(db,tx=>previewEnrollment(tx,actor,'held-browser-preview',{...additional,revisionId:lateRevision.id},day(150)))
+  await transaction(db,tx=>activate(tx,actor,'held-browser-activate','held-browser-preview',day(150)))
+  await tickProtocols(worker,day(152))
+  const delayed=await db.plantCareEvent.create({data:{collectionId,plantInstanceId:second.id,userId,eventType:'WATERED',performedAt:day(151)}})
+  const delayedEvent=await db.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',
+    aggregateId:delayed.id,actorUserId:userId,occurredAt:day(151),visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'held-browser-water'}})
+  await reconcileProtocolEvent(worker,delayedEvent,day(152))
+  console.log('Held care event retained for manager selection, linked once and scheduled from the actual care date')
 }

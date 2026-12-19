@@ -7,6 +7,8 @@ import type { ProtocolEnrollment, ProtocolObligation, ProtocolVisit } from '@pri
 import { after, anchorDate, quantityOf, validateDefinition, type Stage, type Values } from './definition'
 import { reviewDigest, enrollmentAuthorized, json, once, type Actor, type DB } from './store'
 
+export const missedReviewAttention='Missed recurring work. A manager must review the schedule and retry. The occurrence remains pending.'
+
 export async function history(db: DB, e: ProtocolEnrollment, actorId: string, kind: string, details: unknown) {
   await db.protocolHistory.create({ data: { collectionId: e.collectionId, enrollmentId:e.id, actorId,kind,details:json({
     ...details as object,recordedRevisionId:e.revisionId,
@@ -133,7 +135,7 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
       if(changed) await db.protocolVisit.update({where:{id:visitId},data:{context:json({...context,missedWindows:flagged})}})
       if(review){
         await removeCare(db,visitId,now)
-        return save(null,'Missed recurring work. A manager must review the schedule and retry. The occurrence remains pending.')
+        return save(null,missedReviewAttention)
       }
     }
     if (open) return save(wake)

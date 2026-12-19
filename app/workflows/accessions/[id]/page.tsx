@@ -41,7 +41,7 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
   const candidates=role==='MANAGER'&&edit&&visit?await prisma.protocolHistory.findMany({
     where:{collectionId,enrollmentId:id,kind:'AMBIGUOUS',OR:visit.obligations.map(t=>({details:{path:['taskId'],equals:t.id}}))},
     select:{details:true}}):[]
-  const links=candidates.map(row=>row.details as {sourceId:string;sourceType:string;eventId:string;taskId:string;occurredAt:string})
+  const links=candidates.map(row=>row.details as {sourceId:string;sourceType:string;eventId:string;taskId:string;occurredAt:string;deferred?:boolean})
     .filter(row=>row.sourceId&&row.occurredAt)
   const used=links.length?await prisma.protocolEvidence.findMany({where:{collectionId,
     OR:links.map(({sourceType,sourceId})=>({sourceType,sourceId}))},select:{sourceType:true,sourceId:true}}):[]
@@ -134,13 +134,15 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
         <p>Due {formatDateTime(t.dueAt,e.timezone)} · {t.required?'Required':'Optional'} · Occurrence {t.occurrence}{action?.repeat&&' of '+quantityOf(action.repeat.count,e.parameters as Values)}</p>
         {action?.repeat&&<p>{action.repeat.anchor==='SCHEDULE'?'Repeats from the scheduled date.':'Repeats from actual completion.'} {action.repeat.missed==='REVIEW'?'A missed interval requires manager review.':'Missed work stays outstanding.'}</p>}
         {action?.instructions&&<p>{prose(action.instructions)}</p>}
+        {e.status==='BLOCKED'&&links.some(l=>l.deferred&&l.taskId===t.id&&!used.some(u=>u.sourceType===l.sourceType&&u.sourceId===l.sourceId))&&
+          <p>A matching record arrived during review. Retry the enrollment to review the existing record before logging new work.</p>}
         {edit&&e.status==='ACTIVE'&&t.eligibleAt<=now&&<>
           {links.filter(l=>l.taskId===t.id&&!used.some(u=>u.sourceType===l.sourceType&&u.sourceId===l.sourceId)).map(l=>
             <form key={l.eventId} action={protocolAction} className="grid gap-2">
               <Scope slug={slug} mode="linkEvidence" id={id} version={e.version}/>
               <input type="hidden" name="taskId" value={t.id}/>
               <input type="hidden" name="eventId" value={l.eventId}/>
-              <p>This record matches multiple obligations. Linking it here leaves the others open.</p>
+              <p>{l.deferred?'This record arrived during a missed interval review. Confirm it belongs to this occurrence.':'This record matches multiple obligations. Linking it here leaves the others open.'}</p>
               <p>{formatDateTime(new Date(l.occurredAt),e.timezone)} · {l.sourceId}</p>
               <Button>Link this record to this obligation</Button>
             </form>)}

@@ -1,7 +1,7 @@
 import { sharedInspection } from './shared-care'
 import type { DomainEvent, PrismaClient } from '@prisma/client'
 import { validateDefinition, type Values } from './definition'
-import { history, lockEnrollment, removeCare, satisfy } from './engine'
+import { missedReviewAttention, history, lockEnrollment, removeCare, satisfy } from './engine'
 import { enrollmentAuthorized, once, transaction, type Actor, type DB } from './store'
 
 const care=new Map([
@@ -59,7 +59,8 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
     const {kind,plantInstanceId,sourceType,sourceId,occurredAt}=fact
     if(await db.protocolEvidence.findFirst({where:{collectionId,sourceType,sourceId}})) return
     const candidates=await db.protocolObligation.findMany({where:{collectionId,status:'PENDING',kind,eligibleAt:{lte:occurredAt},
-      visit:{enteredAt:{lte:fact.createdAt},exitedAt:null,enrollment:{plantInstanceId,status:'ACTIVE'}}},
+      visit:{enteredAt:{lte:fact.createdAt},exitedAt:null,enrollment:{plantInstanceId,OR:[
+        {status:'ACTIVE'},{status:'BLOCKED',attention:missedReviewAttention}] }}},
       orderBy:{id:'asc'},take:101,include:{visit:{include:{enrollment:{include:{revision:true,campaign:{select:{initiatedBy:true}}}}}}}})
     if(candidates.length>100) throw Error('Too many workflow candidates')
     const matches=candidates.flatMap(task=>{
@@ -79,7 +80,9 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
     for(const {e,task} of matches){
       if(checked.has(e.id)) continue
       checked.add(e.id)
-      if(await enrollmentAuthorized(db,e)) continue
+      // A held visit can collect candidates, but only a manager can link one
+      // after retry. Preserve the hold even if authority has changed.
+      if(e.status==='BLOCKED'||await enrollmentAuthorized(db,e)) continue
       if(choice) throw Error('Enrollment authority requires review')
       blocked.add(e.id)
       const attention='Enrollment authority requires review'
@@ -94,7 +97,8 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
     const recorded=(id:string,taskId:string)=>prior.some(row=>row.enrollmentId===id&&
       (row.details as {taskId:string}).taskId===taskId)
     const eligible=matches.filter(m=>!blocked.has(m.e.id))
-    if(!choice && !prior.length && !blocked.size && sharedInspection(eligible.map(({task,e,action,stage})=>({
+    const held=eligible.some(m=>m.e.status==='BLOCKED')
+    if(!choice && !held && !prior.length && !blocked.size && sharedInspection(eligible.map(({task,e,action,stage})=>({
       enrollmentId:e.id,timezone:e.timezone,dueAt:task.dueAt,kind,title:action.title,instructions:action.instructions,stageInstructions:stage.instructions,
     })))){
       // Lock in the same order across event consumers. All links commit or none do.
@@ -105,11 +109,11 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
       }
       return
     }
-    if(!choice&&(matches.length>1||prior.length)){
+    if(!choice&&(held||matches.length>1||prior.length)){
       for(const {e,task} of matches){
         if(blocked.has(e.id)||recorded(e.id,task.id)) continue
         await history(db,e,'system:protocol-events','AMBIGUOUS',{eventId:event.id,taskId:task.id,
-          sourceType,sourceId,occurredAt:occurredAt.toISOString(),reference:fact.reference})
+          sourceType,sourceId,occurredAt:occurredAt.toISOString(),reference:fact.reference,deferred:e.status==='BLOCKED'})
         if(e.attention) continue
         await db.protocolEnrollment.updateMany({where:{id:e.id,version:e.version},
           data:{attention:'Review ambiguous evidence',version:{increment:1}}})
@@ -117,7 +121,7 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
       return
     }
     const selected=choice?matches.find(m=>m.task.id===choice.taskId&&m.e.id===choice.enrollmentId):eligible[0]
-    if(!selected) return
+    if(!selected||selected.e.status!=='ACTIVE') return
     const {task,e,stage}=selected
     const locked=await lockEnrollment(db,collectionId,e.id)
     if(choice){

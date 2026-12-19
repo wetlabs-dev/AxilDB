@@ -204,7 +204,8 @@ async function recoverClaims(){
     assert.equal((await processDomainEventBatch(worker,config)).claimed,0)
     const result=await processDomainEventBatch(worker,{...config,staleMinutes:1})
     assert.equal(result.staleRecovered,2)
-    assert.equal(result.processed,2)
+    assert.equal(result.claimed,2,JSON.stringify(result))
+    assert.equal(result.processed,2,JSON.stringify(result))
     assert.equal((await processDomainEventBatch(worker,config)).claimed,0)
     for(const event of events){
       const saved=await restored.domainEvent.findUniqueOrThrow({where:{id:event.id}})

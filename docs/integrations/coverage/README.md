@@ -168,3 +168,5 @@ Enrollment review now binds the normal care snapshot to the same approval as the
 The enrollment approval comparison includes assigned inspection profile identifiers, revision numbers and archive status. A changed revision requires fresh review even when the cadence is unchanged. A tied first-ranked substrate recommendation resolves to no selected version. The workflow does not authorize editing recommendations or substitute one recipe for another.
 
 Recurring protocol obligations use the same server-side timing and evidence checks for native and connected reports. A new request key does not make a previous timestamp eligible for the next occurrence. A missed-window review leaves the task outstanding. Manager review does not attest to physical work. No connector grants were added.
+
+Matching events delivered during a missed-window hold remain candidates for explicit manager selection after retry. The connector cannot convert a retry into approval of that evidence. This uses the existing native evidence selection service and does not grant an external link operation.

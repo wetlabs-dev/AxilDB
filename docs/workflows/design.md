@@ -193,3 +193,9 @@ In the advanced stage editor, select **Repeat this action**, set a total count a
 The missed window begins one full repeat interval after the actionable due time. When the worker finds an occurrence still pending then, it records the missed window once. By default the work stays outstanding. For required actions, **Hold for manager review** pauses progression and removes temporary settings until a manager reviews the schedule and retries. Retry leaves the original task pending. The missed-window history remains after resolution. A delayed worker cannot infer a missing physical action from elapsed time.
 
 Required occurrences gate stage exit. Unfinished optional work is superseded on normal exit. Cancellation retains outstanding occurrences as cancelled. A waiver records a decision separately from physical completion. Do not add doses to compensate for missed treatment.
+
+### A care record arrives while work is held
+
+A missed-window entry means the workflow had no linked record at the check. It does not prove the care never happened. If a matching care event arrives during that hold, a manager sees a notice on the accession. Review the schedule, retry the enrollment and compare the existing record’s identifier and time with the occurrence. Select **Link this record to this obligation** only when they match. Do not perform or log care again just to advance the stage.
+
+Retry alone does not link a record. The link rechecks current authorization, enrollment version, the source record, timing and any required recipe or destination. An already linked record cannot advance the next occurrence. Completion-based intervals use the recorded time of care.
