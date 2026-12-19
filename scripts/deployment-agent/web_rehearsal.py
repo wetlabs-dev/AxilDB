@@ -1,14 +1,68 @@
 """Old schema -> backup -> isolated migration -> candidate -> prior app. Disposable only."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 import secrets
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+import web_release as web
 from web_release import REV, exercise, schema, migrate, permissions
-from rehearsal_images import REVISION, PREFIX, select_images
+from rehearsal_images import REVISION, PREFIX
 from host_transition import (compose_model, compose, up, write, generate, query,
                              OAUTH, provision, require, check_app)
 from assurance import drill
+
+
+def check_release_images(release):
+    release['ids'] = {kind: web.run('docker', 'image', 'inspect', '--format', '{{.Id}}', tag)
+                      for kind, tag in release['tags'].items()}
+    web.check_images(release)
+    for kind, image in release['ids'].items():
+        web.verify_packages(kind, image)
+        print(release['revision'], kind, image)
+
+
+def fixture_review(folder, old, new, count):
+    # Substitute only disposable paths. Use actual image identity, disk, database,
+    # migration, permissions, inventory, owner and revision checks.
+    db = folder.name + '-db-1'
+    with patch.multiple(web, STATE=folder, ACTIVE=folder, DB=db, FILE=folder/'compose.json',
+                        CACHE=web.ROOT/'.git'):
+        target = new['revision']
+        web.git('merge-base', '--is-ancestor', old['revision'], target)
+        web.workflow.verify_target(web.git, target)
+        require(schema(db) == count, 'Unexpected preflight schema')
+        require(web.git('rev-parse', 'HEAD') == target, 'Run from the reviewed candidate checkout')
+
+        def review(actor):
+            return web.review(old, target, actor, count)
+
+        first = review('fixture-owner')
+        require(first['ready'] and first['reviewable'] and first == review('fixture-owner'),
+                'Unstable preflight')
+        approval = first['migrationReview']
+        require(approval['requiresApproval'] and approval['digest'] !=
+                review('another-owner')['migrationReview']['digest'], 'Approval owner mismatch')
+        expected = [web.workflow.SQL] if count == 153 else []
+        require(first['migrations'] == expected and
+                [item['path'] for item in approval['files']] == expected,
+                'Unexpected migration after recovery')
+        inventory = [item['message'] for item in first['checks'] if item['name'] == 'Historical checklists']
+        require(inventory == ([web.workflow.legacy_inventory(db)] if expected else []),
+                'Unexpected preflight inventory')
+        marker = folder/'hold'/'fixture'
+        marker.touch(exist_ok=False)
+        try:
+            try:
+                review('fixture-owner')
+            except RuntimeError as exc:
+                require(str(exc) == 'Migration hold or unresolved operation', 'Unexpected preflight failure')
+            else:
+                raise RuntimeError('Preflight ignored the migration hold')
+        finally:
+            marker.unlink()
+        require(first == review('fixture-owner'), 'Preflight changed after releasing the hold')
+        print('Verified preflight at', count, 'tables with', len(expected), 'pending migrations')
 
 
 def main(root, current=False):
@@ -34,14 +88,21 @@ def main(root, current=False):
         current=True
         revision='c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7'
         prefix='axil-operations-old:'
-    protocols=sys.argv[1:]==['--workflows']
+    amd64=sys.argv[1:]==['--workflows-amd64']
+    protocols=amd64 or sys.argv[1:]==['--workflows']
     if protocols:
         current=True
         revision='c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7'
         prefix='axil-operations-old:'
+    if amd64:
+        require(REVISION != 'unknown', 'Set AXILDB_WORKFLOW_REHEARSAL to the candidate commit')
+        prefix='axil-workflow-test:'+revision+'-'
     count=153 if current else 149
     old=dict(revision=revision,tags={k:prefix+k for k in ('runner','worker','backup')})
     new=dict(protocols=protocols,revision=REVISION if protocols else 'unknown',tags={k:(PREFIX if protocols else 'axil-phase2:')+k for k in old['tags']})
+    if amd64:
+        for release in (old,new):
+            check_release_images(release)
     folder=root/('axilp2'+secrets.token_hex(8))
     folder.mkdir()
     generate(folder/'credentials')
@@ -68,15 +129,33 @@ node scripts/oauth/provision.mjs'''])
         before=query(db,OAUTH)
         up(folder,'app')
         check_app(folder)
+        if amd64:
+            fixture_review(folder,old,new,count)
         compose(folder,'stop','app')
         compose(folder,'run','--rm','--no-deps','--pull','never','-T','-e',
                 'AXILDB_BACKUP_DIR=/app/backups/web-test','backups','node','-r','./connect.cjs',
                 '-e','require("child_process").execFileSync("sh",["scripts/backup.sh"])')
         isolated=root/('axilp2'+secrets.token_hex(8))
         isolated.mkdir()
+
+        def rehearsal(path,clone):
+            if amd64:
+                identity = web.inspect(clone)['Id']
+                archive = web.workflow.legacy_inventory(clone)
+            exercise(path,clone,old,new,count)
+            if amd64:
+                # The old app has booted on the additive schema. A retry must
+                # retain that database, skip DDL and boot both releases again.
+                fixture_review(path,old,new,163)
+                exercise(path,clone,old,new,163)
+                require(web.inspect(clone)['Id']==identity and schema(clone)==163
+                        and query(clone,OAUTH)==before and web.workflow.legacy_inventory(clone)==archive,
+                        'Forward recovery changed the restored database')
+                print('Verified retry after image rollback without repeating the migration')
+
         drill(isolated,folder/'media/backups/web-test',old['tags'],revision,before.splitlines()[0],
               expected_tables=153 if current else 149,
-              exercise=lambda path,clone:exercise(path,clone,old,new,count))
+              exercise=rehearsal)
         require(schema(db)==count and query(db,OAUTH)==before,'Rehearsal changed source')
         if not current:
             migrate(db)

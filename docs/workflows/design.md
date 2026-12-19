@@ -487,3 +487,15 @@ A blank application time means now. A supplied local minute must identify one re
 A treatment plan linked to an enrollment inherits Workflow read restrictions. The plan list, reports, pending step selector, direct detail, dashboard, issue links and Green Thumb context use the same plan filter. Server administration alone still permits ordinary treatment administration under the existing collection policy. It cannot grant access to linked plans. The generic step completion action accepts only standalone plans.
 
 Workflow items in the care queue and forecast require active collection membership. For gardeners and managers, the interactive read requires both enabled MFA and a verified session. Omitting Workflow work from a response keeps the user’s own reminders and ordinary care items available. Background digests recheck the account and required MFA enrollment without relying on an interactive session.
+
+## Repeating the two-release amd64 rehearsal
+
+Use an isolated development checkout and Docker engine. Keep the repository history back to `c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7`. Build that recovery revision and the candidate from separate clean trees using the reviewed controller’s runtime recipe, a fresh refresh argument and each revision’s full commit as GIT_COMMIT. Tag each local image as `axil-workflow-test:<full revision>-<target>` for runner, worker, backup and builder. Preserve both sets of image IDs and assessments. Run from the reviewed candidate checkout with its own .git directory.
+
+```sh
+export AXILDB_WORKFLOW_REHEARSAL="$(git rev-parse HEAD)"
+AXILDB_TEST_ROUTINE=1 python3 -B scripts/deployment-agent/phase2.py
+python3 -IB scripts/deployment-agent/web_rehearsal.py --workflows-amd64
+```
+
+The first command after export tests fresh provisioning, worker startup and recovery with the candidate. The second one checks the two image sets, exercises owner preflight on a synthetic baseline, restores a backup and starts each release on the same upgraded copy twice. It checks that the second preflight offers no duplicate migration. Both use disposable projects. Neither establishes what code is installed on a production host. Verify release discovery separately with `python3 -IB scripts/check-workflow-discovery.py` and retain the security assessment even when it fails.
