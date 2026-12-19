@@ -23,6 +23,7 @@ try {
   page.setDefaultTimeout(9000)
   const errors=[]
   page.on('pageerror',e=>errors.push(new URL(page.url()).pathname+' '+e.message))
+  page.on('pageerror',e=>console.error('Browser error',page.url(),e.stack?.slice(0,900)))
   await page.goto(path+'?tab=library')
   assert(!await page.getByText('Editable examples').count())
   const archived=await db.workflowRun.create({data:{collectionId:collection.id,title:'Interrupted private checklist',
@@ -36,6 +37,23 @@ try {
   }
   await ctx.addCookies([{name:'axildb_session',value:token,url:base}])
   await page.setViewportSize({width:390,height:950})
+  const moving=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId:collection.id,
+    revision:{number:4},status:'ACTIVE',campaign:{title:'Test'}}})
+  const readVisits=()=>db.protocolVisit.findMany({where:{enrollmentId:moving.id},orderBy:{ordinal:'asc'},
+    include:{obligations:{orderBy:{id:'asc'}}}})
+  const originalVisits=await readVisits()
+  await page.goto(path+'/accessions/'+moving.id)
+  await page.getByText('Review revision 5',{exact:true}).click()
+  await expect(page.getByText('Stage mapping',{exact:true})).toBeVisible()
+  await page.getByText('Root establishment · changed',{exact:true}).click()
+  const comparison=page.locator('details[open] pre').first()
+  await expect(comparison).toContainText('"amount": 27')
+  await expect(comparison).toContainText('"amount": 32')
+  await page.getByRole('button',{name:'Move this accession to revision 5'}).click()
+  await expect(page.getByText(/Test · Revision 5 · active/)).toBeVisible()
+  assert.deepEqual(await readVisits(),originalVisits)
+  assert.equal(await db.protocolHistory.count({where:{enrollmentId:moving.id,kind:'MIGRATION'}}),2)
+  console.log('Mobile stage mapping, future timing comparison and explicit revision migration passed')
   const deferred=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId:collection.id,plant:{plantId:'DEFER'}}})
   const obligations=()=>db.protocolObligation.findMany({where:{visit:{enrollmentId:deferred.id}},orderBy:{id:'asc'}})
   const original=await obligations()

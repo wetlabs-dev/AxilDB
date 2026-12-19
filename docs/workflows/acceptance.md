@@ -14,7 +14,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 6. Workflow types and classification | PARTIAL | definition.ts, starters.ts, simulate.ts | check-protocols.ts passed structure and projection cases |
 | ☐ | 7. Logical data architecture | PARTIAL | schema.prisma, longitudinal_protocols SQL | Disposable PostgreSQL 16 migration and relational regression passed |
 | ☐ | 8. Workflow template lifecycle | PARTIAL | store.ts | TypeScript passed |
-| ☐ | 9. Template revisions and active enrollment migration | PARTIAL | migrate.ts, check-protocols-db.ts | Changed future timing, blocked conflicts and stale review tested. Browser comparison needs direct exercise. |
+| ☐ | 9. Template revisions and active enrollment migration | PARTIAL | migrate.ts, check-protocols-db.ts | Changed future timing, blocked conflicts and stale review tested. Mobile timing comparison and explicit migration passed. |
 | ☐ | 10. Parameterized protocols | PARTIAL | definition.ts, starters.ts, simulate.ts | check-protocols.ts passed structure and projection cases |
 | ☐ | 11. Contextual domain references | PARTIAL | store.ts | TypeScript passed |
 | ☐ | 12. Stage-based execution model | PARTIAL | engine.ts | Identical care contributions, blocked conflict and cancellation tested |
@@ -83,7 +83,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | D. Routine care and overlapping obligations | PARTIAL | check-shared-inspections.ts, check-protocols-ui.mjs | Shared checks, snooze, cancellation, configuration restoration and Chrome passed. Manual deferral and stale review rejection passed in Chrome. |
 | ☐ | E. Canonical event interoperability | PARTIAL | events.ts | Explicit ambiguous match, stale choice and replay passed. Transport matrix pending |
 | ☐ | F. Versioning and migration | PARTIAL | migrate.ts | Disposable database passed changed timing, visited-stage rejection, narrowed bounds, concurrent archive, historical readability, blocked enrollment and stale review after restore. |
-| ☐ | G. Recovery and concurrency | PARTIAL | worker.ts, enrollment.ts | Parallel ticks and duplicate activation tested, recovery rehearsal pending |
+| ☐ | G. Recovery and concurrency | PARTIAL | worker.ts, enrollment.ts | Parallel ticks, duplicate activation, interrupted stage transaction and worker reconnection passed. Process termination and further races remain open. |
 | ☐ | H. Historical correction | PARTIAL | corrections.ts | Correction blocked one enrollment and retained evidence, resolution pending |
 | ☐ | I. Authorization and privacy | PARTIAL | scripts/check-protocols-api.ts | Membership downgrade and revoked grant tested, full privacy matrix pending |
 | ☐ | J. Legacy migration | PARTIAL | check-protocol-upgrade.sh | Archive equality and concurrent interruption review passed. Broader provenance review pending |
@@ -214,4 +214,14 @@ Two concurrent submissions with the same receipt and a fresh same-day repeat pro
 
 The upgrade fixture moved an active accession from revision 1 to 4 after reviewing a future rooting interval of 27 days. The original visit stayed pinned. Obligation identifiers, outcomes and deadlines matched before and after. Replaying the same receipt returned the same result. The earlier proposals changed a visited stage and excluded an enrolled value. Both were refused. Two requests from one manager raced to archive the same version and exactly one succeeded. The template remained readable through the enrolled revision. A new preview was refused during archive, and restoration invalidated the earlier migration review.
 
-The disposable upgrade, restricted role, database restore, API, typography, coverage, TypeScript and production build checks passed. The dedicated browser comparison and external migration approval path still need validation.
+The disposable upgrade, restricted role, database restore, API, typography, coverage, TypeScript and production build checks passed. The follow-up browser and external tests are described below.
+
+### Migration approval and transaction recovery
+
+The standalone Chrome fixture reviewed a future change from 27 to 32 days at 390 pixels, submitted a manager migration to revision 5, verified the receipt count and compared all prior visits and obligations. The MCP fixture produced a migration preview. REST refused an unapproved commit and then a stale approval after republication. A fresh REST preview and commit succeeded and replay produced one migration receipt. The fixture simulates approval by setting the approval timestamp directly. The external approval screen still needs separate exercise.
+
+One Chrome run reported React error 418 at the historical archive after the migration assertions passed. Two subsequent complete runs passed without the error. The cause remains unverified. The fixture retains the page error assertion and adds stack diagnostics.
+
+The restricted clock fixture aborted a transaction after entering the next stage and closing temporary care. It disconnected, verified the exact prior enrollment, visits, obligations, contributions and history, then ran two competing ticks. Only one transition per due accession committed. After reconnecting, the same tick produced no changes. This tests a transaction exception and reconnect. Abrupt worker process death remains outstanding. TypeScript passed.
+
+[Native Linux checks at 854b2d2](https://github.com/wetlabs-dev/AxilDB/actions/runs/50413065817) passed the runtime and disposable database checks. Source and image assessment failed with 1,072 candidates and zero execution failures. Per-report counts and the set of advisory, component, version and severity combinations match run 50410341218. This comparison covers two branch revisions. Production baseline comparison remains open.

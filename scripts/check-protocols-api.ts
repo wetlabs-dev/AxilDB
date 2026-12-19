@@ -182,6 +182,27 @@ async function main() {
     const history=await check('protocols/history/read',{collectionId,enrollmentId})
     assert(history.items.some((r:{kind:string})=>r.kind==='REPORT'))
     const actor={collectionId,userId:user.id}
+    await run('publish',{protocolPublish:{id,version:2}})
+    const second=(await check('protocols/templates/read',{collectionId})).items[0].revisionId
+    assert.notEqual(second,revisionId)
+    const selected=progress.items[1]
+    const migrationArgs={collectionId,protocolMigration:{enrollmentId:selected.enrollmentId,version:selected.version,revisionId:second}}
+    const proposalMigration=await sdk.callTool({name:'protocols_migrate_preview',arguments:{...migrationArgs,idempotencyKey:randomUUID()}})
+    assert(!proposalMigration.isError,JSON.stringify(proposalMigration))
+    const migrationId=(proposalMigration.structuredContent as {previewId:string}).previewId
+    assert(migrationId)
+    const requestMigration={collectionId,previewId:migrationId,idempotencyKey:randomUUID()}
+    await check('protocols/migrate/commit',requestMigration,409)
+    await prisma.integrationMutationPreview.update({where:{id:migrationId},data:{approvedAt:new Date()}})
+    await run('publish',{protocolPublish:{id,version:3}})
+    await check('protocols/migrate/commit',requestMigration,409)
+    const verifyRevision=async()=> (await prisma.protocolEnrollment.findUniqueOrThrow({where:{id:selected.enrollmentId}})).revisionId
+    assert.equal(await verifyRevision(),revisionId)
+    const latest=(await check('protocols/templates/read',{collectionId})).items[0].revisionId
+    await run('migrate',{protocolMigration:{...migrationArgs.protocolMigration,revisionId:latest}})
+    assert.equal(await verifyRevision(),latest)
+    assert.equal(await prisma.protocolHistory.count({where:{enrollmentId:selected.enrollmentId,kind:'MIGRATION'}}),1)
+    console.log('MCP migration review, stale publication, REST approval gate and idempotent migration passed')
     const photoTemplate=await transaction(prisma,db=>editProtocol(db,actor,'photo-api-create',{operation:'CREATE',
       kind:'BOTANICAL',name:'Photo evaluation',draft:{category:'Fixture',description:'Photo test',outcome:'Review',
         stages:[{key:'inspect',title:'Inspect',evaluation:{question:'Roots?',photo:'REQUIRED',

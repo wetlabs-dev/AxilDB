@@ -17,7 +17,7 @@ import assert from 'node:assert/strict'
 import { PrismaClient } from '@prisma/client'
 import { editProtocol, transaction } from '../lib/protocols/store'
 import { activate, previewEnrollment } from '../lib/protocols/enrollment'
-import { decide } from '../lib/protocols/engine'
+import { advance, decide } from '../lib/protocols/engine'
 
 const url=new URL(process.env.DATABASE_URL!)
 if(url.hostname!=='127.0.0.1'||url.pathname!=='/axildb_integrations'||url.username!=='axil_app') throw Error('Local restricted fixture only')
@@ -86,12 +86,31 @@ async function main(){
     assert.equal(await client.protocolEvidence.count({where:{sourceId:fact.id}}),1)
     const next=new Date(+now+36*3600000)
     assert.equal((await tickProtocols(worker,now)).advanced,0)
+    const due=await client.protocolEnrollment.findFirstOrThrow({where:{revisionId:clockRevision.id,plantInstanceId}})
+    const state=()=>client.protocolEnrollment.findUniqueOrThrow({where:{id:due.id},include:{
+      history:{orderBy:{id:'asc'}},visits:{orderBy:{ordinal:'asc'},include:{obligations:{orderBy:{id:'asc'}},
+        contributions:{orderBy:{id:'asc'}}}}}})
+    const beforeClock=await state()
+    await assert.rejects(worker.$transaction(async db=>{
+      await advance(db,collectionId,due.id,'system:protocol-clock',next)
+      assert.equal(await db.protocolVisit.count({where:{enrollmentId:due.id}}),2)
+      assert.equal(await db.protocolContribution.count({where:{visit:{enrollmentId:due.id},endsAt:null}}),0)
+      throw Error('Fixture interruption before clock commit')
+    }),/Fixture interruption before clock commit/)
+    await worker.$disconnect()
+    assert.deepEqual(await state(),beforeClock)
     const clocks=await Promise.all([tickProtocols(worker,next),tickProtocols(worker,next)])
     assert.equal(clocks.reduce((n,c)=>n+c.failed,0),0)
     assert.equal(clocks.reduce((n,c)=>n+c.advanced,0),2)
     assert.equal(await client.protocolContribution.count({where:{endsAt:null}}),0)
     assert.equal(await client.protocolObligation.count({where:{kind:'ADVANCE',status:'PENDING'}}),2)
     assert.equal((await readCare(next)).cadence?.interval,11)
+    const committedClock=await state()
+    assert.equal(committedClock.visits.length,2)
+    await worker.$disconnect()
+    assert.deepEqual(await tickProtocols(worker,next),{advanced:0,failed:0})
+    assert.deepEqual(await state(),committedClock)
+    console.log('Interrupted stage transition rolled back temporary care and history. Reconnected worker advanced exactly once.')
     const previous=await worker.emailPreference.findFirstOrThrow({where:{user:{email:'archive@example.invalid'}}})
     assert.equal(previous.careDigestEmailClaimedAt?.toISOString(),'2026-03-08T07:15:00.000Z')
     assert.deepEqual(previous.careDigestPushClaimedAt,previous.careQueueDigestLastSentAt)
@@ -500,6 +519,9 @@ async function main(){
   assert.equal(await client.workflowRunStep.count({where:{runId:run.id,status:'COMPLETING',notes:'Check prior work'}}),1)
   assert.equal(await client.plantCareEvent.count({where:{plantInstanceId:legacyPlant.id}}),0)
   assert.equal(await client.auditLog.count({where:{entityId:run.id,action:'RETIRE_LEGACY_RUN'}}),1)
+  proposed.stages[1].wait={amount:32,unit:'DAY'}
+  await changeTemplate('SAVE',10)
+  await changeTemplate('PUBLISH',11)
   await client.collectionMembership.updateMany({where:actor,data:{role:'VIEWER'}})
   await assert.rejects(retire(),/membership/)
   await assert.rejects(record(),/membership/)
