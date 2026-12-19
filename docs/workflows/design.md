@@ -2,11 +2,11 @@
 
 ## Implementation status
 
-**Release blocked.** The feature branch replaces the checklist editor with versioned Botanical and Treatment protocols. It tracks each accession separately and uses the existing Care Queue and treatment records. A campaign groups participants for review. No participant inherits another plant’s evaluation, treatment or completion. Timing and approvals alone cannot establish that physical work occurred.
+**Web release for the hardened Phase II installation.** This release replaces the checklist editor with versioned Botanical and Treatment protocols. It tracks each accession separately and uses the existing Care Queue and treatment records. A campaign groups participants for review. No participant inherits another plant’s evaluation, treatment or completion. Timing and approvals alone cannot establish that physical work occurred.
 
-The last confirmed live revision and remote main are `a06d2c1bb892ec3596aca3c267992ff26d0c073b`. The published feature checkpoint is `5ed32dae3f325e316735f66760c3741cbb61cd1a` on `codex/longitudinal-workflows`. The separate security branch `codex/workflow-security-fixes` includes the feature and the revised recovery controller at `e584e88a1d2cd4d1224fbdbb7a6ee848c498c908`. No final production target has been approved. Unrelated updater cleanup changes, the prior assessment draft and local TypeScript build state remain outside the feature commits.
+The production baseline is `a06d2c1bb892ec3596aca3c267992ff26d0c073b`. The release includes the Workflow feature at `5ed32da` and the security build and recovery controller at `e584e88`. The owner authorized publication to main and retained control of deployment. The [release decision](acceptance.md#web-release-decision) supersedes earlier preparation holds in the historical notes.
 
-The [acceptance record](acceptance.md) tracks each requirement and scenario. [Native rehearsal](https://github.com/wetlabs-dev/AxilDB/actions/runs/50530282580/job/155915013348) tested application revision `22b4814` against the confirmed baseline. Changes through `6c2a493` were confined to controller maintenance, test harnesses and documentation. Upgrade, recovery, rollback, retry and six runtime image scans passed. The broader security assessment failed. The [installed proxy review](acceptance.md#installed-proxy-and-remaining-security-decisions-december-19) separates host findings from those in the rebuilt images.
+The [paired rehearsal](https://github.com/wetlabs-dev/AxilDB/actions/runs/50541539780/job/155950290712) tested the actual baseline and replacement database, migration, rollback and retry. The wider assessment remains red. Keep the live image scan and migration approval enabled.
 
 ### Execution model
 
@@ -454,9 +454,9 @@ A successful worker run can include a failed individual transition. Check the af
 
 ### Release and recovery checks
 
-This branch is pending release validation. Check the [acceptance record](acceptance.md) for outstanding gates. The web updater must recognize the exact migration, runtime and database privileges. If it rejects the candidate or scan, leave the current release in place. Do not substitute a manual feature migration, broaden the worker role or clear a hold to get past preflight.
+Check the [release decision](acceptance.md#web-release-decision) and the live preflight before approving downtime. The web updater must recognize the exact migration, runtime and database privileges. If it rejects the candidate or scan, leave the current release in place. Do not substitute a manual feature migration, broaden the worker role or clear a hold to get past preflight.
 
-Before a separately authorized update, verify the running revision and a fresh recoverable backup. Review the target, changes, downtime and recovery information in **Application Updates**. The proposed controller tests both incoming and recovery images against a restored database. After an interruption, compare the update job and readiness revision. If the controller cannot confirm either a live or restored state, stop further updates and have the host administrator reconcile the recorded job. Retain the backup, job identifier, revision, times and sanitized logs.
+Before a separately authorized update, verify the running revision and a fresh recoverable backup. Review the target, changes, downtime and recovery information in **Application Updates**. The installed controller tests both incoming and recovery images against a restored database. After an interruption, compare the update job and readiness revision. If the controller cannot confirm either a live or restored state, stop further updates and have the host administrator reconcile the recorded job. Retain the backup, job identifier, revision, times and sanitized logs.
 
 Image rollback reactivates the previous application against the current database. It retains the additive schema and is distinct from restoring the backup. An older release may lack Workflow controls. Keep affected work on hold until an authorized manager can verify progression. After a database restore, follow [Reviewing care after a restore](#reviewing-care-after-a-restore).
 
@@ -603,7 +603,7 @@ The initial installer in `scripts/deployment-agent/install-web.sh` requires an e
 
 Before approving any controller maintenance, the operator needs a read-only comparison of installed service, bridge, controller, role and migration file digests with their reviewed versions. Include local security rebuild and cache cleanup changes. Check for a live release journal, no active or unresolved job, no migration hold, healthy services, adequate reserve and a fresh verified recovery copy covering both controller and application state. Keep host credentials and configuration private.
 
-The verified deployment at `a06d2c1` has the secure rebuild and cleanup controller. It lacks the Workflow verifier, the pinned migration and the cadence grant file. Hold publication until the one-time controller upgrade has been approved and verified. Rehearse it on an isolated copy of the installed configuration. Verify rollback to the saved controller, authenticated agent access, socket ownership, release discovery and refusal of unexpected migration or privilege changes. Require separate owner approval before touching the live controller. After maintenance, repeat the service and discovery checks before making the feature available through Application Updates. The feature migration, backup, application replacement and verification must remain within that interface. A failed compatibility check leaves the feature blocked.
+The owner installed and verified the Workflow controller and its security update on the baseline. The exchange preserved the host’s existing cache cleanup extension. Use **Application Updates** for the migration, backup, replacement and verification. Do not repeat controller installation. A failed compatibility check blocks the update.
 
 ### Logical restore release
 
