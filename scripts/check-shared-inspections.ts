@@ -50,6 +50,18 @@ export async function sharedInspectionFixture(db:PrismaClient,worker:PrismaClien
       targets:{by:'ACCESSION',ids:[plantInstanceId]},values:{}},now))
     const result=await transaction(db,tx=>activate(tx,actor,'activate-'+label,'preview-'+label,now))
     const id=result.enrollments[0].id
+    if(label==='Alpha'){
+      const enrollment=await db.protocolEnrollment.findUniqueOrThrow({where:{id}})
+      const task=await db.protocolObligation.findFirstOrThrow({where:{collectionId,visit:{enrollmentId:id},
+        kind:'HEALTH_CHECK',status:'PENDING'}})
+      const request={taskId:task.id,enrollmentId:id,version:enrollment.version}
+      await assert.rejects(transaction(db,tx=>decide(tx,actor,'generic-advance',
+        {...request,command:'ADVANCE'},now)),/factual record or evaluation/)
+      await assert.rejects(transaction(db,tx=>decide(tx,actor,'generic-report',
+        {...request,command:'REPORT',physicallyCompleted:true,performedAt:now.toISOString()},now)),/corresponding domain record/)
+      assert.deepEqual(await db.protocolObligation.findUniqueOrThrow({where:{id:task.id}}),task)
+      assert.deepEqual(await db.protocolEnrollment.findUniqueOrThrow({where:{id}}),enrollment)
+    }
     if(label==='Conflict'){
       const blocked=await db.protocolEnrollment.findUniqueOrThrow({where:{id}})
       assert.equal(blocked.status,'BLOCKED')

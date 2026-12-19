@@ -21,6 +21,32 @@ assert.throws(() => validateDefinition(cycle), /Cycles/)
 const unreachable = structuredClone(culture)
 unreachable.stages[0].next = 'complete'
 assert.throws(() => validateDefinition(unreachable), /reachable/)
+const invalidRoute = structuredClone(culture)
+invalidRoute.stages[0].next = 'missing_stage'
+const noCompletion = structuredClone(culture)
+for (const stage of noCompletion.stages) {
+  if (stage.next === 'complete') stage.next = 'recheck'
+  for (const answer of stage.evaluation?.answers ?? []) {
+    if (answer.to === 'complete') answer.to = 'recheck'
+  }
+}
+for (const [draft, message] of [
+  [invalidRoute, /Unknown transition destination/],
+  [noCompletion, /completion must be reachable/],
+  [cycle, /Cycles require a delay/],
+  [unreachable, /reachable/],
+] as const) {
+  assert.throws(() => validateDefinition(draft), message)
+  assert.throws(() => simulate(draft, {}, start, zone), message)
+}
+const original = structuredClone(culture)
+const projection = simulate(culture, { retry: 1 }, start, zone)
+assert.deepEqual(culture, original)
+assert.equal(projection.stages.length, culture.stages.length)
+assert.equal(new Set(projection.stages.map(stage => stage.key)).size, culture.stages.length)
+const retry = projection.stages.find(stage => stage.key === 'recheck')!
+assert.equal(retry.next, 'ready')
+assert.ok(Date.parse(retry.earliestExit) > Date.parse(retry.entry))
 assert.throws(() => simulate(culture, { initial_water: 0 },start,zone))
 assert.throws(() => simulate(culture, { extra: true },start,zone))
 assert.throws(() => validateDefinition({...culture, execute: 'unsupported'}))

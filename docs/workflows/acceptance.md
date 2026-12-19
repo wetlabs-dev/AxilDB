@@ -89,7 +89,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | J. Legacy migration | PARTIAL | check-protocol-upgrade.sh | Archive equality and concurrent interruption review passed. Broader provenance review pending |
 | ☐ | K. UI and application-wide decluttering | PARTIAL | scripts/check-protocols-ui.mjs | Chrome editor, publication, preview and activation passed before singular label adjustment |
 | ☑ | L. Lifecycle and retirement | PASSED | check-protocols-db.ts, check-protocols-api.ts, check-integrations-botanical.ts | See the two-collection transfer, protected deletion and retirement evidence below. |
-| ☐ | M. Simulation and safety | PARTIAL | — | — |
+| ☑ | M. Simulation and safety | PASSED | check-protocols.ts, check-shared-inspections.ts | Simulation rejects missing inputs, invalid destinations, unreachable completion and immediate cycles. The publication validator rejects the same invalid graphs. A delayed loop projects each stage once. Actual and hypothetical forecasts passed in a read-only transaction. Generic advancement and milestone reporting both left the inspection obligation and enrollment unchanged. |
 | ☐ | N. Operational readiness | PARTIAL | web_rehearsal.py | ARM64 functional rehearsal passed. Security build and native amd64 release checks outstanding |
 | ☐ | 72. Automated testing and regression coverage | PARTIAL | — | — |
 | ☐ | 73. Scope exclusions and architectural guardrails | PARTIAL | — | — |
