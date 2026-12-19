@@ -501,6 +501,7 @@ App route: `/workflows`
 - Use the Care Queue for daily work. Record watering, inspections, movements and actual treatment applications in their normal forms. Check progress after event processing. Never repeat physical work to clear a pending task.
 - Answer evaluations from the accession’s workflow. Choose Uncertain when the observation is inconclusive. Review the configured branch before submitting.
 - When corrected evidence requires review, a manager can inspect the affected occurrence and later visits. Accept an eligible corrected watering date to recalculate timing. Retire a disputed enrollment to stop progression and retain the original records. Retirement does not undo a treatment.
+- To delay a pending treatment, a manager can open the active accession in Workflows and choose Postpone this application. Enter a later time in the displayed time zone and a reason. Review the revised date before applying. This records a schedule change only.
 - Pause removes temporary settings. Review overdue tasks before resuming. Original dates remain fixed. Cancellation ends the enrollment and retains its evidence.
 
 ### Notes

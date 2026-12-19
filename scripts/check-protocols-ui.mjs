@@ -556,6 +556,17 @@ try {
     await expect(card).toContainText('Next scheduled application')
     await expect(card).toContainText('Outcome unknown')
   }
+  await page.getByText('Postpone this application',{exact:true}).click()
+  const later=new Date(+savedPlan.steps[0].scheduledAt+3*86400000).toISOString().slice(0,10)+'T12:00'
+  await page.getByLabel(/New application time/).fill(later)
+  await page.getByLabel('Reason for postponing').fill('Next staffed visit')
+  await page.getByRole('button',{name:'Save later application time'}).click()
+  await expect(page.getByText(/Application postponed from/)).toBeVisible()
+  await expect(page.getByText(/Reason · Next staffed visit/)).toBeVisible()
+  const moved=await db.treatmentPlanStep.findUniqueOrThrow({where:{id:savedPlan.steps[0].id}})
+  assert(moved.scheduledAt>savedPlan.steps[0].scheduledAt)
+  assert.equal(moved.status,'PENDING')
+  console.log('Manager postponed a pending treatment in Chrome with dated history')
   assert.equal(await db.domainEvent.count({where:{eventType:'treatment.plan_started',aggregateId:savedPlan.id}}),1)
   assert.equal(await db.domainEvent.count({where:{eventType:'condition.treatment_linked',aggregateId:linkedCondition.id}}),1)
   await configure()

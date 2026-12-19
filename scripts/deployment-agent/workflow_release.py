@@ -8,7 +8,7 @@ BLOBS = {
     SQL: 'fdf97df7b07f7ea11d46ce77d804699dcf5a0dd1',
     'prisma/schema.prisma': 'c0b5cf16e3ea336845ad4218e769e3b7045cd176',
     'docker/phase2/roles.sql': '0ccf771c7c50e8f84dd71179a7c7e91ded2f1a8f',
-    'public/manual/USER_MANUAL.md': '3169b4d8002a40d42c33915de5bb37c0cac28a22',
+    'public/manual/USER_MANUAL.md': 'a6f54d6d164b348ea78c3337b4dedad247821ee4',
 }
 
 

@@ -24,7 +24,7 @@ import { protocolAction } from '@/app/workflow-actions'
 import { historyPage } from '@/lib/protocols/history'
 import { Scope } from '../../fields'
 
-export default async function Enrollment({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{resume?:string;older?:string;newer?:string}>}){
+export default async function Enrollment({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{resume?:string;schedule?:string;older?:string;newer?:string}>}){
   const {collection:{id:collectionId,slug},role,user:viewer}=await workflowMember()
   const {id}=await params
   const e=await prisma.protocolEnrollment.findFirstOrThrow({where:{id,collectionId},include:{
@@ -166,6 +166,17 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
         <h2 className="text-lg font-semibold">{prose(action?.title??(t.kind==='EVALUATE'?question?.question??'Evaluate':'Review stage'))}</h2>
         <p>Due {formatDateTime(t.dueAt,e.timezone)} · {t.required?'Required':'Optional'} · Occurrence {t.occurrence}{action?.repeat&&' of '+quantityOf(action.repeat.count,e.parameters as Values)}</p>
         {action?.repeat&&<p>{action.repeat.anchor==='SCHEDULE'?'Repeats from the scheduled date.':'Repeats from actual completion.'} {action.repeat.missed==='REVIEW'?'A missed interval requires manager review.':'Missed work stays outstanding.'}</p>}
+        {edit&&role==='MANAGER'&&t.kind==='TREAT'&&e.status==='ACTIVE'&&e.treatmentPlanId&&<details>
+          <summary>Postpone this application</summary>
+          <form action={protocolAction} className="mt-2 grid gap-3">{scope()}
+            <input type="hidden" name="taskId" value={t.id}/>
+            <input type="hidden" name="command" value="POSTPONE"/>
+            <p>This changes the earliest application time for {e.plant.plantId} only. The application stays pending.</p>
+            <Field label={'New application time · '+e.timezone} type="datetime-local" name="localTime" required/>
+            <Field label="Reason for postponing" name="reason" required maxLength={1000}/>
+            <Button>Save later application time</Button>
+          </form>
+        </details>}
         {action?.instructions&&<p>{prose(action.instructions)}</p>}
         {e.status==='BLOCKED'&&links.some(l=>l.deferred&&l.taskId===t.id&&!used.some(u=>u.sourceType===l.sourceType&&u.sourceId===l.sourceId))&&
           <p>A matching record arrived during review. Retry the enrollment to review the existing record before logging new work.</p>}
@@ -213,6 +224,9 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
             <Field required maxLength={1000} name="reason" label="Reason to waive"/><input type="hidden" name="command" value="WAIVE"/><Button>Waive without recording work</Button></form>}
         </>}
       </Card>})}
+    {query.schedule&&<p role="alert">{query.schedule==='later'?'Choose a future time later than the current application date.':
+      query.schedule==='clock'?'Choose a local time outside the clock change.':
+      'Could not postpone this application. Review the current step, missed work, product expiry, recipe and application limits.'}</p>}
     {query.resume==='changed'&&<p role="alert">The enrollment changed. Review the current dates and settings before resuming.</p>}
     {resume&&<Card className="space-y-2 break-words">
       <h2 className="text-xl font-semibold">Review before resuming</h2>
@@ -305,6 +319,10 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
       }
       if(h.kind!=='CORRECTION_RESOLVED'){
         const details=h.details as {from?:number|string;to?:number|string;reason?:string}
+        if(h.kind==='POSTPONE'&&details.from&&details.to) return <div key={h.id} className="break-words">
+          <p>{date} · Application postponed from {formatDateTime(new Date(details.from),e.timezone)} to {formatDateTime(new Date(details.to),e.timezone)}</p>
+          {role==='MANAGER'&&details.reason&&<p>Reason · {prose(details.reason)}</p>}
+        </div>
         const label=h.kind==='TRANSITION'?(details.to==='complete'?'Workflow completed':'Stage completed'):
           h.kind==='ENTER'?'Stage entered':h.kind==='MIGRATION'?'Revision '+details.from+' → '+details.to:
           h.kind.toLowerCase().replaceAll('_',' ')

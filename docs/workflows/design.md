@@ -309,3 +309,9 @@ The staff Care Queue reads Workflow enrollments in pages of 250 for groups of up
 Use Move earlier or Move later to reposition a stage. Keyboard users can tab to either button and press Enter or Space. After a move, focus returns to the stage heading. Adding a stage focuses its heading. Removing a stage focuses the following stage, or the previous one if the last stage was removed.
 
 The first stage is the entry point. Reordering preserves the existing destinations on each transition. Review the entry point and follow the progression in the schedule preview before publishing. If a stage points to a removed destination, open Timing and transitions on the stage with the warning. Select a replacement for each affected answer or choose Finish protocol only where completion is intended.
+
+### Postponing one treatment
+
+From the Treatment Plan, open **Review regimen, timing and outcome**. A manager can select **Postpone this application** for a pending application on an active accession. Use the displayed enrollment time zone, choose a later time and give a reason. Avoid skipped or repeated clock times. Review any missed interval first. The same step stays open and cannot be recorded before the new time. History preserves the previous date, replacement date and manager attribution. Only managers see the reason in this view.
+
+The transaction checks the current enrollment version, authority, pinned recipe and products, expiry at the proposed time, recorded applications, interval and count. The Treatment Plan mirrors the obligation date and the worker recalculates its next review. Other participants keep their schedules. Actual recording still requires separate evidence and another safety check.

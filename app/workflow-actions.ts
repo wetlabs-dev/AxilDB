@@ -179,12 +179,19 @@ export async function protocolAction(form:FormData) {
         ...(field('taskId')?{taskId:field('taskId')}:{}),...(field('reason')?{reason:field('reason')}:{}),
         ...(command==='REPORT'?{physicallyCompleted:form.has('confirmed'),performedAt:now.toISOString()}:{}),
         ...(command==='EVALUATE'?{answer:field('answer'),measurement,observationId:field('observationId')||undefined,photoId:field('photoId')||undefined,observedAt:now.toISOString(),notes:field('notes')||undefined}:{}),
+        ...(command==='POSTPONE'?{localTime:field('localTime')}:{}),
         ...(command==='RESUME'?{preview:field('preview')}:{}),
         ...(command==='ASSIGN'?{assigneeId:await selectedMember()}:{})}
       try{
         const result=await transaction(prisma,db=>decide(db,actor,key,input,now))
         destination=root+'/accessions/'+encodeURIComponent(result.id)
       }catch(error){
+        if(command==='POSTPONE'){
+          const problem=error instanceof Error&&error.message.includes('later treatment time')?'later':
+            error instanceof Error&&error.message.includes('local treatment time')?'clock':'review'
+          destination=root+'/accessions/'+encodeURIComponent(input.enrollmentId)+'?schedule='+problem
+          break
+        }
         if(command!=='RESUME'||!(error instanceof Error)||
           !['Review the resume preview again.','Review the updated enrollment.'].includes(error.message)) throw error
         destination=root+'/accessions/'+encodeURIComponent(input.enrollmentId)+'?resume=changed'

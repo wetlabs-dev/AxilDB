@@ -1,6 +1,7 @@
+import { reviewApplicationDate } from './application-review'
 import { evaluationMeasurement } from './evaluation'
 import { acceptsReport } from './requirements'
-import { applicationEligibility } from './treatment-timing'
+import { applicationEligibility, postponedTime } from './treatment-timing'
 import { compareSetting,settingDescription } from './care-conflict'
 import { eligibleAssignee } from './responsibility'
 import { z } from 'zod'
@@ -248,6 +249,7 @@ export const decisionSchema = z.discriminatedUnion('command',[
   z.strictObject({...task,command:z.literal('REPORT'),performedAt:z.iso.datetime({offset:true}),physicallyCompleted:z.literal(true),notes:reason.optional()}),
   z.strictObject({...task,command:z.literal('EVALUATE'),answer:z.string().min(1).max(160),notes:reason.optional(),photoId:id.optional(),
     observedAt:z.iso.datetime({offset:true}),observationId:id.optional(),measurement:evaluationMeasurement.optional()}),
+  z.strictObject({...task,command:z.literal('POSTPONE'),localTime:z.iso.datetime({local:true,precision:-1}),reason}),
   z.strictObject({...task,command:z.literal('WAIVE'),reason}),
   z.strictObject({...task,command:z.literal('ADVANCE')}),
   z.strictObject({...base,command:z.enum(['CANCEL','PAUSE','RETRY']),reason}),
@@ -312,7 +314,7 @@ export async function evaluationEvidence(db:DB,collectionId:string,plantInstance
 export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now:Date) {
   const p=decisionSchema.parse(raw)
   const {collectionId,userId}=actor
-  return once(db,actor,requestKey,p,['CANCEL','WAIVE','RETRY','ASSIGN'].includes(p.command)?'MANAGER':'GARDENER',async()=>{
+  return once(db,actor,requestKey,p,['CANCEL','WAIVE','RETRY','ASSIGN','POSTPONE'].includes(p.command)?'MANAGER':'GARDENER',async()=>{
     const e=await lockEnrollment(db,collectionId,p.enrollmentId)
     if(e.version!==p.version) throw Error('Review the updated enrollment.')
     const visit=e.visits[0]
@@ -323,6 +325,30 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
     const where={id:e.id,version:p.version}
     if('taskId' in p) {
       const t=await db.protocolObligation.findFirstOrThrow({where:{id:p.taskId,collectionId,visitId:visit.id,status:'PENDING'}})
+      if(p.command==='POSTPONE'){
+        if(e.status!=='ACTIVE'||!e.treatmentPlanId||t.kind!=='TREAT'||!await enrollmentAuthorized(db,e))
+          throw Error('Review the active treatment plan.')
+        const next=postponedTime(p.localTime,e.timezone)
+        if(next<=now||next<=t.dueAt) throw Error('Choose a later treatment time.')
+        const repeat=stage.actions.find(a=>a.key===t.actionKey)?.repeat
+        const flagged=(visit.context as {missedWindows?:Record<string,string>}).missedWindows
+        if(repeat&&after(t.dueAt,repeat.interval,e.parameters as Values,e.timezone)<=now&&flagged?.[t.actionKey]!==t.id)
+          throw Error('Review missed work before changing the schedule.')
+        const {recipe}=await reviewApplicationDate(db,e,next)
+        await db.treatmentPlanStep.update({where:{id:t.id,collectionId,treatmentPlanId:e.treatmentPlanId,
+          treatmentDefinitionId:recipe.id,status:'PENDING',scheduledAt:t.eligibleAt,
+          plan:{status:'ACTIVE',plantInstanceId:e.plantInstanceId,collectionId}},data:{scheduledAt:next}})
+        await db.protocolObligation.update({where:{id:t.id,collectionId,status:'PENDING',dueAt:t.dueAt},
+          data:{eligibleAt:next,dueAt:next}})
+        if(flagged?.[t.actionKey]===t.id){
+          const remaining={...flagged}
+          delete remaining[t.actionKey]
+          await db.protocolVisit.update({where:{id:visit.id},data:{context:json({...visit.context as object,missedWindows:remaining})}})
+        }
+        await history(db,e,userId,p.command,{taskId:t.id,occurrence:t.occurrence,from:t.dueAt,to:next,reason:p.reason})
+        const saved=await advance(db,collectionId,e.id,userId,now)
+        return {id:e.id,version:saved.version}
+      }
       let occurredAt=now
       if(p.command==='REPORT') {
         if(!acceptsReport(t.kind)) throw Error('Use the corresponding domain record.')

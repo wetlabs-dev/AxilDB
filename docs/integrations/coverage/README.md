@@ -184,3 +184,5 @@ For a paused botanical enrollment, use the existing control preview with `RESUME
 ### Workflow history pagination
 
 For REST and MCP, request `protocols.history.read` with the enrollment ID. When `more` is true, pass `nextBeforeId` as `beforeId` on the next request for that same enrollment. Omit the offset when using a cursor. Existing offset requests still work. The cursor is scoped to the collection and enrollment. An unavailable anchor returns no rows. Entries can include `stageTitle`, `revisionNumber` and `visitNumber` where the recorded visit supplies them. An evaluation belongs to the specific evidence entry, even when an obligation appears more than once.
+
+Manager postponement of a treatment application is available only on the active accession under Workflows. The generic REST and MCP protocol controls exclude treatment enrollments to keep decisions changing eligibility with the manager reviewing the treatment history. Existing treatment preparation approvals become stale when the enrollment version changes. No connector permission grants postponement.

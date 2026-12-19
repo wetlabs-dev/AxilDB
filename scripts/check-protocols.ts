@@ -1,5 +1,5 @@
 import { requirements, acceptsReport } from '../lib/protocols/requirements'
-import { applicationDelay } from '../lib/protocols/treatment-timing'
+import { applicationDelay, postponedTime } from '../lib/protocols/treatment-timing'
 import { checkVolumes, measuredVolume, checkBatchMeasurements } from '../lib/protocols/volumes'
 import { followsApplication } from '../lib/protocols/progress'
 import assert from 'node:assert/strict'
@@ -174,3 +174,7 @@ for(const [type,valid,invalid,options] of parameterCases){
 for(const spec of [{type:'INTEGER',min:1.1,max:1.9},{type:'DURATION',unit:'DAY',max:0},
   {type:'TEXT',max:4},{type:'BOOLEAN',choices:['Yes']}]) assert.throws(()=>sample(spec))
 console.log('All 15 parameter types, defaults, omissions and impossible bounds passed')
+
+assert.throws(()=>postponedTime('2026-11-01T01:30','America/New_York'),/unambiguous/)
+assert.throws(()=>postponedTime('2026-03-08T02:30','America/New_York'),/unambiguous/)
+assert.equal(postponedTime('2026-03-08T03:30','America/New_York').toISOString(),'2026-03-08T07:30:00.000Z')

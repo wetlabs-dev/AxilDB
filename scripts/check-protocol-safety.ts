@@ -1,3 +1,4 @@
+import { decide } from '../lib/protocols/engine'
 import assert from 'node:assert/strict'
 import type { PrismaClient } from '@prisma/client'
 import { transaction,type Actor } from '../lib/protocols/store'
@@ -10,7 +11,7 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
   const {collectionId,userId}=actor
   const origin=new Date('2025-02-01T12:00:00Z')
   const day=(n:number)=>new Date(+origin+86400000*n)
-  for(const scenario of ['interval','limit','expiry','changed','dose','valid'] as const){
+  for(const scenario of ['interval','limit','expiry','changed','dose','valid','postpone'] as const){
     const done=new Error('Rollback verified treatment fixture')
     await assert.rejects(transaction(client,async db=>{
       const user=await db.user.findUniqueOrThrow({where:{id:userId}})
@@ -44,6 +45,31 @@ export async function checkTreatmentSafety(client:PrismaClient,actor:Actor,revis
         assert.equal((await db.treatmentPlanStep.findUniqueOrThrow({where:{id:task.id}})).status,'PENDING')
       }
       if(scenario==='changed') await db.treatmentProduct.update({where:{id:product.id},data:{concentration:'Revised'}})
+      const state=await db.protocolEnrollment.findUniqueOrThrow({where:{id:enrollmentId}})
+      const postpone=(date:string,key='postpone-safety')=>decide(db,actor,key,{command:'POSTPONE',
+        enrollmentId,version:state.version,taskId:task.id,localTime:date+'T12:00',reason:'Later visit'},origin)
+      if(scenario==='postpone'){
+        await assert.rejects(postpone('2025-01-31'),/later treatment time/)
+        const saved=await postpone('2025-02-04')
+        assert.equal(saved.version,state.version+1)
+        assert.deepEqual(await postpone('2025-02-04'),saved)
+        await assert.rejects(postpone('2025-02-05','stale-safety'),/updated enrollment/)
+        const moved=await db.protocolObligation.findUniqueOrThrow({where:{id:task.id}})
+        const step=await db.treatmentPlanStep.findUniqueOrThrow({where:{id:task.id}})
+        assert.equal(moved.status,'PENDING')
+        assert.equal(step.status,'PENDING')
+        assert(moved.dueAt>task.dueAt)
+        assert.deepEqual(moved.dueAt,moved.eligibleAt)
+        assert.deepEqual(step.scheduledAt,moved.dueAt)
+        assert.equal(await db.protocolHistory.count({where:{enrollmentId,kind:'POSTPONE'}}),1)
+        assert.equal(await db.treatmentApplication.count({where:{plantInstanceId}}),0)
+        assert.equal(await db.protocolEvidence.count({where:{obligationId:task.id}}),0)
+        throw done
+      }
+      if(scenario==='interval') await assert.rejects(postpone('2025-02-04'),/recorded treatment timing/)
+      if(scenario==='limit') await assert.rejects(postpone('2025-02-11'),/maximum application count/)
+      if(scenario==='expiry') await assert.rejects(postpone('2025-02-22'),/product and application method/)
+      if(scenario==='changed') await assert.rejects(postpone('2025-02-05'),/product and application method/)
       const dayOfApplication=scenario==='interval'?3:scenario==='expiry'?21:10
       if(scenario==='valid'){
         const result=await submit(dayOfApplication,true)
