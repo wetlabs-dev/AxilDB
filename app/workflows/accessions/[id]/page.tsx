@@ -53,7 +53,7 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
   const migration=target?await prisma.$transaction(db=>reviewMigration(db,{collectionId,userId:viewer.id},
     {enrollmentId:id,version:e.version,revisionId:target.id})).catch(()=>null):null
   const plant=collectionPath(slug,'/instances/'+e.plantInstanceId)
-  return <main className="space-y-4">
+  return <section className="space-y-4">
     <Link className="underline" href={collectionPath(slug,'/workflows')}>Workflows</Link>
     <h1 className="font-serif text-3xl"><Link href={plant}>{e.plant.plantId}</Link> · {prose(def.name)}</h1>
     <p>{prose(e.campaign.title)} · Revision {e.revision.number} · {e.status.toLowerCase()}</p>
@@ -165,5 +165,5 @@ export default async function Enrollment({params}:{params:Promise<{id:string}>})
         <p>Safe migration could not be verified. Continue this revision or cancel and enroll separately.</p>}
     </details>}
     <Card><h2>Recent history</h2>{e.history.map(h=><p key={h.id}>{formatDateTime(h.createdAt,e.timezone)} · {h.kind.toLowerCase()}</p>)}</Card>
-  </main>
+  </section>
 }

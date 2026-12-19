@@ -17,7 +17,7 @@ export default async function ArchivedTemplate({ params, searchParams }: {
     include: { steps: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], take: 51, skip: offset * 50 } },
   })
   if (!template) notFound()
-  return <main className="space-y-4 break-words">
+  return <section className="space-y-4 break-words">
     <Link className="underline" href={collectionPath(collection.slug, '/workflows/archive?view=templates')}>Historical templates</Link>
     <h1 className="font-serif text-3xl font-semibold">{formatTypography(template.name)}</h1>
     <p>Archived checklist · Read only</p>
@@ -28,5 +28,5 @@ export default async function ArchivedTemplate({ params, searchParams }: {
     </Card>)}
     {offset > 0 && <Link className="mr-6 underline" href={`?page=${offset-1}`}>Previous</Link>}
     {template.steps.length > 50 && <Link className="underline" href={`?page=${offset+1}`}>Next</Link>}
-  </main>
+  </section>
 }

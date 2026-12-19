@@ -14,7 +14,7 @@ export function digest(input: unknown) {
   return createHash('sha256').update(canonical).digest('hex')
 }
 
-async function hasAuthority(db: DB, actor: Actor, role: 'GARDENER' | 'MANAGER') {
+export async function hasAuthority(db: DB, actor: Actor, role: 'GARDENER' | 'MANAGER') {
   const { collectionId, userId } = actor
   const membership = await db.collectionMembership.findFirst({
     where: { collectionId, userId, status: 'ACTIVE', user: { disabledAt: null }, collection: { status: 'ACTIVE' } },

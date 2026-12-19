@@ -92,3 +92,7 @@ One eligible inspection can satisfy matching obligations in distinct enrollments
 Manual schedule synchronization remains a browser-only review. It changes routine scheduling, preserves workflow deadlines and provides no evidence of physical care. No REST or MCP write is enabled for this review.
 
 Revision migration previews use the same stage mapping, visit history and parameter compatibility rules for browser and external approvals. Template version changes invalidate pending reviews. Incompatible proposals cannot proceed through REST or MCP.
+
+### Reviewing a protocol migration
+
+A manager opens the approval link issued for the requesting account. The review identifies the accession, old and proposed protocol names, revision numbers, stage mappings and existing obligations. The complete review remains available under **Exact migration details**. A changed accession identifier or template version requires a fresh preview. Opening the page requires current collection authority and two-factor authentication. Approval and commit each recheck the live authorization and reviewed state. Approval alone leaves the enrollment unchanged. A migration never attests to a physical action.

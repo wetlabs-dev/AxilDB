@@ -36,7 +36,9 @@ export async function reviewMigration(db:DB,actor:Actor,raw:unknown) {
   if(referenceDrift) conflicts.push('Referenced records differ from the enrollment snapshot.')
   const mappings=before.stages.map(stage=>({key:stage.key,from:stage.title,
     to:after.stages.find(next=>next.key===stage.key)?.title??null,visited:keys.has(stage.key)}))
-  const review={...p,original:e.revisionId,from:e.revision.number,to:target.number,visits,changes,
+  const plant=await db.plantInstance.findFirstOrThrow({where:{id:e.plantInstanceId,collectionId},select:{plantId:true}})
+  const review={...p,accession:plant.plantId,plantInstanceId:e.plantInstanceId,protocolName:before.name,
+    proposedName:after.name,original:e.revisionId,from:e.revision.number,to:target.number,visits,changes,
     oldParameters:before.parameters,newParameters:after.parameters,values:e.parameters,
     templateVersion:target.protocol.version,mappings,conflicts,parameterChange,compatible:conflicts.length===0,referenceDrift}
   return {...review,hash:digest(review)}

@@ -22,7 +22,7 @@ export default async function Archive({ searchParams }: { searchParams: Promise<
       where,
       ...pagination, orderBy: [{ startedAt: 'desc' }, { id: 'asc' }], select: { id: true, title: true, status: true },
     })
-  return <main className="space-y-4">
+  return <section className="space-y-4">
     <Link href={root} className="underline">Workflows</Link>
     <h1 className="font-serif text-3xl font-semibold">Historical checklists</h1>
     <p>Old checklists cannot run again. Check the original care, movement and photo records before deciding what still needs attention.</p>
@@ -38,5 +38,5 @@ export default async function Archive({ searchParams }: { searchParams: Promise<
     </Card>
     {page > 0 && <Link className="mr-6 underline" href={`?view=${view}&page=${page-1}`}>Previous</Link>}
     {rows.length > 30 && <Link className="underline" href={`?view=${view}&page=${page+1}`}>Next</Link>}
-  </main>
+  </section>
 }

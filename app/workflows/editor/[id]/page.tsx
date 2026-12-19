@@ -20,11 +20,11 @@ export default async function Editor({params}:{params:Promise<{id:string}>}){
     prisma.substrateRecipeVersion.findMany({where:{...where,activeForRecipe:{collectionId,archivedAt:null}},
       select:{id:true,versionNumber:true,recipe:{select:{name:true}}},take:250}),
     prisma.emailPreference.findUnique({where:{userId:user.id},select:{timezone:true}})])
-  return <main className="space-y-4">
+  return <section className="space-y-4">
     <Link className="underline" href={collectionPath(slug,'/workflows?tab=library')}>Protocol library</Link>
     <h1 className="font-serif text-3xl">Edit protocol</h1>
     <ProtocolEditor initial={draft} id={id} slug={slug} version={row.version} requestKey={randomUUID()}
       start={new Date().toISOString()} zone={timeZoneForPreference(pref)} options={{LOCATION:locations,PROFILE:profiles,
         TREATMENT:treatments,SUBSTRATE:recipes.map(r=>({id:r.id,name:r.recipe.name+' v'+r.versionNumber}))}}/>
-  </main>
+  </section>
 }

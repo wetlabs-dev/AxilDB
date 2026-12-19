@@ -57,15 +57,31 @@ export function isProtocol(p:object):p is Change {
   return ['protocolMigration','enrollProtocol','protocolEdit','protocolPublish','protocolControl','protocolEvaluation','protocolEvidence','protocolReport'].some(k=>Object.hasOwn(p,k))
 }
 
+export function protocolReviewRole(operation:string){
+  return /^protocols\.(edit|publish|control|migrate)\./.test(operation)?'MANAGER':'GARDENER'
+}
+
 export async function inspectProtocol(db:DB,actor:Actor,p:Change){
   const {collectionId}=actor
   const now=new Date()
-  const manager='protocolEdit' in p||'protocolPublish' in p||'protocolControl' in p
+  const manager='protocolMigration' in p||'protocolEdit' in p||'protocolPublish' in p||'protocolControl' in p
   await authorize(db,actor,manager?'MANAGER':'GARDENER')
   if('protocolMigration' in p){
     const review=await reviewMigration(db,actor,p.protocolMigration)
     if(!review.compatible) throw Error('Incompatible revision')
-    return {state:review,summary:['Revision '+review.from+' → '+review.to,JSON.stringify(review)],migration:review}
+    const summary=[
+      'Accession · '+review.accession,
+      'Protocol · '+review.protocolName+(review.protocolName===review.proposedName?'':' → '+review.proposedName),
+      'Revision '+review.from+' → '+review.to,
+      'Existing deadlines, prior visits and completed work are retained.',
+      ...review.mappings.map(m=>m.from+' → '+(m.to??'Removed')+(m.visited?' (visited)':'')),
+      ...review.changes.filter(c=>!c.from).map(c=>'Added stage · '+c.to?.title),
+      ...review.visits.flatMap(v=>v.obligations.map(t=>v.stageKey+' · '+t.actionKey+' · '+t.status.toLowerCase()+
+        (t.resolvedAt?' · resolved '+t.resolvedAt.toISOString():t.dueAt?' · due '+t.dueAt.toISOString():''))),
+      ...review.changes.map(c=>'Changed stage · '+(c.to??c.from)!.title+' · '+JSON.stringify({current:c.from,proposed:c.to})),
+      JSON.stringify(review),
+    ]
+    return {state:review,summary,migration:review}
   }
   if('enrollProtocol' in p){
     const {plantInstanceIds,values,...fields}=p.enrollProtocol

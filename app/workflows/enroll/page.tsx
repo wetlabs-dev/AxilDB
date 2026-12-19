@@ -18,8 +18,8 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
   if(q.preview){
     const receipt=await prisma.protocolReceipt.findFirstOrThrow({where:{collectionId,actorId:user.id,requestKey:q.preview}})
     const p=receipt.result as unknown as Awaited<ReturnType<typeof previewEnrollment>>
-    if(p.type!=='ENROLL'||p.expiresAt<=Date.now()) return <main>{back}<p>Preview expired. Select accessions again.</p></main>
-    return <main className="space-y-4">{back}<h1 className="font-serif text-3xl">Review {prose(p.input.title)}</h1>
+    if(p.type!=='ENROLL'||p.expiresAt<=Date.now()) return <section>{back}<p>Preview expired. Select accessions again.</p></section>
+    return <section className="space-y-4">{back}<h1 className="font-serif text-3xl">Review {prose(p.input.title)}</h1>
       <Card><h2>{p.count} selected · revision {p.revision}</h2>
         {p.members.map(m=><p key={m.id}>{m.plantId} · {m.excluded??'Included'} · {m.protocolEnrollments.length} existing enrollments
           {m.overlaps.length>0&&' · Review overlapping settings for '+m.overlaps.map(c=>c.dimension).join(', ')}</p>)}</Card>
@@ -35,7 +35,7 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
       <form action={protocolAction} className="grid gap-3"><Scope slug={slug} mode="activate"/>
         <input type="hidden" name="preview" value={q.preview}/>
         <label><input required type="checkbox" name="confirm"/> I reviewed this exact selection and its temporary settings.</label>
-        <Button>Activate {p.count} {p.count === 1 ? 'enrollment' : 'enrollments'}</Button></form></main>
+        <Button>Activate {p.count} {p.count === 1 ? 'enrollment' : 'enrollments'}</Button></form></section>
   }
   if(!q.revision) return back
   const revision=await prisma.protocolRevision.findFirstOrThrow({where:{collectionId,id:q.revision,protocol:{archivedAt:null}}})
@@ -46,7 +46,7 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
     prisma.location.findMany({where:{collectionId,status:'ACTIVE'},take:100,orderBy:{name:'asc'}}),
     prisma.plantTag.findMany({where:{collectionId,active:true,archivedAt:null},take:100,orderBy:{name:'asc'}}),
     prisma.treatmentDefinition.findMany({where:{collectionId,active:true,archivedAt:null},take:250,orderBy:{name:'asc'},select:{id:true,name:true}})])
-  return <main className="space-y-4">{back}<h1 className="font-serif text-3xl">Enroll in {prose(def.name)}</h1>
+  return <section className="space-y-4">{back}<h1 className="font-serif text-3xl">Enroll in {prose(def.name)}</h1>
     <form><input type="hidden" name="revision" value={revision.id}/><Field name="search" label="Find accessions" defaultValue={q.search}/><Button>Search</Button></form>
     <form action={protocolAction} className="grid gap-4"><Scope slug={slug} mode="preview"/>
       <input type="hidden" name="revisionId" value={revision.id}/>
@@ -68,5 +68,5 @@ export default async function Enroll({searchParams}:{searchParams:Promise<{previ
         return <div key={p.key}>{numeric&&<input type="hidden" name={'number.'+p.key} value="true"/>}
           <Field name={'param.'+p.key} type={numeric?'number':'text'} label={prose(p.label)+(p.unit?' · '+p.unit.toLowerCase():'')}
             min={p.min} max={p.max} defaultValue={p.default} required={p.required}/></div>})}</Card>
-      <Button>Preview enrollment</Button></form></main>
+      <Button>Preview enrollment</Button></form></section>
 }

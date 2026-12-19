@@ -30,7 +30,7 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
   if(tab==='library'){
     const rows=await prisma.protocol.findMany({where:{collectionId},orderBy:[{name:'asc'},{id:'asc'}],...paginate,
       include:{revisions:{orderBy:{number:'desc'},take:1}}})
-    return <main className="space-y-4">{header}
+    return <section className="space-y-4">{header}
       {manager&&<Card><h2 className="text-xl font-semibold">Editable examples</h2>
         <p>Review these examples with your grower before publication.</p>
         <div className="mt-3 flex flex-wrap gap-2">{starters.map((s,index)=>
@@ -50,7 +50,7 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
               <form action={protocolAction} key={op}><Scope slug={slug} mode="edit" id={p.id} version={p.version}/>
                 <input type="hidden" name="operation" value={op}/><Button>{op[0]+op.slice(1).toLowerCase()}</Button></form>)}</div>}
         </Card>})}
-      {pagination(rows.length)}</main>
+      {pagination(rows.length)}</section>
   }
   const now=new Date()
   const where:Prisma.ProtocolEnrollmentWhereInput={collectionId,endedAt:tab==='history'?{not:null}:null,
@@ -69,7 +69,7 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
     prisma.protocolObligation.count({where:{...pending,dueAt:{lt:now}}}),
     prisma.protocolObligation.count({where:{...pending,kind:'EVALUATE',eligibleAt:{lte:now}}}),
     prisma.protocolEnrollment.count({where:{collectionId,status:'COMPLETED'}})])
-  return <main className="space-y-4">{header}
+  return <section className="space-y-4">{header}
     <Card><p>{total} enrollments · {blocked} blocked · {overdue} overdue tasks · {evaluations} evaluations due · {completed} completed across the collection</p>
       <form className="mt-4 flex flex-wrap items-end gap-3"><input type="hidden" name="tab" value={tab}/>
         <Field label="Accession" name="search" defaultValue={q.search}/>
@@ -85,5 +85,5 @@ export default async function Workflows({searchParams}:{searchParams:Promise<Rec
         <Card><Link className="font-semibold underline" href={root+'/accessions/'+e.id}>{e.plant.plantId} · {prose(def.name)}</Link>
           <p>{prose(def.stages.find(s=>s.key===visit?.stageKey)?.title??'Pending')} · {e.status.toLowerCase()} · revision {e.revision.number}</p>
           {e.attention&&<p>{prose(e.attention)}</p>}{due&&<p>Next milestone · {formatDateTime(due,e.timezone)}</p>}</Card></section>})}
-    {pagination(rows.length)}</main>
+    {pagination(rows.length)}</section>
 }

@@ -1,3 +1,5 @@
+import { hasAuthority } from '@/lib/protocols/store'
+import { protocolReviewRole } from '@/lib/integrations/protocols'
 import {reviewPhotos} from '@/lib/integrations/photo-review'
 import {ExhibitApproval} from '@/components/ExhibitApproval'
 import {checkExhibit} from '@/lib/integrations/exhibit'
@@ -59,6 +61,8 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
   const user=await requireUser(),{id}=await params
   const preview=await prisma.integrationMutationPreview.findFirst({where:{id,userId:user.id}})
   if(!preview||preview.operation==='documents.artifacts.queue')notFound()
+  if(preview.operation.startsWith('protocols.')&&!await hasAuthority(prisma,
+    {userId:user.id,collectionId:preview.collectionId},protocolReviewRole(preview.operation)))notFound()
   const collection=await prisma.collection.findUniqueOrThrow({where:{id:preview.collectionId}})
   await requireCollectionLogger(collection.slug)
   // Stored previews do not remain a read channel after access or membership is revoked.
@@ -76,12 +80,16 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
     const review=preview.review as {purpose:string;summary:string[];warnings:string[]}
     const timezone=timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:user.id}}))
     const authorization=await prisma.integrationAuthorization.findUnique({where:{id:preview.authorizationId},include:{client:{select:{name:true}}}})
+    const migration=preview.operation==='protocols.migrate.commit'
     const available=!preview.consumedAt&&!preview.deniedAt&&preview.expiresAt>new Date()
-    return <main className="mx-auto max-w-3xl space-y-5 break-words p-6">
-      <h1 className="text-2xl font-bold">{review.purpose==='PHOTOS'?'Review photo changes':review.purpose==='EXHIBIT'?'Review temporary exhibit':review.purpose==='CONFIGURATION'?'Review collection changes':review.purpose==='RETIREMENT'?'Review accession retirement':review.purpose==='CULTIVAR'?'Review cultivar promotion':review.purpose==='PARENTAGE'?'Review parentage correction':review.purpose==='PROPAGATION'?'Review propagation and new accessions':review.purpose==='INSPECTION'?'Review inspection assignments':review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
+    return <section className="mx-auto max-w-3xl space-y-5 break-words p-6">
+      <h1 className="text-2xl font-bold">{migration?'Review protocol migration':review.purpose==='PHOTOS'?'Review photo changes':review.purpose==='EXHIBIT'?'Review temporary exhibit':review.purpose==='CONFIGURATION'?'Review collection changes':review.purpose==='RETIREMENT'?'Review accession retirement':review.purpose==='CULTIVAR'?'Review cultivar promotion':review.purpose==='PARENTAGE'?'Review parentage correction':review.purpose==='PROPAGATION'?'Review propagation and new accessions':review.purpose==='INSPECTION'?'Review inspection assignments':review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
       <p>Requested by {formatTypography(authorization?.client.name||'External integration')}. Approval permits only the exact changes below.</p>
       <p>Expires {formatDateTime(preview.expiresAt,timezone)}.</p>
-      <h2 className="text-xl font-semibold">Proposed changes</h2><ul className="list-disc space-y-2 pl-5">{review.summary.map((line,i)=><li key={i}>{['EXHIBIT','PHOTOS'].includes(review.purpose)?line:formatTypography(line)}</li>)}</ul>
+      <h2 className="text-xl font-semibold">Proposed changes</h2><ul className="list-disc space-y-2 pl-5">{review.summary.map((line,i)=><li key={i}>
+        {migration&&i===review.summary.length-1&&line.startsWith('{')?<details><summary>Exact migration details</summary>
+          <pre className="whitespace-pre-wrap break-all">{line}</pre></details>:
+          migration||['EXHIBIT','PHOTOS'].includes(review.purpose)?line:formatTypography(line)}</li>)}</ul>
       <h2 className="text-xl font-semibold">Warnings and retained guidance</h2><ul className="list-disc space-y-2 pl-5">{review.warnings.map((line,i)=><li key={i}>{['EXHIBIT','PHOTOS'].includes(review.purpose)?line:formatTypography(line)}</li>)}</ul>
       {preview.consumedAt?<p>Committed.</p>:preview.deniedAt?<p>Denied. Request a new preview to propose different changes.</p>:!available?<p>Expired. Request a new preview.</p>:preview.approvedAt?<p>Approved. Return to the integration to commit before expiry.</p>:<form action={approve} className="space-y-4">
         {['treatments.preparation.commit','treatments.regimen.commit'].includes(preview.operation)&&<label className="block"><input type="checkbox" name="attested" required/> I confirm this solution was prepared once and applied to every listed plant. Individual quantities are unknown.</label>}
@@ -95,7 +103,7 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
         <button type="submit" className="rounded border px-4 py-2">Approve changes</button>
       </form>}
       {available&&!(review.purpose==='EXHIBIT'&&preview.approvedAt)&&<form action={approve}><input type="hidden" name="previewId" value={id}/><button name="decision" value="deny" className="rounded border px-4 py-2">Deny changes</button></form>}
-    </main>
+    </section>
   }
   const review=preview.review as {recipeName?:string|null;targets:{id:string;plantId:string}[];warnings:string[]}
   const data=preview.operation==='care.record.commit'?carePreview.parse(preview.parameters):treatmentPreview.parse(preview.parameters)
@@ -103,7 +111,7 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
   const authorization=await prisma.integrationAuthorization.findUnique({where:{id:preview.authorizationId},include:{client:{select:{name:true}}}})
   const expired=preview.expiresAt<=new Date()
   const taskNames={WATER:'Watering',FERTILIZE:'Fertilizing',PRUNE:'Pruning',PEST_CHECK:'Pest inspection',HEALTH_CHECK:'Health inspection'}
-  return <main className="mx-auto max-w-3xl space-y-5 p-6"><h1 className="text-2xl font-bold">Review external recording</h1>
+  return <section className="mx-auto max-w-3xl space-y-5 p-6"><h1 className="text-2xl font-bold">Review external recording</h1>
     <p>This approval permits recording the exact work below. It does not instruct you to perform care or apply a treatment.</p>
     <h2 className="text-xl font-semibold">Selected plants</h2><ul>{review.targets.map(p=><li key={p.id}>{formatTypography(p.plantId)}</li>)}</ul>
     <h2 className="text-xl font-semibold">Work to record</h2>
@@ -124,5 +132,5 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
       <label className="block"><input type="checkbox" name="warnings" required/> I reviewed the warnings and understand that AxilDB has not verified product label directions or compatibility.</label>
       <button type="submit" className="rounded border px-4 py-2">Approve recording</button>
     </form>}
-  </main>
+  </section>
 }

@@ -29,7 +29,7 @@ for (const key of [
 const base = process.env.NEXT_PUBLIC_APP_URL
 async function main() {
   const suffix = randomUUID(),
-    token = `axil_${randomUUID()}`
+    token = process.env.PROTOCOL_FIXTURE_TOKEN || `axil_${randomUUID()}`
   const user = await prisma.user.create({
     data: {
       email: `workflow-${suffix}@example.test`,
@@ -312,6 +312,16 @@ async function main() {
     console.log('MCP regimen selection, concentration checks, grant revocation, exact membership and REST retry passed')
     await setGrants({...grants,'protocols.progress.read':[]})
     assert((await call('protocols/progress/read',{collectionId})).status>=400)
+    await setGrants(grants)
+    const forBrowser=await prisma.protocolEnrollment.findUniqueOrThrow({where:{id:progress.items[2].enrollmentId},
+      include:{plant:{select:{plantId:true}}}})
+    const browserProposal=await sdk.callTool({name:'protocols_migrate_preview',arguments:{collectionId,
+      idempotencyKey:randomUUID(),protocolMigration:{enrollmentId:forBrowser.id,version:forBrowser.version,revisionId:latest}}})
+    assert(!browserProposal.isError,JSON.stringify(browserProposal))
+    const browserReview=browserProposal.structuredContent as {summary:string[],previewId:string}
+    assert.equal(browserReview.summary[0],'Accession · '+forBrowser.plant.plantId)
+    assert(browserReview.summary.includes('Revision 1 → 3'))
+    await prisma.user.update({where:{id:user.id},data:{emailVerifiedAt:new Date()}})
     await sdk.close()
     console.log('REST, MCP, explicit attestation, approval, stale decision and grant revocation passed')
   } finally { await prisma.$disconnect() }

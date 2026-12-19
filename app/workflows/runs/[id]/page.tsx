@@ -33,7 +33,7 @@ export default async function ArchivedRun({ params, searchParams }: {
     where: { collectionId, entityType: 'WorkflowRun', entityId: id, action: 'REVIEW_LEGACY_INTERRUPTION' },
     select: { createdAt: true },
   }) : null
-  return <main className="space-y-4 break-words">
+  return <section className="space-y-4 break-words">
     <Link className="underline" href={collectionPath(collection.slug, '/workflows/archive')}>Historical checklists</Link>
     <h1 className="font-serif text-3xl font-semibold">{formatTypography(run.title)}</h1>
     <p>{run.status} · {run.startedAt.toISOString()}</p>
@@ -62,5 +62,5 @@ export default async function ArchivedRun({ params, searchParams }: {
         <label><input type="checkbox" name="reviewed" required /> I reviewed the original records and any uncertain steps.</label>
         <Button>{active ? 'Retire checklist' : 'Acknowledge interruption'}</Button>
       </form>}
-  </main>
+  </section>
 }

@@ -1,4 +1,4 @@
-import { protocolRead, changes, isProtocol, inspectProtocol, applyProtocol } from './protocols'
+import { protocolReviewRole, protocolRead, changes, isProtocol, inspectProtocol, applyProtocol } from './protocols'
 import { authorize } from '../protocols/store'
 import { reviewWatering, correctWatering } from './watering-correction'
 import { reminderDeliveryState } from "../reminder-state"
@@ -73,7 +73,7 @@ async function permission(
   )
     return fail(403, 'manager_required')
   if(op.id.startsWith('protocols.')) await authorize(db,{userId:ctx.user.id,collectionId:c},
-    /^protocols\.(edit|publish|control|migrate)\./.test(op.id)?'MANAGER':'GARDENER')
+    protocolReviewRole(op.id))
   const pair = [
     opFor(op.id.replace(/commit$/, 'preview')),
     opFor(op.id.replace(/preview$/, 'commit')),

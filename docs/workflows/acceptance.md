@@ -62,7 +62,7 @@ All open rows are PARTIAL until review and validation are complete. A checked ro
 | ☐ | 54. Legacy authorization remediation | PARTIAL | legacy.ts, archive routes, retirement.ts | Restricted migration, manager disposition and Chrome archive privacy fixtures passed. Broader role matrix pending |
 | ☐ | 55. Accession retirement and deletion integration | PARTIAL | legacy.ts, archive routes, retirement.ts | Active membership guard and historical delete restriction tested. Full retirement matrix pending |
 | ☐ | 56. Authorization model | PARTIAL | store.ts, engine.ts | Concurrent replay and downgraded membership tested |
-| ☐ | 57. External REST and MCP coverage | PARTIAL | lib/integrations/protocols.ts, protocol-contracts.ts | REST and MCP service fixture passed, full transport review pending |
+| ☐ | 57. External REST and MCP coverage | PARTIAL | lib/integrations/protocols.ts, protocol-contracts.ts | MCP SDK proposal through manager browser approval and HTTP migration replay passed. Broader transport review pending. |
 | ☐ | 58. MCP physical event integration | PARTIAL | protocols.ts, integration approval page | Attestation and stale decision tested, browser approval outstanding |
 | ☐ | 59. Integration authorization and approvals | PARTIAL | registry.ts, configuration.ts | Revoked grant tested, expanded permission matrix pending |
 | ☐ | 60. Composite operation interoperability | PARTIAL | — | — |
@@ -218,10 +218,38 @@ The disposable upgrade, restricted role, database restore, API, typography, cove
 
 ### Migration approval and transaction recovery
 
-The standalone Chrome fixture reviewed a future change from 27 to 32 days at 390 pixels, submitted a manager migration to revision 5, verified the receipt count and compared all prior visits and obligations. The MCP fixture produced a migration preview. REST refused an unapproved commit and then a stale approval after republication. A fresh REST preview and commit succeeded and replay produced one migration receipt. The fixture simulates approval by setting the approval timestamp directly. The external approval screen still needs separate exercise.
+The standalone Chrome fixture reviewed a future change from 27 to 32 days at 390 pixels, submitted a manager migration to revision 5, verified the receipt count and compared all prior visits and obligations. The MCP fixture produced a migration preview. REST refused an unapproved commit and then a stale approval after republication. A fresh REST preview and commit succeeded and replay produced one migration receipt. The fixture simulates approval by setting the approval timestamp directly. The later browser fixture below covers a separate proposal through the actual approval screen.
 
 One Chrome run reported React error 418 at the historical archive after the migration assertions passed. Two subsequent complete runs passed without the error. The cause remains unverified. The fixture retains the page error assertion and adds stack diagnostics.
 
 The restricted clock fixture aborted a transaction after entering the next stage and closing temporary care. It disconnected, verified the exact prior enrollment, visits, obligations, contributions and history, then ran two competing ticks. Only one transition per due accession committed. After reconnecting, the same tick produced no changes. This tests a transaction exception and reconnect. Abrupt worker process death remains outstanding. TypeScript passed.
 
 [Native Linux checks at 854b2d2](https://github.com/wetlabs-dev/AxilDB/actions/runs/50413065817) passed the runtime and disposable database checks. Source and image assessment failed with 1,072 candidates and zero execution failures. Per-report counts and the set of advisory, component, version and severity combinations match run 50410341218. This comparison covers two branch revisions. Production baseline comparison remains open.
+
+### Protocol review in the browser
+
+A fresh MCP migration proposal for a third accession passed through a 390-pixel Chrome session. Another account could not open the approval form. A demoted manager could not see the proposed accession or approval form. The first test exposed a server error for this denial. A shared role check now withholds the review before rendering, and the rerun verified no server error. The manager checked the accession, revision numbers and exact details. The approval created one audit record and left the enrollment untouched. A separate HTTP commit consumed the proposal. Replay left one migration record.
+
+The browser used the standalone production build with a local PostgreSQL fixture, synthetic MFA-verified sessions and an ephemeral integration token. MCP used the in-process SDK transport. The provider and production were not involved. Production build, TypeScript, typography, integration inventory and coverage passed.
+
+### Historical production revision comparison
+
+The GitHub branch API returned a06d2c1bb892ec3596aca3c267992ff26d0c073b for main. The [historical Linux assessment](https://github.com/wetlabs-dev/AxilDB/actions/runs/49482581162) for c4159b15a356, the last confirmed production revision, failed. The [branch assessment](https://github.com/wetlabs-dev/AxilDB/actions/runs/50413065817) for 854b2d2 also failed. Both completed without scanner execution failures. These are CI snapshots taken on different dates. Neither inventories the current VM.
+
+| Scope | Historical occurrences | Branch occurrences |
+| --- | ---: | ---: |
+| Source | 22 | 23 |
+| Builder | 22 | 25 |
+| Application, runtime worker and backup | 0 | 0 |
+| Caddy | 3 | 3 |
+| PostgreSQL | 66 | 85 |
+| Documentation | 951 | 941 |
+| Cloudflared | 42 | 42 |
+
+The reports list 1,062 and 1,072 candidates respectively, spanning 420 and 441 distinct advisory IDs. A single candidate can occur in multiple scopes and paths. The additional source and builder match was CVE-2026-137201 on semver 6.3.1. That version already appears under eslint-plugin-import in the historical lockfile. Git shows identical package manifests, lockfile and Dockerfile for the two revisions. Both scans used the same pinned PostgreSQL and Cloudflared images. High-severity occurrences rose from 25 to 34 for PostgreSQL and from 3 to 11 for Cloudflared. Both PostgreSQL scans also reported one critical occurrence. The changed scan results alone do not establish a feature regression. No risk acceptance was applied. Security review, same-database comparison and final release validation remain open.
+
+### Physical report browser test and archive regression
+
+The browser fixture also requested a typed deflasking report for a disposable accession. The browser rejected an attempt with only the record approval and guidance boxes checked. A separate physical confirmation permitted approval. The evidence table stayed empty until the HTTP commit. Replay left one entry with the reported timestamp and actor.
+
+The full browser run failed on an intermittent React 418 error. Rapid navigation reproduced the mismatch on the historical archive and once in the external review. An instrumented temporary build traced the mismatch to the page wrapper and its first child. Removing nested main landmarks improved the HTML structure but did not resolve the race. Route loading boundaries and full browser navigation also reproduced the failure and were discarded. Reproduce with PROTOCOL_NAV_STRESS=1 and PROTOCOL_UI_BUILD pointing to the standalone production build when running scripts/check-protocol-upgrade.sh. The error assertion remains enabled. Review remains open.

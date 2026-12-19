@@ -74,6 +74,7 @@ echo 'Legacy archive matched before and after upgrade and in restored baseline'
 export DATABASE_URL="postgresql://axil_app:$POSTGRES_PASSWORD@127.0.0.1:55445/axildb_integrations"
 export INTELLIGENCE_RESTRICTED=1
 node --import tsx scripts/check-protocols-db.ts
+export PROTOCOL_FIXTURE_TOKEN="axil_$(node -p "require('node:crypto').randomUUID()")"
 node --import tsx scripts/check-protocols-api.ts
 snapshot after_protocols
 python3 -IB scripts/check-protocol-controller.py "$db" after_protocols
