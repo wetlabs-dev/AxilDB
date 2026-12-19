@@ -505,3 +505,8 @@ The first command after export tests fresh provisioning, worker startup and reco
 Choose a bloom check or propagation check as a stage action. On the enrolled accession, select the confirmation only after performing the named inspection, then choose Record inspection. The form uses the Care Queue service for this accession. The next event processing pass links the record. Check the accession history before repeating work. Record bloom timing, propagation success and establishment separately through their existing controls.
 
 A same-day routine check can carry the Workflow link when it matches a single eligible inspection. A plant with multiple open blooms keeps separate bloom entries. The application never chooses a particular bloom for a plant-level milestone. The existing external care action list excludes these two types. Extending the list would broaden existing grants and would require a separate review of occurrence identity and physical attestation.
+
+
+### Delayed moderation of evidence
+
+If a safety flag arrives after a photo has been accepted, review the image in moderation and the affected enrollment in Workflows. The evidence link remains in history. A moderation decision does not replay a milestone. Check all later work before resolving the enrollment. A delayed ordinary moderation result cannot restore a removed photo or replace an approval. A conflicting flag against a changed upload leaves an audit entry for review.

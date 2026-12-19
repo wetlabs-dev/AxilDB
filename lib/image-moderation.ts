@@ -1,3 +1,5 @@
+import { reviewCorrection } from './protocols/corrections'
+import { transaction } from './protocols/store'
 import { assertMigrationOutboundReleased } from '@/lib/migration-hold'
 import { Prisma, type PrismaClient } from '@prisma/client'
 import { readFile } from 'fs/promises'
@@ -109,7 +111,7 @@ function plantAnalysisStatus(analysis: PlantImageAnalysisResult): PhotoModeratio
   return 'NO_PLANT_DETECTED'
 }
 
-async function auditModeration(prisma: PrismaClient, input: {
+async function auditModeration(prisma: Prisma.TransactionClient, input: {
   collectionId?: string | null
   action: string
   entityId: string
@@ -263,7 +265,7 @@ async function runPlantImageCheck(photoPath: string, options: { requestCaption: 
   }
 }
 
-async function upsertReview(prisma: PrismaClient, input: {
+async function upsertReview(prisma: Prisma.TransactionClient, input: {
   photoId: string
   collectionId?: string | null
   uploaderUserId?: string | null
@@ -300,6 +302,14 @@ export async function processPendingImageModeration(prisma: PrismaClient, limit 
 
   let processed = 0
   for (const photo of photos) {
+    // Provider calls run outside transactions. Only the pending upload we
+    // inspected may receive a normal result. A conflicting safety flag on
+    // the exact approved upload must withhold it and put linked work on hold.
+    const pending = {
+      id: photo.id, collectionId: photo.collectionId, uploadedByUserId: photo.uploadedByUserId,
+      entityType: photo.entityType, entityId: photo.entityId, path: photo.path,
+      createdAt: photo.createdAt, moderationStatus: 'PENDING',
+    }
     try {
       const { result: moderation, usagePayload: moderationPayload } = await runOpenAiModeration(photo.path)
       await recordModerationUsage(prisma, {
@@ -311,51 +321,72 @@ export async function processPendingImageModeration(prisma: PrismaClient, limit 
       })
 
       if (moderation.flagged) {
-        await prisma.photo.update({
-          where: { id: photo.id },
-          data: {
-            moderationStatus: 'CENSORED',
-            nsfwFlagged: true,
-            plantDetected: null,
-            plantConfidence: null,
-            moderationCheckedAt: moderation.checkedAt,
-            moderationReason: moderation.reason,
-            moderationModel: moderation.model,
-            moderationResultJson: {
-              flagged: moderation.flagged,
-              categories: moderation.categories || {},
-              categoryScores: moderation.categoryScores || {},
-              appliedInputTypes: moderation.appliedInputTypes || {},
+        const committed = await transaction(prisma,async tx => {
+          const target = { ...pending, moderationStatus: { in: ['PENDING', 'APPROVED'] } }
+          const prior = await tx.photo.findFirst({ where: target, select: { moderationStatus: true } })
+          const saved = await tx.photo.updateMany({
+            where: target,
+            data: {
+              moderationStatus: 'CENSORED',
+              nsfwFlagged: true,
+              plantDetected: null,
+              plantConfidence: null,
+              moderationCheckedAt: moderation.checkedAt,
+              moderationReason: moderation.reason,
+              moderationModel: moderation.model,
+              moderationResultJson: {
+                flagged: moderation.flagged,
+                categories: moderation.categories || {},
+                categoryScores: moderation.categoryScores || {},
+                appliedInputTypes: moderation.appliedInputTypes || {},
+              },
+              plantAnalysisJson: Prisma.JsonNull,
+              moderationFailureCount: 0,
+              moderationLastError: null,
             },
-            plantAnalysisJson: Prisma.JsonNull,
-            moderationFailureCount: 0,
-            moderationLastError: null,
-          },
+          })
+          if (!saved.count) {
+            await auditModeration(tx, {
+              collectionId: photo.collectionId,
+              action: 'STALE_MODERATION_FLAG',
+              entityId: photo.id,
+              summary: 'Review a safety flag received after the original upload changed.',
+              metadata: { model: moderation.model, reason: moderation.reason },
+            })
+            return false
+          }
+          if (prior?.moderationStatus === 'APPROVED' && photo.collectionId) {
+            await reviewCorrection(tx, photo.collectionId, 'system:image-moderation', 'Photo', photo.id,
+              'Safety flag received after approval', new Date())
+          }
+          await upsertReview(tx, {
+            photoId: photo.id,
+            collectionId: photo.collectionId,
+            uploaderUserId: photo.uploadedByUserId,
+            reviewType: 'NSFW',
+            reason: moderation.reason,
+            model: moderation.model,
+          })
+          await auditModeration(tx, {
+            collectionId: photo.collectionId,
+            action: 'FLAG_NSFW',
+            entityId: photo.id,
+            summary: 'OpenAI Moderation flagged photo as unsafe.',
+            metadata: { reason: moderation.reason, model: moderation.model, categories: moderation.categories },
+          })
+          return true
         })
-        await upsertReview(prisma, {
-          photoId: photo.id,
-          collectionId: photo.collectionId,
-          uploaderUserId: photo.uploadedByUserId,
-          reviewType: 'NSFW',
-          reason: moderation.reason,
-          model: moderation.model,
-        })
-        await auditModeration(prisma, {
-          collectionId: photo.collectionId,
-          action: 'FLAG_NSFW',
-          entityId: photo.id,
-          summary: 'OpenAI Moderation flagged photo as unsafe.',
-          metadata: { reason: moderation.reason, model: moderation.model, categories: moderation.categories },
-        })
+        if (!committed) continue
         processed += 1
         continue
       }
 
       const currentCaption = await prisma.photo.findFirst({
-        where: { id: photo.id, collectionId: photo.collectionId },
+        where: pending,
         select: { caption: true },
       })
-      const requestCaption = !hasCaption(currentCaption?.caption)
+      if (!currentCaption) continue
+      const requestCaption = !hasCaption(currentCaption.caption)
       const { result: plantAnalysis, usagePayload: plantPayload } = await runPlantImageCheck(photo.path, { requestCaption })
       await recordModerationUsage(prisma, {
         collectionId: photo.collectionId,
@@ -371,78 +402,83 @@ export async function processPendingImageModeration(prisma: PrismaClient, limit 
         : plantAnalysis.containsPlant === 'no'
           ? false
           : null
-      await prisma.photo.update({
-        where: { id: photo.id },
-        data: {
-          moderationStatus: status,
-          nsfwFlagged: false,
-          plantDetected,
-          plantConfidence: plantAnalysis.confidence,
-          moderationCheckedAt: plantAnalysis.checkedAt,
-          moderationReason: plantAnalysis.reason,
-          moderationModel: `${moderation.model} + ${plantAnalysis.model}`,
-          moderationResultJson: {
-            flagged: moderation.flagged,
-            categories: moderation.categories || {},
-            categoryScores: moderation.categoryScores || {},
-            appliedInputTypes: moderation.appliedInputTypes || {},
+      const committed = await prisma.$transaction(async tx => {
+        const saved = await tx.photo.updateMany({
+          where: pending,
+          data: {
+            moderationStatus: status,
+            nsfwFlagged: false,
+            plantDetected,
+            plantConfidence: plantAnalysis.confidence,
+            moderationCheckedAt: plantAnalysis.checkedAt,
+            moderationReason: plantAnalysis.reason,
+            moderationModel: `${moderation.model} + ${plantAnalysis.model}`,
+            moderationResultJson: {
+              flagged: moderation.flagged,
+              categories: moderation.categories || {},
+              categoryScores: moderation.categoryScores || {},
+              appliedInputTypes: moderation.appliedInputTypes || {},
+            },
+            plantAnalysisJson: {
+              containsPlant: plantAnalysis.containsPlant,
+              confidence: plantAnalysis.confidence,
+              primarySubject: plantAnalysis.primarySubject,
+              imageType: plantAnalysis.imageType,
+              usableForIdentification: plantAnalysis.usableForIdentification,
+              suggestedCaption: plantAnalysis.suggestedCaption,
+              suggestedCaptionRequested: requestCaption,
+              reason: plantAnalysis.reason,
+              model: plantAnalysis.model,
+            },
+            moderationFailureCount: 0,
+            moderationLastError: null,
           },
-          plantAnalysisJson: {
-            containsPlant: plantAnalysis.containsPlant,
-            confidence: plantAnalysis.confidence,
-            primarySubject: plantAnalysis.primarySubject,
-            imageType: plantAnalysis.imageType,
-            usableForIdentification: plantAnalysis.usableForIdentification,
-            suggestedCaption: plantAnalysis.suggestedCaption,
-            suggestedCaptionRequested: requestCaption,
+        })
+        if (!saved.count) return false
+
+        if (plantAnalysis.suggestedCaption) {
+          await tx.photo.updateMany({
+            where: {
+              id: photo.id,
+              collectionId: photo.collectionId,
+              OR: [
+                { caption: null },
+                { caption: '' },
+              ],
+            },
+            data: { caption: plantAnalysis.suggestedCaption },
+          })
+        }
+
+        if (status === 'NO_PLANT_DETECTED' || status === 'UNCERTAIN_PLANT_CONTENT') {
+          const reviewType = status
+          await upsertReview(tx, {
+            photoId: photo.id,
+            collectionId: photo.collectionId,
+            uploaderUserId: photo.uploadedByUserId,
+            reviewType,
             reason: plantAnalysis.reason,
             model: plantAnalysis.model,
-          },
-          moderationFailureCount: 0,
-          moderationLastError: null,
-        },
-      })
-
-      if (plantAnalysis.suggestedCaption) {
-        await prisma.photo.updateMany({
-          where: {
-            id: photo.id,
+          })
+          await auditModeration(tx, {
             collectionId: photo.collectionId,
-            OR: [
-              { caption: null },
-              { caption: '' },
-            ],
-          },
-          data: { caption: plantAnalysis.suggestedCaption },
-        })
-      }
-
-      if (status === 'NO_PLANT_DETECTED' || status === 'UNCERTAIN_PLANT_CONTENT') {
-        const reviewType = status
-        await upsertReview(prisma, {
-          photoId: photo.id,
-          collectionId: photo.collectionId,
-          uploaderUserId: photo.uploadedByUserId,
-          reviewType,
-          reason: plantAnalysis.reason,
-          model: plantAnalysis.model,
-        })
-        await auditModeration(prisma, {
-          collectionId: photo.collectionId,
-          action: reviewType,
-          entityId: photo.id,
-          summary: status === 'NO_PLANT_DETECTED'
-            ? 'Plant image check did not detect plant content.'
-            : 'Plant image check was uncertain about plant content.',
-          metadata: { reason: plantAnalysis.reason, model: plantAnalysis.model, confidence: plantAnalysis.confidence },
-        })
-      }
+            action: reviewType,
+            entityId: photo.id,
+            summary: status === 'NO_PLANT_DETECTED'
+              ? 'Plant image check did not detect plant content.'
+              : 'Plant image check was uncertain about plant content.',
+            metadata: { reason: plantAnalysis.reason, model: plantAnalysis.model, confidence: plantAnalysis.confidence },
+          })
+        }
+        return true
+      })
+      if (!committed) continue
       processed += 1
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       const nextFailureCount = photo.moderationFailureCount + 1
-      await prisma.photo.update({
-        where: { id: photo.id },
+      await prisma.photo.updateMany({
+        where: { ...pending, moderationFailureCount: photo.moderationFailureCount },
         data: {
           moderationStatus: nextFailureCount >= MAX_MODERATION_FAILURES ? 'MODERATION_FAILED' : 'PENDING',
           moderationFailureCount: { increment: 1 },

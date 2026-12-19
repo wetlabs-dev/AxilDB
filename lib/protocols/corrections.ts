@@ -35,7 +35,9 @@ export async function reviewCorrection(db:DB,collectionId:string,actorId:string,
     }
     await db.protocolEnrollment.update({where:{id:e.id,version:e.version},data:{attention,nextWakeAt:null,
       status:e.endedAt?e.status:'BLOCKED',version:{increment:1}}})
-    if(e.treatmentPlanId){
+    // A moderation worker may block an active regimen through the scoped
+    // enrollment trigger. It must never edit plans or application steps itself.
+    if(e.treatmentPlanId&&!(sourceType==='Photo'&&actorId==='system:image-moderation')){
       if(task.kind==='TREAT')
       await db.treatmentPlanStep.update({where:{id:task.id,treatmentPlanId:e.treatmentPlanId},data:{status:'REVIEW'}})
       await db.treatmentPlan.update({where:{id:e.treatmentPlanId},data:{status:'REVIEW',completedAt:null}})
