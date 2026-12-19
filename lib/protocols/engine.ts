@@ -7,7 +7,7 @@ import { compareSetting,settingDescription } from './care-conflict'
 import { eligibleAssignee } from './responsibility'
 import { z } from 'zod'
 import type { ProtocolEnrollment, ProtocolObligation, ProtocolVisit } from '@prisma/client'
-import { after, anchorDate, quantityOf, validateDefinition, type Stage, type Values } from './definition'
+import { after, anchorDate, scheduledOccurrence, quantityOf, validateDefinition, type Action, type Stage, type Values } from './definition'
 import { reviewDigest, enrollmentAuthorized, json, once, type Actor, type DB } from './store'
 
 export const missedReviewAttention='Missed recurring work. A manager must review the schedule and retry. The occurrence remains pending.'
@@ -80,6 +80,16 @@ export async function closeVisit(db:DB,visitId:string,at:Date,reason:string) {
   await db.protocolVisit.update({where:{id:visitId,exitedAt:null},data:{exitedAt:at,exitReason:reason}})
 }
 
+// Event delivery and manual reports can race the clock worker. Use the same
+// inclusive deadline and per-occurrence acknowledgement in all three paths.
+export function recurrenceWindow(e:ProtocolEnrollment,visit:ProtocolVisit,task:ProtocolObligation,action?:Action){
+  if(!action?.repeat||(visit.context as {missedWindows?:Record<string,string>}).missedWindows?.[task.actionKey]===task.id)
+    return null
+  const deadline=after(task.dueAt,action.repeat.interval,e.parameters as Values,e.timezone)
+  return {visitId:visit.id,stage:visit.stageKey,taskId:task.id,title:action.title,
+    occurrence:task.occurrence,dueAt:task.dueAt,deadline,policy:action.repeat.missed}
+}
+
 export async function advance(db:DB, collectionId:string, id:string, actorId:string, now:Date, retimeGate=false) {
   const e = await lockEnrollment(db,collectionId,id)
   if (e.status !== 'ACTIVE' || !e.activatedAt) throw Error('Enrollment is not running.')
@@ -130,17 +140,17 @@ export async function advance(db:DB, collectionId:string, id:string, actorId:str
       let changed=false,review=false
       for(const task of pending){
         const action=stage.actions.find(a=>a.key===task.actionKey)
-        if(!action?.repeat||flagged[action.key]===task.id) continue
-        const deadline=after(task.dueAt,action.repeat.interval,values,e.timezone)
+        const window=recurrenceWindow(e,current,task,action)
+        if(!window) continue
+        const {deadline}=window
         if(deadline>now){
           if(!wake||deadline<wake) wake=deadline
           continue
         }
-        flagged[action.key]=task.id
+        flagged[task.actionKey]=task.id
         changed=true
-        review ||= action.repeat.missed==='REVIEW'&&task.required
-        await history(db,e,actorId,'MISSED_WINDOW',{visitId,stage:stage.key,taskId:task.id,title:action.title,
-          occurrence:task.occurrence,dueAt:task.dueAt,deadline,policy:action.repeat.missed})
+        review ||= window.policy==='REVIEW'&&task.required
+        await history(db,e,actorId,'MISSED_WINDOW',window)
       }
       if(changed) await db.protocolVisit.update({where:{id:visitId},data:{context:json({...context,missedWindows:flagged})}})
       if(review){
@@ -217,12 +227,20 @@ export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:Prot
       e.status!=='ACTIVE' || task.collectionId!==e.collectionId) throw Error('This occurrence is not eligible.')
   const { collectionId } = e
   if(task.kind==='TREAT'&&record.sourceType!=='TreatmentApplication') throw Error('An actual application is required.')
+  const action=stage.actions.find(a=>a.key===task.actionKey)
+  if(action?.repeat){
+    const visit=await db.protocolVisit.findFirstOrThrow({where:{id:task.visitId,collectionId,enrollmentId:e.id,exitedAt:null}})
+    const window=recurrenceWindow(e,visit,task,action)
+    if(window&&window.deadline<=now){
+      if(window.policy==='REVIEW'&&task.required) throw Error(missedReviewAttention)
+      await history(db,e,provenance.executor??record.recordedBy,'MISSED_WINDOW',window)
+    }
+  }
   const result = await db.protocolObligation.updateMany({where:{id:task.id,collectionId,status:'PENDING',
     visit:{enrollmentId:e.id,exitedAt:null,stageKey:stage.key}},
     data:{status:record.sourceType==='WAIVER'?'WAIVED':'DONE',resolvedAt:record.occurredAt}})
   if (result.count!==1) throw Error('The obligation has changed.')
   await db.protocolEvidence.create({ data: { ...record,collectionId,obligationId:task.id,snapshot:json(record.snapshot) } })
-  const action=stage.actions.find(a=>a.key===task.actionKey)
   const repeat=action?.repeat
   const values=e.parameters as Values
   if (repeat && task.occurrence<quantityOf(repeat.count,values)) {
@@ -232,8 +250,7 @@ export async function satisfy(db:DB,e:ProtocolEnrollment, stage:Stage, task:Prot
       // actionable time but must never shift all subsequent scheduled dates.
       const first=await db.protocolObligation.findFirstOrThrow({where:{
         collectionId,visitId:task.visitId,actionKey:task.actionKey,occurrence:1},select:{dueAt:true}})
-      let nominal=first.dueAt
-      for(let i=0;i<task.occurrence;i++) nominal=after(nominal,repeat.interval,values,e.timezone)
+      const nominal=scheduledOccurrence(first.dueAt,task.occurrence+1,repeat.interval,values,e.timezone)
       projected=new Date(Math.max(+nominal,+record.occurredAt+1))
     }
     const at = task.kind==='TREAT' ? applicationEligibility(projected,record.occurredAt,
@@ -275,13 +292,11 @@ export async function resumePreview(db:DB,collectionId:string,id:string,now:Date
     select:{dimension:true,value:true},take:101
   }):[]
   if(existing.length>100) throw Error('Too many active care contributions')
-  const flagged=(visit.context as {missedWindows?:Record<string,string>}).missedWindows
   const tasks=pending.map(t=>{
     const action=stage.actions.find(a=>a.key===t.actionKey)
-    const repeat=action?.repeat
-    const missed=repeat&&flagged?.[t.actionKey]!==t.id&&after(t.dueAt,repeat.interval,values,e.timezone)<=now
+    const window=recurrenceWindow(e,visit,t,action)
     return {id:t.id,kind:t.kind,title:action?.title??stage.evaluation?.question??stage.title,occurrence:t.occurrence,
-      due:t.dueAt,overdue:t.dueAt<now,review:!!missed&&t.required&&repeat?.missed==='REVIEW'}
+      due:t.dueAt,overdue:t.dueAt<now,review:t.required&&window?.policy==='REVIEW'&&window.deadline<=now}
   })
   const entryOpen=pending.some(t=>t.required&&stage.actions.some(a=>a.key===t.actionKey&&a.phase!=='EXIT'))
   const care=stage.care.map(c=>{

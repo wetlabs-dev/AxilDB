@@ -211,8 +211,30 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
     await assert.rejects(transaction(db,tx=>decide(tx,actor,key+'-same-time',
       {...observed,version:updated.version,taskId:second.id},day(143))),/not eligible/)
     assert.equal(await db.protocolEvidence.count({where:{obligation:{visit:{enrollmentId}}}}),1)
+    const late=()=>transaction(db,tx=>decide(tx,actor,key+'-before-clock',
+      {...observed,version:updated.version,taskId:second.id,performedAt:day(147).toISOString()},day(147)))
+    if(anchor==='COMPLETION'){
+      await assert.rejects(late(),/manager must review/)
+      assert.equal((await pending()).id,second.id)
+      await tickProtocols(worker,day(147))
+      assert.equal((await load()).status,'BLOCKED')
+    }else{
+      await late()
+      await late()
+      assert.equal((await load()).status,'COMPLETED')
+      assert.equal(await db.protocolHistory.count({where:{enrollmentId,kind:'MISSED_WINDOW'}}),2)
+      const plant=await db.plantInstance.create({data:{collectionId,plantDefinitionId,plantId:'SCHEDULE-LATE',instanceType:'ACQUIRED'}})
+      await transaction(db,tx=>previewEnrollment(tx,actor,'fixed-preview',{...selection,revisionId:revision.id,
+        targets:{by:'ACCESSION',ids:[plant.id]}},day(140)))
+      const fixed=await transaction(db,tx=>activate(tx,actor,'fixed-start','fixed-preview',day(140)))
+      const entry=await db.protocolEnrollment.findUniqueOrThrow({where:{id:fixed.enrollments[0].id}})
+      const task=await db.protocolObligation.findFirstOrThrow({where:{visit:{enrollmentId:entry.id},status:'PENDING'}})
+      await transaction(db,tx=>decide(tx,actor,'fixed-first',{...observed,enrollmentId:entry.id,version:entry.version,
+        taskId:task.id,performedAt:day(144).toISOString()},day(144)))
+      continue
+    }
     const cancel={command:'CANCEL',enrollmentId,version:(await load()).version,reason:'Fixture complete'}
-    await transaction(db,tx=>decide(tx,actor,key+'-cancel',cancel,day(143)))
+    await transaction(db,tx=>decide(tx,actor,key+'-cancel',cancel,day(147)))
     assert.equal((await db.protocolObligation.findUniqueOrThrow({where:{id:second.id}})).status,'CANCELLED')
   }
   console.log('Missed windows, manager review, retry, distinct recurrence anchors, report replay and cancellation passed')
@@ -253,11 +275,16 @@ export async function lifecycle(db:PrismaClient,worker:PrismaClient,actor:Actor,
   await transaction(db,tx=>decide(tx,actor,'held-cancel',{enrollmentId,version:active.version+1,command:'CANCEL',reason:'Fixture complete'},day(152)))
   await transaction(db,tx=>previewEnrollment(tx,actor,'held-browser-preview',{...additional,revisionId:lateRevision.id},day(150)))
   await transaction(db,tx=>activate(tx,actor,'held-browser-activate','held-browser-preview',day(150)))
-  await tickProtocols(worker,day(152))
+  // Deliver before the clock tick at the exact review boundary.
   const delayed=await db.plantCareEvent.create({data:{collectionId,plantInstanceId:second.id,userId,eventType:'WATERED',performedAt:day(151)}})
   const delayedEvent=await db.domainEvent.create({data:{collectionId,eventType:'care.watered',aggregateType:'PlantCareEvent',
     aggregateId:delayed.id,actorUserId:userId,occurredAt:day(151),visibility:'COLLECTION_MEMBER',payloadJson:{},idempotencyKey:'held-browser-water'}})
-  await reconcileProtocolEvent(worker,delayedEvent,day(152))
+  for(let i=0;i<2;i++) await reconcileProtocolEvent(worker,delayedEvent,day(152))
+  const lateVisit=await db.protocolEnrollment.findFirstOrThrow({where:{plantInstanceId:second.id,revisionId:lateRevision.id}})
+  assert.equal(lateVisit.status,'BLOCKED')
+  assert.equal(await db.protocolEvidence.count({where:{sourceId:delayed.id}}),0)
+  for(const kind of ['MISSED_WINDOW','AMBIGUOUS'])
+    assert.equal(await db.protocolHistory.count({where:{enrollmentId:lateVisit.id,kind}}),1)
   console.log('Held care event retained for manager selection, linked once and scheduled from the actual care date')
 
   {

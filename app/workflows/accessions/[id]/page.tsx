@@ -17,7 +17,7 @@ import { prisma } from '@/lib/prisma'
 import { EvaluationMeasurement } from '@/components/workflows/EvaluationMeasurement'
 import { formatMeasurement, formatTypography as prose } from '@/lib/typography'
 import { formatDateTime } from '@/lib/time'
-import { validateDefinition,quantityOf,type Values } from '@/lib/protocols/definition'
+import { validateDefinition,scheduledOccurrence,quantityOf,type Values } from '@/lib/protocols/definition'
 import { settingDescription } from '@/lib/protocols/care-conflict'
 import { resumePreview } from '@/lib/protocols/engine'
 import { Card,Button,Field,Select } from '@/components/ui'
@@ -67,6 +67,12 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
   const def=validateDefinition(e.revision.definition)
   const visit=e.visits[0]
   const stage=def.stages.find(s=>s.key===visit?.stageKey)
+  const scheduled=visit?.obligations.filter(t=>t.occurrence>1&&stage?.actions.some(a=>
+    a.key===t.actionKey&&a.repeat?.anchor==='SCHEDULE'))??[]
+  const firstDates=scheduled.length?await prisma.protocolObligation.findMany({
+    where:{collectionId,visitId:visit.id,occurrence:1,actionKey:{in:scheduled.map(t=>t.actionKey)}},
+    select:{actionKey:true,dueAt:true}
+  }):[]
   const disputed=await prisma.protocolObligation.findMany({where:{collectionId,status:'REVIEW',visit:{enrollmentId:id}},
     include:{visit:true,evidence:true},orderBy:{dueAt:'asc'}})
   const issue=disputed[0]
@@ -181,10 +187,14 @@ export default async function Enrollment({params,searchParams}:{params:Promise<{
     {visit?.obligations.map(t=>{
       const action=stage?.actions.find(a=>a.key===t.actionKey)
       const question=stage?.evaluation
+      const first=firstDates.find(f=>f.actionKey===t.actionKey)
+      const nominal=first&&action?.repeat&&scheduledOccurrence(first.dueAt,t.occurrence,action.repeat.interval,e.parameters as Values,e.timezone)
       const report=acceptsReport(t.kind)
       return <Card key={t.id} className="space-y-2">
         <h2 className="text-lg font-semibold">{prose(action?.title??(t.kind==='EVALUATE'?question?.question??'Evaluate':'Review stage'))}</h2>
         <p>Due {formatDateTime(t.dueAt,e.timezone)} · {t.required?'Required':'Optional'} · Occurrence {t.occurrence}{action?.repeat&&' of '+quantityOf(action.repeat.count,e.parameters as Values)}</p>
+        {nominal&&+nominal<+t.eligibleAt&&<p>Originally scheduled for <time dateTime={nominal.toISOString()}>{formatDateTime(nominal,e.timezone)}</time>.
+          {' '}The previous occurrence finished late. This one requires a separate record after that completion.</p>}
         {action?.repeat&&<p>{action.repeat.anchor==='SCHEDULE'?'Repeats from the scheduled date.':'Repeats from actual completion.'} {action.repeat.missed==='REVIEW'?'A missed interval requires manager review.':'Missed work stays outstanding.'}</p>}
         {edit&&role==='MANAGER'&&t.kind==='TREAT'&&e.status==='ACTIVE'&&e.treatmentPlanId&&<details>
           <summary>Postpone this application</summary>

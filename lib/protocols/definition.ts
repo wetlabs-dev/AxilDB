@@ -119,6 +119,14 @@ export function after(at: Date, wait: Delay | undefined, values: Values, zone: s
   return date
 }
 
+// Repeat from each prior calendar instant so DST handling matches the projection.
+export function scheduledOccurrence(first:Date,occurrence:number,interval:Delay,values:Values,zone:string){
+  if(!Number.isInteger(occurrence)||occurrence<1||occurrence>100) throw Error('Invalid occurrence')
+  let date=first
+  for(let i=1;i<occurrence;i++) date=after(date,interval,values,zone)
+  return date
+}
+
 export function routes(stage: Stage) {
   return stage.evaluation?.answers.map(answer => answer.to) ?? [stage.next!]
 }

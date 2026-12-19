@@ -1,7 +1,7 @@
 import { sharedInspection } from './shared-care'
 import type { DomainEvent, PrismaClient } from '@prisma/client'
 import { validateDefinition, type Values } from './definition'
-import { missedReviewAttention, history, lockEnrollment, removeCare, satisfy } from './engine'
+import { advance, recurrenceWindow, missedReviewAttention, history, lockEnrollment, removeCare, satisfy } from './engine'
 import { enrollmentAuthorized, once, transaction, type Actor, type DB } from './store'
 
 const care=new Map([
@@ -92,6 +92,23 @@ async function matchEvent(db:DB,event:DomainEvent,now:Date,choice?:Choice & {use
       await history(db,e,'system:protocol-events','BLOCKED',{attention,eventId:event.id})
     }
     if(blocked.size===checked.size) return
+    // A canonical care record must survive a missed review deadline. Establish
+    // the hold before choosing a match, then retain the event for manager review.
+    if(!choice){
+      const heldIds=new Set<string>()
+      for(const {task,e,action} of [...matches].sort((a,b)=>a.e.id.localeCompare(b.e.id))){
+        if(blocked.has(e.id)||heldIds.has(e.id)||e.status!=='ACTIVE'||!task.required) continue
+        const window=recurrenceWindow(e,task.visit,task,action)
+        if(window?.policy!=='REVIEW'||window.deadline>now) continue
+        const saved=await advance(db,collectionId,e.id,'system:protocol-events',now)
+        if(saved.status!=='BLOCKED'||saved.attention!==missedReviewAttention) blocked.add(e.id)
+        else heldIds.add(e.id)
+      }
+      for(const {e} of matches) if(heldIds.has(e.id)){
+        e.status='BLOCKED'
+        e.attention=missedReviewAttention
+      }
+    }
     const prior=await db.protocolHistory.findMany({where:{collectionId,kind:'AMBIGUOUS',
       details:{path:['eventId'],equals:event.id}},select:{enrollmentId:true,details:true}})
     const recorded=(id:string,taskId:string)=>prior.some(row=>row.enrollmentId===id&&

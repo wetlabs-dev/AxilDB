@@ -273,6 +273,12 @@ try {
   }
   {
     const collectionId=collection.id
+    const fixed=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,plant:{plantId:'SCHEDULE-LATE'}}})
+    await page.goto(path+'/accessions/'+fixed.id)
+    const original=page.getByText(/Originally scheduled for/).locator('time')
+    await expect(original).toHaveAttribute('datetime','2025-06-24T14:00:00.000Z')
+    await expect(page.getByText(/Occurrence 2 of 2/)).toBeVisible()
+    console.log('Late fixed recurrence retained its original date and required separate completion')
     const held=await db.protocolEnrollment.findFirstOrThrow({where:{collectionId,status:'BLOCKED',plant:{plantId:'CULTURE-DRIFT'}}})
     await page.goto(path+'/accessions/'+held.id)
     await expect(page.getByText(/A matching record arrived during review/)).toBeVisible()

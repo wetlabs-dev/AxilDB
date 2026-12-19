@@ -201,3 +201,26 @@ for(const followUp of [false,true]){
   assert.throws(()=>validateDefinition(saved),/skips the required application/)
 }
 console.log('Treatment assessments with and without follow-up preserve conditional routes and cannot bypass applications')
+
+// Each gate uses its own origin, even when an earlier stage delayed entry.
+const timingDefinition={
+  kind:'BOTANICAL',name:'Timing',category:'Trial',description:'Calendar gates',outcome:'Review',
+  parameters:[{key:'selected',type:'DATE',label:'Selected date'}],
+  stages:[
+    {key:'first',title:'Wait',wait:{unit:'DAY',amount:2},next:'second'},
+    {key:'second',title:'Activation',anchor:'ACTIVATION',wait:{unit:'DAY',amount:3},next:'third'},
+    {key:'third',title:'Calendar',anchor:'DATE',dateParameter:'selected',wait:{unit:'DAY',amount:1},next:'fourth'},
+    {key:'fourth',title:'Observe',anchor:'ACTIONS',actions:[
+      {key:'check',title:'Check',kind:'OBSERVE',initial:{unit:'HOUR',amount:12}},
+      {key:'later',title:'Optional',kind:'OBSERVE',required:false,initial:{unit:'DAY',amount:5}}
+    ],wait:{unit:'HOUR',amount:24},next:'complete'}
+  ]
+}
+const calendarTrial=(selected:string)=>simulate(timingDefinition,{selected},beforeDST,zone)
+assert.deepEqual(calendarTrial('2026-03-08').stages.map(s=>s.earliestExit),[
+  '2026-03-06T15:00:00.000Z','2026-03-07T15:00:00.000Z',
+  '2026-03-09T04:00:00.000Z','2026-03-10T16:00:00.000Z'
+])
+assert.equal(calendarTrial('2026-03-01').stages[2].earliestExit,'2026-03-07T15:00:00.000Z')
+assert.throws(()=>calendarTrial('2026-02-29'),/Selected date/)
+console.log('Activation, entry, calendar and required-action gates across a clock change passed')
