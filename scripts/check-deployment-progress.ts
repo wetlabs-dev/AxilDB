@@ -1,6 +1,23 @@
 import assert from 'node:assert/strict'
-import { deploymentProgress, terminalDeployment } from '../lib/deployment-progress'
-import type { DeploymentJob } from '../lib/deployment-agent'
+import { deploymentProgress, requiresMigrationConsent, terminalDeployment } from '../lib/deployment-progress'
+import type { DeploymentJob, Preflight } from '../lib/deployment-agent'
+
+const phaseTwo = ['migration-sql-review-v1', 'phase-two-web-v1']
+const review = { digest: 'd'.repeat(64), requiresApproval: true, files: [] }
+const applicationOnly: Preflight = {
+  revision: 'a'.repeat(40), previous: 'b'.repeat(40), ready: true,
+  checks: [], migrations: [], migrationReview: review,
+}
+const file = { path: 'migration.sql', blob: 'c'.repeat(40), sql: 'ALTER TABLE example DROP CONSTRAINT old_rule;', requiresApproval: true }
+const withSQL = { ...review, files: [file] }
+assert.equal(requiresMigrationConsent(applicationOnly, phaseTwo), false)
+assert.equal(requiresMigrationConsent({ ...applicationOnly, migrations: [file.path], migrationReview: withSQL }, phaseTwo), true)
+assert.equal(requiresMigrationConsent({ ...applicationOnly, migrations: [file.path] }, phaseTwo), true)
+assert.equal(requiresMigrationConsent({ ...applicationOnly, migrationReview: withSQL }, phaseTwo), true)
+assert.equal(requiresMigrationConsent({ ...applicationOnly, ready: false }, phaseTwo), true)
+assert.equal(requiresMigrationConsent(applicationOnly), true)
+assert.equal(requiresMigrationConsent({ ...applicationOnly, migrationReview: { ...review, requiresApproval: false } }), false)
+
 const job = (stage: string, status = 'RUNNING', data: DeploymentJob['data'] = {}): DeploymentJob => ({ id: 'fixture', revision: 'a'.repeat(40), previous: 'b'.repeat(40), actor: 'admin', stage, status, data, created: '2026-10-19T12:00:00Z', started: '2026-10-19T12:00:00Z', finished: null })
 let result = deploymentProgress(job('QUEUED', 'QUEUED'))
 assert.equal(result.settled, 0); assert.ok(result.rows.every(row => row.status === 'pending'))
