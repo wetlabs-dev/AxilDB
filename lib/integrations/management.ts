@@ -1,3 +1,4 @@
+import {activityFilter,displayActivity} from './mcp-diagnostics'
 import {
   policyRevision,
   clientRevision,
@@ -430,7 +431,7 @@ export async function managementData(user: AuthUser, params: URLSearchParams) {
       ? { authorizationId: params.get('authorizationId')! }
       : {}),
     ...(params.get('operation')
-      ? { operation: params.get('operation')!.slice(0, 100) }
+      ? activityFilter(params.get('operation')!.slice(0, 100))
       : {}),
     ...(params.get('interface')
       ? { interface: params.get('interface')!.slice(0, 20) }
@@ -497,7 +498,7 @@ export async function managementData(user: AuthUser, params: URLSearchParams) {
     authorizations,
     policy,
     policyRevision: revision,
-    activity: activity.slice(0, 50),
+    activity: activity.slice(0, 50).map(displayActivity),
     hasMore: activity.length > 50,
     offset,
   }

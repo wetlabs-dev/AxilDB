@@ -87,6 +87,18 @@ Account → Integrations manages existing OAuth grants and personal tokens. User
 
 OAuth consent, authorization, issuance/error and grant-revocation events join the existing integration activity interface. Events record identifiers and outcomes where available, never raw codes, tokens, cookies, private keys, client secrets, request bodies, or result data. Protocol failures without a resolved actor remain administrator-visible only. Client metadata returned to the management UI explicitly excludes the stored OAuth metadata/secret payload. Activity retention defaults to 90 days; expired consent/rate rows and old activity are pruned opportunistically or with `npm run integrations:prune`. OAuth artifacts are pruned in bounded batches every minute. An already-running read may finish when a grant is revoked; the next request uses current state.
 
+### Diagnosing an MCP refresh
+
+Open Account → Integrations → Activity, select MCP and keep both successes and failures visible. Refresh tools once in the client. Expand the entries for that time in chronological order. Times in the details use UTC. Capture the request IDs for correlation.
+
+- `initialize` shows the requested and negotiated versions when available. Later requests can supply a protocol header. An initialization notification can return HTTP 202.
+- `tools/list` shows the authorized count returned in that response and the JSON size in bytes before compression. A successful list confirms what AxilDB returned. Only the client can confirm that it accepted and saved the catalog.
+- Check the actual HTTP result separately from the operation outcome. HTTP 200 with a JSON-RPC error is still a failure. A later successful request does not identify the cause of an earlier failure. Check request order, versions and the sanitized error before changing permissions.
+- Only recognized methods, date-form versions, protocol error codes and fixed diagnostic messages are shown. Unknown methods, batches and requests rejected before parsing receive generic labels. Tool arguments, results, raw errors and credentials are excluded. Existing actor visibility and activity retention apply. Unauthenticated activity is available only to administrators.
+- Older MCP entries retain the recorded outcome. The actual HTTP result cannot be reconstructed. Requests rejected before reaching the handler, including by a proxy or concurrency limit, may have no entry.
+
+The application stores a bounded versioned suffix on the existing MCP activity operation field. The management service decodes it and matches both formats for exact operation filtering. A rollback can show the raw suffix and older exact filters may miss newer records. No data conversion, host change or connector reauthorization is required.
+
 ## Automated deployment
 
 Deploy through the existing AxilDB update mechanism. Migration `20261209010000_first_party_oauth` adds persistent protocol artifacts, secrets and consent records, plus first-party client/grant fields. `scripts/deploy-migrations.sh` provisions the restricted database role, RS256 key, cookie keys and bridge secret after schema migration. Provisioning takes a transaction advisory lock and preserves existing keys across repeated deployments. The migration seeds an enabled policy only when no policy exists; an existing explicit disabled policy remains disabled. Enabling it in Account → Integrations is an application-level administrative choice.

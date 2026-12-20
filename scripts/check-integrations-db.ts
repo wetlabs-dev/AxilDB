@@ -61,6 +61,62 @@ async function main() {
     const transport = new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${token}` } }, fetch: async (input, init) => mcpRequest(new Request(input, init)) })
     await clientSdk.connect(transport)
     assert.equal((await clientSdk.listTools()).tools.length, operations.length)
+    const probe = randomUUID()
+    const diagnose = async (body: string, header = '2025-03-26') => {
+      const res = await mcpRequest(new Request(base+'/mcp', {
+        method: 'POST', body, headers: { authorization: 'Bearer '+token, 'MCP-Protocol-Version': header,
+          'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }
+      }))
+      const requestId = res.headers.get('X-Request-ID')
+      assert(requestId)
+      const data = await managementData(user, new URLSearchParams({operation:'mcp.protocol'}))
+      const row = data.activity!.find(r => r.requestId === requestId)
+      assert(row?.diagnostic)
+      assert.equal(row.diagnostic.http, res.status)
+      assert.equal(row.operation, 'mcp.protocol')
+      assert(row.durationMs >= 0)
+      assert(!JSON.stringify(row).includes(probe))
+      return {detail:row.diagnostic, status:row.status, body:await res.text()}
+    }
+    const rpc = (method:string) => JSON.stringify({jsonrpc:'2.0',id:probe,method})
+    const listed = await diagnose(rpc('tools/list'))
+    assert.equal(listed.detail.count, operations.length)
+    assert.equal(listed.detail.bytes, Buffer.byteLength(listed.body))
+    assert.equal(listed.detail.header, '2025-03-26')
+    // Exercise the full catalog without invoking any of the additional tools.
+    const inventory = registry.filter(o => o.lifecycle === 'active' && o.mcp.enabled)
+    const maximum = async (keys: string[]) => prisma.integrationClient.update({
+      where: { id: client.id }, data: { maxPermissions: JSON.stringify(keys) }
+    })
+    await maximum(inventory.map(o => o.permission))
+    await update(Object.fromEntries(inventory.map(o => [o.permission, [{ type: o.supportedScopes.includes('site') ? 'site' : 'self' }]])) as Grants)
+    const full = await diagnose(rpc('tools/list'))
+    assert.equal(full.detail.count, inventory.length)
+    assert.equal(full.detail.bytes, Buffer.byteLength(full.body))
+    await update(grants)
+    await maximum(operations.map(o => o.permission))
+    const historic = await prisma.integrationActivity.create({data:{
+      actorId:user.id, authorizationId:authorization.id, clientId:client.id, requestId:randomUUID(),
+      interface:'MCP', operation:'mcp.protocol', status:400, durationMs:1
+    }})
+    const failures = (await managementData(user, new URLSearchParams({operation:'mcp.protocol',outcome:'failure'}))).activity!
+    assert(failures.some(r=>r.id===historic.id && r.diagnostic===null))
+    const unknown = await diagnose(rpc(probe))
+    assert.equal(unknown.detail.http, 200)
+    assert.equal(unknown.status, 400)
+    assert.equal(unknown.detail.code, -32601)
+    assert.equal(unknown.detail.method, 'unknown')
+    const bad = await diagnose(rpc('tools/list'), probe)
+    assert.equal(bad.detail.http, 400)
+    assert.equal(bad.detail.failure, 'unsupported_version')
+    assert.equal(bad.detail.header, 'unrecognized')
+    const malformed = await diagnose('{'+probe)
+    assert.equal(malformed.detail.failure, 'invalid_json')
+    const protocol = (await managementData(user, new URLSearchParams({interface:'MCP'}))).activity!
+    assert(protocol.some(r=>r.diagnostic?.method==='initialize' && r.diagnostic.negotiated && r.diagnostic.requested))
+    assert(protocol.some(r=>r.diagnostic?.method==='notifications/initialized' && r.diagnostic.http===202))
+    assert(!(await managementData(other,new URLSearchParams({interface:'MCP'}))).activity!.some(r=>r.actorId===user.id))
+    assert(!JSON.stringify(await prisma.integrationActivity.findMany({where:{actorId:user.id}})).includes(probe))
     for (const op of operations) {
       const path = paths[op.handler]
       const response = await rest(path)

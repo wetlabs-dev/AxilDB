@@ -769,12 +769,51 @@ export function IntegrationsPanel({ accountEmail }: { accountEmail: string }) {
                       : 'Request received'}{' '}
                     ·{' '}
                     {data.operations.find((o) => o.id === r.operation)
-                      ?.displayName || r.operation.replaceAll('.', ' ')}
+                      ?.displayName ||
+                      r.diagnostic?.method ||
+                      r.operation.replaceAll('.', ' ')}
+                    {r.diagnostic?.count !== undefined &&
+                      ' · ' + r.diagnostic.count + ' tools'}
                   </summary>
                   <p>
-                    {new Date(r.createdAt).toISOString()} · {r.interface} · HTTP{' '}
-                    {r.status}
+                    {new Date(r.createdAt).toISOString()} · {r.interface} ·{' '}
+                    {r.durationMs} ms ·{' '}
+                    {r.interface === 'MCP' && !r.diagnostic
+                      ? 'Recorded outcome '
+                      : 'HTTP '}
+                    {r.diagnostic?.http ?? r.status}
                   </p>
+                  {r.diagnostic && (
+                    <div className="my-2 space-y-1">
+                      <p>
+                        Method · <code>{r.diagnostic.method}</code>
+                      </p>
+                      {r.diagnostic.requested && (
+                        <p>Requested version · {r.diagnostic.requested}</p>
+                      )}
+                      {r.diagnostic.header && (
+                        <p>Protocol header · {r.diagnostic.header}</p>
+                      )}
+                      {r.diagnostic.negotiated && (
+                        <p>Negotiated version · {r.diagnostic.negotiated}</p>
+                      )}
+                      {r.diagnostic.bytes !== undefined && (
+                        <p>
+                          Discovery response · {r.diagnostic.bytes} bytes before
+                          compression
+                        </p>
+                      )}
+                      {r.diagnostic.message && (
+                        <p>
+                          {r.diagnostic.message}{' '}
+                          {r.diagnostic.code !== undefined && (
+                            <code>{r.diagnostic.code}</code>
+                          )}{' '}
+                          · Outcome {r.status}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <code>
                     {r.operation} · {r.requestId}
                   </code>
