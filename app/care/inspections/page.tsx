@@ -1,3 +1,11 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  ClipboardCheck,
+  Leaf,
+  Search,
+} from 'lucide-react'
+import { SectionLinks } from './sections'
 import { filterAuthorizedCare } from '@/lib/protocols/authority'
 import { visiblePlans } from '@/lib/protocols/plan-scope'
 import './inspection.css'
@@ -68,7 +76,10 @@ export default async function Inspections({
 }: {
   searchParams: Promise<Record<string, string>>
 }) {
-  const query = await searchParams
+  const raw = await searchParams
+  const query = Object.fromEntries(
+    Object.entries(raw).filter(([, value]) => typeof value === 'string')
+  )
   const context = await requireCollectionLogger()
   const { id: collectionId, slug } = context.collection,
     userId = context.user.id
@@ -123,26 +134,60 @@ export default async function Inspections({
       },
     }),
   ])
-  await filterAuthorizedCare(prisma,collectionId,plants)
+  await filterAuthorizedCare(prisma, collectionId, plants)
   const plant = plants.find((p) => p.id === query.plant)
   const definition = definitions.find(
     (d) => d.id === (plant?.plantDefinitionId || query.definition)
   )
-  const url = (id: string) => {
-    const params = new URLSearchParams({ plant: id })
-    for (const key of [
-      'location',
-      'category',
-      'severity',
-      'trend',
-      'q',
-      'history',
-    ])
-      if (query[key]) params.set(key, query[key])
-    return path + '?' + params + '#plant'
+  const filters = new URLSearchParams()
+  for (const key of [
+    'location',
+    'category',
+    'severity',
+    'trend',
+    'q',
+    'history',
+  ])
+    if (typeof query[key] === 'string' && query[key])
+      filters.set(key, query[key])
+  const returnView = ['today', 'issues', 'monitoring'].includes(query.view)
+    ? query.view
+    : filters.size
+    ? 'issues'
+    : 'overview'
+  const view =
+    plant || (definition && edit)
+      ? 'plant'
+      : query.profile || query.view === 'profiles'
+      ? 'profiles'
+      : returnView
+  function destination(id: string) {
+    if (id === 'overview') return path
+    const params = new URLSearchParams(id === 'issues' ? filters : undefined)
+    params.set('view', id)
+    return path + '?' + params
   }
+  function url(id: string, anchor = 'plant') {
+    const params = new URLSearchParams(filters)
+    params.set('plant', id)
+    params.set('view', returnView)
+    if (anchor === 'report') params.set('report', '1')
+    return path + '?' + params + '#' + anchor
+  }
+  const sections = [
+    ['overview', 'Overview'],
+    ['today', 'Inspections'],
+    ['issues', 'Plant issues'],
+    ['monitoring', 'Monitoring'],
+    ['profiles', 'Profiles'],
+  ]
+  const filterInputs = Array.from(filters, ([key, value]) => (
+    <input type="hidden" key={key} name={'filter-' + key} value={value} />
+  ))
   const hidden = (command: string, id = '', version = 0) => (
     <>
+      {filterInputs}
+      <input type="hidden" name="view" value={returnView} />
       <input type="hidden" name="command" value={command} />
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="slug" value={slug} />
@@ -183,7 +228,26 @@ export default async function Inspections({
       dateInputValue(i.dueAt, timezone) <= today
   )
   const plantsById = new Map(plants.map((p) => [p.id, p]))
-  const sessions = new Map<string, typeof due>()
+  const byPlant = new Map<string, typeof due>()
+  const sessions = new Set<string>()
+  const overdue = due.filter(
+    (item) => dateInputValue(item.dueAt, timezone) < today
+  ).length
+  const watched = plants
+    .flatMap((p) =>
+      p.inspectionWatches
+        .filter((w) => !w.endsAt || w.endsAt > now)
+        .map((w) => ({ p, w }))
+    )
+    .sort(
+      (a, b) =>
+        (a.w.reviewAt?.getTime() ?? Infinity) -
+        (b.w.reviewAt?.getTime() ?? Infinity)
+    )
+  const reviewsDue = watched.filter(
+    ({ w }) => w.startsAt <= now && w.reviewAt && w.reviewAt <= now
+  ).length
+  due.sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime())
   for (const item of due) {
     const p = plantsById.get(item.plantInstanceId ?? '')
     const coordinate =
@@ -193,7 +257,8 @@ export default async function Inspections({
       settings.inspectionCombined && coordinate
         ? String(item.plantInstanceId)
         : item.key
-    sessions.set(key, [...(sessions.get(key) || []), item])
+    sessions.add(key)
+    if (p) byPlant.set(p.id, [...(byPlant.get(p.id) ?? []), item])
   }
   const [photos, plans, events, history] = plant
     ? await Promise.all([
@@ -202,7 +267,11 @@ export default async function Inspections({
           select: { id: true, caption: true, createdAt: true },
         }),
         prisma.treatmentPlan.findMany({
-          where: { ...visiblePlans(userId), collectionId, plantInstanceId: plant.id },
+          where: {
+            ...visiblePlans(userId),
+            collectionId,
+            plantInstanceId: plant.id,
+          },
           select: { id: true, title: true },
         }),
         prisma.plantCareEvent.findMany({
@@ -442,46 +511,152 @@ export default async function Inspections({
   }
   return (
     <main className="inspections">
-      <a href={collectionPath(slug, '/care')}>Back to care</a>
-      <h1 className="text-2xl font-bold">Inspections and plant health</h1>
+      <header className="care-heading">
+        <a href={collectionPath(slug, '/care')}>
+          <ArrowLeft size={16} />
+          Today’s Care
+        </a>
+        <h1>Inspections &amp; plant issues</h1>
+        <p>
+          Check plants for pests and signs of stress. Record what you see and
+          follow up on concerns until they’re resolved.
+        </p>
+      </header>
+      <SectionLinks
+        links={sections.map(([id, title]) => ({
+          id,
+          title,
+          href: destination(id),
+        }))}
+        current={view}
+      />
+
       {query.error === 'details' ? (
         <p role="alert">
           Nothing was saved. Care notes require a completed check. Select or
           name an issue to save observation details or links.
         </p>
-      ) : query.error && (
-        <p role="alert">
-          Nothing was saved. Check dates, duplicate names, active issues and
-          permissions. Refresh before retrying.
-        </p>
+      ) : (
+        query.error && (
+          <p role="alert">
+            Nothing was saved. Check dates, duplicate names, active issues and
+            permissions. Refresh before retrying.
+          </p>
+        )
       )}
       {query.saved && (
         <p role="status">Saved. Checks already logged today were skipped.</p>
       )}
-      <nav className="flex flex-wrap gap-4">
-        <a href="#today">Today</a>
-        <a href="#issues">Plant issues</a>
-        <a href="#profiles">Profiles</a>
-      </nav>
-      <form action={path} className="fields">
-        <label>
-          Choose a plant
-          <select name="plant" required defaultValue={plant?.id || ''}>
-            <option value="">Choose accession</option>
-            {plants.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.plantId} · {p.currentLocation?.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button>Review plant</button>
-      </form>
+      {view === 'overview' && (
+        <div className="care-grid">
+          <article className="care-highlight">
+            <h2>
+              <ClipboardCheck />
+              Scheduled inspections
+            </h2>
+            <strong className="care-count">
+              {byPlant.size}{' '}
+              <small>
+                {byPlant.size === 1 ? 'plant' : 'plants'} · {due.length}{' '}
+                {due.length === 1 ? 'check' : 'checks'}
+              </small>
+            </strong>
+            <div className="care-tags">
+              <span className={overdue ? 'late' : ''}>{overdue} overdue</span>
+              <span>{due.length - overdue} due today</span>
+            </div>
+            <p>
+              {due.length
+                ? 'Start with the oldest checks. Record health and pest checks separately as you complete them.'
+                : 'You’re caught up. You can still inspect a plant below.'}
+            </p>
+            <a className="ax-care-action" href={destination('today')}>
+              View inspections <ArrowRight size={16} />
+            </a>
+          </article>
+          <article className="care-highlight">
+            <h2>
+              <Leaf />
+              Plant issues
+            </h2>
+            <strong className="care-count">
+              {active.length}{' '}
+              <small>
+                {active.length === 1 ? 'active issue' : 'active issues'}
+              </small>
+            </strong>
+            {active.length > 0 && (
+              <div className="care-tags">
+                {openStatuses.map((status) => (
+                  <span key={status}>
+                    {status} ·{' '}
+                    {active.filter(({ i }) => i.status === status).length}
+                  </span>
+                ))}
+              </div>
+            )}
+            <p>
+              {active.length
+                ? 'Review the most severe issues first, add observations or update their status.'
+                : 'No active issues. Report a concern at any time, even when no inspection is due.'}
+            </p>
+            <div className="care-links">
+              <a className="ax-care-action" href={destination('issues')}>
+                Review issues <ArrowRight size={16} />
+              </a>
+              <a href={path + '?report=1#choose'}>Report an issue</a>
+            </div>
+          </article>
+        </div>
+      )}
+      {view === 'overview' && reviewsDue > 0 && (
+        <a className="care-note" href={destination('monitoring')}>
+          Monitoring reviews due · {reviewsDue}
+        </a>
+      )}
+      {view !== 'profiles' && (
+        <form
+          id="choose"
+          className="care-picker"
+          action={path + '#' + (query.report ? 'report' : 'plant')}
+        >
+          <input type="hidden" name="view" value={returnView} />
+          {Array.from(filters, ([key, value]) => (
+            <input key={key} type="hidden" name={key} value={value} />
+          ))}
+          {query.report && <input type="hidden" name="report" value="1" />}
+          <label>
+            {query.report
+              ? 'Choose a plant to report an issue'
+              : 'Find a plant by accession or location'}
+            <select name="plant" required defaultValue={plant?.id || ''}>
+              <option value="">Choose a plant</option>
+              {plants.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {[p.plantId, p.currentLocation?.name]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button>
+            <Search size={16} />
+            {query.report ? 'Report an issue' : 'Review plant'}
+          </button>
+        </form>
+      )}
       {plant && (
         <section id="plant">
+          <a href={destination(returnView)}>
+            ← Back to {sections.find(([id]) => id === returnView)?.[1]}
+          </a>
           <h2>
-            {plant.plantId} · <BotanicalName value={plant.plantDefinition} />
+            <span>
+              {plant.plantId} · <BotanicalName value={plant.plantDefinition} />
+            </span>
           </h2>
+          <p>{plant.currentLocation?.name || 'No location'}</p>
           <div className="flex flex-wrap gap-4">
             <a
               href={collectionPath(
@@ -491,10 +666,14 @@ export default async function Inspections({
             >
               Individual settings
             </a>
-            <a href={path + '?definition=' + plant.plantDefinitionId}>
-              Definition settings
-            </a>
-            {review.length > 1 && (
+            {edit && (
+              <a href={path + '?definition=' + plant.plantDefinitionId}>
+                Definition settings
+              </a>
+            )}
+            <a href="#history">Issue history</a>
+            <a href="#watch">Monitoring</a>
+            {returnView === 'issues' && review.length > 1 && (
               <a
                 href={url(
                   review[(review.indexOf(plant.id) + 1) % review.length]
@@ -535,7 +714,7 @@ export default async function Inspections({
                 <input name="careNotes" maxLength={2000} />
               </label>
             </fieldset>
-            <details>
+            <details id="report" open={!!query.report}>
               <summary>Report new issues with or without a check</summary>
               <Catalog
                 existing={plant.issues
@@ -543,14 +722,15 @@ export default async function Inspections({
                   .map((i) => i.title)}
               />
               <p>
-                Select or name an issue to save these details. They apply to all selected issues. Submit separately if
-                the observations differ.
+                Select or name an issue to save these details. They apply to all
+                selected issues. Submit separately if the observations differ.
               </p>
               {details()}
             </details>
             <button>Save selected checks and issues</button>
           </form>
-          <h2>Issue history</h2>
+          <h2 id="history">Issue history</h2>
+          {!plant.issues.length && <p>No issues recorded for this plant.</p>}
           {plant.issues.map((i) => (
             <details key={i.id}>
               <summary>
@@ -610,7 +790,7 @@ export default async function Inspections({
               </form>
             </details>
           ))}
-          <h2>Temporary monitoring</h2>
+          <h2 id="watch">Temporary monitoring</h2>
           <p>
             The shortest active interval wins. Ending monitoring leaves issues
             open. Closing an issue leaves its monitoring in place.
@@ -703,167 +883,234 @@ export default async function Inspections({
           {assignment(definition.inspectionProfileId)}
         </section>
       )}
-      <section id="today">
-        <h2>Due today or overdue</h2>
-        <p>
-          {sessions.size} sessions · {due.length} checks
-        </p>
-        {[...sessions].map(([k, items]) => (
-          <article key={k}>
-            <a href={url(items[0].plantInstanceId!)}>
-              {items[0].plantId} ·{' '}
-              {items.length === 2 ? 'Routine Inspection' : items[0].title}
-            </a>
-            {items.map((i) => (
-              <p key={i.key}>
-                {i.taskType === 'HEALTH_CHECK' ? 'Health' : 'Pest'} ·{' '}
-                {formatDate(i.dueAt, timezone)}{' '}
-                {i.overdueDays ? '· overdue' : ''}
-              </p>
-            ))}
-          </article>
-        ))}
-        {plants
-          .filter((p) =>
-            p.inspectionWatches.some(
-              (w) =>
-                w.reviewAt && w.reviewAt <= now && (!w.endsAt || w.endsAt > now)
+      {view === 'today' && (
+        <section id="today">
+          <h2>Due today or overdue</h2>
+          <p>
+            {sessions.size} sessions · {due.length} checks · Oldest first
+          </p>
+          {!byPlant.size && <p>No routine checks are due.</p>}
+          {Array.from(byPlant, ([id, items]) => {
+            const p = plantsById.get(id)!
+            return (
+              <a key={id} className="care-row" href={url(id)}>
+                <span>
+                  <b>{p.plantId}</b> ·{' '}
+                  <BotanicalName value={p.plantDefinition} />
+                  <small>
+                    {items[0].locationPath ||
+                      p.currentLocation?.name ||
+                      'No location'}
+                    {items.length > 1 &&
+                      sessions.has(id) &&
+                      ' · Routine Inspection'}
+                  </small>
+                </span>
+                <span className="care-tags">
+                  {items.map((item) => {
+                    const late = dateInputValue(item.dueAt, timezone) < today
+                    return (
+                      <span className={late ? 'late' : ''} key={item.key}>
+                        {item.taskType === 'HEALTH_CHECK' ? 'Health' : 'Pest'} ·{' '}
+                        {formatDate(item.dueAt, timezone)}
+                        {late ? ' · overdue' : ''}
+                      </span>
+                    )
+                  })}
+                </span>
+                <b>Inspect →</b>
+              </a>
             )
-          )
-          .map((p) => (
-            <p key={p.id}>
-              <a href={url(p.id)}>Review monitoring · {p.plantId}</a>
-            </p>
-          ))}
-      </section>
-      <section id="issues">
-        <h2>Plant issues</h2>
-        <p>
-          {review.length} plants · {filtered.length} issues · highest severity
-          first
-        </p>
-        <form action={path}>
-          <div className="fields">
-            <label>
-              Search
-              <input name="q" defaultValue={query.q} />
-            </label>
-            <label>
-              Location
-              <select name="location" defaultValue={query.location}>
-                <option value="">All</option>
-                {options([
-                  ...new Set(
-                    plants
-                      .map((p) => p.currentLocation?.name || '')
-                      .filter(Boolean)
-                  ),
-                ])}
-              </select>
-            </label>
-            <label>
-              Category
-              <select name="category" defaultValue={query.category}>
-                <option value="">All</option>
-                {options([...new Set(issues.map((r) => r.i.category))])}
-              </select>
-            </label>
-            <label>
-              Severity
-              <select name="severity" defaultValue={query.severity}>
-                <option value="">All</option>
-                {options(severities)}
-              </select>
-            </label>
-            <label>
-              Trend
-              <select name="trend" defaultValue={query.trend}>
-                <option value="">All</option>
-                {options(trends)}
-              </select>
-            </label>
-          </div>
-          <label>
-            <input
-              name="history"
-              type="checkbox"
-              defaultChecked={!!query.history}
-            />{' '}
-            Include resolved and dismissed
-          </label>
-          <button>Filter issues</button>
-        </form>
-        {filtered.map(({ p, i, last }) => (
-          <article key={i.id}>
-            <a href={url(p.id)}>
-              {p.plantId} · {i.title}
-            </a>
+          })}
+        </section>
+      )}
+      {view === 'monitoring' && (
+        <section id="monitoring">
+          <h2>Temporary monitoring</h2>
+          <p>
+            Extra checks stay in place until they end, even if the related issue
+            is resolved.
+          </p>
+          {!watched.length && (
             <p>
-              {[
-                p.currentLocation?.name,
-                i.status,
-                last?.severity,
-                last?.certainty,
-                last?.trend,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              No current or upcoming monitoring periods.
+              {edit ? ' Choose a plant above to start monitoring.' : ''}
             </p>
-          </article>
-        ))}
-      </section>
-      <section id="profiles">
-        <h2>Inspection profiles</h2>
-        {edit && (
-          <>
-            <form action={saveInspection}>
-              {hidden('combine')}
-              <label>
-                <input
-                  name="combined"
-                  type="checkbox"
-                  defaultChecked={settings.inspectionCombined}
-                />{' '}
-                Show a Routine Inspection when both checks are due
-              </label>
-              <button>Save grouping</button>
-            </form>
-            <form action={saveInspection}>
-              {hidden('starters')}
-              <button>Add missing starter profiles</button>
-            </form>
-            <details>
-              <summary>New profile</summary>
-              {profileForm()}
-            </details>
-          </>
-        )}
-        {profiles.map((p) => (
-          <details key={p.id} open={p.id === reviewing?.id}>
-            <summary>
-              {p.name} {p.archived ? '· archived' : ''} · Health{' '}
-              {cadenceLabel({ interval: p.health, unit: p.healthUnit })} · Pest{' '}
-              {cadenceLabel({ interval: p.pest, unit: p.pestUnit })}
-            </summary>
-            <p>{p.description}</p>
-            {edit && (
-              <>
-                <details>
-                  <summary>Duplicate</summary>
-                  {profileForm(p, true)}
-                </details>
-                {p.id === reviewing?.id ? (
-                  profileForm(p)
-                ) : (
-                  <a href={path + '?profile=' + p.id + '#profiles'}>
-                    Edit and review impact
-                  </a>
-                )}
-              </>
+          )}
+          {watched.map(({ w, p }) => (
+            <a className="care-row" href={url(p.id, 'watch')} key={w.id}>
+              <span>
+                {p.plantId} · {w.reason}
+                <small>
+                  {cadenceLabel(w)} ·{' '}
+                  {w.startsAt > now
+                    ? 'Starts ' + formatDate(w.startsAt, timezone)
+                    : 'Active'}
+                </small>
+              </span>
+              {w.reviewAt && (
+                <span>Review {formatDate(w.reviewAt, timezone)}</span>
+              )}
+              <b>View →</b>
+            </a>
+          ))}
+        </section>
+      )}
+      {view === 'issues' && (
+        <section id="issues">
+          <h2>Plant issues</h2>
+          <p>
+            {review.length} plants · {filtered.length} issues · highest severity
+            first
+          </p>
+          <div className="care-links">
+            <a
+              className="ax-care-action"
+              href={path + '?view=issues&report=1&' + filters + '#choose'}
+            >
+              Report an issue
+            </a>
+            {filters.size > 0 && (
+              <a href={path + '?view=issues'}>Clear filters</a>
             )}
-          </details>
-        ))}
-      </section>
+          </div>
+          <form action={path + '#issues'}>
+            <input type="hidden" name="view" value="issues" />
+            <div className="fields">
+              <label>
+                Search
+                <input name="q" defaultValue={query.q} />
+              </label>
+              <label>
+                Location
+                <select name="location" defaultValue={query.location}>
+                  <option value="">All</option>
+                  {options([
+                    ...new Set(
+                      plants
+                        .map((p) => p.currentLocation?.name || '')
+                        .filter(Boolean)
+                    ),
+                  ])}
+                </select>
+              </label>
+              <label>
+                Category
+                <select name="category" defaultValue={query.category}>
+                  <option value="">All</option>
+                  {options([...new Set(issues.map((r) => r.i.category))])}
+                </select>
+              </label>
+              <label>
+                Severity
+                <select name="severity" defaultValue={query.severity}>
+                  <option value="">All</option>
+                  {options(severities)}
+                </select>
+              </label>
+              <label>
+                Trend
+                <select name="trend" defaultValue={query.trend}>
+                  <option value="">All</option>
+                  {options(trends)}
+                </select>
+              </label>
+            </div>
+            <label>
+              <input
+                name="history"
+                type="checkbox"
+                defaultChecked={!!query.history}
+              />{' '}
+              Include resolved and dismissed
+            </label>
+            <button>Filter issues</button>
+          </form>
+          {!filtered.length && (
+            <p>
+              {filters.size
+                ? 'No issues match these filters.'
+                : 'No active issues. Include resolved and dismissed issues to see past records.'}
+            </p>
+          )}
+          {filtered.map(({ p, i, last }) => (
+            <article key={i.id}>
+              <a href={url(p.id, 'history')}>
+                {p.plantId} · {i.title}
+              </a>
+              <p>
+                {[
+                  p.currentLocation?.name,
+                  i.status,
+                  last?.severity,
+                  last?.certainty,
+                  last?.trend,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </article>
+          ))}
+        </section>
+      )}
+      {view === 'profiles' && (
+        <section id="profiles">
+          <h2>Inspection profiles</h2>
+          <p>
+            Profiles set repeat intervals for health and pest checks. You can
+            still set individual schedules.
+          </p>
+          {edit && (
+            <>
+              <form action={saveInspection}>
+                {hidden('combine')}
+                <label>
+                  <input
+                    name="combined"
+                    type="checkbox"
+                    defaultChecked={settings.inspectionCombined}
+                  />{' '}
+                  Show a Routine Inspection when both checks are due
+                </label>
+                <button>Save grouping</button>
+              </form>
+              <form action={saveInspection}>
+                {hidden('starters')}
+                <button>Add missing starter profiles</button>
+              </form>
+              <details>
+                <summary>New profile</summary>
+                {profileForm()}
+              </details>
+            </>
+          )}
+          {profiles.map((p) => (
+            <details key={p.id} open={p.id === reviewing?.id}>
+              <summary>
+                {p.name} {p.archived ? '· archived' : ''} · Health{' '}
+                {cadenceLabel({ interval: p.health, unit: p.healthUnit })} ·
+                Pest {cadenceLabel({ interval: p.pest, unit: p.pestUnit })}
+              </summary>
+              <p>{p.description}</p>
+              {edit && (
+                <>
+                  <details>
+                    <summary>Duplicate</summary>
+                    {profileForm(p, true)}
+                  </details>
+                  {p.id === reviewing?.id ? (
+                    profileForm(p)
+                  ) : (
+                    <a href={path + '?profile=' + p.id + '#profiles'}>
+                      Edit and review impact
+                    </a>
+                  )}
+                </>
+              )}
+            </details>
+          ))}
+        </section>
+      )}
     </main>
   )
 }

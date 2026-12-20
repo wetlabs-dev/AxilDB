@@ -43,6 +43,12 @@ export async function saveInspection(fd: FormData) {
     return result
   }
   const params = new URLSearchParams()
+  if (['combine','profile','starters'].includes(command)) params.set('view','profiles')
+  else if (['issues','today','monitoring'].includes(get('view'))) params.set('view',get('view'))
+  for (const key of ['location','category','severity','trend','q','history']) {
+    const value = get('filter-'+key)
+    if (value) params.set(key,value)
+  }
   if (plantInstanceId) params.set('plant', plantInstanceId)
   if (get('definition')) params.set('definition', get('definition'))
   try {

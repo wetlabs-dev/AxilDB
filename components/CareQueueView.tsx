@@ -1,5 +1,5 @@
 'use client'
-import { Search, X, Check } from 'lucide-react'
+import { Search, X, Check, ChartColumn, SearchCheck } from 'lucide-react'
 import { CareQueueFeedback } from '@/components/CareQueueFeedback'
 import { CareCategoryBadge } from '@/components/CareCategoryBadge'
 import { AttentionHelp } from '@/components/AttentionHelp'
@@ -35,8 +35,8 @@ const filters = [
   ['completed', 'Completed'],
 ] as const
 
-export function CareQueueView({ collectionSlug, canAct, timezone, filter, search, grouping: initialGrouping, locationSort: initialSort, initialPreference, canRemember, selectedLocationParam, locations, substrateVersions }: {
- initialPreference: CareViewPreference; canRemember: boolean; collectionSlug: string; canAct: boolean; timezone?: string; filter: string; search: string; grouping: CareQueueGroupingMode; locationSort: CareQueueLocationSort; selectedLocationParam?: string; locations: LocationNode[]; substrateVersions: Array<{ id: string; label: string }>
+export function CareQueueView({ collectionSlug, canAct, canEdit, timezone, filter, search, grouping: initialGrouping, locationSort: initialSort, initialPreference, canRemember, selectedLocationParam, locations, substrateVersions }: {
+ initialPreference: CareViewPreference; canRemember: boolean; collectionSlug: string; canAct: boolean; canEdit: boolean; timezone?: string; filter: string; search: string; grouping: CareQueueGroupingMode; locationSort: CareQueueLocationSort; selectedLocationParam?: string; locations: LocationNode[]; substrateVersions: Array<{ id: string; label: string }>
 }) {
  const [view,setView] = useState<CarePresentation>({grouping:initialGrouping,locationSort:initialSort})
  const [conflicts,setConflicts] = useState(0)
@@ -79,6 +79,10 @@ export function CareQueueView({ collectionSlug, canAct, timezone, filter, search
           {canAct&&<Link className="min-h-11 rounded border px-3 py-2" href={`${collectionPath(collectionSlug,'/care/sync')}?${continuation}`}>Sync care schedules</Link>}
           <Link className="min-h-11 rounded border px-3 py-2" href={`${collectionPath(collectionSlug,'/care/checklist')}?${continuation}`}>Weekly checklist</Link>
           <a className="min-h-11 px-2 py-2 underline" href="#care-forecast">Forecast{conflicts>0?` · ${conflicts} scheduling conflict${conflicts===1?'':'s'}`:''}</a>
+          {(canEdit || canAct) && <div className="care-shortcuts">
+            {canEdit && <Link className="care-shortcut" href={collectionPath(collectionSlug, '/care/intelligence')}><ChartColumn aria-hidden="true" size={18}/>Collection intelligence</Link>}
+            {canAct && <Link className="care-shortcut" href={collectionPath(collectionSlug, '/care/inspections')}><SearchCheck aria-hidden="true" size={18}/>Inspections &amp; plant issues</Link>}
+          </div>}
         </nav>
       </header>
       <section aria-label="Care filters and view" className="space-y-2">

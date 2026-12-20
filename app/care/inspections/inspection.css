@@ -1,9 +1,10 @@
 .inspections {
   max-width: 72rem;
   margin: auto;
-  padding: 1rem;
   display: grid;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  padding: 0.5rem 0 2rem;
   color: var(--ax-text);
   overflow-wrap: anywhere;
 }
@@ -14,7 +15,10 @@
   background: var(--ax-surface);
   padding: 1rem;
 }
-.inspections :is(section, article, form, fieldset, details[open]) > * + * {
+.inspections
+  :is(section, article, form, fieldset, details:where([open]))
+  > *
+  + * {
   margin-top: 0.65rem;
 }
 .inspections :is(summary, button, a) {
@@ -33,7 +37,13 @@
   display: block;
   font-size: 0.9rem;
 }
-.inspections :is(input:not([type='checkbox']), select, textarea, button) {
+.inspections
+  :is(
+    input:where(:not([type='checkbox'], [type='hidden'])),
+    select,
+    textarea,
+    button
+  ) {
   display: block;
   width: 100%;
   min-width: 0;
@@ -62,4 +72,232 @@
 }
 .inspections small {
   color: var(--ax-muted);
+}
+
+.inspections :is(section, details, form, h2)[id] {
+  scroll-margin-top: 7rem;
+}
+.inspections :is(a, summary, button, input, textarea, select):focus-visible {
+  outline: 3px solid var(--ax-focus);
+  outline-offset: 3px;
+}
+.inspections :is(a, summary) {
+  color: var(--ax-primary-strong);
+}
+.inspections :is(button, .ax-care-action, .care-heading a, h2) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.inspections h2 {
+  display: flex;
+  font-size: 1.3rem;
+  line-height: 1.25;
+}
+.inspections svg {
+  flex-shrink: 0;
+  color: var(--ax-primary);
+}
+.inspections .care-heading h1 {
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  font-weight: 700;
+  line-height: 1.12;
+  margin: 0.45rem 0;
+}
+.inspections :is(p, small) {
+  color: var(--ax-muted-strong);
+}
+.inspections .care-heading p {
+  max-width: 72ch;
+}
+.inspections
+  :is(.care-sections, .care-links, .care-tags, .care-row, .care-picker) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.8rem;
+}
+.inspections .care-sections {
+  gap: 0.25rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--ax-border);
+}
+.inspections .care-sections a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.9rem;
+  text-decoration: none;
+  border-radius: 0.65rem;
+}
+.inspections :is(.ax-care-action, button) {
+  padding: 0.55rem 0.9rem;
+  min-height: 44px;
+  border-radius: 0.6rem;
+  font-size: 0.9rem;
+  text-decoration: none;
+  justify-content: center;
+  max-width: 100%;
+}
+.inspections .care-sections a:hover,
+.inspections button:hover {
+  background: var(--ax-primary-soft);
+}
+.inspections
+  :is(.ax-care-action, .care-sections a[aria-current], .care-picker button) {
+  color: var(--ax-action-text);
+  background: var(--ax-action);
+}
+.inspections :is(.ax-care-action, .care-picker button) svg {
+  color: inherit;
+}
+.inspections :is(.ax-care-action, .care-picker button):hover {
+  background: var(--ax-action-hover);
+}
+.inspections .care-grid,
+.inspections .care-metrics {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+.inspections .care-highlight {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1rem, 2.25vw, 1.4rem);
+  gap: 0.75rem;
+  box-shadow: 0 2px 6px var(--ax-shadow);
+}
+.inspections .care-highlight > *,
+.inspections .care-picker > * {
+  margin: 0;
+}
+.inspections .care-highlight > p {
+  flex: 1;
+}
+.inspections .care-highlight > .ax-care-action {
+  align-self: flex-start;
+}
+.inspections .care-count {
+  font-size: 2.3rem;
+  font-weight: 650;
+  color: var(--ax-primary-strong);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.inspections .care-count small {
+  font-size: 1rem;
+  font-weight: 500;
+}
+.inspections .care-tags {
+  gap: 0.35rem;
+}
+.inspections .care-tags span {
+  color: var(--ax-primary-strong);
+  background: var(--ax-primary-wash);
+  border-radius: 1rem;
+  font-size: 0.8rem;
+  padding: 0.3rem 0.65rem;
+  font-weight: 600;
+}
+.inspections .care-tags .late,
+.inspections [role='alert'] {
+  color: var(--ax-danger-strong);
+  background: var(--ax-danger-soft);
+}
+.inspections .care-picker {
+  align-items: end;
+}
+.inspections .care-picker label {
+  flex: 1 1 18rem;
+  min-width: 0;
+  font-weight: 600;
+}
+.inspections .care-picker select {
+  margin-top: 0.4rem;
+  font-weight: 400;
+}
+.inspections .care-row {
+  padding: 0.9rem 0.25rem;
+  border-top: 1px solid var(--ax-border);
+  text-decoration: none;
+  justify-content: space-between;
+}
+.inspections .care-row:hover {
+  background: var(--ax-primary-wash);
+}
+.inspections .care-row > span:first-child {
+  flex: 1 1 18rem;
+  font-weight: 400;
+  color: var(--ax-text);
+}
+.inspections .care-row small {
+  display: block;
+}
+.inspections .care-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  margin-block: 1rem;
+}
+.inspections .care-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1rem;
+  background: var(--ax-surface-muted);
+  border-radius: 0.75rem;
+}
+.inspections .care-metrics h3 {
+  font: inherit;
+  font-weight: 650;
+}
+.inspections .care-metrics p {
+  flex: 1;
+  font-size: 0.9rem;
+}
+.inspections .care-metrics strong {
+  font-size: 1.18rem;
+  color: var(--ax-primary-strong);
+}
+.inspections .care-bar {
+  height: 0.68rem;
+  background: var(--ax-primary-soft);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.inspections .care-bar span {
+  display: block;
+  height: 100%;
+  background: var(--ax-warning);
+}
+.inspections .neutral span {
+  background: var(--ax-primary);
+}
+.inspections :is(.care-note, [role='status'], [role='alert']) {
+  padding: 0.8rem 1rem;
+  border-radius: 0.65rem;
+  font-size: 0.92rem;
+}
+.inspections :is(.care-note, [role='status']) {
+  background: var(--ax-primary-wash);
+}
+.inspections :is(.fields, .care-grid, .care-metrics) > * {
+  min-width: 0;
+}
+.inspections :is(select, input, textarea) {
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  .inspections .care-sections a {
+    padding-inline: 0.55rem;
+    font-size: 0.85rem;
+  }
+  .inspections .care-picker button {
+    width: 100%;
+  }
+  .inspections :is(section, article, fieldset, details) {
+    padding: 0.8rem;
+  }
+  .inspections details details {
+    padding: 0.5rem;
+  }
 }

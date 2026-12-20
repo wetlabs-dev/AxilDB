@@ -2,6 +2,14 @@
 
 Open **Care → Collection intelligence** as a gardener. This page shows collection counts, attention items, routine workload, inspection intervals, location patterns, guide comparisons, recorded outcomes and wishlist quality. Each ratio uses the denominator shown in that card. An empty sample provides no evidence. For example, two recurring pest issues in a room warrant inspection, but do not establish where a pest originated.
 
+## Investigate a finding
+
+Start with **Overview**. If 4 of 15 assessed plants have a humidity mismatch, select **Review 4 plants** to compare each preferred range with the recorded range for its location. Verify conditions before moving a plant. The exclusion link explains why other plants could not be assessed. Missing data cannot establish a match. Use **Explore records** for additional measures or to change the comparison group.
+
+Use **Care planning** to estimate sessions for all open work, including upcoming tasks, or compare the next inspection intervals without applying a schedule. **Health & history** groups observations and outcomes. **Suggestions** lets you examine evidence and review advice. Accepting advice alone never changes plant care.
+
+For a check you performed or a problem you observed, use [Inspections & plant issues](../inspection-management.md).
+
 ## Connect an assistant
 
 Enable only needed operations on the integration client and grant them for the intended collection. Existing grants stay unchanged. A gardener with two-factor authentication must authorize each operation and every dependency in the [inventory](coverage/inventory.json). Location-only or single-plant grants cannot authorize a collection aggregate. A client with recommendation read access can read other contributors’ advice for that collection. Do not submit private notes, personal data or credentials.

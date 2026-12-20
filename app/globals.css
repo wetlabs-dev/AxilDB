@@ -1712,3 +1712,32 @@ code, pre, .font-mono, .ax-literal, input, textarea { font-variant-ligatures: no
 .visible-care-dialog { width:min(48rem,calc(100vw - 1rem)); padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left)); }
 @media(min-width:900px){ .care-location-header { grid-template-columns:minmax(12rem,1fr) auto auto; } .care-location-actions { grid-column:auto; } }
 @media(max-width:640px){ .care-results-row p { flex:1 1 8rem; } .care-view-menu .care-view-popover { top:max(1rem,env(safe-area-inset-top)); max-height:calc(100dvh - 2rem); } }
+
+.care-primary-actions .care-shortcuts {
+  display: flex;
+  gap: .5rem;
+  max-width: 100%;
+}
+.care-shortcuts .care-shortcut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 44px;
+  gap: .5rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--ax-border);
+  border-radius: .55rem;
+  color: var(--ax-primary-strong);
+  background: var(--ax-surface);
+  font-weight: 600;
+}
+.care-shortcuts .care-shortcut:is(:hover, :focus-visible) {
+  background: var(--ax-primary-wash);
+  border-color: var(--ax-primary);
+}
+.care-shortcut svg { flex-shrink: 0; }
+@media(max-width: 640px) {
+  .care-primary-actions .care-shortcuts { width: 100%; margin-top: .25rem; }
+  .care-shortcuts .care-shortcut { flex: 1; padding: .5rem; font-size: .8125rem; }
+}

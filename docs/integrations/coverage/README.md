@@ -1,5 +1,7 @@
 # External integration coverage
 
+The Care Queue shortcuts, inspection overview and intelligence charts are presentation changes. They reuse the existing inspection and intelligence services. Navigation, display grouping and filter state remain browser controls. No operation, grant or external schema changes.
+
 Each inventory operation includes a presentation group and capability. See the [grouping guide and acceptance results](../permission-groups.md). Browser permission management remains intentionally internal. This change adds no external grant-management tool, REST endpoint or MCP scope. MCP diagnostics are available only in the signed-in activity view under existing visibility rules. External tools, discovery responses and permission keys are unchanged. See [refresh troubleshooting](../README.md#diagnosing-an-mcp-refresh). The generated inventory reflects canonical validation. For the one MCP-only genus metadata exception and its regression checks, see [MCP schema compatibility](../README.md#mcp-schema-compatibility). The original coverage baseline follows.
 
 The baseline for this work is commit `74a16ac`: ten read operations covering server/account context, collections, locations, accessions and botanical definitions. Products, recipes, treatment applications and care execution were web-only. OAuth already worked and remains unchanged. This baseline records the initial audit; it does not claim the previous implementation covered application workflows.

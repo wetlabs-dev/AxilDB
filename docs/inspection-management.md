@@ -1,10 +1,14 @@
 # Inspections and plant health
 
-Implementation reviewed on December 13, 2026. Use the [Phase II web updater](security/web-updater.md) for this release. The legacy routine updater rejects this migration and the role changes. Production remains on its existing release.
-
 ## Using the feature
 
-Open **Care → Inspections and plant issues** as a collection logger or higher. The existing cadence panel also links editors to the selected plant or definition. Choose an accession to see the effective schedule, complete checks, report issues, review history and see monitoring dates.
+Open **Today’s Care → Inspections & plant issues** as a collection logger or higher. Use **Overview** to see scheduled work and current concerns side by side. The two counts can overlap. A plant can have several issues and more than one check due.
+
+- **Inspections** shows each plant once, oldest checks first. Health and pest checks retain separate dates. Select only checks you performed. For example, recording a health check leaves a due pest check in the list.
+- **Plant issues** lists the most severe concerns first. Filter by plant, issue, location, category, severity or trend. Include resolved and dismissed issues to look back at older records. Select a plant to add an observation.
+- **Report an issue** opens the plant picker. Select a plant and describe the concern. Leave both checks blank if you did neither.
+- **Monitoring** shows current and upcoming periods of extra checks. Resolving an issue leaves monitoring in place. Gardeners can change monitoring from the plant record.
+- **Profiles** defines repeat intervals. Open a plant to see its effective schedule, issue history and temporary monitoring. Editors can also follow links from the cadence panel to a specific plant or definition.
 
 A gardener can add the four starter profiles without overwriting profiles of the same name. Running provisioning again skips existing starter keys, including renamed starters. No assignments are made by provisioning.
 
