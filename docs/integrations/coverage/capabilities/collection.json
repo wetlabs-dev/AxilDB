@@ -1,0 +1,1323 @@
+[
+  {
+    "id": "collection.accession.search",
+    "domain": "Accessions",
+    "name": "Find an accession by code",
+    "native": [
+      "app/instances/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "plants.instances.search"
+    ],
+    "coverage": "limited",
+    "detail": "Case-insensitive plantId substring plus collection, location, definition and ACTIVE or ARCHIVED filters. Name sort uses plantId. Offset ≤10,000, page ≤100. No tag or seller filter.",
+    "authority": "Visible records in granted scope. Related grants control linked IDs.",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/integrations/contracts.ts",
+      "lib/integrations/authorization.ts",
+      "scripts/check-plant-instance-filters.ts"
+    ],
+    "backlog": [
+      "B-COL-01"
+    ]
+  },
+  {
+    "id": "collection.accession.read",
+    "domain": "Accessions",
+    "name": "Inspect identity and links",
+    "native": [
+      "app/instances/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "plants.instances.read",
+      "botany.accessions.read"
+    ],
+    "coverage": "limited",
+    "detail": "Type, status and acquisition date. Related IDs and URL can be null through scope. Lifecycle adds sowing, germination, propagation, deflasking, establishment, archive dates and updatedAt for local definitions. Missing links do not prove absence.",
+    "authority": "Visible plant for basic reads. Lifecycle requires gardener, MFA and collection scope.",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/integrations/botanical.ts",
+      "scripts/check-integrations-botanical.ts",
+      "lib/plant-preview.ts"
+    ],
+    "backlog": [
+      "B-COL-01"
+    ]
+  },
+  {
+    "id": "collection.accession.query",
+    "domain": "Accessions",
+    "name": "Filter active plants by history and issues",
+    "native": [
+      "app/instances/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.accessions.query"
+    ],
+    "coverage": "limited",
+    "detail": "Requires exact genus and location. Open or recurring issues optional, false excludes them. ANY or NONE for one of five care events over [from, until) ≤366 days. Total before paging by plant code and ID, ≤10 per page, watering and ≤5 issues each. No arbitrary combinations.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/integrations/operations-care.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/schedules.ts"
+    ],
+    "backlog": [
+      "B-COL-01"
+    ]
+  },
+  {
+    "id": "collection.accession.create",
+    "domain": "Accessions",
+    "name": "Register an individual specimen",
+    "native": [
+      "app/actions.ts#createPlantInstance",
+      "app/instances/page.tsx"
+    ],
+    "operations": [
+      "botany.acquisition.preview",
+      "botany.acquisition.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Use quantity 1 with a local definition, active location and nonfuture acquiredDate. MOTHER or ACQUIRED_PROPAGATION only. No initial lifecycle dates, custom substrate, validated global definition or unassigned creation.",
+    "authority": "Manager with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/administration.ts",
+      "lib/plant-instance-types.ts",
+      "lib/integrations/audit-contracts.ts"
+    ],
+    "backlog": [
+      "B-COL-02"
+    ]
+  },
+  {
+    "id": "collection.accession.edit",
+    "domain": "Accessions",
+    "name": "Edit type, dates and identifiers",
+    "native": [
+      "app/actions.ts#updatePlantInstance",
+      "app/instances/[id]/edit/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No versioned patch for instanceType, lifecycle dates, stockNumber or acquisitionLabel. Milestone recording has a different factual meaning. Native general edit guards lifecycle status.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/plant-instance-types.ts",
+      "lib/collections.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-COL-01"
+    ]
+  },
+  {
+    "id": "collection.accession.code",
+    "domain": "Accessions",
+    "name": "Regenerate the display ID",
+    "native": [
+      "app/actions.ts#regeneratePlantInstanceId"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native review can change plantId while retaining the internal ID. Existing printed labels and references need review.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/plant-id.ts"
+    ],
+    "backlog": [
+      "B-COL-01"
+    ]
+  },
+  {
+    "id": "collection.accession.reidentify",
+    "domain": "Accessions",
+    "name": "Correct an accession’s definition",
+    "native": [
+      "app/actions.ts#updatePlantInstance",
+      "app/instances/[id]/edit/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native edit permits a local or validated global destination. Sport promotion and parentage repair cannot substitute for a general identification correction. No external review of affected lineage, inherited care or historic provenance.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/plant-identity.ts",
+      "lib/lineage.ts",
+      "lib/integrations/botanical.ts"
+    ],
+    "backlog": [
+      "B-COL-03"
+    ]
+  },
+  {
+    "id": "collection.accession.note",
+    "domain": "Accessions",
+    "name": "Read or add ordinary accession notes",
+    "native": [
+      "app/actions.ts#addNote",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Entity notes differ from care-event notes and photo documentation. No general scoped note listing or append.",
+    "authority": "Native logger can add. No ordinary note grant.",
+    "evidence": [
+      "prisma/schema.prisma",
+      "lib/integrations/workflow-contracts.ts"
+    ],
+    "backlog": [
+      "B-COL-01"
+    ]
+  },
+  {
+    "id": "collection.accession.note-delete",
+    "domain": "Accessions",
+    "name": "Remove an ordinary note",
+    "native": [
+      "app/actions.ts#deleteNote"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No reviewed retraction or delete command. Keep corrections attributable and private.",
+    "authority": "Native Gardener or higher. No external grant.",
+    "evidence": [
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-COL-01"
+    ]
+  },
+  {
+    "id": "collection.accession.merge",
+    "domain": "Accessions",
+    "name": "Combine physical constituents",
+    "native": [
+      "app/instances/merge/page.tsx",
+      "app/plant-instance-merge-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No external selection of surviving plant, constituents or conflicting values. Native historical constituents retain links and cannot be treated as ordinary archived plants.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/plant-instance-merges.ts"
+    ],
+    "backlog": [
+      "B-COL-03"
+    ]
+  },
+  {
+    "id": "collection.accession.retire",
+    "domain": "Accessions",
+    "name": "Archive a reported retirement",
+    "native": [
+      "app/actions.ts#archivePlantInstance"
+    ],
+    "operations": [
+      "botany.retirement.preview",
+      "botany.retirement.commit"
+    ],
+    "coverage": "limited",
+    "detail": "One active plant, reportedByUser, reason, occurredAt and expectedUpdatedAt. Rejects active dependencies including open work, pending transfers and sport candidates. Retains history and ancestry. No separate archiveNotes or native follower notification call in commit.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/retirement.ts",
+      "lib/botanical-lifecycle.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-COL-04"
+    ]
+  },
+  {
+    "id": "collection.accession.archive-edit",
+    "domain": "Accessions",
+    "name": "Correct archival metadata",
+    "native": [
+      "app/actions.ts#updatePlantInstance"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native archived edit allows archiveReason and archiveNotes. No amendment path through retirement.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/botanical-lifecycle.ts"
+    ],
+    "backlog": [
+      "B-COL-04"
+    ]
+  },
+  {
+    "id": "collection.accession.restore",
+    "domain": "Accessions",
+    "name": "Return an archived plant to care",
+    "native": [
+      "app/actions.ts#restorePlantInstance"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native action clears archive fields, emits plant.restored and audits the change. No external transition or review of reactivated care.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/botanical-lifecycle.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-COL-04"
+    ]
+  },
+  {
+    "id": "collection.accession.delete",
+    "domain": "Accessions",
+    "name": "Permanently delete an accession",
+    "native": [
+      "app/actions.ts#deletePlantInstance"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Destructive deletion can remove dependent evidence. Keep this in the authenticated application. Scoped retirement and status reads are the safer projection.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/accession-deletion.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "collection.acquisition.register",
+    "domain": "Acquisitions",
+    "name": "Record an actual acquisition",
+    "native": [
+      "app/acquisitions/page.tsx",
+      "app/acquisition-actions.ts"
+    ],
+    "operations": [
+      "botany.acquisition.preview",
+      "botany.acquisition.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Creates one acquisition and 1–12 linked plants, generated codes, UNKNOWN substrate and events. Vendor populates source and distributor, label is optional. No price, seller, channel, ranked sources, fulfillment or initial mix. Approval alone cannot establish acquisition.",
+    "authority": "Manager with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/administration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/provenance.ts"
+    ],
+    "backlog": [
+      "B-COL-02"
+    ]
+  },
+  {
+    "id": "collection.acquisition.batch",
+    "domain": "Acquisitions",
+    "name": "Enter a mixed purchase",
+    "native": [
+      "app/acquisitions/bulk/page.tsx",
+      "app/acquisition-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native lines can differ by definition, quantity and unit price. Repeating homogeneous approvals loses shared batch identity and atomicity.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/integrations/administration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/provenance.ts"
+    ],
+    "backlog": [
+      "B-COL-02"
+    ]
+  },
+  {
+    "id": "collection.acquisition.read",
+    "domain": "Acquisitions",
+    "name": "Inspect acquisition provenance",
+    "native": [
+      "app/acquisitions/page.tsx",
+      "app/acquisition-actions.ts"
+    ],
+    "operations": [
+      "botany.provenance.read",
+      "intelligence.acquisitions.read"
+    ],
+    "coverage": "partial",
+    "detail": "Source, stock number, label, date and up to 50 acquisition IDs with dates and definition IDs. Larger histories fail. Intelligence counts gaps and overlap. No structured seller chain, price or source roles.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/collection-intelligence.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-COL-02"
+    ]
+  },
+  {
+    "id": "collection.acquisition.correct",
+    "domain": "Acquisitions",
+    "name": "Correct purchase or provenance",
+    "native": [
+      "app/instances/[id]/acquisition/page.tsx",
+      "app/acquisition-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native save synchronizes commerce selections and source rows with accession fields. External registration cannot revise price, date, seller or attribution. Avoid a duplicate acquisition.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/integrations/administration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/provenance.ts"
+    ],
+    "backlog": [
+      "B-COL-02"
+    ]
+  },
+  {
+    "id": "collection.provenance.directory",
+    "domain": "Acquisitions",
+    "name": "Maintain sources and sellers",
+    "native": [
+      "app/provenance/page.tsx",
+      "app/provenance-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No directory for sources, distributors, outlets, sellers, storefronts or sales channel types. No create, edit or linked commerce validation.",
+    "authority": "Native gardener or manager according to action.",
+    "evidence": [
+      "lib/provenance.ts",
+      "scripts/check-provenance.ts"
+    ],
+    "backlog": [
+      "B-COL-05"
+    ]
+  },
+  {
+    "id": "collection.provenance.archive",
+    "domain": "Acquisitions",
+    "name": "Archive or reactivate directory entries",
+    "native": [
+      "app/provenance-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native archive toggles retain historical links. No status or eligibility controls externally.",
+    "authority": "Native Gardener or higher except sales channels, which require a manager. No external grant.",
+    "evidence": [
+      "lib/provenance.ts",
+      "scripts/check-provenance-integrity.ts"
+    ],
+    "backlog": [
+      "B-COL-05"
+    ]
+  },
+  {
+    "id": "collection.provenance.merge",
+    "domain": "Acquisitions",
+    "name": "Resolve and merge duplicate sources",
+    "native": [
+      "app/provenance-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No review of linked acquisitions, conflicting roles, channel conversions or affected sellers. Textual vendor entry cannot reconcile records.",
+    "authority": "Native Manager or higher. No external grant.",
+    "evidence": [
+      "lib/provenance.ts",
+      "scripts/check-provenance-integrity.ts"
+    ],
+    "backlog": [
+      "B-COL-05"
+    ]
+  },
+  {
+    "id": "collection.wishlist.list",
+    "domain": "Acquisitions",
+    "name": "Review targets",
+    "native": [
+      "app/wishlist/page.tsx",
+      "app/acquisition-actions.ts"
+    ],
+    "operations": [
+      "botany.wishlist.list"
+    ],
+    "coverage": "partial",
+    "detail": "All non-null acquisition statuses ordered by ID, up to 50 per page. Only definition ID, name and status. No priority, budget, desired size, location or preferred sellers.",
+    "authority": "Manager with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/integrations/administration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/provenance.ts"
+    ],
+    "backlog": [
+      "B-COL-06"
+    ]
+  },
+  {
+    "id": "collection.wishlist.status",
+    "domain": "Acquisitions",
+    "name": "Set or reactivate intent",
+    "native": [
+      "app/wishlist/page.tsx",
+      "app/acquisition-actions.ts"
+    ],
+    "operations": [
+      "botany.wishlist.preview",
+      "botany.wishlist.commit"
+    ],
+    "coverage": "limited",
+    "detail": "One existing definition. RESEARCHING, WISHLIST, ACTIVELY_SEEKING, ON_HOLD or NO_LONGER_INTERESTED. Preserves other preferences. Cannot clear to null or set FULFILLED.",
+    "authority": "Manager with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/administration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/provenance.ts"
+    ],
+    "backlog": [
+      "B-COL-06"
+    ]
+  },
+  {
+    "id": "collection.wishlist.details",
+    "domain": "Acquisitions",
+    "name": "Edit acquisition criteria",
+    "native": [
+      "app/wishlist/page.tsx",
+      "app/acquisition-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No price limits, priority, interest notes, research summary, desired size, vendors or location. A provisional identity and status change are separate transactions.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/integrations/administration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/provenance.ts"
+    ],
+    "backlog": [
+      "B-COL-06"
+    ]
+  },
+  {
+    "id": "collection.wishlist.research",
+    "domain": "Acquisitions",
+    "name": "Record observations and research",
+    "native": [
+      "app/wishlist/page.tsx",
+      "app/acquisition-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No seller observation, price, citation or identification-to-wishlist action. Purchase and research evidence must stay distinct.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/integrations/administration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/provenance.ts"
+    ],
+    "backlog": [
+      "B-COL-06"
+    ]
+  },
+  {
+    "id": "collection.wishlist.fulfill",
+    "domain": "Acquisitions",
+    "name": "Fulfill a target from an acquisition",
+    "native": [
+      "app/acquisition-actions.ts",
+      "app/wishlist/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "External acquisition explicitly preserves wishlist state. Overlap counts cannot establish fulfillment.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/wishlist.ts",
+      "lib/integrations/administration.ts",
+      "lib/collection-intelligence.ts"
+    ],
+    "backlog": [
+      "B-COL-06"
+    ]
+  },
+  {
+    "id": "collection.definition.search",
+    "domain": "Taxonomy",
+    "name": "Find a plant definition",
+    "native": [
+      "app/plants/page.tsx",
+      "app/plants/[id]/edit/page.tsx"
+    ],
+    "operations": [
+      "plants.definitions.search"
+    ],
+    "coverage": "limited",
+    "detail": "Substring of genus, species or cultivar. ID or genus/species sort, ≤100 per page. No alias, registration, tag, provisional-text or confidence filter.",
+    "authority": "Visible collections or validated global records under global or site scope.",
+    "evidence": [
+      "lib/plant-identity.ts",
+      "lib/integrations/service.ts",
+      "lib/integrations/contracts.ts",
+      "scripts/check-plant-identity.ts"
+    ],
+    "backlog": [
+      "B-COL-07"
+    ]
+  },
+  {
+    "id": "collection.definition.read",
+    "domain": "Taxonomy",
+    "name": "Inspect accepted or provisional identity",
+    "native": [
+      "app/plants/page.tsx",
+      "app/plants/[id]/edit/page.tsx"
+    ],
+    "operations": [
+      "plants.definitions.read"
+    ],
+    "coverage": "partial",
+    "detail": "Genus, species, cultivarName, hybridNotation, authority and description. Missing provisionalTaxon, identificationStatus, confidence, aliases, placement, notes and reference URLs. Do not infer an accepted identification from normalized fields. No collectionId or isValidated in the response. Request a restricted global or local scope to avoid confusing their identities.",
+    "authority": "Visible records in granted scope. Related grants control linked IDs.",
+    "evidence": [
+      "lib/plant-identity.ts",
+      "lib/integrations/service.ts",
+      "lib/integrations/contracts.ts",
+      "scripts/check-plant-identity.ts"
+    ],
+    "backlog": [
+      "B-COL-07"
+    ]
+  },
+  {
+    "id": "collection.definition.provisional",
+    "domain": "Taxonomy",
+    "name": "Add a provisional identity",
+    "native": [
+      "app/actions.ts#createPlantDefinition"
+    ],
+    "operations": [
+      "botany.provisional.preview",
+      "botany.provisional.commit"
+    ],
+    "coverage": "limited",
+    "detail": "One provisionalTaxon. Normalizes identity, checks case-insensitive local duplicates, reconciles authority matches and emits definition.created. No accepted-name validation or returned alias catalog.",
+    "authority": "Manager with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/administration.ts",
+      "lib/plant-identity.ts",
+      "lib/taxonomic-authorities.ts"
+    ],
+    "backlog": [
+      "B-COL-07"
+    ]
+  },
+  {
+    "id": "collection.definition.create",
+    "domain": "Taxonomy",
+    "name": "Create a structured botanical definition",
+    "native": [
+      "app/actions.ts#createPlantDefinition"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No general accepted genus, species, hybrid, cultivar or authority input. A provisional label or approved sport promotion is a narrower action.",
+    "authority": "Native Logger or higher for local creation. Manager for another person’s identification. No external grant.",
+    "evidence": [
+      "lib/plant-identity.ts",
+      "lib/integrations/service.ts",
+      "lib/integrations/contracts.ts",
+      "scripts/check-plant-identity.ts"
+    ],
+    "backlog": [
+      "B-COL-07"
+    ]
+  },
+  {
+    "id": "collection.definition.update",
+    "domain": "Taxonomy",
+    "name": "Correct shared identity and confidence",
+    "native": [
+      "app/actions.ts#updatePlantDefinition",
+      "app/plants/[id]/edit/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No edit of genus, species, provisional state, hybridNotation, cultivarName, placement, identification confidence or authority. Preserve rank text as represented natively. Changing a definition affects all linked plants.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/plant-identity.ts",
+      "lib/integrations/service.ts",
+      "lib/integrations/contracts.ts",
+      "scripts/check-plant-identity.ts"
+    ],
+    "backlog": [
+      "B-COL-07"
+    ]
+  },
+  {
+    "id": "collection.definition.references",
+    "domain": "Taxonomy",
+    "name": "Manage aliases and references",
+    "native": [
+      "app/actions.ts#updatePlantDefinition"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native aliases, notes and Wikipedia, iNaturalist, POWO and GBIF links lack external editing. An alias need not establish synonymy.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/plant-identity.ts",
+      "lib/integrations/service.ts",
+      "lib/integrations/contracts.ts",
+      "scripts/check-plant-identity.ts"
+    ],
+    "backlog": [
+      "B-COL-07"
+    ]
+  },
+  {
+    "id": "collection.definition.copy",
+    "domain": "Taxonomy",
+    "name": "Copy or localize a definition",
+    "native": [
+      "app/actions.ts#copyPlantDefinition",
+      "app/actions.ts#createLocalCopyFromValidatedDefinition"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No local copy from an existing or validated definition. A copied identity must retain provenance and independent guide semantics.",
+    "authority": "Native Logger or higher for local copies. Manager for validated copies. No external grant.",
+    "evidence": [
+      "lib/validated-definitions.ts",
+      "lib/plant-identity.ts"
+    ],
+    "backlog": [
+      "B-COL-07"
+    ]
+  },
+  {
+    "id": "collection.definition.merge",
+    "domain": "Taxonomy",
+    "name": "Consolidate definitions",
+    "native": [
+      "app/actions.ts#mergePlantDefinition"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Only exact provisional duplicate rejection is available incidentally. No impact review or merge of competing definitions, accessions, inherited defaults, tags or lineage.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/husbandry-consolidation.ts",
+      "lib/plant-identity.ts",
+      "lib/integrations/administration.ts"
+    ],
+    "backlog": [
+      "B-COL-03"
+    ]
+  },
+  {
+    "id": "collection.definition.delete",
+    "domain": "Taxonomy",
+    "name": "Delete a definition and dependencies",
+    "native": [
+      "app/actions.ts#deletePlantDefinition"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Keep cascading removal in the authenticated application to protect historical records. Provide scoped identity and dependency review instead.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/accession-deletion.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "collection.definition.registration",
+    "domain": "Taxonomy",
+    "name": "Read cultivar registration and governing body",
+    "native": [
+      "app/plants/[id]/edit/page.tsx"
+    ],
+    "operations": [
+      "botany.definitions.registration"
+    ],
+    "coverage": "limited",
+    "detail": "Local registration number, requirement, status and dates plus same-collection authority ID, name, abbreviation and type. No verification or public registry submission.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/taxonomic-authorities.ts"
+    ],
+    "backlog": [
+      "B-COL-08"
+    ]
+  },
+  {
+    "id": "collection.definition.registration-edit",
+    "domain": "Taxonomy",
+    "name": "Maintain recorded registration metadata",
+    "native": [
+      "app/actions.ts#updatePlantDefinition"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No general correction of registration number or authority selection. Registration dates are readable. No independent native date editor established. Sport creation cannot amend an existing definition.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/taxonomic-authorities.ts",
+      "lib/cultivar-service.ts"
+    ],
+    "backlog": [
+      "B-COL-08"
+    ]
+  },
+  {
+    "id": "collection.definition.authorities",
+    "domain": "Taxonomy",
+    "name": "Manage authority records and rematch",
+    "native": [
+      "app/actions.ts#createTaxonomicAuthority",
+      "app/actions.ts#updateTaxonomicAuthority",
+      "app/actions.ts#rematchTaxonomicAuthorities"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No directory editor, scope rules, supporting publications or reviewed rematch. Authority strings differ from selected governing bodies.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/taxonomic-authorities.ts"
+    ],
+    "backlog": [
+      "B-COL-08"
+    ]
+  },
+  {
+    "id": "collection.definition.nominate",
+    "domain": "Taxonomy",
+    "name": "Nominate or dispute a validated definition",
+    "native": [
+      "app/actions.ts#nominatePlantDefinitionForValidation",
+      "app/actions.ts#disputeValidatedPlantDefinition"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No evidence submission path to native validation or dispute review. A local identification change cannot certify a global identity.",
+    "authority": "Native Manager for nomination or dispute. No external grant.",
+    "evidence": [
+      "lib/validated-definitions.ts"
+    ],
+    "backlog": [
+      "B-COL-08"
+    ]
+  },
+  {
+    "id": "collection.definition.validate",
+    "domain": "Taxonomy",
+    "name": "Adjudicate shared botanical identity",
+    "native": [
+      "app/actions.ts#reviewPlantDefinitionValidationCandidate",
+      "app/actions.ts#reviewPlantDefinitionDispute",
+      "app/actions.ts#updateValidatedPlantDefinition"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Cross-collection validation, edits and disputes require trusted adjudication. Expose only authorized validated identity reads, never administrative decisions or private submissions.",
+    "authority": "Native server administrator review only.",
+    "evidence": [
+      "lib/validated-definitions.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "collection.tags.manage",
+    "domain": "Taxonomy",
+    "name": "Create, edit and retire plant tags",
+    "native": [
+      "app/plant-tag-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No catalog, active toggle, suggested tag acceptance or duplicate merge. Treatment cautions and linked definitions can depend on tag identity.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/plant-tags.ts",
+      "scripts/check-plant-tags.ts"
+    ],
+    "backlog": [
+      "B-COL-09"
+    ]
+  },
+  {
+    "id": "collection.tags.assign",
+    "domain": "Taxonomy",
+    "name": "Change a definition’s tags",
+    "native": [
+      "app/plant-tag-actions.ts",
+      "app/actions.ts#updatePlantDefinition"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native grouping applies to the definition and its plants. No assignment or clear command and no independent accession tag model assumed.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/plant-tags.ts"
+    ],
+    "backlog": [
+      "B-COL-09"
+    ]
+  },
+  {
+    "id": "collection.location.find",
+    "domain": "Locations",
+    "name": "Browse a location hierarchy",
+    "native": [
+      "app/locations/page.tsx",
+      "app/locations/[id]/page.tsx"
+    ],
+    "operations": [
+      "locations.list",
+      "locations.read"
+    ],
+    "coverage": "limited",
+    "detail": "Name substring, ID or name order, ≤100 per page. Returns code, name and allowed parent. Null parent can indicate hidden ancestry. No status, type, description or native sibling order.",
+    "authority": "Visible records in granted scope. Related grants control linked IDs.",
+    "evidence": [
+      "lib/locations.ts",
+      "lib/integrations/service.ts",
+      "lib/integrations/contracts.ts"
+    ],
+    "backlog": [
+      "B-COL-10"
+    ]
+  },
+  {
+    "id": "collection.location.types",
+    "domain": "Locations",
+    "name": "List active location types",
+    "native": [
+      "app/locations/page.tsx",
+      "app/locations/[id]/page.tsx"
+    ],
+    "operations": [
+      "locations.types.list"
+    ],
+    "coverage": "limited",
+    "detail": "ID, name and status in ID order, ≤50 per page. No abbreviation or inactive types.",
+    "authority": "Manager with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/integrations/administration.ts",
+      "lib/integrations/audit-contracts.ts"
+    ],
+    "backlog": [
+      "B-COL-10"
+    ]
+  },
+  {
+    "id": "collection.location.type-edit",
+    "domain": "Locations",
+    "name": "Create or update a location type",
+    "native": [
+      "app/actions.ts#createLocationType",
+      "app/actions.ts#updateLocationType"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No name, abbreviation or status editing. Code allocation depends on the abbreviation.",
+    "authority": "Native manager or higher. No external grant.",
+    "evidence": [
+      "lib/locations.ts",
+      "lib/integrations/service.ts",
+      "lib/integrations/contracts.ts"
+    ],
+    "backlog": [
+      "B-COL-10"
+    ]
+  },
+  {
+    "id": "collection.location.create",
+    "domain": "Locations",
+    "name": "Add a location",
+    "native": [
+      "app/actions.ts#createLocation"
+    ],
+    "operations": [
+      "locations.create.preview",
+      "locations.create.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Name, active type and optional active parent. Checks duplicate siblings, generates code and emits event. No description or sort order.",
+    "authority": "Manager with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/administration.ts",
+      "lib/locations.ts"
+    ],
+    "backlog": [
+      "B-COL-10"
+    ]
+  },
+  {
+    "id": "collection.location.edit",
+    "domain": "Locations",
+    "name": "Rename or reclassify a location",
+    "native": [
+      "app/actions.ts#updateLocation",
+      "app/actions.ts#regenerateLocationCode"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No name, description, type or reviewed code regeneration for existing nodes.",
+    "authority": "Native manager or higher. No external grant.",
+    "evidence": [
+      "lib/locations.ts",
+      "lib/integrations/service.ts",
+      "lib/integrations/contracts.ts"
+    ],
+    "backlog": [
+      "B-COL-10"
+    ]
+  },
+  {
+    "id": "collection.location.reparent",
+    "domain": "Locations",
+    "name": "Reparent or reorder locations",
+    "native": [
+      "app/actions.ts#moveLocation",
+      "app/actions.ts#reorderLocations"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Initial parent selection only. No move to root, cycle-safe subtree move or sibling order change. Descendant scopes can change.",
+    "authority": "Native manager or higher. No external grant.",
+    "evidence": [
+      "lib/locations.ts",
+      "lib/integrations/authorization.ts"
+    ],
+    "backlog": [
+      "B-COL-10"
+    ]
+  },
+  {
+    "id": "collection.location.archive",
+    "domain": "Locations",
+    "name": "Archive an empty location",
+    "native": [
+      "app/actions.ts#archiveLocation"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native action rejects active children or plants. No external archive or dependency preview.",
+    "authority": "Native manager or higher. No external grant.",
+    "evidence": [
+      "lib/locations.ts",
+      "lib/integrations/service.ts",
+      "lib/integrations/contracts.ts"
+    ],
+    "backlog": [
+      "B-COL-10"
+    ]
+  },
+  {
+    "id": "collection.location.restore",
+    "domain": "Locations",
+    "name": "Restore a location",
+    "native": [
+      "app/actions.ts#updateLocation"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native status edit can return a node to ACTIVE. No external transition or revalidation of parent and type.",
+    "authority": "Native manager or higher. No external grant.",
+    "evidence": [
+      "lib/locations.ts",
+      "lib/integrations/service.ts",
+      "lib/integrations/contracts.ts"
+    ],
+    "backlog": [
+      "B-COL-10"
+    ]
+  },
+  {
+    "id": "collection.location.environment",
+    "domain": "Locations",
+    "name": "Change a location’s climate profile",
+    "native": [
+      "app/location-environment-actions.ts"
+    ],
+    "operations": [
+      "intelligence.environment.read",
+      "intelligence.locations.preview",
+      "intelligence.locations.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Reviewed min/max temperature or humidity with evidence. Missing native light, other profile dimensions and explicit clearing. Environment analysis cannot replace full profile readback. The external temperature bounds of −90 to 100 exceed native −60 to 80 °C.",
+    "authority": "Manager with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/location-compatibility.ts"
+    ],
+    "backlog": [
+      "B-COL-11"
+    ]
+  },
+  {
+    "id": "collection.movement.single",
+    "domain": "Locations",
+    "name": "Move one plant",
+    "native": [
+      "app/actions.ts#movePlantInstanceLocation"
+    ],
+    "operations": [
+      "plants.instances.move"
+    ],
+    "coverage": "limited",
+    "detail": "One active destination in collection, expectedCurrentLocationId including genuine null, notes and compatibility acknowledgement. Preserves identity, records history and events. Cannot backdate or remove location.",
+    "authority": "Gardener with MFA. Move and location read scopes must each cover plant and destination. Direct write.",
+    "evidence": [
+      "lib/plant-movement-service.ts",
+      "lib/integrations/relational.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "collection.movement.bulk",
+    "domain": "Locations",
+    "name": "Move a fixed set of plants",
+    "native": [
+      "app/actions.ts#batchMovePlantLocations"
+    ],
+    "operations": [
+      "plants.instances.move.preview",
+      "plants.instances.move.commit"
+    ],
+    "coverage": "limited",
+    "detail": "1–50 distinct reviewed sources and one active destination. Recheck compatibility and sources atomically. No expansion to newly moved-in plants.",
+    "authority": "Gardener with MFA. Both operations and locations.read must cover all plants and destination. Browser approval.",
+    "evidence": [
+      "lib/plant-movement-service.ts",
+      "lib/integrations/relational.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "collection.movement.unassign",
+    "domain": "Locations",
+    "name": "Move to no location",
+    "native": [
+      "app/actions.ts#movePlantInstanceLocation"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native nullable destination is absent externally. Expected null denotes an unassigned source only. Losing location can remove future scope.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/plant-movement-service.ts",
+      "lib/integrations/relational-contracts.ts"
+    ],
+    "backlog": [
+      "B-COL-12"
+    ]
+  },
+  {
+    "id": "collection.movement.history",
+    "domain": "Locations",
+    "name": "Review prior movements",
+    "native": [
+      "app/instances/[id]/page.tsx",
+      "app/actions.ts#movePlantInstanceLocation"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "The move service records from, to, actor and notes. No dedicated scoped move timeline or correction contract. A second move is a new event. No native amendment assumed.",
+    "authority": "Native member with applicable role. No external grant.",
+    "evidence": [
+      "lib/plant-movement-service.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-COL-12"
+    ]
+  },
+  {
+    "id": "collection.transfer.connect",
+    "domain": "Transfers",
+    "name": "Manage transfer relationships",
+    "native": [
+      "app/transfer-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Two parties control trust, blocking and connection removal. Keep these controls signed in. A scoped eligibility flag could support future transfer review without listing partners.",
+    "authority": "Native collection managers.",
+    "evidence": [
+      "lib/transfers.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "collection.transfer.request",
+    "domain": "Transfers",
+    "name": "Offer a plant or definition",
+    "native": [
+      "app/transfer-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No cross-collection offer, share request or connected definition copy. In-collection movement does not establish new ownership.",
+    "authority": "Native gardener or higher in the acting collection. No external grant.",
+    "evidence": [
+      "lib/transfers.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-COL-13"
+    ]
+  },
+  {
+    "id": "collection.transfer.respond",
+    "domain": "Transfers",
+    "name": "Accept, decline or cancel transfer",
+    "native": [
+      "app/transfer-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No counterpart review, acceptance mapping or withdrawal. Never treat a source grant as receiving authority.",
+    "authority": "Native gardener or higher in the acting collection. No external grant.",
+    "evidence": [
+      "lib/transfers.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-COL-13"
+    ]
+  },
+  {
+    "id": "collection.transfer.history",
+    "domain": "Transfers",
+    "name": "Review transfer and ownership evidence",
+    "native": [
+      "app/transfer-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No scoped transfer-request history. Acquisition provenance is insufficient to reconstruct ownership and parties can be private.",
+    "authority": "Native member with applicable role. No external grant.",
+    "evidence": [
+      "lib/transfers.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-COL-13"
+    ]
+  },
+  {
+    "id": "collection.definition.match",
+    "domain": "Taxonomy",
+    "name": "Check for an exact botanical duplicate",
+    "native": [
+      "app/api/plant-definition-match/route.ts",
+      "components/PlantDefinitionIdentityFields.tsx"
+    ],
+    "operations": [
+      "plants.definitions.search"
+    ],
+    "coverage": "missing",
+    "detail": "Substring search does not reproduce the oldest exact genus, species, hybrid and cultivar match including absent values.",
+    "authority": "Limit suggestions to definitions visible to the caller.",
+    "evidence": [
+      "app/api/plant-definition-match/route.ts",
+      "lib/integrations/service.ts"
+    ],
+    "backlog": [
+      "B-COL-07"
+    ]
+  },
+  {
+    "id": "collection.provenance.resolve",
+    "domain": "Acquisition provenance",
+    "name": "Resolve or ignore provenance conflicts",
+    "native": [
+      "app/provenance-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No reconciliation or dismissal by specific conflict ID. Preserve acquisition facts and record the decision.",
+    "authority": "Native Gardener or higher.",
+    "evidence": [
+      "app/provenance-actions.ts",
+      "lib/integrations/registry.ts"
+    ],
+    "backlog": [
+      "B-COL-05"
+    ]
+  },
+  {
+    "id": "collection.provenance.delete",
+    "domain": "Acquisition provenance",
+    "name": "Delete an unused provenance record",
+    "native": [
+      "app/provenance-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Hard removal requires a manager to establish that references are absent. Prefer scoped archive information over external deletion.",
+    "authority": "Native Manager only.",
+    "evidence": [
+      "app/provenance-actions.ts",
+      "lib/integrations/registry.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "collection.location.suitability",
+    "domain": "Locations",
+    "name": "Test a hypothetical placement",
+    "native": [
+      "app/location-environment-actions.ts"
+    ],
+    "operations": [
+      "plants.instances.move.preview",
+      "intelligence.environment.read"
+    ],
+    "coverage": "partial",
+    "detail": "Existing placements and CAUTION or POOR_MATCH move warnings do not reproduce per-definition or active-plant comparisons without a proposed move.",
+    "authority": "Viewer for native definitions, Gardener for active plants. Require destination scope and movement grants for a preview.",
+    "evidence": [
+      "lib/integrations/relational.ts",
+      "lib/collection-intelligence.ts"
+    ],
+    "backlog": [
+      "B-COL-11"
+    ]
+  },
+  {
+    "id": "collection.definition.completeness",
+    "domain": "Taxonomy",
+    "name": "Inspect botanical definition completeness",
+    "native": [
+      "app/plants/page.tsx",
+      "app/validated-definitions/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No weighted score, missing item list or recommended next actions for local or validated definitions. Browsing validated records is separate from privileged validation.",
+    "authority": "Respect global validated versus collection visibility and field access before computing gaps.",
+    "evidence": [
+      "lib/plant-definition-completeness.ts",
+      "lib/integrations/service.ts"
+    ],
+    "backlog": [
+      "B-COL-07"
+    ]
+  }
+]

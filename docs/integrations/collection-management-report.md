@@ -1,3 +1,5 @@
+> **Historical evidence** · This report describes its own revision and tests. Consult the [coverage guide](coverage/README.md) for current behavior and limitations.
+
 # Collection-management implementation report
 
 ## 1. Executive summary

@@ -1,0 +1,1447 @@
+[
+  {
+    "id": "care.queue.routine",
+    "domain": "Care queue",
+    "name": "List supported care occurrences",
+    "native": [
+      "app/care/page.tsx"
+    ],
+    "operations": [
+      "care.queue.read"
+    ],
+    "coverage": "limited",
+    "detail": "Scoped WATER, FERTILIZE, PRUNE, HEALTH_CHECK and PEST_CHECK. Excludes linked conditions, reminders and blooms. Optional plant filter. Offset ≤10,000, ≤100 per slice without hasMore. Rejects over 5,000 matched plants or active plants in collection.",
+    "authority": "Visible records in granted scope. Related grants control linked IDs.",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/care-queue.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "scripts/check-care-queue-operations.ts"
+    ],
+    "backlog": [
+      "B-CAR-01"
+    ]
+  },
+  {
+    "id": "care.queue.tasks",
+    "domain": "Care queue",
+    "name": "Review combined tasks and reminders",
+    "native": [
+      "app/care/page.tsx"
+    ],
+    "operations": [
+      "care.tasks.read"
+    ],
+    "coverage": "limited",
+    "detail": "Canonical queue with due date, key, source, title, optional plan, step and personal reminder IDs. Date/key order, total and hasMore, ≤50 per page, offset ≤5,000. Does not return the occurrence digest or authorize Workflow execution.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/care-queue.ts",
+      "lib/integrations/audit-contracts.ts"
+    ],
+    "backlog": [
+      "B-CAR-01"
+    ]
+  },
+  {
+    "id": "care.queue.due",
+    "domain": "Care queue",
+    "name": "Distinguish overdue and actionable work",
+    "native": [
+      "app/care/page.tsx"
+    ],
+    "operations": [
+      "care.tasks.read",
+      "care.queue.read"
+    ],
+    "coverage": "full",
+    "detail": "Overdue compares local days in tasks. Both give timezone, dueAt, scheduledDate, actionableToday and schedulingConflict. Conflicts clear scheduledDate. A past dueAt alone cannot establish eligibility.",
+    "authority": "Collection gardener with MFA for tasks. Scoped visibility for routine queue.",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/integrations/workflows.ts",
+      "lib/care-queue-view.ts",
+      "scripts/check-quiet-days.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.queue.forecast",
+    "domain": "Care queue",
+    "name": "Forecast a calendar of future work",
+    "native": [
+      "app/care/page.tsx",
+      "app/care/checklist/page.tsx"
+    ],
+    "operations": [
+      "care.schedule.read",
+      "care.tasks.read",
+      "intelligence.workload.read"
+    ],
+    "coverage": "partial",
+    "detail": "One activity’s base due date, current queue and aggregate workload cannot render arbitrary future daily occurrences with projected calendar shifts and Workflow timing.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/care-forecast-service.ts",
+      "lib/integrations/schedules.ts",
+      "lib/collection-intelligence.ts"
+    ],
+    "backlog": [
+      "B-CAR-01"
+    ]
+  },
+  {
+    "id": "care.queue.snooze",
+    "domain": "Care queue",
+    "name": "Defer a task by calendar days",
+    "native": [
+      "app/actions.ts#snoozeCareTask"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native snooze writes snoozedUntil on the task adjustment. No scoped deferral. Do not fake completion or edit permanent intervals.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/care-queue-mutations.ts",
+      "lib/care-scheduling.ts"
+    ],
+    "backlog": [
+      "B-CAR-02"
+    ]
+  },
+  {
+    "id": "care.queue.sync",
+    "domain": "Care queue",
+    "name": "Reschedule selected obligations",
+    "native": [
+      "app/care/sync/page.tsx",
+      "app/care-schedule-actions.ts",
+      "app/care-cadence-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native sync reviews a target date and time, up to 500 selected plants, descendants, creation of missing tasks and optional cadence sync. No comparable external operation. The native accession editor also accepts an individual initialDate per eligible activity. This is absent from care.schedule.preview.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/care-sync-review.ts",
+      "lib/care-scheduling.ts"
+    ],
+    "backlog": [
+      "B-CAR-02"
+    ]
+  },
+  {
+    "id": "care.queue.skip",
+    "domain": "Care queue",
+    "name": "Skip selected plants in bulk care",
+    "native": [
+      "app/care/bulk/page.tsx",
+      "app/actions.ts#completeBulkCare"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Bulk care records skip reasons and counts. Omitting targets externally records no skip. This is distinct from plan-step skips and sitter checklist decisions.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/bulk-care.ts",
+      "lib/care-queue-mutations.ts"
+    ],
+    "backlog": [
+      "B-CAR-02"
+    ]
+  },
+  {
+    "id": "care.queue.view",
+    "domain": "Care queue",
+    "name": "Arrange the queue on this device",
+    "native": [
+      "app/care/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "na",
+    "detail": "Sorting controls and mobile layout are presentation choices. Domain filtering and forecast limitations are assessed separately.",
+    "authority": "Native browser preference.",
+    "evidence": [
+      "lib/care-view-preferences.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.record.scheduled",
+    "domain": "Recording care",
+    "name": "Complete a current scheduled occurrence",
+    "native": [
+      "app/care/page.tsx",
+      "app/actions.ts#completeCareTask"
+    ],
+    "operations": [
+      "care.queue.read",
+      "care.record.preview",
+      "care.record.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Match key, 64-character occurrence and ID per plant. performedDate must be today locally. Rechecks completion, Quiet Days, conflicts and recipe. Inspect actionableToday separately because scheduledCareAllowed alone does not compare due dates.",
+    "authority": "Logger or higher, both grants on every plant. Browser approval and separate physical attestation. Gardener and manager require MFA.",
+    "evidence": [
+      "lib/care-occurrence-key.ts",
+      "lib/care-queue-view.ts",
+      "lib/integrations/workflows.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.record.proactive",
+    "domain": "Recording care",
+    "name": "Log care outside the schedule",
+    "native": [
+      "app/instances/[id]/page.tsx",
+      "app/actions.ts#completeCareTask"
+    ],
+    "operations": [
+      "care.record.preview",
+      "care.record.commit"
+    ],
+    "coverage": "limited",
+    "detail": "PROACTIVE accepts no occurrence entries and one nonfuture local date. May record actual work on Quiet Days. Shared mutation checks duplicate work and clears applicable adjustments.",
+    "authority": "Logger or higher, both grants on every plant. Browser approval and separate physical attestation. Gardener and manager require MFA.",
+    "evidence": [
+      "lib/quick-care.ts",
+      "lib/integrations/workflows.ts",
+      "lib/care-queue-mutations.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.record.water",
+    "domain": "Recording care",
+    "name": "Record watering",
+    "native": [
+      "app/actions.ts#completeCareTask",
+      "app/care/page.tsx"
+    ],
+    "operations": [
+      "care.record.preview",
+      "care.record.commit"
+    ],
+    "coverage": "full",
+    "detail": "WATER, plant IDs, date and notes. One or several plants. Receipt distinguishes new records from already completed work. No inference from a schedule.",
+    "authority": "Logger or higher, both grants on every plant. Browser approval and separate physical attestation. Gardener and manager require MFA.",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/care-queue-mutations.ts",
+      "scripts/check-integrations-workflows.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.record.fertilize",
+    "domain": "Recording care",
+    "name": "Record fertilization",
+    "native": [
+      "app/actions.ts#completeCareTask",
+      "app/care/page.tsx"
+    ],
+    "operations": [
+      "care.record.preview",
+      "care.record.commit",
+      "care.configuration.recipe.read"
+    ],
+    "coverage": "partial",
+    "detail": "FERTILIZE with optional fertilizerRecipeId, required to match an assigned scheduled recipe. A recipe link does not measure actual mixed volume or dose. No historical formulation in care.history.read. External writes omit the native fertilizerStrength, fertilizerDose and fertilizerWaterVolume fields.",
+    "authority": "Logger with both plant grants and browser attestation. Supplying a recipe requires collection recipe and product reads.",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/care-queue-mutations.ts",
+      "scripts/check-integrations-workflows.ts"
+    ],
+    "backlog": [
+      "B-CAR-03"
+    ]
+  },
+  {
+    "id": "care.record.prune",
+    "domain": "Recording care",
+    "name": "Record pruning",
+    "native": [
+      "app/actions.ts#completeCareTask",
+      "app/care/page.tsx"
+    ],
+    "operations": [
+      "care.record.preview",
+      "care.record.commit"
+    ],
+    "coverage": "full",
+    "detail": "PRUNE records dated work with notes. No requirement to change pruning eligibility or create a schedule.",
+    "authority": "Logger or higher, both grants on every plant. Browser approval and separate physical attestation. Gardener and manager require MFA.",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/care-queue-mutations.ts",
+      "scripts/check-integrations-workflows.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.record.inspect",
+    "domain": "Recording care",
+    "name": "Complete a scheduled inspection occurrence from the care queue",
+    "native": [
+      "app/actions.ts#completeCareTask",
+      "app/care/page.tsx"
+    ],
+    "operations": [
+      "care.record.preview",
+      "care.record.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Requires the current queue occurrence. Separate PEST_CHECK and HEALTH_CHECK types with notes. Records inspection only. No inferred diagnosis, observation, treatment, propagation or bloom outcome.",
+    "authority": "Logger or higher, both grants on every plant. Browser approval and separate physical attestation. Gardener and manager require MFA.",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/care-queue-mutations.ts",
+      "scripts/check-integrations-workflows.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.record.bulk",
+    "domain": "Recording care",
+    "name": "Apply one reported activity to several plants",
+    "native": [
+      "app/care/bulk/page.tsx",
+      "app/actions.ts#completeBulkCare"
+    ],
+    "operations": [
+      "care.record.preview",
+      "care.record.commit"
+    ],
+    "coverage": "limited",
+    "detail": "1–50 distinct active plants per preview with one date, note and task type. No native location selection, per-plant skip ledger or heterogeneous notes.",
+    "authority": "Logger or higher, both grants on every plant. Browser approval and separate physical attestation. Gardener and manager require MFA.",
+    "evidence": [
+      "lib/bulk-care.ts",
+      "lib/integrations/workflows.ts"
+    ],
+    "backlog": [
+      "B-CAR-02"
+    ]
+  },
+  {
+    "id": "care.record.group",
+    "domain": "Recording care",
+    "name": "Confirm multiple reported activities together",
+    "native": [
+      "app/care/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.group.preview",
+      "care.group.commit"
+    ],
+    "coverage": "limited",
+    "detail": "2–4 distinct proactive types, WATER, PRUNE, HEALTH_CHECK or PEST_CHECK. Up to 50 total records, child date and ≤300 characters of notes. physicallyCompleted must be true. Duplicate or failing child aborts all.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Browser approval and separate confirmation of performed care.",
+    "evidence": [
+      "lib/integrations/composite.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/configuration.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "care.history.read",
+    "domain": "Recording care",
+    "name": "Inspect care history",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.history.read"
+    ],
+    "coverage": "partial",
+    "detail": "Event and plant IDs, type, timestamp and notes ordered newest first then ID, ≤100 per page. Legacy checklist notes redacted. No actor, amendment trail, recipe ID or formulation snapshot. GREEN_THUMB_NOTE can include the saved answer. Question, model and photo metadata are absent. It is advice, not an observation.",
+    "authority": "Visible records in granted scope. Related grants control linked IDs.",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "prisma/schema.prisma",
+      "app/api/ai/green-thumb/route.ts#GREEN_THUMB_NOTE"
+    ],
+    "backlog": [
+      "B-CAR-03"
+    ]
+  },
+  {
+    "id": "care.history.watering",
+    "domain": "Recording care",
+    "name": "Correct a watering date",
+    "native": [
+      "app/instances/[id]/page.tsx",
+      "app/care/page.tsx"
+    ],
+    "operations": [
+      "care.watering.correction.preview",
+      "care.watering.correction.commit"
+    ],
+    "coverage": "limited",
+    "detail": "One active plant and unlinked WATERED ID. Distinct nonfuture local date at midnight and reason. Rejects occupied day. Same event ID, audit preserves timestamps, actor and preview. Rechecks latest watering, flags affected Workflow evidence, leaves notifications historical.",
+    "authority": "Manager with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/watering-correction.ts",
+      "lib/protocols/corrections.ts",
+      "lib/integrations/schedules.ts"
+    ],
+    "backlog": [
+      "B-CAR-03"
+    ]
+  },
+  {
+    "id": "care.quiet.read",
+    "domain": "Calendar policy",
+    "name": "Review Quiet Days and conflicts",
+    "native": [
+      "app/care-schedule-actions.ts",
+      "app/care/quiet-day-review/page.tsx"
+    ],
+    "operations": [
+      "care.queue.read",
+      "care.tasks.read"
+    ],
+    "coverage": "partial",
+    "detail": "Visible scheduling effects only. Cannot inspect named dates, ranges, weekdays or the rule that shifted the date.",
+    "authority": "Scoped routine read or gardener and collection grants for tasks.",
+    "evidence": [
+      "lib/care-calendar.ts",
+      "lib/care-calendar-policy.ts",
+      "scripts/check-quiet-days.ts"
+    ],
+    "backlog": [
+      "B-CAR-04"
+    ]
+  },
+  {
+    "id": "care.quiet.create",
+    "domain": "Calendar policy",
+    "name": "Create a Quiet Day",
+    "native": [
+      "app/care-schedule-actions.ts",
+      "app/care/quiet-day-review/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native review includes name, description, active flag and one date, range or weekday. Recording care cannot establish a rule.",
+    "authority": "Native manager or higher. No external grant.",
+    "evidence": [
+      "lib/care-calendar.ts",
+      "lib/care-calendar-policy.ts",
+      "scripts/check-quiet-days.ts"
+    ],
+    "backlog": [
+      "B-CAR-04"
+    ]
+  },
+  {
+    "id": "care.quiet.remove",
+    "domain": "Calendar policy",
+    "name": "Remove a Quiet Day",
+    "native": [
+      "app/care-schedule-actions.ts",
+      "app/care/quiet-day-review/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No impact review or rule removal. Recompute affected shifts without altering completed events.",
+    "authority": "Native manager or higher. No external grant.",
+    "evidence": [
+      "lib/care-calendar.ts",
+      "lib/care-calendar-policy.ts",
+      "scripts/check-quiet-days.ts"
+    ],
+    "backlog": [
+      "B-CAR-04"
+    ]
+  },
+  {
+    "id": "care.quiet.shift",
+    "domain": "Calendar policy",
+    "name": "Configure how work moves",
+    "native": [
+      "app/collection-settings/page.tsx",
+      "app/care-schedule-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No per-type EARLIER, LATER or SMART settings, active flag or 0–14 day bounds. Zero is a meaningful limit.",
+    "authority": "Native manager or higher. No external grant.",
+    "evidence": [
+      "lib/care-scheduling.ts",
+      "lib/care-calendar-policy.ts"
+    ],
+    "backlog": [
+      "B-CAR-04"
+    ]
+  },
+  {
+    "id": "care.cadence.read",
+    "domain": "Effective care",
+    "name": "Explain an effective interval",
+    "native": [
+      "app/care-cadence-actions.ts",
+      "app/plants/[id]/husbandry/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.schedule.read",
+      "intelligence.details.read"
+    ],
+    "coverage": "limited",
+    "detail": "One DEFINITION or ACCESSION activity among watering, fertilizing, repotting, general inspection, pest inspection and pruning. Defaults, nullable override, effective status, source, interval, unit, basis and local base date. Missing adjustment and contributor details.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/integrations/schedules.ts",
+      "lib/care-cadences.ts",
+      "lib/care-cadence-service.ts",
+      "scripts/check-care-cadences.ts"
+    ],
+    "backlog": [
+      "B-CAR-05"
+    ]
+  },
+  {
+    "id": "care.cadence.definition",
+    "domain": "Effective care",
+    "name": "Set a definition default",
+    "native": [
+      "app/care-cadence-actions.ts",
+      "app/plants/[id]/husbandry/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.schedule.preview",
+      "care.schedule.commit"
+    ],
+    "coverage": "limited",
+    "detail": "SET one activity at 1–3650 DAY, WEEK, MONTH or YEAR units. Summary compares current and proposed schedules including independent overrides. Rejects >50 active plants. Fertilizing can require an available recipe.",
+    "authority": "Manager with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/schedules.ts",
+      "lib/care-cadences.ts",
+      "lib/care-cadence-service.ts",
+      "scripts/check-care-cadences.ts"
+    ],
+    "backlog": [
+      "B-CAR-05",
+      "B-CAR-07"
+    ]
+  },
+  {
+    "id": "care.cadence.remove",
+    "domain": "Effective care",
+    "name": "Remove a definition cadence",
+    "native": [
+      "app/care-cadence-actions.ts",
+      "app/plants/[id]/husbandry/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.schedule.preview",
+      "care.schedule.commit"
+    ],
+    "coverage": "limited",
+    "detail": "CLEAR without interval or unit. Leaves accession overrides in place. DISABLE is rejected for a definition.",
+    "authority": "Manager with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/schedules.ts",
+      "lib/care-cadences.ts",
+      "lib/care-cadence-service.ts",
+      "scripts/check-care-cadences.ts"
+    ],
+    "backlog": [
+      "B-CAR-07"
+    ]
+  },
+  {
+    "id": "care.cadence.override",
+    "domain": "Effective care",
+    "name": "Set an accession interval",
+    "native": [
+      "app/care-cadence-actions.ts",
+      "app/plants/[id]/husbandry/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.schedule.preview",
+      "care.schedule.commit",
+      "intelligence.overrides.preview",
+      "intelligence.overrides.commit"
+    ],
+    "coverage": "limited",
+    "detail": "SET changes one active plant and activity. Inspection override operation also supports a recommendation, requiring recommendation access when linked. No mutation of unrelated activities. A recommendation must be accepted and match the target definition and field. Unlike the web editor, applySchedule leaves legacy adjustment disabled and cadenceOverrideDays fields intact.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/schedules.ts",
+      "lib/care-cadences.ts",
+      "lib/care-cadence-service.ts",
+      "scripts/check-care-cadences.ts"
+    ],
+    "backlog": [
+      "B-CAR-07",
+      "B-CAR-05"
+    ]
+  },
+  {
+    "id": "care.cadence.clear",
+    "domain": "Effective care",
+    "name": "Restore current inheritance",
+    "native": [
+      "app/care-cadence-actions.ts",
+      "app/plants/[id]/husbandry/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.schedule.preview",
+      "care.schedule.commit",
+      "intelligence.overrides.preview",
+      "intelligence.overrides.commit"
+    ],
+    "coverage": "limited",
+    "detail": "CLEAR removes the selected override. Explicit null, zero and DISABLE are different. Current profile, defaults and authorized temporary contributions can still determine the schedule.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/schedules.ts",
+      "lib/care-cadences.ts",
+      "lib/care-cadence-service.ts",
+      "scripts/check-care-cadences.ts"
+    ],
+    "backlog": [
+      "B-CAR-07"
+    ]
+  },
+  {
+    "id": "care.cadence.disable",
+    "domain": "Effective care",
+    "name": "Disable a single activity",
+    "native": [
+      "app/care-cadence-actions.ts",
+      "app/plants/[id]/husbandry/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.schedule.preview",
+      "care.schedule.commit"
+    ],
+    "coverage": "limited",
+    "detail": "DISABLE sets accession mode DISABLED without interval. CLEAR resumes inheritance, SET establishes a new explicit interval. No timed resume. The native accession editor clears nextDueAt and snoozedUntil in this mode. The external schedule write leaves them stored.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/schedules.ts",
+      "lib/care-cadences.ts",
+      "lib/care-cadence-service.ts",
+      "scripts/check-care-cadences.ts"
+    ],
+    "backlog": [
+      "B-CAR-07",
+      "B-CAR-05"
+    ]
+  },
+  {
+    "id": "care.cadence.inapplicable",
+    "domain": "Effective care",
+    "name": "Mark a task not applicable",
+    "native": [
+      "app/care-cadence-actions.ts",
+      "app/plants/[id]/husbandry/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.schedule.preview",
+      "care.schedule.commit"
+    ],
+    "coverage": "limited",
+    "detail": "NOT_APPLICABLE only for FERTILIZING, REPOTTING and PRUNING, with no interval. This explicit state differs from lacking a schedule. The native accession editor clears nextDueAt and snoozedUntil in this mode. The external schedule write leaves them stored.",
+    "authority": "Manager for definition writes, gardener for an accession. MFA, collection grants and browser approval.",
+    "evidence": [
+      "lib/integrations/schedules.ts",
+      "lib/care-cadences.ts",
+      "lib/care-cadence-service.ts",
+      "scripts/check-care-cadences.ts"
+    ],
+    "backlog": [
+      "B-CAR-07",
+      "B-CAR-05"
+    ]
+  },
+  {
+    "id": "care.cadence.monitor",
+    "domain": "Effective care",
+    "name": "Inspect temporary contributions and conflicts",
+    "native": [
+      "app/care-cadence-actions.ts",
+      "app/plants/[id]/husbandry/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.schedule.read",
+      "care.inspections.read",
+      "protocols.progress.read",
+      "care.plans.read"
+    ],
+    "coverage": "partial",
+    "detail": "Authorized temporary care can change the effective interval. Inspection reads expose watch IDs, intervals and dates. No single ordered list of all contributing profiles, watches, protocol stages, adjustment causes and displaced values. Treatment steps are separate obligations.",
+    "authority": "Separate collection and dependency grants. Workflow data requires active membership and MFA.",
+    "evidence": [
+      "lib/inspections.ts",
+      "lib/protocols/authority.ts",
+      "lib/integrations/service.ts",
+      "lib/integrations/schedules.ts"
+    ],
+    "backlog": [
+      "B-CAR-05"
+    ]
+  },
+  {
+    "id": "care.cadence.research",
+    "domain": "Effective care",
+    "name": "Request missing cadence research",
+    "native": [
+      "app/cadence-research-actions.ts"
+    ],
+    "operations": [
+      "intelligence.cadences.preview",
+      "intelligence.cadences.commit",
+      "intelligence.curator.read"
+    ],
+    "coverage": "limited",
+    "detail": "MISSING_CADENCES queues paid Curator research for a definition. Requires configured provider. Results require separate review. Submission never establishes a default.",
+    "authority": "Manager, MFA, collection scope, worker access and browser approval.",
+    "evidence": [
+      "lib/integrations/configuration.ts",
+      "lib/cadence-research.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.guide.read",
+    "domain": "Effective care",
+    "name": "Review a growing guide",
+    "native": [
+      "app/plants/[id]/husbandry/page.tsx"
+    ],
+    "operations": [
+      "intelligence.environment.read",
+      "care.schedule.read"
+    ],
+    "coverage": "partial",
+    "detail": "Environment findings and intervals omit the full native guide, narrative instructions, references, inherited source and history.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/husbandry.ts",
+      "lib/integrations/configuration.ts",
+      "lib/collection-intelligence.ts"
+    ],
+    "backlog": [
+      "B-CAR-06"
+    ]
+  },
+  {
+    "id": "care.guide.edit",
+    "domain": "Effective care",
+    "name": "Set definition growing conditions",
+    "native": [
+      "app/actions.ts#savePlantHusbandryGuide",
+      "app/location-environment-actions.ts"
+    ],
+    "operations": [
+      "intelligence.guides.preview",
+      "intelligence.guides.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Temperature or humidity min/max with evidence. No measured light, full environment requirements, instructions or explicit clearing. Shared guides rejected. Temperature schema spans −90 to 100 versus native −60 to 80 °C.",
+    "authority": "Manager with MFA and collection-wide dependencies. Browser approval.",
+    "evidence": [
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/location-compatibility.ts"
+    ],
+    "backlog": [
+      "B-CAR-06"
+    ]
+  },
+  {
+    "id": "care.guide.override",
+    "domain": "Effective care",
+    "name": "Edit other accession husbandry overrides",
+    "native": [
+      "app/actions.ts#savePlantHusbandryOverrideField",
+      "app/location-environment-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Cadence and recipe changes do not cover narrative guidance or environmental requirements. Preserve unrelated settings when clearing a single field.",
+    "authority": "Native Logger or higher. No external grant.",
+    "evidence": [
+      "lib/husbandry.ts",
+      "lib/location-compatibility.ts"
+    ],
+    "backlog": [
+      "B-CAR-06"
+    ]
+  },
+  {
+    "id": "care.guide.link",
+    "domain": "Effective care",
+    "name": "Link or fork a guide",
+    "native": [
+      "app/actions.ts#linkPlantHusbandryGuide",
+      "app/actions.ts#forkPlantHusbandryGuide"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No source selection or fork of inherited guidance with prior local copy retained.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/husbandry.ts"
+    ],
+    "backlog": [
+      "B-CAR-06"
+    ]
+  },
+  {
+    "id": "care.guide.restore",
+    "domain": "Effective care",
+    "name": "Restore or retire a guide",
+    "native": [
+      "app/actions.ts#restorePlantHusbandryGuide",
+      "app/actions.ts#deletePlantHusbandryGuide"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No restore of archived content or dependency-aware retirement of unused guides.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/husbandry.ts"
+    ],
+    "backlog": [
+      "B-CAR-06"
+    ]
+  },
+  {
+    "id": "care.recipe.read",
+    "domain": "Fertilizer defaults",
+    "name": "Resolve fertilizer assignment",
+    "native": [
+      "app/plants/[id]/husbandry/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.configuration.recipe.read"
+    ],
+    "coverage": "limited",
+    "detail": "Direct, inherited and effective recipe IDs, source, cadence state, interval and version. Disabled or none can yield null. Read schedule separately for actual due basis.",
+    "authority": "Authorized plant plus collection recipe and product reads.",
+    "evidence": [
+      "lib/integrations/relational.ts",
+      "lib/recipe-lifecycle-service.ts",
+      "lib/fertilizers.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.recipe.assign",
+    "domain": "Fertilizer defaults",
+    "name": "Select a fertilizer for one plant",
+    "native": [
+      "app/plants/[id]/husbandry/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.configuration.recipe.assign"
+    ],
+    "coverage": "full",
+    "detail": "SET requires recipeId and expectedUpdatedAt. Does not change interval, pause, other overrides or prior applications.",
+    "authority": "Gardener with MFA. Scoped assignment and read plus catalog grants. Direct write.",
+    "evidence": [
+      "lib/integrations/relational.ts",
+      "lib/recipe-lifecycle-service.ts",
+      "lib/fertilizers.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.recipe.inherit",
+    "domain": "Fertilizer defaults",
+    "name": "Clear a direct recipe selection",
+    "native": [
+      "app/plants/[id]/husbandry/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.configuration.recipe.assign"
+    ],
+    "coverage": "full",
+    "detail": "INHERIT without recipeId clears only recipe selection. Does not guarantee that an inherited recipe is available or active. Rejects a scheduled assignment lacking an inherited recipe.",
+    "authority": "Gardener with MFA. Scoped assignment and read plus catalog grants. Direct write.",
+    "evidence": [
+      "lib/integrations/relational.ts",
+      "lib/recipe-lifecycle-service.ts",
+      "lib/fertilizers.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.recipe.default",
+    "domain": "Fertilizer defaults",
+    "name": "Set a definition’s fertilizer recipe",
+    "native": [
+      "app/actions.ts#savePlantHusbandryGuide"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No general edit of the inherited recipe. Consolidation can replace a source across references but cannot set an independent default.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/integrations/relational.ts",
+      "lib/recipe-lifecycle-service.ts",
+      "lib/fertilizers.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": [
+      "B-CAR-07"
+    ]
+  },
+  {
+    "id": "care.recipe.pause",
+    "domain": "Fertilizer defaults",
+    "name": "Pause or resume fertilization",
+    "native": [
+      "app/actions.ts#savePlantHusbandryGuide",
+      "app/actions.ts#savePlantHusbandryOverride"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No dedicated fertilizationPaused change. Disabling cadence or changing the recipe does not toggle that field externally. Native fertilizing cadence saves clear legacy pause and day fields. The external cadence service does not perform this reset.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/integrations/relational.ts",
+      "lib/recipe-lifecycle-service.ts",
+      "lib/fertilizers.ts",
+      "scripts/check-integrations-relational.ts",
+      "app/care-cadence-actions.ts",
+      "lib/integrations/schedules.ts"
+    ],
+    "backlog": [
+      "B-CAR-07"
+    ]
+  },
+  {
+    "id": "care.reminder.list",
+    "domain": "Personal reminders",
+    "name": "Find personal one-time reminders",
+    "native": [
+      "app/reminders/page.tsx"
+    ],
+    "operations": [
+      "care.reminders.list"
+    ],
+    "coverage": "limited",
+    "detail": "Outstanding GENERAL only, no recurrence or entity. Due order then ID, ≤50, offset ≤5,000. Title, dueAt, paused and overdue. Uses instant comparison, unlike task overdue by local day.",
+    "authority": "Gardener with MFA, collection scope and caller ownership.",
+    "evidence": [
+      "lib/integrations/operations-care.ts",
+      "lib/integrations/configuration.ts",
+      "lib/reminder-state.ts"
+    ],
+    "backlog": [
+      "B-CAR-08"
+    ]
+  },
+  {
+    "id": "care.reminder.create",
+    "domain": "Personal reminders",
+    "name": "Create a personal reminder",
+    "native": [
+      "app/actions.ts#createReminder",
+      "app/reminders/page.tsx"
+    ],
+    "operations": [
+      "care.reminders.preview",
+      "care.reminders.commit"
+    ],
+    "coverage": "partial",
+    "detail": "CREATE with future dueAt and title ≤160 characters. No body, category selection, recurrence or entity link. Native creation also available to viewers.",
+    "authority": "Gardener with MFA, collection grants and caller ownership. Browser approval.",
+    "evidence": [
+      "lib/integrations/operations-care.ts",
+      "lib/integrations/configuration.ts",
+      "lib/reminder-state.ts"
+    ],
+    "backlog": [
+      "B-CAR-08"
+    ]
+  },
+  {
+    "id": "care.reminder.reschedule",
+    "domain": "Personal reminders",
+    "name": "Reschedule a reminder",
+    "native": [
+      "app/reminders/page.tsx"
+    ],
+    "operations": [
+      "care.reminders.preview",
+      "care.reminders.commit"
+    ],
+    "coverage": "limited",
+    "detail": "RESCHEDULE an outstanding unpaused standalone GENERAL reminder by ID to a future instant. Cannot replace title in this mode.",
+    "authority": "Gardener with MFA, collection grants and caller ownership. Browser approval.",
+    "evidence": [
+      "lib/integrations/operations-care.ts",
+      "lib/integrations/configuration.ts",
+      "lib/reminder-state.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.reminder.pause",
+    "domain": "Personal reminders",
+    "name": "Pause delivery",
+    "native": [
+      "app/actions.ts#pauseReminder"
+    ],
+    "operations": [
+      "care.reminders.control.preview",
+      "care.reminders.control.commit"
+    ],
+    "coverage": "partial",
+    "detail": "PAUSE requires an unpaused outstanding one-time general reminder. Does not cancel a collection obligation. Only the owner’s unlinked, nonrecurring GENERAL reminders qualify. The browser supports linked and recurring reminders and advances recurrence on completion.",
+    "authority": "Gardener with MFA, collection grants and caller ownership. Browser approval.",
+    "evidence": [
+      "lib/integrations/operations-care.ts",
+      "lib/integrations/configuration.ts",
+      "lib/reminder-state.ts"
+    ],
+    "backlog": [
+      "B-CAR-08"
+    ]
+  },
+  {
+    "id": "care.reminder.resume",
+    "domain": "Personal reminders",
+    "name": "Resume delivery",
+    "native": [
+      "app/actions.ts#resumeReminder"
+    ],
+    "operations": [
+      "care.reminders.control.preview",
+      "care.reminders.control.commit"
+    ],
+    "coverage": "partial",
+    "detail": "RESUME requires a paused personal one-time general reminder. Overdue delivery can resume immediately. Only the owner’s unlinked, nonrecurring GENERAL reminders qualify. The browser supports linked and recurring reminders and advances recurrence on completion.",
+    "authority": "Gardener with MFA, collection grants and caller ownership. Browser approval.",
+    "evidence": [
+      "lib/integrations/operations-care.ts",
+      "lib/integrations/configuration.ts",
+      "lib/reminder-state.ts"
+    ],
+    "backlog": [
+      "B-CAR-08"
+    ]
+  },
+  {
+    "id": "care.reminder.complete",
+    "domain": "Personal reminders",
+    "name": "Complete a reminder",
+    "native": [
+      "app/actions.ts#completeReminder"
+    ],
+    "operations": [
+      "care.reminders.control.preview",
+      "care.reminders.control.commit"
+    ],
+    "coverage": "partial",
+    "detail": "COMPLETE stops outstanding one-time general delivery and retains history. This supplies no care, application or Workflow evidence. Only the owner’s unlinked, nonrecurring GENERAL reminders qualify. The browser supports linked and recurring reminders and advances recurrence on completion.",
+    "authority": "Gardener with MFA, collection grants and caller ownership. Browser approval.",
+    "evidence": [
+      "lib/integrations/operations-care.ts",
+      "lib/integrations/configuration.ts",
+      "lib/reminder-state.ts"
+    ],
+    "backlog": [
+      "B-CAR-08"
+    ]
+  },
+  {
+    "id": "care.reminder.cancel",
+    "domain": "Personal reminders",
+    "name": "Cancel or delete a personal reminder",
+    "native": [
+      "app/actions.ts#deleteReminder"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "The native delete action has no cancellation equivalent. Completion would assert the wrong state.",
+    "authority": "Native owner or authorized Gardener or higher. No external grant.",
+    "evidence": [
+      "lib/integrations/operations-care.ts",
+      "lib/integrations/configuration.ts",
+      "lib/reminder-state.ts"
+    ],
+    "backlog": [
+      "B-CAR-08"
+    ]
+  },
+  {
+    "id": "care.reminder.history",
+    "domain": "Personal reminders",
+    "name": "Review past reminders",
+    "native": [
+      "app/reminders/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "External list excludes completed items and has no delivery history. Native reminder page distinguishes completed and paused states.",
+    "authority": "Signed-in owner only. No external grant.",
+    "evidence": [
+      "lib/integrations/operations-care.ts",
+      "lib/integrations/configuration.ts",
+      "lib/reminder-state.ts"
+    ],
+    "backlog": [
+      "B-CAR-08"
+    ]
+  },
+  {
+    "id": "care.notification.preferences",
+    "domain": "Personal reminders",
+    "name": "Manage email, push and digest settings",
+    "native": [
+      "app/account/page.tsx",
+      "app/auth-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No owner-only toggles for check-ins, follows, transfers, bloom or propagation reminders, digests, send time or quiet hours. Quiet hours are separate from Quiet Days.",
+    "authority": "Signed-in owner only. No external grant.",
+    "evidence": [
+      "lib/email-alerts.ts",
+      "lib/push.ts"
+    ],
+    "backlog": [
+      "B-CAR-09"
+    ]
+  },
+  {
+    "id": "care.notification.subscribe",
+    "domain": "Personal reminders",
+    "name": "Manage push endpoints",
+    "native": [
+      "app/account/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Device permission, subscription endpoints and keys belong to the authenticated device. An owner-only enabled flag could be safe. Never expose raw credentials.",
+    "authority": "Signed-in owner only. No external grant.",
+    "evidence": [
+      "lib/push.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.notification.follow",
+    "domain": "Personal reminders",
+    "name": "Follow or unfollow a record",
+    "native": [
+      "app/following/page.tsx",
+      "app/actions.ts#followEntity",
+      "app/actions.ts#unfollowEntity"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No owner-scoped subscription list or follow toggle. Preserve live target visibility on delivery.",
+    "authority": "Signed-in owner only. No external grant.",
+    "evidence": [
+      "lib/follows.ts"
+    ],
+    "backlog": [
+      "B-CAR-09"
+    ]
+  },
+  {
+    "id": "care.notification.attention",
+    "domain": "Personal reminders",
+    "name": "Review pending attention",
+    "native": [
+      "app/care/page.tsx",
+      "app/account/page.tsx"
+    ],
+    "operations": [
+      "intelligence.attention.read",
+      "care.tasks.read",
+      "protocols.insights.read"
+    ],
+    "coverage": "partial",
+    "detail": "Attention findings, due tasks and Workflow counts are readable. No owner delivery settings for treatment, monitoring or Workflow attention in these operations. Avoid assuming a distinct native channel for each task.",
+    "authority": "Separate catalog, care and Workflow dependencies. Active member for Workflow counts.",
+    "evidence": [
+      "lib/collection-intelligence.ts",
+      "lib/email-alerts.ts",
+      "lib/care-queue.ts"
+    ],
+    "backlog": [
+      "B-CAR-09"
+    ]
+  },
+  {
+    "id": "care.repot.window",
+    "domain": "Repotting",
+    "name": "Maintain seasonal windows",
+    "native": [
+      "app/care/repotting/page.tsx",
+      "app/repotting-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No create, edit, deactivate or dependency-aware deletion of windows, or assignment to definitions.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/repotting.ts",
+      "lib/repotting-windows.ts",
+      "scripts/check-repotting.ts"
+    ],
+    "backlog": [
+      "B-CAR-10"
+    ]
+  },
+  {
+    "id": "care.repot.plan",
+    "domain": "Repotting",
+    "name": "Plan a repotting assessment",
+    "native": [
+      "app/actions.ts#planRepottingTask",
+      "app/repotting-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No queue addition with assessment due date, notes, reminder or window. Cadence predicts review only.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/repotting.ts",
+      "lib/repotting-windows.ts",
+      "scripts/check-repotting.ts"
+    ],
+    "backlog": [
+      "B-CAR-10"
+    ]
+  },
+  {
+    "id": "care.repot.reschedule",
+    "domain": "Repotting",
+    "name": "Move or cancel an assessment",
+    "native": [
+      "app/care/repotting/page.tsx",
+      "app/repotting-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No external planner item change, window/year validation or cancellation. No care event should result.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/repotting.ts",
+      "lib/repotting-windows.ts",
+      "scripts/check-repotting.ts"
+    ],
+    "backlog": [
+      "B-CAR-10"
+    ]
+  },
+  {
+    "id": "care.repot.complete",
+    "domain": "Repotting",
+    "name": "Record an actual repot",
+    "native": [
+      "app/care/repotting/page.tsx",
+      "app/repotting-actions.ts"
+    ],
+    "operations": [
+      "care.repot.preview",
+      "care.repot.commit"
+    ],
+    "coverage": "limited",
+    "detail": "One active local plant, active recipe version, nonfuture performedDate and physicallyCompleted true. Rejects duplicate or out-of-order dates and ambiguous queues. Updates current mix, linked history, planner and adjustments. Notes do not imply a separate root inspection.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Browser approval and separate confirmation of performed care.",
+    "evidence": [
+      "lib/integrations/repot.ts",
+      "lib/care-queue-mutations.ts",
+      "lib/integrations/configuration.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.repot.alternate",
+    "domain": "Repotting",
+    "name": "Report repotting without a recipe",
+    "native": [
+      "app/actions.ts#completeCareTask"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native RECEIVED_SUBSTRATE, CUSTOM_UNKNOWN, NO_SUBSTRATE and UNKNOWN modes cannot be substituted for an active recipe ID. Never invent a mix.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/substrates.ts",
+      "lib/care-queue-mutations.ts",
+      "lib/integrations/repot.ts"
+    ],
+    "backlog": [
+      "B-CAR-10"
+    ]
+  },
+  {
+    "id": "care.repot.bulk",
+    "domain": "Repotting",
+    "name": "Record several actual repots",
+    "native": [
+      "app/care/bulk/page.tsx",
+      "app/actions.ts#completeBulkCare"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native bulk mutation supports repotting. No multi-target repot approval or per-plant substrate decisions.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/care-queue-mutations.ts",
+      "lib/integrations/repot.ts"
+    ],
+    "backlog": [
+      "B-CAR-10"
+    ]
+  },
+  {
+    "id": "care.repot.container",
+    "domain": "Repotting",
+    "name": "Maintain acquired pot size",
+    "native": [
+      "app/instances/[id]/acquisition/page.tsx",
+      "app/acquisition-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native acquisition potSize is absent externally. No independent dated container, root-condition or outcome ledger established. Do not infer any from repotting.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "prisma/schema.prisma",
+      "lib/integrations/administration.ts"
+    ],
+    "backlog": [
+      "B-COL-02"
+    ]
+  },
+  {
+    "id": "care.substrate.current",
+    "domain": "Repotting",
+    "name": "Read the current substrate",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "substrates.history.read"
+    ],
+    "coverage": "limited",
+    "detail": "Active local plant. Returns mode, version ID and since or null, independent of up to 50 ranked recommendations. A recommendation does not establish actual use.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/integrations/repot.ts",
+      "lib/substrates.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "care.substrate.history",
+    "domain": "Repotting",
+    "name": "Review past substrate changes",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "substrates.history.read"
+    ],
+    "coverage": "partial",
+    "detail": "Newest first, ≤50 per page. changedAt, previous and new version IDs and nullable repot event ID. Missing mode changes, actor, reason and notes. Null version cannot distinguish all non-recipe states.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/integrations/repot.ts",
+      "lib/substrates.ts"
+    ],
+    "backlog": [
+      "B-CAR-11"
+    ]
+  },
+  {
+    "id": "care.substrate.assign",
+    "domain": "Repotting",
+    "name": "Update substrate without a repot",
+    "native": [
+      "app/substrate-actions.ts",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No separate current assignment, refresh or correction with mode, version, date and reason. Do not log a physical repot to repair metadata.",
+    "authority": "Native logger or higher. No external grant.",
+    "evidence": [
+      "lib/substrates.ts",
+      "lib/integrations/repot.ts"
+    ],
+    "backlog": [
+      "B-CAR-11"
+    ]
+  },
+  {
+    "id": "care.quiet.resolve",
+    "domain": "Calendar policy",
+    "name": "Resolve exact calendar conflicts manually",
+    "native": [
+      "app/api/care/deconflict/route.ts",
+      "components/CareDeconfliction.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No manual earlier or later decision by exact selection and preview hash. Preserve early watering warnings, exception confirmation and saved adjustments on replay. The browser lists up to 500 and accepts up to 200 exact selections.",
+    "authority": "Collection manager with explicit confirmation.",
+    "evidence": [
+      "lib/care-deconfliction.ts"
+    ],
+    "backlog": [
+      "B-CAR-04"
+    ]
+  },
+  {
+    "id": "care.record.visible",
+    "domain": "Recording care",
+    "name": "Complete a filtered mixed queue selection",
+    "native": [
+      "app/api/care/complete-visible/route.ts"
+    ],
+    "operations": [
+      "care.record.preview",
+      "care.record.commit",
+      "care.group.preview",
+      "care.group.commit"
+    ],
+    "coverage": "partial",
+    "detail": "No equivalent atomic submission of up to 100 visible occurrence keys with shared and per-entry notes, fertilizerStrength, fertilizerDose, fertilizerWaterVolume or substrateMode and substrateRecipeVersionId. Native results distinguish already completed entries.",
+    "authority": "Authorize each plant and activity, refresh eligibility before approval and require explicit reports of completion.",
+    "evidence": [
+      "lib/visible-care.ts",
+      "lib/visible-care-service.ts",
+      "lib/integrations/composite.ts"
+    ],
+    "backlog": [
+      "B-CAR-02"
+    ]
+  }
+]

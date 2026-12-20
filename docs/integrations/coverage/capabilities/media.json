@@ -1,0 +1,1601 @@
+[
+  {
+    "id": "media.gallery.search",
+    "domain": "Visual records",
+    "name": "Search the collection gallery",
+    "native": [
+      "app/gallery/page.tsx"
+    ],
+    "operations": [
+      "media.search"
+    ],
+    "coverage": "partial",
+    "detail": "Approved unflagged unarchived specimens only. Optional exact accession, caption substring and upload window with inclusive from and exclusive until. Newest first, 1–40 items, offset ≤10,000. No global bloom, type, plant-code sort or definition gallery.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-02"
+    ]
+  },
+  {
+    "id": "media.gallery.timeline",
+    "domain": "Visual records",
+    "name": "Review accession and bloom uploads",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "media.timeline.read"
+    ],
+    "coverage": "limited",
+    "detail": "Returns IDs, entity, uploadedAt, caption, cover, more and uploadPage. Same time window, caption and paging limits with asc or desc upload order. No capture date, definition images or raw files.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-02"
+    ]
+  },
+  {
+    "id": "media.gallery.image",
+    "domain": "Visual records",
+    "name": "Retrieve actual image content",
+    "native": [
+      "app/gallery/page.tsx"
+    ],
+    "operations": [
+      "media.image.read"
+    ],
+    "coverage": "limited",
+    "detail": "Timeline-eligible photoId and accession yield metadata-stripped JPEG within 256, 960 or 1,800 pixels and 3,000,000 bytes. REST returns base64, byte count, MIME and checksum. MCP adds image content. Busy and missing files fail closed.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/mcp.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-03"
+    ]
+  },
+  {
+    "id": "media.gallery.compare",
+    "domain": "Visual records",
+    "name": "Compare approved images",
+    "native": [
+      "app/gallery/page.tsx"
+    ],
+    "operations": [
+      "media.compare.read"
+    ],
+    "coverage": "full",
+    "detail": "Two to four distinct timeline IDs on the same accession. JPEG strip follows supplied order with 640-pixel tiles. No automatic chronology, diagnosis or factual observation.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.gallery.hosted",
+    "domain": "Visual records",
+    "name": "View binary results in a hosted MCP client",
+    "native": [
+      "app/gallery/page.tsx"
+    ],
+    "operations": [
+      "media.image.read",
+      "media.compare.read",
+      "documents.report.generate",
+      "documents.artifacts.download"
+    ],
+    "coverage": "unverified",
+    "detail": "Adapter and local fixture cover image or embedded resource output. Hosted rendering, file saving and client payload ceilings need direct client evidence.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/mcp.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-03"
+    ]
+  },
+  {
+    "id": "media.gallery.upload",
+    "domain": "Visual records",
+    "name": "Upload new specimen, bloom or definition evidence",
+    "native": [
+      "app/api/photos/route.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native logger submits a local file up to 25 MiB, target, caption, source, framing and optional upload ID. Server re-encodes and queues moderation. uploadPage is only a browser handoff. No REST byte ingest, URL fetch or supported MCP attachment import.",
+    "authority": "Native logger. Gardener for representative selection. No external ingest grant.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/photo-upload.ts",
+      "lib/image-moderation.ts"
+    ],
+    "backlog": [
+      "B-MED-04"
+    ]
+  },
+  {
+    "id": "media.gallery.original",
+    "domain": "Visual records",
+    "name": "Access underlying files and embedded metadata",
+    "native": [
+      "app/api/photos/route.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Original bytes and filesystem paths can expose private data or bypass moderation. Only bounded approved derivatives should be retrieved.",
+    "authority": "No direct file grant. Image read covers derivatives.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/photo-upload.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.moderation.status",
+    "domain": "Visual records",
+    "name": "Track moderation of an upload",
+    "native": [
+      "app/server/image-moderation/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Web queue tracks pending, review and resolution. A missing timeline image gives no safe distinction between pending, removed, archived and inaccessible.",
+    "authority": "No external status permission. Native review depends on uploader or administrator.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/image-moderation.ts",
+      "scripts/process-image-moderation.ts"
+    ],
+    "backlog": [
+      "B-MED-04"
+    ]
+  },
+  {
+    "id": "media.moderation.confirm",
+    "domain": "Visual records",
+    "name": "Confirm uncertain plant content or withdraw it",
+    "native": [
+      "app/actions.ts#resolveImageModerationReview"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Uploader decides whether a no-plant or uncertain result is appropriate. Keep confirmation human. Expose only own coarse status and a review handoff.",
+    "authority": "Uploader only in AxilDB.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/image-moderation.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.moderation.override",
+    "domain": "Visual records",
+    "name": "Override, remove or escalate a safety flag",
+    "native": [
+      "app/actions.ts#resolveImageModerationReview"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Safety adjudication can affect user accounts. Withhold disputed images, raw scores and reasons. Show availability only after approval.",
+    "authority": "Server administrator only.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/image-moderation.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.metadata.read",
+    "domain": "Visual records",
+    "name": "Inspect documented specimen details",
+    "native": [
+      "app/gallery/page.tsx"
+    ],
+    "operations": [
+      "media.details.read"
+    ],
+    "coverage": "partial",
+    "detail": "By ID, including integration-archived approved specimens. Returns reviewed or unknown capture source, upload time, details and nullable typed provider analysis. Caption and cover require timeline. Native source credit, URL, framing and type flag are absent.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/photo-details.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-MED-05"
+    ]
+  },
+  {
+    "id": "media.metadata.caption",
+    "domain": "Visual records",
+    "name": "Correct a caption directly",
+    "native": [
+      "app/actions.ts#updatePhotoCaption"
+    ],
+    "operations": [
+      "media.caption.update"
+    ],
+    "coverage": "partial",
+    "detail": "Requires exact expectedCaption including null. Replaces with trimmed 1–800 characters or null. Stale or inaccessible returns conflict. Browser lets gardeners edit others’ captions and explicitly audits previous and new values. External receipt and audit hashes cannot reconstruct them.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own timeline upload, keyed write without additional approval.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/mutations.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-05"
+    ]
+  },
+  {
+    "id": "media.metadata.batch",
+    "domain": "Reviewed documentation",
+    "name": "Review caption and source corrections together",
+    "native": [
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "media.metadata.preview",
+      "media.metadata.commit"
+    ],
+    "coverage": "limited",
+    "detail": "1–12 unique photo edits, default accession or per-edit plantInstanceId. Omission preserves, null clears, source ≤500 and caption ≤800 characters. No sourceUrl patch. Commit rechecks reviewed state atomically. No dedicated historical revision or reason read.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes.",
+    "evidence": [
+      "lib/integrations/photo-review.ts",
+      "lib/integrations/media-contracts.ts",
+      "prisma/schema.prisma",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-05"
+    ]
+  },
+  {
+    "id": "media.metadata.capture",
+    "domain": "Reviewed documentation",
+    "name": "Record or clear capture time and descriptive fields",
+    "native": [
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "media.metadata.preview",
+      "media.metadata.commit"
+    ],
+    "coverage": "limited",
+    "detail": "details accepts capturedAt in UTC, category, alt, attribution and description. Omit to preserve or send null to clear. Timestamp is a reviewed claim independent of upload time. Mutable note replaces prior data, without a versioned correction history.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes. Requires details and event sources.",
+    "evidence": [
+      "lib/integrations/photo-review.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/photo-details.ts"
+    ],
+    "backlog": [
+      "B-MED-05"
+    ]
+  },
+  {
+    "id": "media.metadata.cover",
+    "domain": "Reviewed documentation",
+    "name": "Choose the representative image",
+    "native": [
+      "app/actions.ts#setCoverPhoto",
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "media.metadata.preview",
+      "media.metadata.commit"
+    ],
+    "coverage": "partial",
+    "detail": "One cover true per plant. Include current cover with an editable field. No standalone false. Replacing another contributor’s cover cannot satisfy ownership of the complete selection. Native gardener can choose across contributors.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes.",
+    "evidence": [
+      "lib/integrations/photo-review.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/specimen-photos.ts"
+    ],
+    "backlog": [
+      "B-MED-05"
+    ]
+  },
+  {
+    "id": "media.metadata.framing",
+    "domain": "Reviewed documentation",
+    "name": "Adjust crop and focal point",
+    "native": [
+      "app/actions.ts#updatePhotoFraming"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Photo retains cropX, cropY, cropWidth, cropHeight, focalX and focalY. No framing fields in external edits or derivative requests.",
+    "authority": "Browser gardener only.",
+    "evidence": [
+      "lib/integrations/photo-review.ts",
+      "lib/integrations/media-contracts.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-MED-05"
+    ]
+  },
+  {
+    "id": "media.metadata.type",
+    "domain": "Reviewed documentation",
+    "name": "Select a type specimen photo or copy it to a definition",
+    "native": [
+      "app/actions.ts#setTypePhoto",
+      "app/actions.ts#setPlantDefinitionTypeImageFromInstancePhoto"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native changes isType among siblings or reuses or creates a definition photo. External cover selection has neither effect.",
+    "authority": "Browser gardener only.",
+    "evidence": [
+      "lib/integrations/photo-review.ts",
+      "lib/integrations/media-contracts.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-MED-05"
+    ]
+  },
+  {
+    "id": "media.metadata.archive",
+    "domain": "Reviewed documentation",
+    "name": "Hide a specimen from integration use",
+    "native": [
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "media.metadata.preview",
+      "media.metadata.commit"
+    ],
+    "coverage": "limited",
+    "detail": "details.archived true excludes images from search, timeline, new evidence, reports and saved downloads. Replace a current cover first. Native galleries and underlying files remain. No archived list.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes. Requires details and sources.",
+    "evidence": [
+      "lib/integrations/photo-review.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/media.ts",
+      "lib/integrations/artifacts.ts"
+    ],
+    "backlog": [
+      "B-MED-05"
+    ]
+  },
+  {
+    "id": "media.metadata.restore",
+    "domain": "Reviewed documentation",
+    "name": "Restore an archived image",
+    "native": [
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "media.metadata.preview",
+      "media.metadata.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Set details.archived false for a known photoId. Omission preserves the flag. Safe-photo and ownership checks still apply. Restoration is difficult after losing the ID.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes. Requires details and sources.",
+    "evidence": [
+      "lib/integrations/photo-review.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/photo-details.ts"
+    ],
+    "backlog": [
+      "B-MED-05"
+    ]
+  },
+  {
+    "id": "media.metadata.delete",
+    "domain": "Reviewed documentation",
+    "name": "Permanently delete a photo",
+    "native": [
+      "app/actions.ts#deletePhoto"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Native deletion may remove a stored file after checking remaining references. Preserve evidence and prevent destructive external removal. Offer reviewed archive status only.",
+    "authority": "Native manager only.",
+    "evidence": [
+      "lib/integrations/photo-review.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/specimen-photos.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.evidence.associate",
+    "domain": "Reviewed documentation",
+    "name": "Link or replace an event reference",
+    "native": [
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "media.metadata.preview",
+      "media.metadata.commit"
+    ],
+    "coverage": "limited",
+    "detail": "One details.event kind and ID per specimen note, validated against issue, bloom, care, treatment or propagation. No transfer of ownership. Treatment matching checks association without a void filter. Preserve distinction from verified historical evidence.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes. Requires details and all linked source reads.",
+    "evidence": [
+      "lib/integrations/photo-review.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/photo-details.ts"
+    ],
+    "backlog": [
+      "B-MED-06"
+    ]
+  },
+  {
+    "id": "media.evidence.detach",
+    "domain": "Reviewed documentation",
+    "name": "Remove a documentation association",
+    "native": [
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "media.metadata.preview",
+      "media.metadata.commit"
+    ],
+    "coverage": "full",
+    "detail": "Explicit details.event null clears the note link while omission preserves it. Leaves the original event, uploads and independent observation links intact.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes. Requires details and source reads.",
+    "evidence": [
+      "lib/integrations/photo-review.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/photo-details.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.evidence.gallery",
+    "domain": "Visual records",
+    "name": "Browse an event gallery",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "media.events.read"
+    ],
+    "coverage": "partial",
+    "detail": "Explicit documentation links only, paged newest first. Native bloom uploads appear in timeline and issue observations may independently reference a photo. No combined gallery of these sources.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/photo-details.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-06"
+    ]
+  },
+  {
+    "id": "media.evidence.audit",
+    "domain": "Visual records",
+    "name": "Identify missing documentation",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "media.audit.read"
+    ],
+    "coverage": "limited",
+    "detail": "missingOnly filters after paging by plant ID. Follow nextOffset even on empty pages. Checks up to 20 unresolved issues and 50 observations each plus reviewed issue links. At most 2,000 specimen photos per page. Suggestions never count.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-06"
+    ]
+  },
+  {
+    "id": "media.evidence.suggest",
+    "domain": "Visual records",
+    "name": "Submit uncertain visual observations",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "media.suggestions.create"
+    ],
+    "coverage": "full",
+    "detail": "Store finding, uncertainty and recommendation up to 800 characters each with 1–4 distinct eligible images and optional matching issue or propagation. Creates a note only. Cannot attest to care, diagnosis or propagation success.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. Image, timeline, bloom, issue and propagation reads plus keyed write.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.evidence.read",
+    "domain": "Visual records",
+    "name": "Review prior visual suggestions",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "media.suggestions.read"
+    ],
+    "coverage": "limited",
+    "detail": "Latest 20 notes only. Revalidates links, omits inaccessible or malformed evidence and returns timestamp and suggestion text. No historical cursor or reviewer status.",
+    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "evidence": [
+      "lib/integrations/media.ts",
+      "lib/integrations/media-contracts.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-MED-06"
+    ]
+  },
+  {
+    "id": "media.reports.preview",
+    "domain": "Private reports",
+    "name": "Review a private report snapshot",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "documents.report.preview"
+    ],
+    "coverage": "full",
+    "detail": "1–20 distinct plantInstanceIds, normalized parameters, sorted plant IDs. Returns lines, photo IDs, MIME and previewHash. Up to 500 lines of 500 characters each. Busy render slots can return 429.",
+    "authority": "Gardener with MFA, collection scope and source reads. Preview and generation are reads. No browser approval.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.reports.generate",
+    "domain": "Private reports",
+    "name": "Render the reviewed selection",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "documents.report.generate"
+    ],
+    "coverage": "full",
+    "detail": "Resubmit exact options and previewHash. Changed projected content returns preview_changed. PDF or CSV bytes ≤3,000,000 with SHA-256. No persistent document, delivery, print or publication effect.",
+    "authority": "Gardener with MFA, collection scope and source reads. Preview and generation are reads. No browser approval.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "scripts/check-integrations-media.ts",
+      "lib/integrations/mcp.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.labels.templates",
+    "domain": "Private reports",
+    "name": "List available QR formats",
+    "native": [
+      "app/labels/page.tsx"
+    ],
+    "operations": [
+      "documents.templates.read"
+    ],
+    "coverage": "missing",
+    "detail": "Registered but unusable. Handler returns value and label. Strict output requires format and label. Disposable test reproduced REST 500 and MCP isError. Explicit format values still work.",
+    "authority": "Gardener with MFA, collection scope and source reads. Instance read required.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/plant-labels.ts",
+      "lib/integrations/media.ts",
+      "lib/integrations/service.ts",
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-parity.ts"
+    ],
+    "backlog": [
+      "B-MED-01"
+    ]
+  },
+  {
+    "id": "media.labels.print",
+    "domain": "Private reports",
+    "name": "Render selected plant QR labels",
+    "native": [
+      "app/api/labels/bulk/route.ts"
+    ],
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "Shared renderer supports fixed, sheet and brother-dk-2210, portrait or landscape. Default fixed landscape. Up to 20 specified accessions ordered by internal ID. No all or added-date sort.",
+    "authority": "Gardener, MFA and preview, generation and instance read covering every ID. Location or resource scopes possible.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/label-render.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-07"
+    ]
+  },
+  {
+    "id": "media.labels.locations",
+    "domain": "Private reports",
+    "name": "Generate location-only or mixed QR sheets",
+    "native": [
+      "app/api/labels/bulk/route.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native target locations or both renders location code, name, type, hierarchy and QR. Private labels require plantInstanceIds only.",
+    "authority": "Native public or active membership check. No external location label operation.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/label-render.ts"
+    ],
+    "backlog": [
+      "B-MED-07"
+    ]
+  },
+  {
+    "id": "media.labels.preference",
+    "domain": "Private reports",
+    "name": "Remember PDF orientation and format",
+    "native": [
+      "app/labels/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "na",
+    "detail": "Browser print preferences affect presentation only. Pass explicit format and orientation on each report.",
+    "authority": "Personal display setting.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/label-pdf-preferences.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.reports.inventory",
+    "domain": "Private reports",
+    "name": "Download an inventory CSV",
+    "native": [
+      "app/instances/page.tsx"
+    ],
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "One to four fields from accession, name, status and type. Defaults to the first three. Spreadsheet formula prefixes escaped. No all-plants export or display sorting.",
+    "authority": "Gardener and MFA, selected instance scope plus collection definition read.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/integrations/media-contracts.ts"
+    ],
+    "backlog": [
+      "B-MED-08"
+    ]
+  },
+  {
+    "id": "media.reports.dossier",
+    "domain": "Private reports",
+    "name": "Produce an accession dossier",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "partial",
+    "detail": "Instance type, status, acquisition date, care event types, issue status and category, nonvoid treatment names, bloom starts, propagation method and outcome and one-hop relationships. No source chain, event IDs, quantities or correction provenance.",
+    "authority": "Gardener with MFA, collection scope and source reads. Definition, history, issues, treatments, provenance, lineage, propagation and blooms required.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-09"
+    ]
+  },
+  {
+    "id": "media.reports.health",
+    "domain": "Private reports",
+    "name": "Summarize care, issues and applications",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "Newest first, historyLimit 1–100 per category, default 20. since inclusive and until exclusive UTC filter care performance, issue creation and nonvoid treatment application. No notes, doses, observation timeline or outcome details.",
+    "authority": "Gardener with MFA, collection scope and source reads. Definition, care, issues and treatment history.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/integrations/media-contracts.ts"
+    ],
+    "backlog": [
+      "B-MED-09"
+    ]
+  },
+  {
+    "id": "media.reports.propagation",
+    "domain": "Private reports",
+    "name": "Summarize propagation history",
+    "native": [
+      "app/propagations/page.tsx"
+    ],
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "Recent method, date and success plus one-hop recorded relationships. historyLimit applies but since and until are rejected for this kind. No per-event evidence captions.",
+    "authority": "Gardener with MFA, collection scope and source reads. Definition, lineage and propagation reads.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/integrations/botanical.ts"
+    ],
+    "backlog": [
+      "B-MED-09"
+    ]
+  },
+  {
+    "id": "media.reports.lineage",
+    "domain": "Private reports",
+    "name": "Generate lineage diagrams",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "Both directions, depth 1–6 default 3. Includes recorded roles and methods, marks truncated graphs and falls back to arrows for long labels. No inference of missing parents.",
+    "authority": "Gardener with MFA, collection scope and source reads. Definition and lineage read.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/integrations/botanical.ts",
+      "lib/lineage.ts"
+    ],
+    "backlog": [
+      "B-MED-09"
+    ]
+  },
+  {
+    "id": "media.reports.illustrate",
+    "domain": "Private reports",
+    "name": "Add photos to private reports",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "Dossier, propagation, health or sitter for up to four plants. Up to three recent approved specimen images each, one for sitter. Independent of history range. Upload dates and selection cannot establish event-specific evidence.",
+    "authority": "Gardener with MFA, collection scope and source reads. Kind sources plus timeline, image and bloom reads.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-09"
+    ]
+  },
+  {
+    "id": "media.reports.exhibit",
+    "domain": "Private reports",
+    "name": "Render a private exhibit PDF",
+    "native": [
+      "app/exhibits/page.tsx"
+    ],
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "full",
+    "detail": "Botanical names only. No accession codes, photos, delivery or temporary link. Generation and sharing are independent.",
+    "authority": "Gardener, MFA, selected plant rights and collection definition read.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.exports.plant-definitions",
+    "domain": "Private reports",
+    "name": "Export definition records",
+    "native": [
+      "app/api/exports/plant-definitions/route.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native identity, completeness and unit-aware guidance columns exceed the four instance inventory fields.",
+    "authority": "Native gardener. No dedicated external export permission.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/integrations/media-contracts.ts"
+    ],
+    "backlog": [
+      "B-MED-08"
+    ]
+  },
+  {
+    "id": "media.exports.acquisition-provenance",
+    "domain": "Private reports",
+    "name": "Export acquisition provenance",
+    "native": [
+      "app/api/exports/acquisition-provenance/route.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native acquisition IDs, prices, currency and source relationships are absent from inventory and dossiers.",
+    "authority": "Native gardener. No dedicated external export permission.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/integrations/media-contracts.ts"
+    ],
+    "backlog": [
+      "B-MED-08"
+    ]
+  },
+  {
+    "id": "media.exports.wishlist",
+    "domain": "Private reports",
+    "name": "Export wishlist CSV or PDF",
+    "native": [
+      "app/api/exports/wishlist/route.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native member and public projections differ by settings. Inventory cannot represent unacquired entries.",
+    "authority": "Native visibility and public settings apply. No external export.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/integrations/media-contracts.ts"
+    ],
+    "backlog": [
+      "B-MED-08"
+    ]
+  },
+  {
+    "id": "media.exports.plant-substrates",
+    "domain": "Private reports",
+    "name": "Export substrate history",
+    "native": [
+      "app/api/exports/plant-substrates/route.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native optional substrate mode, current state, changes, location and recommended recipe composition have no report kind.",
+    "authority": "Native gardener. No dedicated external export permission.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/integrations/media-contracts.ts"
+    ],
+    "backlog": [
+      "B-MED-08"
+    ]
+  },
+  {
+    "id": "media.exports.substrate-recipes",
+    "domain": "Private reports",
+    "name": "Export substrate formulations",
+    "native": [
+      "app/api/exports/substrate-recipes/route.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native recipe versions and ordered component rows have no report kind.",
+    "authority": "Native gardener. No dedicated external export permission.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/integrations/media-contracts.ts"
+    ],
+    "backlog": [
+      "B-MED-08"
+    ]
+  },
+  {
+    "id": "media.exports.treatments",
+    "domain": "Private reports",
+    "name": "Export treatment applications",
+    "native": [
+      "app/api/exports/treatments/route.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native nonvoid CSV includes application ID, product, dose, water, strength, method, adverse reaction and latest outcome. Health PDF supplies only application time and name.",
+    "authority": "Native gardener. No dedicated external export permission.",
+    "evidence": [
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/integrations/media-contracts.ts"
+    ],
+    "backlog": [
+      "B-MED-08"
+    ]
+  },
+  {
+    "id": "media.sheets.care",
+    "domain": "Care documents",
+    "name": "Choose care sheet content",
+    "native": [
+      "app/care-sheets/new/page.tsx",
+      "app/actions.ts#createCareSheet"
+    ],
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "partial",
+    "detail": "care renders all populated effective sections with override indicators and recent history. Native section selection, title, instructions and saved draft are unavailable.",
+    "authority": "Gardener with MFA, collection scope and source reads. History, definitions and care profiles required. Native creation starts at logger.",
+    "evidence": [
+      "lib/care-sheets.ts",
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "app/api/care-sheets/[id]/pdf/route.ts"
+    ],
+    "backlog": [
+      "B-MED-10"
+    ]
+  },
+  {
+    "id": "media.sheets.checklist",
+    "domain": "Care documents",
+    "name": "Create a weekly checklist",
+    "native": [
+      "app/care-sheets/new/page.tsx",
+      "app/actions.ts#createCareSheet"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native WEEKLY_CHECKLIST selects queue tasks, stores individual rows and supports a date window. A sitter projection has no saved tasks.",
+    "authority": "Native logger. No external checklist permission.",
+    "evidence": [
+      "lib/care-sheets.ts",
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-MED-10"
+    ]
+  },
+  {
+    "id": "media.sheets.sitter",
+    "domain": "Care documents",
+    "name": "Prepare private sitter instructions",
+    "native": [
+      "app/care-sheets/new/page.tsx",
+      "app/actions.ts#createCareSheet"
+    ],
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "partial",
+    "detail": "Local from and through within today through day 20, exact accessions, optional locationIds guard and excludeTasks. Lists projected dates, task codes and conflicts. No custom instructions, emergency contact or completion settings.",
+    "authority": "Gardener with MFA, collection scope and source reads. Definitions, queue and locations.",
+    "evidence": [
+      "lib/care-sheets.ts",
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "lib/care-calendar.ts"
+    ],
+    "backlog": [
+      "B-MED-10"
+    ]
+  },
+  {
+    "id": "media.sheets.session",
+    "domain": "Care documents",
+    "name": "Issue a shared sitter session",
+    "native": [
+      "app/care-sheets/new/page.tsx",
+      "app/actions.ts#createCareSheet"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Native SITTER_SESSION creates tasks and a bearer link with optional start and default 14-day expiry. Protect the secret, recipient context and contact information. Offer private projected instructions separately.",
+    "authority": "Native gardener. No external token permission.",
+    "evidence": [
+      "lib/care-sheets.ts",
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.sheets.status",
+    "domain": "Care documents",
+    "name": "Inspect saved sheets and task status",
+    "native": [
+      "app/care-sheets/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native drafts, active or revoked sheets and task states are separate from the private document library. No external redacted session status.",
+    "authority": "Native collection access only.",
+    "evidence": [
+      "lib/care-sheets.ts",
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-MED-10"
+    ]
+  },
+  {
+    "id": "media.sheets.complete",
+    "domain": "Care documents",
+    "name": "Complete a sitter task",
+    "native": [
+      "app/sitter/[token]/page.tsx",
+      "app/actions.ts#completeCareSheetTask"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Completion can record care with sitter metadata. Keep physical attestation with the actual actor. Project aggregate task status only.",
+    "authority": "Recipient with active in-window token. No integration impersonation.",
+    "evidence": [
+      "lib/care-sheets.ts",
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.sheets.skip",
+    "domain": "Care documents",
+    "name": "Skip a sitter task",
+    "native": [
+      "app/sitter/[token]/page.tsx",
+      "app/actions.ts#skipCareSheetTask"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Skipping records a recipient decision and notes without a care event. Prevent impersonation. Project aggregate task status only.",
+    "authority": "Recipient with active in-window token. No integration impersonation.",
+    "evidence": [
+      "lib/care-sheets.ts",
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.sheets.revoke",
+    "domain": "Care documents",
+    "name": "Withdraw a care sheet",
+    "native": [
+      "app/actions.ts#revokeCareSheet"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Manager sets REVOKED to end bearer access. Temporary exhibit revocation cannot withdraw a care sheet.",
+    "authority": "Native manager only.",
+    "evidence": [
+      "lib/care-sheets.ts",
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-MED-10"
+    ]
+  },
+  {
+    "id": "media.sheets.delete",
+    "domain": "Care documents",
+    "name": "Delete a care sheet",
+    "native": [
+      "app/actions.ts#deleteCareSheet"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Removal can erase task history. Keep destructive deletion in the browser. Project revocation status without token or recipient data.",
+    "authority": "Native manager only.",
+    "evidence": [
+      "lib/care-sheets.ts",
+      "lib/integrations/reports.ts",
+      "lib/integrations/report-access.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.artifacts.queue",
+    "domain": "Saved documents",
+    "name": "Queue a private version",
+    "native": [
+      "app/account/integrations/documents/page.tsx"
+    ],
+    "operations": [
+      "documents.artifacts.queue"
+    ],
+    "coverage": "limited",
+    "detail": "Exact generation input and new key store parameters and hash for seven days. Thirty unexpired requests per collection, including cancelled jobs. Stale input can queue then fail at render.",
+    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "evidence": [
+      "lib/integrations/artifacts.ts",
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-11"
+    ]
+  },
+  {
+    "id": "media.artifacts.list",
+    "domain": "Saved documents",
+    "name": "Browse saved versions",
+    "native": [
+      "app/account/integrations/documents/page.tsx"
+    ],
+    "operations": [
+      "documents.artifacts.list"
+    ],
+    "coverage": "limited",
+    "detail": "Latest 20 for this grant before access filtering, including expired rows pending pruning. Browser starts with user’s latest 20 unexpired across grants. No cursor.",
+    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "evidence": [
+      "lib/integrations/artifacts.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/document-browser.ts"
+    ],
+    "backlog": [
+      "B-MED-11"
+    ]
+  },
+  {
+    "id": "media.artifacts.status",
+    "domain": "Saved documents",
+    "name": "Inspect a job and snapshot",
+    "native": [
+      "app/account/integrations/documents/page.tsx"
+    ],
+    "operations": [
+      "documents.artifacts.read"
+    ],
+    "coverage": "limited",
+    "detail": "By artifactId returns queued, completed, failed, cancelled or expired, selection, kind, timestamps, previewHash and nullable size and SHA-256. No options, full source manifest, progress or failure code.",
+    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "evidence": [
+      "lib/integrations/artifacts.ts",
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-11"
+    ]
+  },
+  {
+    "id": "media.artifacts.cancel",
+    "domain": "Saved documents",
+    "name": "Cancel an outstanding request",
+    "native": [
+      "app/account/integrations/documents/page.tsx"
+    ],
+    "operations": [
+      "documents.artifacts.cancel"
+    ],
+    "coverage": "full",
+    "detail": "Conditional update marks an unconsumed, undenied request cancelled. Races with a completed renderer return already_processed. Does not delete prior versions or return quota immediately.",
+    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "evidence": [
+      "lib/integrations/artifacts.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/service.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.artifacts.download",
+    "domain": "Saved documents",
+    "name": "Retrieve completed bytes",
+    "native": [
+      "app/account/integrations/documents/[id]/route.ts"
+    ],
+    "operations": [
+      "documents.artifacts.download"
+    ],
+    "coverage": "full",
+    "detail": "Checks expiry, checksum and continued availability of embedded approved unarchived photos. Does not re-render changed textual data. Browser route uses same service and adds download audit.",
+    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "evidence": [
+      "lib/integrations/artifacts.ts",
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-media.ts",
+      "lib/integrations/document-browser.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.artifacts.recover",
+    "domain": "Saved documents",
+    "name": "Resume interrupted rendering",
+    "native": [
+      "app/account/integrations/documents/page.tsx"
+    ],
+    "operations": [
+      "documents.artifacts.read",
+      "documents.artifacts.list"
+    ],
+    "coverage": "limited",
+    "detail": "Successful artifact operations schedule one post-response render. A skipped lock protects the oldest available job. Transaction loss leaves work queued until a later trigger. No independent periodic drain.",
+    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "evidence": [
+      "lib/integrations/artifacts.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/service.ts"
+    ],
+    "backlog": [
+      "B-MED-11"
+    ]
+  },
+  {
+    "id": "media.artifacts.regenerate",
+    "domain": "Saved documents",
+    "name": "Generate a replacement version",
+    "native": [
+      "app/account/integrations/documents/page.tsx"
+    ],
+    "operations": [
+      "documents.report.preview",
+      "documents.artifacts.queue"
+    ],
+    "coverage": "limited",
+    "detail": "Supply original choices manually and obtain a fresh hash and key. Creates another request. Failed jobs have no retry transition or source-version link.",
+    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "evidence": [
+      "lib/integrations/artifacts.ts",
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-media.ts"
+    ],
+    "backlog": [
+      "B-MED-11"
+    ]
+  },
+  {
+    "id": "media.artifacts.expire",
+    "domain": "Saved documents",
+    "name": "Observe expiry and payload cleanup",
+    "native": [
+      "app/account/integrations/documents/page.tsx"
+    ],
+    "operations": [
+      "documents.artifacts.read"
+    ],
+    "coverage": "full",
+    "detail": "Fixed seven-day lifetime from queue. Expiry blocks bytes immediately. Maintenance clears payloads and later prunes preview records while retaining receipt tombstones.",
+    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "evidence": [
+      "lib/integrations/artifacts.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/retention.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.artifacts.archive",
+    "domain": "Saved documents",
+    "name": "Archive a completed artifact",
+    "native": [
+      "app/account/integrations/documents/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "na",
+    "detail": "Neither interface offers a durable archive, unarchive or retention extension. Cancel only applies before processing. Longer retention requires a native policy decision.",
+    "authority": "No archive permission or native transition.",
+    "evidence": [
+      "lib/integrations/artifacts.ts",
+      "lib/integrations/media-contracts.ts",
+      "lib/integrations/retention.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.sharing.preview",
+    "domain": "Temporary sharing",
+    "name": "Review a temporary exhibit",
+    "native": [
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "documents.share.preview"
+    ],
+    "coverage": "full",
+    "detail": "1–20 accessions and 1–24 hours. Names-only PDF sealed with digest. Returns preview ID, review URL and ten-minute expiry. No link secret.",
+    "authority": "Gardener with MFA, collection scope and source reads. Plants and definitions. Manager required at browser review and activation.",
+    "evidence": [
+      "lib/integrations/exhibit.ts",
+      "scripts/check-integrations-media.ts",
+      "lib/integrations/media-contracts.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.sharing.activate",
+    "domain": "Temporary sharing",
+    "name": "Activate a reviewed link",
+    "native": [
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "documents.share.commit"
+    ],
+    "coverage": "full",
+    "detail": "Manager saves fragment secret and approves in the browser. Commit checks names, state, token hash and eligibility before starting the agreed duration. No automatic distribution.",
+    "authority": "Same manager with MFA and collection preview, commit, plant and definition grants.",
+    "evidence": [
+      "lib/integrations/exhibit.ts",
+      "scripts/check-integrations-media.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.sharing.download",
+    "domain": "Temporary sharing",
+    "name": "Download as a link recipient",
+    "native": [
+      "app/shared-exhibit/download/route.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Recipient presents a bearer secret. Protect it from integrations and logs. Only owner-safe status is suitable externally. Live permissions, snapshot, time and withdrawal are checked before delivery.",
+    "authority": "Recipient browser only.",
+    "evidence": [
+      "lib/integrations/exhibit.ts",
+      "scripts/check-integrations-media.ts",
+      "lib/exhibit-revocations.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.sharing.revoke",
+    "domain": "Temporary sharing",
+    "name": "Withdraw a temporary exhibit",
+    "native": [
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "documents.share.revoke"
+    ],
+    "coverage": "full",
+    "detail": "Exact previewId and fresh key mark withdrawal durably before database denial. Stops future access, including after restore with journal retained. Cannot recall downloads.",
+    "authority": "Gardener with MFA, collection scope and source reads. Original user and authorization with revoke grant. No second approval.",
+    "evidence": [
+      "lib/integrations/exhibit.ts",
+      "scripts/check-integrations-media.ts",
+      "lib/exhibit-revocations.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.exhibits.read",
+    "domain": "Collection exhibits",
+    "name": "Browse collection exhibits",
+    "native": [
+      "app/exhibits/[id]/page.tsx",
+      "app/exhibit-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No catalog of drafts, statuses, selections or publication expiry.",
+    "authority": "Native gardener. No external collection exhibit grant.",
+    "evidence": [
+      "lib/exhibits.ts",
+      "prisma/schema.prisma",
+      "lib/integrations/exhibit.ts"
+    ],
+    "backlog": [
+      "B-MED-12"
+    ]
+  },
+  {
+    "id": "media.exhibits.draft",
+    "domain": "Collection exhibits",
+    "name": "Create an exhibit draft",
+    "native": [
+      "app/exhibits/[id]/page.tsx",
+      "app/exhibit-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Title, slug, access mode and expiry belong to the persistent exhibit model. Temporary reports create no draft.",
+    "authority": "Native gardener. No external collection exhibit grant.",
+    "evidence": [
+      "lib/exhibits.ts",
+      "prisma/schema.prisma",
+      "lib/integrations/exhibit.ts"
+    ],
+    "backlog": [
+      "B-MED-12"
+    ]
+  },
+  {
+    "id": "media.exhibits.selection",
+    "domain": "Collection exhibits",
+    "name": "Curate plants and wishlist items",
+    "native": [
+      "app/exhibits/[id]/page.tsx",
+      "app/exhibit-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No add, remove, reorder, featured flag, custom caption or wishlist selection.",
+    "authority": "Native gardener. No external collection exhibit grant.",
+    "evidence": [
+      "lib/exhibits.ts",
+      "prisma/schema.prisma",
+      "lib/integrations/exhibit.ts"
+    ],
+    "backlog": [
+      "B-MED-12"
+    ]
+  },
+  {
+    "id": "media.exhibits.visibility",
+    "domain": "Collection exhibits",
+    "name": "Choose disclosure fields and images",
+    "native": [
+      "app/exhibits/[id]/page.tsx",
+      "app/exhibit-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Cover, image modes, taxonomy, lineage, location, notes and care disclosure flags have no equivalent in names-only shares.",
+    "authority": "Native gardener. No external collection exhibit grant.",
+    "evidence": [
+      "lib/exhibits.ts",
+      "prisma/schema.prisma",
+      "lib/integrations/exhibit.ts"
+    ],
+    "backlog": [
+      "B-MED-12"
+    ]
+  },
+  {
+    "id": "media.exhibits.publish",
+    "domain": "Collection exhibits",
+    "name": "Publish a collection exhibit",
+    "native": [
+      "app/exhibits/[id]/page.tsx",
+      "app/exhibit-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Public and unlisted publication, printable pages and PDFs are separate from temporary links.",
+    "authority": "Native manager. No external publication control.",
+    "evidence": [
+      "lib/exhibits.ts",
+      "prisma/schema.prisma",
+      "lib/integrations/exhibit.ts"
+    ],
+    "backlog": [
+      "B-MED-12"
+    ]
+  },
+  {
+    "id": "media.exhibits.withdraw",
+    "domain": "Collection exhibits",
+    "name": "Unpublish a collection exhibit",
+    "native": [
+      "app/exhibits/[id]/page.tsx",
+      "app/exhibit-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Revocation of one temporary preview cannot withdraw a collection publication or rotate an unlisted token.",
+    "authority": "Native manager. No external publication control.",
+    "evidence": [
+      "lib/exhibits.ts",
+      "prisma/schema.prisma",
+      "lib/integrations/exhibit.ts"
+    ],
+    "backlog": [
+      "B-MED-12"
+    ]
+  },
+  {
+    "id": "media.exhibits.subscribe",
+    "domain": "Collection exhibits",
+    "name": "Manage recipient subscriptions",
+    "native": [
+      "app/exhibit-subscription/confirm/page.tsx",
+      "app/exhibit-subscription/unsubscribe/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Confirmation and unsubscribe are personal consent decisions. Withhold addresses and tokens. Only aggregate delivery state is suitable for owners.",
+    "authority": "Recipient browser only.",
+    "evidence": [
+      "lib/exhibits.ts",
+      "prisma/schema.prisma",
+      "lib/exhibit-digests.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "media.exhibits.notify",
+    "domain": "Collection exhibits",
+    "name": "Configure and send subscriber updates",
+    "native": [
+      "app/exhibits/[id]/page.tsx",
+      "app/exhibit-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Manual, daily or weekly updates and change categories control outbound disclosure. Keep delivery and recipient lists internal. Expose only redacted cadence and aggregate status.",
+    "authority": "Browser settings and manager-triggered delivery.",
+    "evidence": [
+      "lib/exhibits.ts",
+      "prisma/schema.prisma",
+      "lib/exhibit-digests.ts"
+    ],
+    "backlog": []
+  }
+]

@@ -75,71 +75,71 @@
       "path": "app/account/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/account/security/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/acquisition-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/acquisitions/bulk/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/acquisitions/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/activity/[id]/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/activity/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/admin-tools/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/ai-curator-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/api/ai/fertilizer-product-fill/route.ts",
@@ -425,22 +425,22 @@
       "path": "app/archived/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/audit/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/auth-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/blooms/page.tsx",
@@ -453,141 +453,141 @@
       "path": "app/cadence-research-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/calibration-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/care-cadence-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/care-schedule-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/care-sheet/[token]/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/care-sheets/[id]/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/care-sheets/new/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/care-sheets/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/care/bulk/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "Queue, schedules, selected overrides, inspections, personal reminders and reported repotting are scoped. Quiet Day editing, full forecast and planner controls remain native."
     },
     {
       "path": "app/care/checklist/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "Queue, schedules, selected overrides, inspections, personal reminders and reported repotting are scoped. Quiet Day editing, full forecast and planner controls remain native."
     },
     {
       "path": "app/care/inspections/actions.ts",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "Queue, schedules, selected overrides, inspections, personal reminders and reported repotting are scoped. Quiet Day editing, full forecast and planner controls remain native."
     },
     {
       "path": "app/care/inspections/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "Queue, schedules, selected overrides, inspections, personal reminders and reported repotting are scoped. Quiet Day editing, full forecast and planner controls remain native."
     },
     {
       "path": "app/care/intelligence/page.tsx",
       "prefix": "care/intelligence/",
       "domain": "Collection intelligence",
       "status": "partial",
-      "reason": "Scoped findings, area observations, previewed profile, override, monitoring, location and guide changes. Timed watches are browser-owned. No automated treatment."
+      "reason": "Bounded analyses, triage, recommendation decisions and monitoring. Inspect record-level limits in the intelligence inventory."
     },
     {
       "path": "app/care/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "Queue, schedules, selected overrides, inspections, personal reminders and reported repotting are scoped. Quiet Day editing, full forecast and planner controls remain native."
     },
     {
       "path": "app/care/quiet-day-review/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "Queue, schedules, selected overrides, inspections, personal reminders and reported repotting are scoped. Quiet Day editing, full forecast and planner controls remain native."
     },
     {
       "path": "app/care/repotting/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "Queue, schedules, selected overrides, inspections, personal reminders and reported repotting are scoped. Quiet Day editing, full forecast and planner controls remain native."
     },
     {
       "path": "app/care/sync/page.tsx",
       "prefix": "care/",
       "domain": "Care execution and scheduling",
       "status": "partial",
-      "reason": "External routine queue/history, approved recording and effective fertilizer assignment read/set/inherit; reminders, repotting, schedule edits, deconfliction controls and full forecast remain web-only."
+      "reason": "Queue, schedules, selected overrides, inspections, personal reminders and reported repotting are scoped. Quiet Day editing, full forecast and planner controls remain native."
     },
     {
       "path": "app/collection-access/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/collection-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/collection-settings/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/collections/new/page.tsx",
@@ -607,57 +607,57 @@
       "path": "app/event-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/exhibit-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/exhibit-subscription/confirm/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/exhibit-subscription/unsubscribe/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/exhibit/[slug]/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/exhibit/[slug]/print/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/exhibits/[id]/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/exhibits/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/fertilizers/page.tsx",
@@ -670,43 +670,43 @@
       "path": "app/following/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/forgot-password/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/gallery/page.tsx",
       "prefix": "gallery/",
       "domain": "Media",
       "status": "partial",
-      "reason": "Approved specimen and bloom images, caption editing, visual suggestions and private reports. Upload uses the authenticated web application. Moderation and gallery administration remain browser-only."
+      "reason": "Scoped image retrieval, evidence and selected metadata edits. Upload and moderation stay in the browser."
     },
     {
       "path": "app/graphs/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/help/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/id-history/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/instances/[id]/acquisition/page.tsx",
@@ -747,57 +747,57 @@
       "path": "app/labels/[id]/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/labels/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/location-environment-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/locations/[id]/page.tsx",
       "prefix": "locations/",
       "domain": "Locations",
       "status": "partial",
-      "reason": "External scoped search/read; hierarchy mutation remains web-only."
+      "reason": "Search, types, details, reviewed creation and environmental settings. No general hierarchy maintenance."
     },
     {
       "path": "app/locations/page.tsx",
       "prefix": "locations/",
       "domain": "Locations",
       "status": "partial",
-      "reason": "External scoped search/read; hierarchy mutation remains web-only."
+      "reason": "Search, types, details, reviewed creation and environmental settings. No general hierarchy maintenance."
     },
     {
       "path": "app/login/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/magic-fill-review-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/magic-login/route.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/mcp/route.ts",
@@ -810,8 +810,8 @@
       "path": "app/members/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/oauth/[...path]/route.ts",
@@ -824,29 +824,29 @@
       "path": "app/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/plant-instance-merge-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/plant-tag-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/plant-tags/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/plants/[id]/edit/page.tsx",
@@ -873,8 +873,8 @@
       "path": "app/privacy/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/propagations/[id]/edit/page.tsx",
@@ -894,57 +894,57 @@
       "path": "app/provenance-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/provenance/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/register/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/reminders/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/repotting-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/reset-password/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/search/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/server-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/server/ai-curator/page.tsx",
@@ -1076,8 +1076,8 @@
       "path": "app/settings/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/shared-exhibit/download/route.ts",
@@ -1097,15 +1097,15 @@
       "path": "app/sitter/[token]/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/splash/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/sports/[id]/cultivar/page.tsx",
@@ -1125,134 +1125,134 @@
       "path": "app/substrate-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/substrates/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/taxonomic-authorities/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/terms/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/transfer-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/transfers/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/treatment-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/treatments/apply/page.tsx",
       "prefix": "treatments/",
       "domain": "Treatment management",
       "status": "partial",
-      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, manager-only application voids, quarantine and reports remain web-only."
+      "reason": "Treatment products, recipes, application history, shared preparations and bounded plan and regimen operations. Adjudication and some timing decisions remain native."
     },
     {
       "path": "app/treatments/batch/page.tsx",
       "prefix": "treatments/",
       "domain": "Treatment management",
       "status": "partial",
-      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, manager-only application voids, quarantine and reports remain web-only."
+      "reason": "Treatment products, recipes, application history, shared preparations and bounded plan and regimen operations. Adjudication and some timing decisions remain native."
     },
     {
       "path": "app/treatments/page.tsx",
       "prefix": "treatments/",
       "domain": "Treatment management",
       "status": "partial",
-      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, manager-only application voids, quarantine and reports remain web-only."
+      "reason": "Treatment products, recipes, application history, shared preparations and bounded plan and regimen operations. Adjudication and some timing decisions remain native."
     },
     {
       "path": "app/treatments/plans/[id]/page.tsx",
       "prefix": "treatments/",
       "domain": "Treatment management",
       "status": "partial",
-      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, manager-only application voids, quarantine and reports remain web-only."
+      "reason": "Treatment products, recipes, application history, shared preparations and bounded plan and regimen operations. Adjudication and some timing decisions remain native."
     },
     {
       "path": "app/treatments/reports/page.tsx",
       "prefix": "treatments/",
       "domain": "Treatment management",
       "status": "partial",
-      "reason": "External products/recipes and approved factual application batches; plan creation, scheduling, outcomes, corrections, manager-only application voids, quarantine and reports remain web-only."
+      "reason": "Treatment products, recipes, application history, shared preparations and bounded plan and regimen operations. Adjudication and some timing decisions remain native."
     },
     {
       "path": "app/two-factor/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/uploads/[filename]/route.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/users/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/validated-definitions/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/verify-email/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/wishlist/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/workflow-actions.ts",
       "prefix": "",
       "domain": "Other application surfaces",
-      "status": "deferred-or-web-only",
-      "reason": "See the repository-wide domain review; no inferred external coverage from a browser page or server action."
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
       "path": "app/workflows/accessions/[id]/page.tsx",

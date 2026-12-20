@@ -1,3 +1,5 @@
+> **Historical evidence** · This report describes its own revision and tests. Consult the [coverage guide](coverage/README.md) for current behavior and limitations.
+
 # Collection-management security review
 
 Initial `npm audit`: 19 findings (2 critical, 8 high, 8 moderate, 1 low). Final audit: **0 vulnerabilities**, including production and development dependencies. This is the registry audit result at validation time, not a guarantee against undiscovered issues. `npm audit fix --force` was not used.

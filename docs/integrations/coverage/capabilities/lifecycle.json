@@ -1,0 +1,633 @@
+[
+  {
+    "id": "lifecycle.propagation.clonal",
+    "domain": "Propagation",
+    "name": "Create traced clonal offspring",
+    "native": [
+      "app/propagations/page.tsx",
+      "app/actions.ts#createPropagationEvent"
+    ],
+    "operations": [
+      "botany.propagations.preview",
+      "botany.propagations.commit"
+    ],
+    "coverage": "limited",
+    "detail": "LEAF, CUTTING, RHIZOME_SPLIT, DIVISION, CORM, TISSUE_CULTURE or RUNNER. Exact active source, matching local definition, optional active location and 1–50 identified children. Uses method-derived child type and PENDING. No initial notes or status choice. Deflasking time is factual. The native follower notification is not established for this adapter.",
+    "authority": "Gardener, site or collection grants and browser approval and prior factual report externally, Logger natively",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-LIF-01"
+    ]
+  },
+  {
+    "id": "lifecycle.propagation.seed",
+    "domain": "Propagation",
+    "name": "Record sexual propagation",
+    "native": [
+      "app/propagations/page.tsx",
+      "app/actions.ts#createPropagationEvent"
+    ],
+    "operations": [
+      "botany.propagations.preview",
+      "botany.propagations.commit"
+    ],
+    "coverage": "limited",
+    "detail": "SEED takes an active seed parent, explicit local offspring definition, 1–50 children and occurrence date. No inference of hybrid identity. Native initial notes and success status omitted. The native follower notification is not established for this adapter.",
+    "authority": "Gardener, site or collection grants and browser approval and prior factual report externally, Logger natively",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-LIF-01"
+    ]
+  },
+  {
+    "id": "lifecycle.propagation.parent-roles",
+    "domain": "Propagation",
+    "name": "Specify known pollen, unknown pollen or selfing",
+    "native": [
+      "app/propagations/page.tsx",
+      "app/actions.ts#createPropagationEvent"
+    ],
+    "operations": [
+      "botany.propagations.preview",
+      "botany.propagations.commit"
+    ],
+    "coverage": "full",
+    "detail": "Require pollenParentId or unknownPollen true for seed only. The same parent twice requires selfPollination true. No placeholder link can distinguish historical omission from explicitly unknown pollen.",
+    "authority": "Gardener, site or collection grants and browser approval and prior factual report",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "lifecycle.propagation.history",
+    "domain": "Propagation",
+    "name": "Find parent and child propagation history",
+    "native": [
+      "app/propagations/page.tsx",
+      "app/actions.ts#createPropagationEvent"
+    ],
+    "operations": [
+      "botany.propagations.read"
+    ],
+    "coverage": "limited",
+    "detail": "Date descending, pages of 20 up to 50, offset through 10,000. Method, date, status, version timestamp, link IDs, roles and child IDs. More than two parents or 50 children fails. Notes omitted.",
+    "authority": "Gardener, site or collection grants",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-LIF-01"
+    ]
+  },
+  {
+    "id": "lifecycle.propagation.outcome",
+    "domain": "Propagation",
+    "name": "Report a pending propagation result",
+    "native": [
+      "app/propagations/[id]/edit/page.tsx",
+      "app/actions.ts#updatePropagationEvent"
+    ],
+    "operations": [
+      "botany.propagations.outcome"
+    ],
+    "coverage": "full",
+    "detail": "Require a parent, eventId and expectedUpdatedAt. SUCCESS, PARTIAL or FAILED applies once and leaves children intact. Correcting a final result is separate.",
+    "authority": "Gardener, site or collection grants and explicit reportedByUser",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "lifecycle.propagation.correct",
+    "domain": "Propagation",
+    "name": "Correct propagation details or a recorded result",
+    "native": [
+      "app/propagations/[id]/edit/page.tsx",
+      "app/actions.ts#updatePropagationEvent"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native edits can change dates, method within reproductive mode, notes and success status. Outcome accepts only pending events. No versioned historical correction or reason.",
+    "authority": "Native Gardener",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-LIF-01"
+    ]
+  },
+  {
+    "id": "lifecycle.propagation.delete",
+    "domain": "Propagation",
+    "name": "Delete a propagation event",
+    "native": [
+      "app/propagations/[id]/edit/page.tsx",
+      "app/actions.ts#deletePropagationEvent"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Destructive removal can disturb lineage and historical evidence. Keep deletion native. Provide scoped impact review and non-destructive correction instead.",
+    "authority": "Native Gardener",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "lifecycle.lineage.trace",
+    "domain": "Lineage",
+    "name": "Trace ancestors and descendants",
+    "native": [
+      "app/graphs/page.tsx"
+    ],
+    "operations": [
+      "botany.lineage.read"
+    ],
+    "coverage": "limited",
+    "detail": "One root, ancestors, descendants or both. Depth 1–6, 100 nodes and 200 edges. Capacity truncation is flagged. Includes archived ancestors and roles, method and dates but no family-wide layout or identity inference.",
+    "authority": "Gardener, site or collection grants",
+    "evidence": [
+      "lib/lineage.ts",
+      "lib/integrations/botanical.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-LIF-01"
+    ]
+  },
+  {
+    "id": "lifecycle.lineage.layout",
+    "domain": "Lineage",
+    "name": "Arrange the connected family diagram",
+    "native": [
+      "app/graphs/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "na",
+    "detail": "Browser graph positioning is presentation. Scoped edges can be rendered by another client.",
+    "authority": "Local presentation",
+    "evidence": [
+      "lib/lineage.ts",
+      "lib/integrations/botanical.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "lifecycle.lineage.correct",
+    "domain": "Lineage",
+    "name": "Replace a recorded parent while retaining its role",
+    "native": [
+      "app/propagations/[id]/edit/page.tsx",
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "botany.parentage.preview",
+      "botany.parentage.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Requires event, link, old and replacement parent IDs and reason. Blocks cycles, selfing changes, out-of-scope links and excess impact. Audit includes old and new IDs, actor and approval. This specialized integration action exceeds the native event editor.",
+    "authority": "Gardener, site or collection grants and browser approval",
+    "evidence": [
+      "lib/lineage.ts",
+      "lib/integrations/botanical.ts",
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/parentage.ts",
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "backlog": [
+      "B-LIF-01"
+    ]
+  },
+  {
+    "id": "lifecycle.milestones.read",
+    "domain": "Development milestones",
+    "name": "Review accession dates and status",
+    "native": [
+      "app/instances/[id]/page.tsx",
+      "app/actions.ts#markPlantInstanceEstablished"
+    ],
+    "operations": [
+      "botany.accessions.read"
+    ],
+    "coverage": "full",
+    "detail": "Includes acquisition, propagation, sowing, germination, corm start, deflasking, both establishment dates, archive date and updatedAt. Null dates are unknown.",
+    "authority": "Gardener, site or collection grants",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "lifecycle.milestones.germinate",
+    "domain": "Development milestones",
+    "name": "Report seed germination",
+    "native": [
+      "app/instances/[id]/edit/page.tsx",
+      "app/actions.ts#updatePlantInstance"
+    ],
+    "operations": [
+      "botany.accessions.milestone"
+    ],
+    "coverage": "full",
+    "detail": "GERMINATED requires an active sown seed without a prior germination, matching expectedUpdatedAt and nonfuture date at or after sowing. Omit newType.",
+    "authority": "Gardener, site or collection grants and explicit reportedByUser",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "lifecycle.milestones.establish",
+    "domain": "Development milestones",
+    "name": "Establish a seed, corm or tissue culture",
+    "native": [
+      "app/instances/[id]/page.tsx",
+      "app/actions.ts#markPlantInstanceEstablished"
+    ],
+    "operations": [
+      "botany.accessions.milestone"
+    ],
+    "coverage": "limited",
+    "detail": "ESTABLISHED requires expectedUpdatedAt, newType MOTHER or PROPAGATION and valid chronology. Preserves the accession code, stamps both establishment dates and disables propagation adjustments. No establishment note.",
+    "authority": "Gardener, site or collection grants and explicit reportedByUser",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-LIF-01"
+    ]
+  },
+  {
+    "id": "lifecycle.milestones.propagation",
+    "domain": "Development milestones",
+    "name": "Mark a propagation established from the queue",
+    "native": [
+      "app/care/page.tsx",
+      "app/actions.ts#markPropagationEstablished"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "PROPAGATION and ACQUIRED_PROPAGATION have a separate day-14 action setting propagationEstablishedAt and disabling checks without retyping. The milestone contract accepts neither starting type.",
+    "authority": "Native care action only",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts",
+      "lib/care-queue-mutations.ts#establish"
+    ],
+    "backlog": [
+      "B-LIF-01"
+    ]
+  },
+  {
+    "id": "lifecycle.milestones.correct",
+    "domain": "Development milestones",
+    "name": "Correct historical development dates",
+    "native": [
+      "app/instances/[id]/edit/page.tsx",
+      "app/actions.ts#updatePlantInstance"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Editing accession dates differs from appending a first milestone. No correction contract retains the previous germination, sowing or deflasking date with its reason.",
+    "authority": "Native accession editor",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-LIF-01"
+    ]
+  },
+  {
+    "id": "lifecycle.blooms.history",
+    "domain": "Flowering",
+    "name": "Review distinct flowering intervals",
+    "native": [
+      "app/instances/[id]/page.tsx",
+      "app/blooms/page.tsx"
+    ],
+    "operations": [
+      "botany.blooms.read",
+      "media.timeline.read"
+    ],
+    "coverage": "limited",
+    "detail": "Supports event ID, OPEN or CLOSED, start date range, newest first, 20 by default and 50 maximum, offset through 10,000. Start, peak, close, flowerCount, firstBloom and updatedAt. Notes absent. Approved photos are separate.",
+    "authority": "Gardener, site or collection grants plus media dependencies for images",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "lib/botanical-lifecycle.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-LIF-02"
+    ]
+  },
+  {
+    "id": "lifecycle.blooms.start",
+    "domain": "Flowering",
+    "name": "Open a bloom event",
+    "native": [
+      "app/instances/[id]/page.tsx",
+      "app/blooms/page.tsx"
+    ],
+    "operations": [
+      "botany.blooms.start"
+    ],
+    "coverage": "limited",
+    "detail": "Report occurredAt, firstBloom defaults to false, optional zero to 100,000 flowers. Distinct overlapping events are allowed. Native notes and follower messaging are absent.",
+    "authority": "Gardener, site or collection grants and explicit reportedByUser externally, Logger natively",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "lib/botanical-lifecycle.ts",
+      "scripts/check-integrations-botanical.ts",
+      "app/actions.ts#openBloomEvent"
+    ],
+    "backlog": [
+      "B-LIF-02"
+    ]
+  },
+  {
+    "id": "lifecycle.blooms.peak",
+    "domain": "Flowering",
+    "name": "Record a bloom peak",
+    "native": [
+      "app/instances/[id]/page.tsx",
+      "app/blooms/page.tsx"
+    ],
+    "operations": [
+      "botany.blooms.update"
+    ],
+    "coverage": "limited",
+    "detail": "PEAK requires exact open event and expectedUpdatedAt with ordered dates. Requires no existing peak. Omitted count preserves it, zero is valid, null cannot clear it. Notes omitted. The native follower notification is not established for this adapter.",
+    "authority": "Gardener, site or collection grants and explicit reportedByUser",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "lib/botanical-lifecycle.ts",
+      "scripts/check-integrations-botanical.ts",
+      "app/actions.ts"
+    ],
+    "backlog": [
+      "B-LIF-02"
+    ]
+  },
+  {
+    "id": "lifecycle.blooms.close",
+    "domain": "Flowering",
+    "name": "Close an open bloom",
+    "native": [
+      "app/instances/[id]/page.tsx",
+      "app/blooms/page.tsx"
+    ],
+    "operations": [
+      "botany.blooms.update"
+    ],
+    "coverage": "limited",
+    "detail": "CLOSE requires exact open event and expectedUpdatedAt with ordered dates. No reopening. Omitted count preserves it, zero is valid, null cannot clear it. Notes omitted. The native follower notification is not established for this adapter.",
+    "authority": "Gardener, site or collection grants and explicit reportedByUser",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "lib/botanical-lifecycle.ts",
+      "scripts/check-integrations-botanical.ts",
+      "app/actions.ts"
+    ],
+    "backlog": [
+      "B-LIF-02"
+    ]
+  },
+  {
+    "id": "lifecycle.blooms.correct",
+    "domain": "Flowering",
+    "name": "Correct a historical bloom",
+    "native": [
+      "app/actions.ts#updateBloomEvent"
+    ],
+    "operations": [],
+    "coverage": "unverified",
+    "detail": "updateBloomEvent can replace dates, count and notes. No corresponding external historical correction. Current page wiring for the general edit action was not established. Includes firstBloom. The adjacent deleteBloomEvent action has unverified page wiring. Keep destructive removal restricted.",
+    "authority": "Native Gardener action only",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "lib/botanical-lifecycle.ts",
+      "scripts/check-integrations-botanical.ts",
+      "app/actions.ts#updateBloomEvent"
+    ],
+    "backlog": [
+      "B-LIF-02"
+    ]
+  },
+  {
+    "id": "lifecycle.sports.report",
+    "domain": "Sport history",
+    "name": "Report a suspected sport",
+    "native": [
+      "app/sports/page.tsx",
+      "app/instances/[id]/page.tsx",
+      "app/actions.ts#markSportCandidate"
+    ],
+    "operations": [
+      "botany.sports.report"
+    ],
+    "coverage": "limited",
+    "detail": "An observation of 1–1,500 characters marks a previously unflagged plant SUSPECTED. No automatic promotion or proof of stability. The native action accepts an omitted observation and notifies followers. The external path requires observation text and omits that notification.",
+    "authority": "Gardener, site or collection grants and explicit reportedByUser externally, Logger natively",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-LIF-02"
+    ]
+  },
+  {
+    "id": "lifecycle.sports.read",
+    "domain": "Sport history",
+    "name": "Read sport status and generation evidence",
+    "native": [
+      "app/sports/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "botany.sports.read"
+    ],
+    "coverage": "partial",
+    "detail": "Candidate flag, status and paged event IDs, generation, binary result and creation time. Neither the original description nor evidence notes return.",
+    "authority": "Gardener, site or collection grants",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-LIF-02"
+    ]
+  },
+  {
+    "id": "lifecycle.sports.observe",
+    "domain": "Sport history",
+    "name": "Record true-to-type or divergent propagation",
+    "native": [
+      "app/sports/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "botany.sports.observe"
+    ],
+    "coverage": "limited",
+    "detail": "Require eligible clonal source event with offspring, generation 1–1,000 and explicit propagatedTrue including false. No notes or automatic change of status.",
+    "authority": "Gardener, site or collection grants and explicit reportedByUser externally, Logger natively",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-LIF-02"
+    ]
+  },
+  {
+    "id": "lifecycle.sports.revert",
+    "domain": "Sport history",
+    "name": "Mark a sport reverted",
+    "native": [
+      "app/sports/page.tsx",
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native command records REVERTED and an observation. A negative propagation observation alone cannot express that human decision.",
+    "authority": "Native Logger action",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/botanical-lifecycle.ts",
+      "lib/integrations/botanical-contracts.ts",
+      "scripts/check-integrations-botanical.ts",
+      "app/actions.ts#markSportReverted"
+    ],
+    "backlog": [
+      "B-LIF-02"
+    ]
+  },
+  {
+    "id": "lifecycle.cultivars.assess",
+    "domain": "Cultivar identity",
+    "name": "Review stability evidence for promotion",
+    "native": [
+      "app/sports/[id]/cultivar/page.tsx",
+      "app/actions.ts#createCultivarFromSport"
+    ],
+    "operations": [
+      "botany.cultivars.preview",
+      "botany.cultivars.commit"
+    ],
+    "coverage": "full",
+    "detail": "At most 100 qualifying observations. A positive generation of at least three or three distinct positive clonal events opens review. Same-genus duplicate check and explicit human assessment remain required.",
+    "authority": "Gardener, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/cultivar-service.ts",
+      "app/account/integrations/review/[id]/page.tsx",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "lifecycle.cultivars.promote",
+    "domain": "Cultivar identity",
+    "name": "Create a local cultivar from one sport",
+    "native": [
+      "app/sports/[id]/cultivar/page.tsx",
+      "app/actions.ts#createCultivarFromSport"
+    ],
+    "operations": [
+      "botany.cultivars.preview",
+      "botany.cultivars.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Only cultivarName is supplied. Native authority, description, taxonomicAuthorityId and registration number options are absent. One accession changes definition. Review inherited care afterwards.",
+    "authority": "Gardener, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/cultivar-service.ts",
+      "app/account/integrations/review/[id]/page.tsx",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-LIF-02"
+    ]
+  },
+  {
+    "id": "lifecycle.cultivars.record-registration",
+    "domain": "Cultivar identity",
+    "name": "Supply a registration number during promotion",
+    "native": [
+      "app/sports/[id]/cultivar/page.tsx",
+      "app/actions.ts#createCultivarFromSport"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "The native promotion accepts a recorded registration number. External promotion omits it. No registration authority transaction is implied.",
+    "authority": "Native Gardener only",
+    "evidence": [
+      "lib/integrations/botanical.ts",
+      "lib/cultivar-service.ts",
+      "app/account/integrations/review/[id]/page.tsx",
+      "scripts/check-integrations-botanical.ts"
+    ],
+    "backlog": [
+      "B-LIF-02"
+    ]
+  }
+]

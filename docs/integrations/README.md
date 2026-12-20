@@ -2,13 +2,15 @@
 
 AxilDB is its own OAuth authorization server. External applications use existing AxilDB accounts and explicit permissions; no Auth0 tenant, external identity account, OpenAI API key, or account-linking client is required. OAuth grants do not replace ordinary AxilDB sessions or OpenAI credentials.
 
+Start with the [current coverage guide](coverage/README.md) for supported reads and writes, gaps and known defects. Avoid external treatment recipe edits and measured regimen approvals until the integrity issues there are resolved.
+
 ## Connect a client
 
 Use `https://YOUR-AXILDB-HOST/mcp` as the remote MCP endpoint and select OAuth in a compatible client. AxilDB publishes discovery automatically. A client supporting dynamic client registration obtains its client ID through `/oauth/register`; no administrator copies a provider client secret into deployment configuration.
 
 The browser opens AxilDB, reuses an existing session or asks you to sign in, and shows the application's registered name, exact return address, account, operation permissions and resource selectors. Self-registered names are explicitly unverified. Select the permissions and resources, review the selection, and authorize. Access lasts at most 30 days; Account → Integrations can reduce permissions or revoke it immediately. A denied request returns no code.
 
-For ChatGPT, use the custom MCP connection interface available to your account/workspace and enter this MCP URL with OAuth. Availability and labels depend on the client. If the client requires a manually supplied client ID/secret and cannot perform registration, this revision does not provide a separate administrative pre-registration workflow. Do not paste an OpenAI API key, AxilDB password, or database credential into those fields. Actual hosted ChatGPT and Dot connections have not been exercised; see the implementation report for the precise validation boundary.
+For ChatGPT, use the custom MCP connection interface available to your account/workspace and enter this MCP URL with OAuth. Availability and labels depend on the client. If the client requires a manually supplied client ID/secret and cannot perform registration, this revision does not provide a separate administrative pre-registration workflow. Do not paste an OpenAI API key, AxilDB password, or database credential into those fields. The owner previously confirmed ChatGPT discovery after the genus correction. See the [evidence log](coverage/validation.md) for the limits of current testing.
 
 ## Architecture
 
@@ -39,7 +41,7 @@ Every entry below is a GET operation under `/api/v1/`. Every permission defaults
 
 Authenticated `GET /api/v1/openapi.json` generates OpenAPI 3.1. Discovery and documentation are infrastructure exceptions to functional operation registration. Cookie authentication alone does not access this API.
 
-List results contain `items`, `offset`, `limit`, and `hasMore`; no potentially revealing total count is returned. Limits are 1–100, offset 0–10,000, query text at most 200 characters. Sorting is ascending `id` or `name` with an ID tie-breaker (`plantId` for accessions; genus/species for definitions). Only declared filters are accepted. Unknown/duplicate parameters fail validation. IDs are opaque database resource IDs, not accession codes. Pagination is offset-based and may shift under concurrent changes.
+The original paginated reads above return `items`, `offset`, `limit`, and `hasMore`; no potentially revealing total count is returned. Limits are 1–100, offset 0–10,000, query text at most 200 characters. Sorting is ascending `id` or `name` with an ID tie-breaker (`plantId` for accessions; genus/species for definitions). Only declared filters are accepted. Unknown/duplicate parameters fail validation. IDs are opaque database resource IDs, not accession codes. Pagination is offset-based and may shift under concurrent changes.
 
 Example (keep tokens out of shell history and logs):
 
@@ -52,7 +54,7 @@ curl -H "Authorization: Bearer $AXILDB_TOKEN" \
 {"items":[],"offset":0,"limit":25,"hasMore":false}
 ```
 
-Errors use `application/problem+json` with `type`, `title`, `status`, and generated `requestId`; no SQL, stack or configuration is exposed. Authentication failures include protected-resource metadata discovery. Rate errors include `Retry-After: 60`. Unknown or inaccessible individual resources both return 404. Every response is non-cacheable. Version 1 is additive: breaking contract changes require a new API version; deprecated operations must retain their stable permission keys and explicitly document a retirement date before removal. The phase-1 registry exposes only active read operations; future write/destructive lifecycle types must deliberately extend its types and enforcement.
+Errors use `application/problem+json` with `type`, `title`, `status`, and generated `requestId`; no SQL, stack or configuration is exposed. Authentication failures include protected-resource metadata discovery. Rate errors include `Retry-After: 60`. Unknown or inaccessible individual resources both return 404. Every response is non-cacheable. Version 1 is additive: breaking contract changes require a new API version; deprecated operations must retain their stable permission keys and explicitly document a retirement date before removal. Use the [operation index](coverage/operations.md) for additional contract-specific limits and writes. HTTP POST also carries some reads.
 
 ## Authentication and consent
 
@@ -77,7 +79,7 @@ Effective access is the intersection of enabled deployment and database policy, 
 - **Self:** minimal account context and integration info.
 - **Global:** validated, collection-independent botanical definitions only. It never implies access to referring accessions.
 
-A permission can have multiple scope entries; scopes union within that permission, then intersect with current user access. Different permissions can have entirely different scope sets. Global and collection-owned definitions remain distinct. Parent location IDs are redacted if excluded by the location operation’s scope. Related collection/location/definition IDs on accessions require their respective read grants; otherwise they are null. Canonical collection-qualified links are returned only when collection context is authorized. Notes, photos, lineage, prices, credentials, email, and private provenance are not projected.
+A permission can have multiple scope entries; scopes union within that permission, then intersect with current user access. Different permissions can have entirely different scope sets. Global and collection-owned definitions remain distinct. Parent location IDs are redacted if excluded by the location operation’s scope. Related collection/location/definition IDs on accessions require their respective read grants; otherwise they are null. Canonical collection-qualified links are returned only when collection context is authorized. These original accession summaries omit notes, photos, lineage, prices, credentials, email and private provenance. Dedicated operations expose additional fields subject to their own checks.
 
 ## Management and activity
 
@@ -91,7 +93,7 @@ OAuth consent, authorization, issuance/error and grant-revocation events join th
 
 Run `npm run check:integrations:db` with the disposable PostgreSQL fixture and Python 3 available. The check requests the complete authorized catalog from the MCP handler, compares names with the active registry, compiles input and output schemas with the SDK validator and checks regular expressions with JavaScript and Python. This is a portability check. Only a refresh in ChatGPT confirms that client’s acceptance.
 
-The MCP description of `care_accessions_query` requires a genus of 1–80 characters. Its Unicode letter pattern is omitted from discovery because some client validators reject Unicode property escapes. AxilDB still enforces the same letters, spaces and hyphens rule when validating requests. The REST and OpenAPI contracts retain the original pattern.
+The MCP description of `care_accessions_query` requires a genus of 1–80 characters. Its Unicode letter pattern is omitted from discovery because some client validators reject Unicode property escapes. AxilDB still enforces the same letters, spaces and hyphens rule when validating requests. The REST and OpenAPI contracts retain the original pattern. Two product writes also lose their input properties in SDK discovery. See [transport findings](coverage/phase-vi-c-backlog.md).
 
 ### Diagnosing an MCP refresh
 
@@ -132,7 +134,7 @@ Optional overrides:
 
 The existing full PostgreSQL backup contains OAuth clients, durable grants/artifacts and the `OAuthSecret` record. Treat these backups as credentials: restrict access, encrypt storage/transport according to the existing backup policy, and never attach a database dump to a public issue. Secrets are stored in PostgreSQL under existing database/backup access controls, not encrypted with a separate application key. This deployment does not introduce a KMS.
 
-Normal container recreation preserves credentials. Deliberate migration-tool restore release invalidates all external authorizations, personal-token hashes, OAuth sessions/codes/tokens and consent records before releasing the outbound hold. It also reapplies the restricted database role and password from the restored secret. Users reconnect afterward; old snapshots cannot revive previously revoked credentials. Raw database restores performed outside the supported migration workflow must run the same invalidation/provisioning safeguards before exposing the app.
+Normal container recreation preserves credentials. Deliberate migration-tool restore release invalidates all external authorizations, personal-token hashes, OAuth sessions/codes/tokens and consent records before releasing the outbound hold. It also reapplies the restricted database role and password from the restored secret. Users reconnect afterward; this protection depends on running the supported restore steps. A whole-machine checkpoint restores local state as captured, including grants. Raw database restores performed outside the supported migration workflow must run the same invalidation/provisioning safeguards before exposing the app.
 
 Routine deployment needs no key commands. For intentional maintenance, run `node scripts/oauth/rotate-keys.mjs` with the migration database environment. A new RS256 key is generated; previous keys have at least one day of overlap for five-minute ID tokens. The supervisor detects the new revision within 15 seconds and restarts only OAuth. Add `--emergency` to discard old keys/cookies, revoke OAuth grants and clear all OAuth artifacts immediately. Ordinary AxilDB login sessions and personal-token credentials are separate. Private signing keys never appear in JWKS.
 
@@ -142,17 +144,17 @@ Rollback to code that predates this first-party validator should disable externa
 
 Use Node 22 LTS, PostgreSQL, `npm ci`, Prisma generation and the existing migration script. Start Next normally and start the optional local OAuth process with `node scripts/oauth/dev.mjs` using the same development database and canonical local URL. Production uses the supervisor automatically.
 
-`npm run check:integrations` validates contracts; `check:integrations:db` uses a disposable PostgreSQL database on local port 55445 named `axildb_integrations`. `node scripts/oauth/check.mjs --start-service` additionally expects Next at localhost:3105 and owns the loopback OAuth test process. It tests real browser consent/password login, the maintained provider, opaque credentials, refresh/replay/revocation, process restart, key rotation, and official SDK access. `node scripts/oauth/check-recovery.mjs` uses the disposable `axildb-mcp-validation` Docker container and creates/drops a temporary restore database. These harnesses refuse other database destinations. They must not run on production.
+`npm run check:integrations` validates contracts; `check:integrations:db` uses a disposable PostgreSQL database on local port 55445 named `axildb_integrations`. `node scripts/oauth/check.mjs --start-service` additionally expects Next at localhost:3105 and owns the loopback OAuth test process. It tests real browser consent/password login, the maintained provider, opaque credentials, refresh/replay/revocation, process restart, key rotation, and official SDK access. The historical OAuth recovery harness references a retired helper. See [isolated recovery validation](coverage/validation.md) before testing. Never run fixture tests against a live database.
 
 See [the first-party implementation report](first-party-oauth-report.md) for executed checks and compatibility limitations. [The original phase-one report](implementation-report.md) is historical and describes the superseded external-provider architecture.
 
 ## Extending the framework
 
-1. Add a stable operation/permission with input/output Zod schemas, scopes, risk, lifecycle, GET path and MCP metadata to `registry.ts`. Assign the exact ID to one capability in `permission-groups.ts`. Run `node --import tsx scripts/check-permission-groups.ts` and regenerate the integration inventory.
+1. Add a stable operation/permission with input/output Zod schemas, scopes, risk, lifecycle, HTTP method and path and MCP metadata to `registry.ts`. Assign the exact ID to one capability in `permission-groups.ts`. Run `node --import tsx scripts/check-permission-groups.ts` and regenerate the integration inventory.
 2. Add its handler to the typed handler catalog and shared service; use query-level authorization and intentional DTOs. Validate all related data independently.
 3. Extend authorization resolution only for genuinely new resource types; fail closed when a relationship is unknown.
 4. The REST dispatcher, MCP discovery, permission UI and OpenAPI derive the entry automatically. Existing client maxima and user grants still exclude it.
 5. Add functional REST/MCP parity, denial, resource isolation, relationship and lifecycle tests; run integration tests, typography, TypeScript and production build.
-6. For future writes, first add operation-specific idempotency, transaction/optimistic concurrency, bounded bulk selection, preview/confirmation and explicit elevated risk. Do not reuse a read permission for a write.
+6. For writes, require operation-specific idempotency, transaction/optimistic concurrency, bounded bulk selection, preview/confirmation and explicit elevated risk. Do not reuse a read permission for a write.
 
-The next phase should verify the hosted ChatGPT connection against the deployed canonical hostname, add client-metadata-document support only with a reviewed SSRF policy if required, and continue registry-driven API expansion with explicit contracts before adding writes.
+Follow the [coverage maintenance steps](coverage/README.md) for every capability decision.

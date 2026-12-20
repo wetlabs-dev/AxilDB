@@ -1,0 +1,8 @@
+{
+  "source": "6224b9a770a36bbbc5637ccfdf2c20bb179556c5",
+  "observedReadyRevision": "645d4d1480c7b36cfb3c82510ab74500c86abcdb",
+  "reviewDate": "2026-12-20",
+  "scope": "capabilities/*.json",
+  "evidence": "validation.md",
+  "transports": "operations contains registry IDs shared by REST and MCP. See detail and the assessment for transport differences."
+}

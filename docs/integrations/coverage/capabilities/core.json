@@ -1,0 +1,881 @@
+[
+  {
+    "id": "core.identity",
+    "domain": "Discovery",
+    "name": "Identify the server and version",
+    "native": [
+      "app/server/application-updates/page.tsx"
+    ],
+    "operations": [
+      "site.info.read"
+    ],
+    "coverage": "limited",
+    "detail": "Returns application, API version and documentation URL. It does not identify the running commit. Use the public readiness endpoint to distinguish revisions.",
+    "authority": "Self scope",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "app/api/health/ready/route.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.account",
+    "domain": "Discovery",
+    "name": "Identify the signed-in account",
+    "native": [
+      "app/account/page.tsx"
+    ],
+    "operations": [
+      "account.profile.read"
+    ],
+    "coverage": "limited",
+    "detail": "Stable user ID only. No email, full profile, time zone or MFA status.",
+    "authority": "Self scope",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "scripts/check-integrations-db.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.list",
+    "domain": "Discovery",
+    "name": "List visible collections",
+    "native": [
+      "app/collections/page.tsx"
+    ],
+    "operations": [
+      "collections.list"
+    ],
+    "coverage": "full",
+    "detail": "Names, IDs, slugs, visibility and descriptions. Search by name or ID filter. Stable ID or name order, 25 by default, maximum 100 per page.",
+    "authority": "Site or selected collections intersect visibility.",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "scripts/check-integrations-db.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.read",
+    "domain": "Discovery",
+    "name": "Open collection details",
+    "native": [
+      "app/collections/page.tsx",
+      "app/collection-settings/page.tsx"
+    ],
+    "operations": [
+      "collections.read"
+    ],
+    "coverage": "partial",
+    "detail": "Basic collection projection excludes sharing policies, briefing setup, public wishlist settings and acquisition visibility.",
+    "authority": "Site or selected collection. Private settings need a separate manager projection.",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "scripts/check-integrations-db.ts"
+    ],
+    "backlog": [
+      "B-CORE-01"
+    ]
+  },
+  {
+    "id": "core.access",
+    "domain": "Discovery",
+    "name": "Inspect effective operation access",
+    "native": [
+      "app/account/integrations/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "partial",
+    "detail": "MCP tool names reflect direct grants. OpenAPI lists registered contracts. Neither lists current scope IDs, omissions, live roles or effective access to every dependency.",
+    "authority": "Own connection only. No client administration.",
+    "evidence": [
+      "lib/integrations/mcp.ts",
+      "lib/integrations/openapi.ts",
+      "lib/integrations/authorization.ts"
+    ],
+    "backlog": [
+      "C-DISC"
+    ]
+  },
+  {
+    "id": "core.status",
+    "domain": "Discovery",
+    "name": "Check a pending review or previous commit",
+    "native": [
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "mutations.preview.read"
+    ],
+    "coverage": "partial",
+    "detail": "By preview ID, pending, approved, denied, invalidated, expired or committed with expiration and review URL. A stale or inaccessible target may return an error. No enumeration or general job status. Status dispatch for media.metadata.commit and documents.share.commit falls back to the treatment parser instead of the appropriate review handler. Source finding. Use the signed-in review for those two families.",
+    "authority": "Self, same user and authorization with current target access.",
+    "evidence": [
+      "lib/integrations/relational.ts#executeRelational",
+      "scripts/check-integrations-relational.ts",
+      "lib/integrations/workflows.ts#loadPreview",
+      "lib/integrations/photo-review.ts",
+      "lib/integrations/exhibit.ts"
+    ],
+    "backlog": [
+      "B-CORE-06",
+      "C-RETRY"
+    ]
+  },
+  {
+    "id": "core.retry",
+    "domain": "Discovery",
+    "name": "Recover a write after connection loss",
+    "native": [
+      "app/account/integrations/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "limited",
+    "detail": "Repeat the same operation with the same key and parsed parameters. A retained tombstone prevents reuse after result expiry. No separate receipt lookup by request ID. This is a write transport guarantee across the registry.",
+    "authority": "Original grant and currently required access. Replay cannot approve a pending request.",
+    "evidence": [
+      "lib/integrations/mutations.ts#withReceipt",
+      "lib/integrations/retention.ts",
+      "scripts/check-integrations-workflows.ts"
+    ],
+    "backlog": [
+      "C-RETRY"
+    ],
+    "appliesTo": "registered-writes"
+  },
+  {
+    "id": "core.settings",
+    "domain": "Collection settings",
+    "name": "Edit collection display information",
+    "native": [
+      "app/collection-settings/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No change to name, slug, description or wishlist introduction. Renaming a slug can affect navigation.",
+    "authority": "Collection manager with uniqueness checks and event attribution.",
+    "evidence": [
+      "app/collection-actions.ts",
+      "lib/integrations/contracts.ts"
+    ],
+    "backlog": [
+      "B-CORE-01"
+    ]
+  },
+  {
+    "id": "core.preferences",
+    "domain": "Collection settings",
+    "name": "Read personal display and calendar settings",
+    "native": [
+      "app/account/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No current timezone or measurement preference projection for clients scheduling local dates.",
+    "authority": "Owner only. Keep delivery addresses private.",
+    "evidence": [
+      "app/account/page.tsx",
+      "lib/integrations/contracts.ts"
+    ],
+    "backlog": [
+      "B-CORE-02"
+    ]
+  },
+  {
+    "id": "core.preference-edit",
+    "domain": "Collection settings",
+    "name": "Change time zone and unit preferences",
+    "native": [
+      "app/account/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No client operation to save timezone or unit choices. Changes affect other clients and calendar boundaries.",
+    "authority": "Owner, confirmed change.",
+    "evidence": [
+      "app/account/page.tsx",
+      "lib/integrations/registry.ts"
+    ],
+    "backlog": [
+      "B-CORE-02"
+    ]
+  },
+  {
+    "id": "core.activity",
+    "domain": "Collection settings",
+    "name": "Inspect collection activity across record types",
+    "native": [
+      "app/activity/page.tsx",
+      "app/activity/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.history.read",
+      "treatments.history.read",
+      "protocols.history.read"
+    ],
+    "coverage": "partial",
+    "detail": "Bounded domain histories expose some changes. No cross-domain activity feed, change token or unified event drill-down.",
+    "authority": "Visible collection and related records only. No raw audit payload.",
+    "evidence": [
+      "app/activity/page.tsx",
+      "lib/integrations/service.ts"
+    ],
+    "backlog": [
+      "B-CORE-03"
+    ]
+  },
+  {
+    "id": "core.search",
+    "domain": "Collection settings",
+    "name": "Search across several kinds of records",
+    "native": [
+      "app/search/page.tsx"
+    ],
+    "operations": [
+      "plants.instances.search",
+      "plants.definitions.search",
+      "products.search",
+      "recipes.search"
+    ],
+    "coverage": "partial",
+    "detail": "Separate searches for names, accessions, products and recipes. No general combined search or consistent continuation.",
+    "authority": "Each result type requires its own grant and scope.",
+    "evidence": [
+      "app/search/page.tsx",
+      "lib/integrations/service.ts"
+    ],
+    "backlog": [
+      "C-PAGE"
+    ]
+  },
+  {
+    "id": "core.grant",
+    "domain": "Trusted boundaries",
+    "name": "Grant or revoke integrations",
+    "native": [
+      "app/account/integrations/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "A connector must never widen its own access. Only a redacted self summary would help.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "lib/integrations/management.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.consent",
+    "domain": "Trusted boundaries",
+    "name": "Confirm an OAuth request",
+    "native": [
+      "app/account/authorize/[uid]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "The resource owner must inspect client, redirect and exact scopes independently. Discovery metadata is sufficient.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.review",
+    "domain": "Trusted boundaries",
+    "name": "Approve or deny a change",
+    "native": [
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Preserve an independent human decision and any separate physical attestation. Use preview status only.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "lib/integrations/management.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.clients",
+    "domain": "Trusted boundaries",
+    "name": "Administer clients and site policy",
+    "native": [
+      "app/account/integrations/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Changes the ceiling for other users. No tenant-wide projection.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "lib/integrations/management.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.activity-audit",
+    "domain": "Trusted boundaries",
+    "name": "Inspect permission history and request diagnostics",
+    "native": [
+      "app/account/integrations/page.tsx",
+      "app/audit/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Audit trails contain user and client metadata. Use own request IDs only.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "lib/integrations/management.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.credentials",
+    "domain": "Trusted boundaries",
+    "name": "Change credentials and MFA",
+    "native": [
+      "app/account/security/page.tsx",
+      "app/two-factor/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Secrets and recovery require authenticated first-party flows. No credential projection.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.identity-admin",
+    "domain": "Trusted boundaries",
+    "name": "Manage users and account access",
+    "native": [
+      "app/server/users/page.tsx",
+      "app/users/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Global authority affects unrelated people. Only the existing self ID is needed.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.members",
+    "domain": "Trusted boundaries",
+    "name": "Invite members or change roles",
+    "native": [
+      "app/members/page.tsx",
+      "app/collection-access/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Access administration must stay independent of connector grants. A caller’s own role could be useful.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.create",
+    "domain": "Trusted boundaries",
+    "name": "Create or request a collection",
+    "native": [
+      "app/collections/new/page.tsx",
+      "app/server/collections/new/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Creates a tenancy boundary and new ownership. Existing collection discovery suffices.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.visibility",
+    "domain": "Trusted boundaries",
+    "name": "Change public collection and acquisition visibility",
+    "native": [
+      "app/collection-settings/page.tsx",
+      "app/provenance-actions.ts",
+      "app/provenance/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Publishing private records requires manager review. Current collection visibility is already readable. The manager also controls source, distributor, outlet, seller and storefront disclosure.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.archive",
+    "domain": "Trusted boundaries",
+    "name": "Archive a collection",
+    "native": [
+      "app/server/collections/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Changes access for all members and jobs. Redacted status only if authorized.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.restore",
+    "domain": "Trusted boundaries",
+    "name": "Restore an archived collection",
+    "native": [
+      "app/server/collections/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Reactivation changes visibility and relationships. No additional projection needed.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.delete",
+    "domain": "Trusted boundaries",
+    "name": "Permanently delete collections or records",
+    "native": [
+      "app/server/collections/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Irreversible deletion could erase historical evidence. Use scoped lifecycle status only.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.defaults",
+    "domain": "Trusted boundaries",
+    "name": "Set the server default collection",
+    "native": [
+      "app/server/collections/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Installation-wide default changes other users’ landing page. No additional projection needed.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.policy",
+    "domain": "Trusted boundaries",
+    "name": "Configure site services and providers",
+    "native": [
+      "app/server/page.tsx",
+      "app/settings/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Credentials and operational settings cross collection boundaries. Only service availability could be useful.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.deploy",
+    "domain": "Trusted boundaries",
+    "name": "Manage releases and host maintenance",
+    "native": [
+      "app/server/application-updates/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Builds and service changes require trusted host control. Readiness already reports revision.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.storage",
+    "domain": "Trusted boundaries",
+    "name": "Clean build cache and retained images",
+    "native": [
+      "app/server/application-updates/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Removal can affect recovery. No operational inventory needed.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.backups",
+    "domain": "Trusted boundaries",
+    "name": "Manage backups",
+    "native": [
+      "app/server/migrations/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Archives include private data and secrets. No download or archive lists.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.database",
+    "domain": "Trusted boundaries",
+    "name": "Restore or migrate the database",
+    "native": [
+      "app/server/migrations/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Changes security state for the entire installation. No restore controls or dumps.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.diagnostics",
+    "domain": "Trusted boundaries",
+    "name": "Inspect incidents or replay workers",
+    "native": [
+      "app/server/events/page.tsx",
+      "app/server/incidents/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Logs and dispatch affect other tenants. Prefer scoped job states.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.files",
+    "domain": "Trusted boundaries",
+    "name": "Access arbitrary files and original uploads",
+    "native": [
+      "app/uploads/[filename]/route.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Unrestricted reads would evade media controls. Use scoped derivatives.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.execution",
+    "domain": "Trusted boundaries",
+    "name": "Run arbitrary SQL, shell or provider commands",
+    "native": [
+      "app/server/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "The trusted host is outside the application contract. No generic command interface exists. Use bounded domain requests only.",
+    "authority": "Trusted interface only. Any new projection requires separate security review.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "AGENTS.md"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.display",
+    "domain": "Presentation",
+    "name": "Change local layout, theme and filters",
+    "native": [
+      "app/account/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "na",
+    "detail": "Client-local presentation.",
+    "authority": "Use existing browser or client settings.",
+    "evidence": [
+      "app/page.tsx"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.help",
+    "domain": "Presentation",
+    "name": "Read help, privacy and terms",
+    "native": [
+      "app/help/page.tsx",
+      "app/privacy/page.tsx",
+      "app/terms/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "na",
+    "detail": "Public explanatory copy.",
+    "authority": "Use existing browser or client settings.",
+    "evidence": [
+      "app/page.tsx"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.navigate",
+    "domain": "Presentation",
+    "name": "Use home navigation and scan shortcuts",
+    "native": [
+      "app/page.tsx",
+      "app/splash/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "na",
+    "detail": "Client interaction independent of the data contracts.",
+    "authority": "Use existing browser or client settings.",
+    "evidence": [
+      "app/page.tsx"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.calibration",
+    "name": "Inspect evidence for cadence calibration",
+    "domain": "Shared services",
+    "native": [
+      "app/api/care/calibration/route.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No scoped projection of the definition’s calibration state and evidence summaries. Reading the native route can initialize state.",
+    "authority": "Active member or site administrator in native route. A new read should be side-effect free.",
+    "evidence": [
+      "app/api/care/calibration/route.ts",
+      "lib/integrations/registry.ts"
+    ],
+    "backlog": [
+      "B-CORE-04"
+    ]
+  },
+  {
+    "id": "core.recalibrate",
+    "name": "Request cadence calibration",
+    "domain": "Trusted boundaries",
+    "native": [
+      "app/calibration-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Manager action queues computations. Protect resource budgets. Scoped status is more useful than a raw trigger.",
+    "authority": "Collection admin, separate review for expansion.",
+    "evidence": [
+      "app/calibration-actions.ts",
+      "lib/integrations/registry.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.demo",
+    "name": "Populate demonstration data",
+    "domain": "Trusted boundaries",
+    "native": [
+      "app/admin-tools/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Artificial records should stay in owner-managed fixtures. No projection needed.",
+    "authority": "Collection administration only.",
+    "evidence": [
+      "app/admin-tools/page.tsx",
+      "lib/integrations/registry.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.history",
+    "name": "Inspect private identification logs",
+    "domain": "Trusted boundaries",
+    "native": [
+      "app/id-history/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Logs join private actor emails and uploaded evidence. A redacted decision summary would require independent privacy review.",
+    "authority": "Manager only.",
+    "evidence": [
+      "app/id-history/page.tsx",
+      "lib/integrations/registry.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.scan",
+    "name": "Resolve an existing printed QR label",
+    "domain": "Shared services",
+    "native": [
+      "app/api/qr/resolve/route.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No scoped payload resolver. Looking up a known plant ID does not resolve a printed code.",
+    "authority": "Session, origin and MFA checks precede private lookup. A future resolver must preserve these boundaries.",
+    "evidence": [
+      "app/api/qr/resolve/route.ts",
+      "lib/integrations/registry.ts"
+    ],
+    "backlog": [
+      "B-CORE-05"
+    ]
+  },
+  {
+    "id": "core.briefing",
+    "name": "Regenerate the collection briefing",
+    "domain": "Trusted boundaries",
+    "native": [
+      "app/collection-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Runs a provider-backed administrative task. Prefer scoped intelligence reads. No arbitrary prompt or execution projection.",
+    "authority": "Collection manager and AI policy.",
+    "evidence": [
+      "app/collection-actions.ts",
+      "lib/integrations/registry.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.maintenance",
+    "name": "Change server-wide care windows and calibration policy",
+    "domain": "Trusted boundaries",
+    "native": [
+      "app/server/repotting-windows/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Policy has cross-collection consequences. Scoped effective windows could help with planning.",
+    "authority": "Site administrator only, separate policy review.",
+    "evidence": [
+      "app/server/repotting-windows/page.tsx",
+      "lib/integrations/registry.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.events.add",
+    "domain": "Shared services",
+    "name": "Append a historical observation",
+    "native": [
+      "app/event-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No equivalent to manual date precision, event visibility and observation text. Keep separate from physical care.",
+    "authority": "Gardener, own collection, limited visibility.",
+    "evidence": [
+      "app/event-actions.ts",
+      "lib/events/emit.ts"
+    ],
+    "backlog": [
+      "B-CORE-03"
+    ]
+  },
+  {
+    "id": "core.events.correct",
+    "domain": "Shared services",
+    "name": "Correct a historical event",
+    "native": [
+      "app/event-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No general scoped correction by event ID and reason. Domain-specific corrections cannot substitute.",
+    "authority": "Manager review and original event retention.",
+    "evidence": [
+      "app/event-actions.ts",
+      "lib/events/emit.ts"
+    ],
+    "backlog": [
+      "B-CORE-03"
+    ]
+  },
+  {
+    "id": "core.events.redact",
+    "domain": "Shared services",
+    "name": "Redact an event",
+    "native": [
+      "app/event-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Protect evidence and any third-party information. No generic deletion or redaction tool. A redaction marker may be suitable for authorized timelines.",
+    "authority": "Trusted administration, separate privacy review.",
+    "evidence": [
+      "app/event-actions.ts",
+      "lib/events/emit.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.sunshine",
+    "domain": "Shared services",
+    "name": "Give or withdraw Sunshine",
+    "native": [
+      "components/SunshineButton.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "A personal endorsement can trigger a manager alert. Keep this first-person gesture in the signed-in interface. An aggregate count would need a privacy review.",
+    "authority": "Signed-in collection viewer on a visible plant.",
+    "evidence": [
+      "app/actions.ts#toggleSunshine",
+      "lib/sunshine.ts"
+    ],
+    "backlog": []
+  }
+]

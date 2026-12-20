@@ -1,0 +1,109 @@
+# Cross-domain journeys
+
+The outcome covers the entire requested journey, including the last verification step. A successful test of one link does not certify the chain. See [test evidence](validation.md) and [operation crosswalk](operations.md). A route in this table is an operation ID and its matching permission. A pair written `x.*` means `x.preview` → signed-in review of exact values → `x.commit`, each request using its own key. Repeat only an identical request with its original key. A person must separately report physical work. Collection writes also require live membership, role and any applicable MFA. Never grant a whole group as a shortcut.
+
+**How to read permissions.** For each named operation include its direct dependencies in [inventory.json](inventory.json), intersected with the actual resources. The [journey permission index](journey-permissions.md) expands these for each route, including both halves of pairs. It is a planning aid, not a grant template. Apply the extra record-specific checks described below. Browser-only actions use the native role and have no connector permission.
+
+## A · New acquisition
+
+**Additional native intervention.** Find the definition via `plants.definitions.search`, use `botany.provisional.*` only for an appropriate provisional identity, then `locations.list` → `botany.acquisition.*` → `botany.provenance.read` → `care.schedule.*` → `documents.report.preview` → `documents.report.generate`. Use scoped manager review where required. Label kind with a known format avoids relying on broken template discovery. Resolve missing authoritative identity or full purchase detail in the browser. Intelligence fixture exercised acquisition retry. See B-COL-02, B-MED-01.
+
+## B · Correct identification
+
+**Partially executable.** `plants.instances.read` → `plants.definitions.search` → `botany.lineage.read` identifies the current plant and possible match. General reassignment preserving acquisition, event, image and lineage references requires native review. A promotion or an accession merge has different consequences. Source trace, B-COL-03.
+
+## C · Organize locations
+
+**Ordinary human approval for creation and movement, additional native intervention for general edits.** `locations.types.list` → `locations.create.*` → `intelligence.environment.read` → `plants.instances.search` → `plants.instances.move.*`. Read both locations. Resolve exact IDs across pages, inspect suitability warnings and authorize destination independently. Native controls still cover arbitrary hierarchy edits and hypothetical comparisons. Relational tests exercised changed dependencies and stale movement. B-COL-10, B-COL-11.
+
+## D · Change watering for one plant
+
+**Ordinary human approval for a bounded interval change.** `care.schedule.read` → `care.schedule.*` with ACCESSION and SET → reread → `care.tasks.read` → repeat the pair with CLEAR → reread. Review the proposed dates before applying. Compare the effective obligation against inherited restrictions. Full future projection and source attribution remain limited. Intelligence fixture tested cadence and restoration without a care event. B-CAR-05.
+
+## E · Change a definition default
+
+**Documented limitations.** `plants.definitions.read` → `care.schedule.read` → `care.schedule.*` with DEFINITION → reread representative overrides. Up to 50 active plants for this path. Review exact impact and preserve independent settings. No automatic splitting of a shared change. Use the browser for unsupported guidance and broader consequences. Source and cadence fixture, B-CAR-05–07.
+
+## F · Routine care session
+
+**Documented limitations.** `care.tasks.read` → `care.queue.read` → `care.record.*` per reported type → `care.history.read` and refresh the queue. For fertilizer also authorize `recipes.read` and `products.read` where required. Logger, exact eligible plants, 1–50 per preview. The proactive composite cannot carry fertilizer. Separate measured dose and water volumes require native recording. Workflow and protocol tests, B-CAR-02–03.
+
+## G · Combined inspection
+
+**Documented limitations.** `care.inspections.read` → `care.group.*` for proactive HEALTH_CHECK plus PEST_CHECK → `care.history.read`. Gardener, both child permissions and explicit completion. The local composite fixture rejected substitution and preserved facts on replay. Do not infer a negative finding from an absent issue. Session-level evidence and heterogeneous scheduled selections remain incomplete. B-HLT-01.
+
+## H · Health issue
+
+**Additional native intervention.** `care.issues.read` → `media.events.read` → `care.inspections.monitor` → `care.issues.observe` → reread. Check the current issue version. The text observation and a gallery association do not establish a canonical link to that observation. Use native evidence controls where available. Issue and media tests cover components. B-HLT-01, B-MED-06.
+
+## I · Regimen for 68 plants
+
+**Additional native intervention for the campaign.** `recipes.read` → `protocols.templates.read` → `care.plans.*` for an individual plan. Create the exact bulk regimen in AxilDB. Generic botanical enrollment is limited to 50 and rejects this kind. `protocols.progress.read` and `care.plans.read` resolve current enrollments and pending steps. Use `treatments.regimen.*` with the exact plant, step and version for each treated participant, then `treatments.preparation.read`. Repeat with 67 selected, inspect the omitted participant separately. Do not divide one preparation across fictitious batches. **Hold measured-volume approvals** until B-HLT-05 is fixed. The 68-participant native exercise and the shared preparation and SDK component tests were separate. B-HLT-06.
+
+## J · Outcome and correction
+
+**Partially executable.** `treatments.history.read` → `care.plans.read` → `care.issues.observe` when there is an actual issue observation. It cannot replace a treatment outcome, application void or protocol reconciliation. A manager adjudicates in AxilDB. Verify the retained application, outcome linkage and updated progression. Protocol fixture includes preserved snapshots, void and unknown outcome. B-HLT-07, B-INT-03.
+
+## K · Acclimatization
+
+**Additional native intervention.** `protocols.templates.read` → `protocols.enroll.*` → `protocols.progress.read` → `care.record.*` for eligible inspections → `protocols.evaluate.*` → `substrates.list` → `care.repot.*` → `protocols.history.read`. Require a suitable published revision. Configure branches and temporary settings natively first. Wait for gates and check linked evidence before progressing. A repot is a separate factual act. Protocol clocks and repot fixtures tested separately. B-WFL-01, B-WFL-03.
+
+## L · Concurrent protocols
+
+**Additional native intervention.** After `protocols.enroll.*` and `care.plans.*` inspect `protocols.progress.read` and `care.tasks.read`. Check exact plant, temporary contributions and current safety limits. Do not overwrite permanent settings to suppress a conflict. A manager must review disputed settings natively. Native concurrency and authority tests, B-WFL-03.
+
+## M · Repotting
+
+**Documented limitations.** `substrates.history.read` → `substrates.list` → `substrates.scale` → `care.repot.*` → history again. Distinguish recommendation, current version and actually applied mix. Record only a reported repot using one active version. Full container detail, custom media and planning need the native path. Intelligence fixture tested history and no duplicate. B-CAR-10–11.
+
+## N · Propagation and lineage
+
+**Documented limitations.** `botany.propagations.*` → `botany.lineage.read` → `botany.propagations.outcome` or `botany.accessions.milestone` for the actual applicable fact → `botany.parentage.*` and inspect the graph again. Respect parent roles. Missing pollen is not a known parent. Single replacement cannot remove arbitrary links. Botanical tests, B-LIF-01.
+
+## O · Bloom and cultivar
+
+**Documented limitations.** `botany.blooms.start` → `botany.blooms.update` → `botany.blooms.read` → `botany.sports.report` → `botany.sports.observe` → `botany.cultivars.*` when ready. Local promotion does not establish registration. Read recorded metadata via `botany.definitions.registration`. Browser review for authoritative submissions. Botanical fixture, B-LIF-02.
+
+## P · Formulation lifecycle
+
+**Partially executable.** `products.search` → `recipes.create` or `recipes.update` → `recipes.validate` → `recipes.scale` → `recipes.usage.read` → `recipes.compare` → `recipes.consolidate.*` or `recipes.archive` on eligible fertilizer objects. Require `products.read` even for `recipes.search`. Inspect full graph and versions. Treatment edits can erase provenance. Do not use that branch until repaired. Relational and parity fixtures, B-REC-01, B-REC-10.
+
+## Q · Intelligence to resolution
+
+**Documented limitations.** `intelligence.attention.read` → `intelligence.details.read` with current fingerprint → `intelligence.recommendations.submit` → `intelligence.recommendations.read`. Human acceptance is distinct from implementing the proposed action. A compatible range can use `intelligence.guides.*` with manager approval. Verify via the source and a fresh report. Many findings lack typed remedies. Intelligence tests and source, B-INT-02, B-INT-05.
+
+## R · Visual evidence
+
+**Documented limitations.** `media.search` → `media.timeline.read` → `media.image.read` → `media.compare.read` → `media.suggestions.create` → `media.suggestions.read`. Confirm in the native review where required. Use `media.metadata.*` only for supported existing associations. Hosted rendering, upload and observation-specific evidence are distinct. Local media fixture, B-MED-03–06.
+
+## S · Private dossier
+
+**Documented limitations.** `documents.report.preview` → `documents.artifacts.queue` → `documents.artifacts.read` → `documents.artifacts.download`. Include collection-wide `plants.definitions.read` and dossier source grants from `lib/integrations/report-access.ts` and `documents.report.generate`. Adding photographs requires timeline, image and bloom reads. Recheck access and manifest. A seven-day job can be regenerated with a new preview. No permanent archive. Media tests, B-MED-09, B-MED-11.
+
+## T · Plant sitter
+
+**Partially executable.** `documents.report.preview` → `documents.report.generate` for sitter with collection-wide `plants.definitions.read`, `care.queue.read` and `locations.read`. Up to 20 plants and local today through day 20. Check projected items against `care.tasks.read` and `protocols.progress.read`. Conditional transitions cannot be promised. No complete interactive care handoff with temporary requirements through this report. Source and media tests, B-MED-10.
+
+## U · Correct a past care event
+
+**Partially executable.** `care.history.read` → `care.watering.correction.*` → `care.schedule.read` and `protocols.history.read`. Manager, exact watering ID, reason and date. Verify recalculation. No general historical editor, no automatic reversal of dependent evidence. Intelligence fixture verified original and corrected watering dates. B-CAR-03, B-WFL-03.
+
+## V · Query the collection
+
+**Documented limitations.** `locations.list` → `care.accessions.query` with exact location, genus and optional issue and history predicates → `care.schedule.read` and `care.issues.read` per result → `intelligence.workload.read`. The final aggregate covers the collection, not the selected subset. Preserve pagination and avoid claiming this is an arbitrary query engine. Intelligence fixture, B-INT-02.
+
+## W · Narrow authorization
+
+**Intentionally restricted setup.** In the signed-in editor grant `plants.instances.search` and `plants.instances.read` for selected resources. Discover allowed MCP tools, call REST and MCP against included and excluded records. A scoped plant grant cannot authorize whole-collection analysis. Browser permissions, OAuth and database scope tests passed.
+
+## X · Interrupted approved request
+
+**Externally executable given the original request.** Read `mutations.preview.read`, check exact status and retry the same approved commit, for example `plants.instances.move.*`, with its original key and body. The preview ID is not a replacement key. Changed payload conflicts, expired receipts must not be replayed as fresh facts. Cross-transport retry verified in protocol and relational tests. Use the signed-in review for media metadata and temporary sharing instead of relying on generic status (B-CORE-06, C-RETRY).
+
+## Y · Revocation
+
+**Intentionally restricted setup.** Revoke through the browser. Repeat discovery and reuse the old grant against `plants.instances.read` and a pending `protocols.control.*` decision. Cached names confer no access. Distinguish full revocation from an operation removed while others remain active. SDK, OAuth and protocol checks tested these branches separately.
+
+## Z · Future grant
+
+**Intentionally restricted setup.** The synthetic operation test adds an in-memory candidate to the grouping check and requests its permission against existing grants. Both the existing ceiling and an enlarged ceiling without a new individual grant deny it. No live registry mutation or persistent wildcard. See `scripts/check-integrations-parity.ts`.

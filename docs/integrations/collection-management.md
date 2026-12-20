@@ -1,12 +1,14 @@
 # Connecting ChatGPT to collection management
 
+This guide covers movement and fertilizer lifecycle operations. See the [coverage assessment](coverage/README.md), [operational guide](operations.md) and [capability records](coverage/capabilities/collection.json) for acquisition, taxonomy and other collection work.
+
 The existing OAuth connection and `/mcp` URL remain unchanged. These operations do not replace OpenAI credentials or AxilDB credentials. They use the AxilDB authorization already issued to the connected client.
 
-An AxilDB administrator must add the desired permissions to the integration client’s maximum permissions, then the authorizing user must explicitly grant the operations and resource scopes. New operations do not expand existing grants. “Minimal connection” still grants only server information and account context. Use the existing integration controls; no server environment changes or new service are needed. Mutation operations require a current Gardener role and the existing two-factor setup.
+An AxilDB administrator must add the desired permissions to the integration client’s maximum permissions, then the authorizing user must explicitly grant the operations and resource scopes. New operations do not expand existing grants. “Minimal connection” still grants only server information and account context. Use the existing integration controls. The mutations in this guide require a current Gardener role and the existing two-factor setup.
 
 ## Permissions
 
-Each row is a separate permission. Dependencies must also be granted, within the relevant scope. “Browser” means preview → signed-in approval → commit; tools cannot approve. REST paths and exact schemas are also available in the authenticated `/api/v1/openapi.json` document.
+Each row is a separate permission. The preview and commit pair must both be available when preparing a review. Dependencies must also be granted, within the relevant scope. “Browser” means preview → signed-in approval → commit. Tools cannot approve. REST paths and exact schemas are also available in the authenticated `/api/v1/openapi.json` document.
 
 | Permission / MCP tool | Purpose | Access | Scopes | Required related permissions | Approval |
 | --- | --- | --- | --- | --- | --- |
@@ -44,7 +46,7 @@ Each row is a separate permission. Dependencies must also be granted, within the
 
 Minimum mutation permissions: `plants.instances.move` and `locations.read`. To discover the plant and destination, also enable `plants.instances.search`, `plants.instances.read`, `locations.list` and `collections.read` as needed.
 
-The move permission must cover the source plant **and** destination location independently. A selected-plant grant alone cannot authorize a destination. A collection grant covers both within that collection; location grants must cover the source and destination. `locations.read` must also cover both. The destination must be an active location in the same collection. A plant with no current location can be moved using a collection-scoped authorization. Cross-collection transfers and movement to “no location” are not exposed externally in this stage.
+The move permission must cover the source plant **and** destination location independently. A selected-plant grant alone cannot authorize a destination. A collection grant covers both within that collection. Location grants must cover the source and destination. `locations.read` must also cover both. The destination must be an active location in the same collection. A plant with no current location can be moved using a collection-scoped authorization. Cross-collection transfers and movement to “no location” are not exposed externally in this stage.
 
 `POST /api/v1/plant-instances/move` (MCP `plants_instances_move`):
 
@@ -58,7 +60,7 @@ The move permission must cover the source plant **and** destination location ind
 }
 ```
 
-Use the actual current location, or JSON `null` for a truly unassigned plant. This is an expected-state condition, not an instruction to clear the source. The response is:
+Use the actual current location, or JSON `null` for a truly unassigned plant. A null location in a scoped plant response can also mean the location was withheld. Verify location visibility first. This is an expected-state condition, not an instruction to clear the source. The response is:
 
 ```json
 {"status":"completed","ids":["resolved-plant-instance-id"],"changed":1}
@@ -71,9 +73,15 @@ Bulk movement uses the same body with 1–50 distinct plants at `/plant-instance
 ## Recipe analysis and reassignment
 
 - Usage requires `recipes.usage.read`, `recipes.read`, `products.read`, `plants.instances.read`, `plants.definitions.read` and `care.history.read` with complete collection scopes. A narrow plant grant does not authorize aggregate counts. Hidden or malformed dependencies produce a generic error, with no partial counts.
-- Comparison requires `recipes.compare`, `recipes.read` and `products.read`. Supply explicit source and destination IDs. Product identity, quantity, reference volume, application method and restrictions matter; similar names or NPK labels do not establish equivalence. Metric mass/volume and explicit US/imperial water units are normalized separately. Bare spoons, drops, missing quantities and ambiguous prose require clarification. `nearTolerancePercent` defaults to zero; a nonzero tolerance is an explicit mathematical comparison setting, never a dosing recommendation.
-- Assignment requires `care.configuration.recipe.assign`, `care.configuration.recipe.read`, `recipes.read` and `products.read`. Read `/care/configuration/recipe?collectionId=…&plantInstanceId=…` first, then POST `/care/configuration/recipe/assign` with that `expectedUpdatedAt`, `mode: "SET"` and `recipeId`, or `mode: "INHERIT"` without `recipeId`. Add an idempotency key. `INHERIT` clears only the recipe override; it does not remove other husbandry overrides, unpause fertilizing or alter cadence. No ambiguous null assignment mode is accepted. The read response distinguishes `none`, `disabled`, `definition` and `override`, plus Scheduled, Not Applicable and Not Scheduled cadence states.
+- Comparison requires `recipes.compare`, `recipes.read` and `products.read`. Supply explicit source and destination IDs. Product identity, quantity, reference volume, application method and restrictions matter; similar names or NPK labels do not establish equivalence. Metric mass/volume and explicit US/imperial water units are normalized separately. Spoon units and drops can scale in place but cannot establish normalized equivalence. Missing quantities and ambiguous prose require clarification. `nearTolerancePercent` defaults to zero and is capped at 25. A nonzero tolerance is an explicit mathematical comparison setting, never a dosing recommendation.
+- Assignment requires `care.configuration.recipe.assign`, `care.configuration.recipe.read`, `recipes.read` and `products.read`. Read `/care/configuration/recipe?collectionId=…&plantInstanceId=…` first, then POST `/care/configuration/recipe/assign` with that `expectedUpdatedAt`, `mode: "SET"` and `recipeId`, or `mode: "INHERIT"` without `recipeId`. Add an idempotency key. `INHERIT` clears only the recipe override. It is rejected for scheduled fertilizing without an inherited recipe. It does not remove other husbandry overrides, unpause fertilizing or alter cadence. No ambiguous null assignment mode is accepted. The read response distinguishes `none`, `disabled`, `definition` and `override`, plus Scheduled, Not Applicable and Not Scheduled cadence states.
 - Archive requires `recipes.archive` and its usage/read dependencies. Restore requires `recipes.restore`, `recipes.read` and `products.read`. Both need `collectionId`, `expectedUpdatedAt` and an idempotency key. Archive refuses current references or outstanding care approvals, even for inactive recipes. Restore validates ingredients and units and never moves former assignments back.
+
+## Catalog cautions
+
+For `recipes.search`, also grant `products.read` on the collection. The handler enforces this even though discovery omits the dependency. The MCP SDK exposed empty input properties for `products.create` and `products.update`. Explicit calls replayed the REST receipts. Check the [formulation records](coverage/capabilities/recipes.json) and [findings](coverage/gaps-collection.md) before relying on discovery.
+
+**Avoid external treatment recipe updates that depend on preserving existing values.** In the assessment fixture, omitting category and sourceUrls during `recipes.update` reset the category to OTHER and cleared the source links. `recipes.read` omits those fields and ingredient notes. Both recipe kinds replace the ingredient list. Review existing data in the application before any formulation change.
 
 ## Publishing an existing draft
 
@@ -124,12 +132,12 @@ One database transaction updates definition defaults and direct recipe overrides
 
 Pending care approvals referencing these recipes must be committed, denied or expired first. Pending approvals owned by another authorization block complete dependency analysis without revealing their details. Treatment plans do not reference fertilizer recipes in the current schema; treatment-recipe consolidation is not supported.
 
-Limits: 20 mappings, 250 related definition/override records and 250 potentially affected plants, including inactive plants and plants with explicit overrides. Oversized graphs are rejected, never truncated or split into partial commits. Historical event counts do not consume the 250-plant mutation limit. Dependency graph locking is conservative and can briefly block concurrent writes; production-scale contention has not been benchmarked.
+The graph permits up to 20 mappings, 250 definition guides, 250 direct overrides, 250 pending care previews and 250 potentially affected plants, including inactive plants and plants with explicit overrides. Oversized graphs are rejected, never truncated or split into partial commits. Historical event counts do not consume the 250-plant mutation limit. Dependency graph locking is conservative and can briefly block concurrent writes; production-scale contention has not been benchmarked.
 
 ## Status and retention
 
-`GET /api/v1/mutations/previews/{id}` / `mutations_preview_read` returns pending, approved, denied, expired, invalidated or committed. It requires the same authorization/user and current underlying operation authority. It does not approve or execute work. Failed commits roll back; their preview remains available or stale rather than falsely reporting committed.
+`GET /api/v1/mutations/previews/{id}` / `mutations_preview_read` returns pending, approved, denied, expired, invalidated or committed. For photo metadata and temporary sharing, use the original signed-in review link. Generic status dispatch uses the wrong parser for those previews (B-CORE-06). The status endpoint requires the same authorization/user and current underlying operation authority. It does not approve or execute work. Failed commits roll back; their preview remains available or stale rather than falsely reporting committed.
 
 The existing maintenance path compacts up to 100 old receipt bodies and removes up to 100 expired previews per pass after the integration audit retention period (90 days by default). Durable receipt key/hash tombstones remain. A compacted same-key retry returns `receipt_expired` and cannot repeat an operation; a deleted preview returns `preview_not_found`. No new timer, service or environment variable is required.
 
-The original plant-relocation and fertilizer-consolidation requests are supported within these limits once the new permissions are granted. The production examples in the specification were not executed. ChatGPT’s hosted tool refresh and production authorization changes must be performed through the existing integration controls; local REST/MCP testing does not certify the hosted ChatGPT UI.
+Local validation does not certify hosted tool refresh, production grants or a particular deployment.

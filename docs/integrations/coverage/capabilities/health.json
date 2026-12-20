@@ -1,0 +1,1740 @@
+[
+  {
+    "id": "health.checks.health",
+    "domain": "Inspection sessions",
+    "name": "Record a proactive health check",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.record.preview",
+      "care.record.commit",
+      "care.queue.read"
+    ],
+    "coverage": "limited",
+    "detail": "HEALTH_CHECK accepts a local proactive date outside the scheduled queue, notes and 1–50 targets. Existing same-day care can be skipped. Completion alone gives no structured negative finding.",
+    "authority": "Logger, independently scoped plant targets and browser confirmation of actual work",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/care-queue-mutations.ts",
+      "scripts/check-shared-inspections.ts"
+    ],
+    "backlog": [
+      "B-HLT-01"
+    ]
+  },
+  {
+    "id": "health.checks.pests",
+    "domain": "Inspection sessions",
+    "name": "Record a proactive pest check",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.record.preview",
+      "care.record.commit",
+      "care.queue.read"
+    ],
+    "coverage": "limited",
+    "detail": "PEST_CHECK accepts a local proactive date outside the scheduled queue, notes and 1–50 targets. Existing same-day care can be skipped. Completion alone gives no structured negative finding.",
+    "authority": "Logger, independently scoped plant targets and browser confirmation of actual work",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/care-queue-mutations.ts",
+      "scripts/check-shared-inspections.ts"
+    ],
+    "backlog": [
+      "B-HLT-01"
+    ]
+  },
+  {
+    "id": "health.checks.combined",
+    "domain": "Inspection sessions",
+    "name": "Record both checks in one session",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.group.preview",
+      "care.group.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Two distinct proactive children can share one plant. Each carries a date and up to 300 characters of notes. One duplicate aborts both. Issue evidence needs separate work.",
+    "authority": "Gardener, site or collection grants and browser approval plus explicit physical confirmation and child permissions",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/care-queue-mutations.ts",
+      "scripts/check-shared-inspections.ts",
+      "lib/integrations/composite.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-HLT-01"
+    ]
+  },
+  {
+    "id": "health.checks.history",
+    "domain": "Inspection sessions",
+    "name": "Review checks and distinguish missing observations",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.history.read",
+      "care.issues.read"
+    ],
+    "coverage": "partial",
+    "detail": "Care events expose dates and notes separately from issues. No link identifies which observation belongs to which session. An empty issue list cannot establish “no issue observed”. Neither form has a dedicated negative finding field.",
+    "authority": "Gardener, site or collection grants for issues, resource scope available for care history",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/care-queue-mutations.ts",
+      "scripts/check-shared-inspections.ts",
+      "lib/integrations/service.ts"
+    ],
+    "backlog": [
+      "B-HLT-01"
+    ]
+  },
+  {
+    "id": "health.checks.combination-policy",
+    "domain": "Inspection sessions",
+    "name": "Choose collection-wide combined inspection preference",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "The combine command changes inspectionCombined. Per-profile coordinate and a grouped recording do not update this collection setting.",
+    "authority": "Native Gardener only",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/care-queue-mutations.ts",
+      "scripts/check-shared-inspections.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-HLT-02"
+    ]
+  },
+  {
+    "id": "health.profiles.list",
+    "domain": "Inspection profiles",
+    "name": "Find active and archived profiles",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.profiles.read"
+    ],
+    "coverage": "limited",
+    "detail": "Pages of 25, maximum 100, sorted by ID. Intervals, units, coordinate, version and archived are present. Description and starter origin are absent.",
+    "authority": "Gardener, site or collection grants",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/inspections.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/configuration.ts"
+    ],
+    "backlog": [
+      "B-HLT-02"
+    ]
+  },
+  {
+    "id": "health.profiles.starters",
+    "domain": "Inspection profiles",
+    "name": "Install starter profiles once",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native bulk creation skips duplicates and records starter identity. Individual profile creation has no starter marker.",
+    "authority": "Native Gardener only",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/inspections.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/configuration.ts"
+    ],
+    "backlog": [
+      "B-HLT-02"
+    ]
+  },
+  {
+    "id": "health.profiles.create",
+    "domain": "Inspection profiles",
+    "name": "Create a two-interval profile",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "intelligence.profiles.preview",
+      "intelligence.profiles.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Omit profileId. Supply name, both intervals and units, coordinate and archived false. No description field. The optional advice link lacks a definition target here and can fail recommendation_target_mismatch.",
+    "authority": "Gardener, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/inspections.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/configuration.ts"
+    ],
+    "backlog": [
+      "B-HLT-02"
+    ]
+  },
+  {
+    "id": "health.profiles.update",
+    "domain": "Inspection profiles",
+    "name": "Revise intervals and coordination after impact review",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "intelligence.profiles.preview",
+      "intelligence.profiles.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Supply profileId and all settings, including explicit booleans. Impact and current row enter preview state. Existing description survives but cannot be edited. More than 100 affected targets fails.",
+    "authority": "Gardener, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/inspections.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/configuration.ts",
+      "lib/inspection-impact.ts"
+    ],
+    "backlog": [
+      "B-HLT-02"
+    ]
+  },
+  {
+    "id": "health.profiles.archive",
+    "domain": "Inspection profiles",
+    "name": "Archive a profile",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "intelligence.profiles.preview",
+      "intelligence.profiles.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Resubmit the complete configuration with archived true. The service increments version. Review existing assignments before changing availability.",
+    "authority": "Gardener, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/inspections.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/configuration.ts"
+    ],
+    "backlog": [
+      "B-HLT-02"
+    ]
+  },
+  {
+    "id": "health.profiles.restore",
+    "domain": "Inspection profiles",
+    "name": "Restore a profile",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "intelligence.profiles.preview",
+      "intelligence.profiles.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Resubmit the complete configuration with archived false. The service increments version. Review existing assignments before changing availability.",
+    "authority": "Gardener, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/inspections.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/configuration.ts"
+    ],
+    "backlog": [
+      "B-HLT-02"
+    ]
+  },
+  {
+    "id": "health.profiles.assign",
+    "domain": "Inspection profiles",
+    "name": "Assign or clear an accession profile",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.inspections.assign.preview",
+      "care.inspections.assign.commit"
+    ],
+    "coverage": "full",
+    "detail": "1–50 exact active plants. A null profileId restores inheritance. KEEP preserves overrides by default. CLEAR removes both inspection overrides even on unchanged assignments. Monitoring remains.",
+    "authority": "Gardener, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/inspections.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/relational.ts",
+      "lib/integrations/relational-contracts.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "health.profiles.definition",
+    "domain": "Inspection profiles",
+    "name": "Assign or remove a definition profile",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native assignment compares the previous profile and accepts null. Editing individual accessions does not change the inherited profile for future plants.",
+    "authority": "Native Gardener only",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/inspections.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/configuration.ts"
+    ],
+    "backlog": [
+      "B-HLT-02"
+    ]
+  },
+  {
+    "id": "health.profiles.effective",
+    "domain": "Inspection profiles",
+    "name": "Inspect effective intervals and monitoring",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.inspections.read",
+      "care.schedule.read"
+    ],
+    "coverage": "partial",
+    "detail": "One active plant, two sources and nullable interval/unit pairs. Watch IDs, dates and activities survive. Assignment IDs, reasons, linked issue IDs and ended history are absent. A future watch is not yet effective. Schedule reads add underlying cadence context.",
+    "authority": "Gardener, site or collection grants",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/inspections.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/schedules.ts"
+    ],
+    "backlog": [
+      "B-HLT-02"
+    ]
+  },
+  {
+    "id": "health.overrides.set",
+    "domain": "Inspection profiles",
+    "name": "Override health or pest cadence",
+    "native": [
+      "app/care-cadence-actions.ts#saveCareCadences"
+    ],
+    "operations": [
+      "intelligence.overrides.preview",
+      "intelligence.overrides.commit",
+      "care.schedule.preview",
+      "care.schedule.commit"
+    ],
+    "coverage": "limited",
+    "detail": "SET requires one GENERAL_INSPECTION or PEST_INSPECTION interval and unit. The intelligence path resets activation on write. The schedule pair allows DISABLE on accessions. Both inspection activities reject NOT_APPLICABLE. Native initialDate can set the initial due date separately.",
+    "authority": "Gardener, site or collection grants and browser approval externally, Logger natively",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/inspections.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/configuration.ts",
+      "lib/care-cadences.ts",
+      "lib/integrations/schedules.ts"
+    ],
+    "backlog": [
+      "B-HLT-02"
+    ]
+  },
+  {
+    "id": "health.overrides.clear",
+    "domain": "Inspection profiles",
+    "name": "Restore inherited health or pest cadence",
+    "native": [
+      "app/care-cadence-actions.ts#saveCareCadences"
+    ],
+    "operations": [
+      "intelligence.overrides.preview",
+      "intelligence.overrides.commit",
+      "care.schedule.preview",
+      "care.schedule.commit"
+    ],
+    "coverage": "limited",
+    "detail": "CLEAR omits both interval and unit and rejects a missing override. The underlying profile, workflow or watch can still affect the result. The schedule pair allows DISABLE on accessions. Both inspection activities reject NOT_APPLICABLE. Native initialDate can set the initial due date separately.",
+    "authority": "Gardener, site or collection grants and browser approval externally, Logger natively",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/inspections.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/configuration.ts",
+      "lib/care-cadences.ts",
+      "lib/integrations/schedules.ts"
+    ],
+    "backlog": [
+      "B-HLT-02"
+    ]
+  },
+  {
+    "id": "health.monitoring.start",
+    "domain": "Temporary monitoring",
+    "name": "Start elevated monitoring",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.inspections.monitor"
+    ],
+    "coverage": "full",
+    "detail": "General, pest or BOTH. Supply interval, unit, reason and startsAt, optionally issueId, reviewAt and endsAt. Enforces date order and plant ownership. The earlier due interval wins. No physical check is logged.",
+    "authority": "Gardener, site or collection grants, direct write",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/plant-issues.ts#startMonitoring",
+      "lib/inspections.ts",
+      "lib/integrations/configuration.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "health.monitoring.end",
+    "domain": "Temporary monitoring",
+    "name": "End monitoring early",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "intelligence.watches.preview",
+      "intelligence.watches.commit"
+    ],
+    "coverage": "full",
+    "detail": "The intelligence operation uses watchId and plantInstanceId to stamp endedAt. It retains prior watch details and leaves permanent cadence intact.",
+    "authority": "Gardener, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/plant-issues.ts#startMonitoring",
+      "lib/inspections.ts",
+      "lib/integrations/configuration.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "health.monitoring.extend",
+    "domain": "Temporary monitoring",
+    "name": "Continue monitoring past an end date",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.inspections.monitor",
+      "intelligence.watches.preview",
+      "intelligence.watches.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Both surfaces can start another period and end a prior one. No in-place extension command was found. Separate writes do not carry forward the previous reason or issue automatically.",
+    "authority": "Gardener, site or collection grants, end requires browser approval",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/plant-issues.ts#startMonitoring",
+      "lib/inspections.ts",
+      "lib/integrations/configuration.ts"
+    ],
+    "backlog": [
+      "B-HLT-02"
+    ]
+  },
+  {
+    "id": "health.issues.read",
+    "domain": "Plant issues",
+    "name": "Find issues and review observations",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.issues.read",
+      "care.accessions.query"
+    ],
+    "coverage": "partial",
+    "detail": "Active plants only, optional plant filter, 25 by default and up to 100 per page. Ten latest by recording time per issue, no older cursor, links or observer. Location openIssues counts Open and Recurring but skips Monitoring, unlike duplicate checks.",
+    "authority": "Gardener, site or collection grants",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/issue-contracts.ts",
+      "lib/plant-issues.ts#observeIssue",
+      "prisma/schema.prisma",
+      "lib/integrations/operations-care.ts"
+    ],
+    "backlog": [
+      "B-HLT-01"
+    ]
+  },
+  {
+    "id": "health.issues.open",
+    "domain": "Plant issues",
+    "name": "Open one issue with a factual observation",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.issues.observe"
+    ],
+    "coverage": "limited",
+    "detail": "Require Open, title, severity, trend and certainty. Category derives from title. Observed symptom, Suspected, Probable, Confirmed and Ruled out are distinct. Duplicates conflict. Observation time defaults to server time.",
+    "authority": "Gardener, site or collection grants, direct write, native record permits Logger",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/issue-contracts.ts",
+      "lib/plant-issues.ts#observeIssue",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-HLT-01"
+    ]
+  },
+  {
+    "id": "health.issues.observe",
+    "domain": "Plant issues",
+    "name": "Append evidence to an existing issue",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.issues.observe"
+    ],
+    "coverage": "partial",
+    "detail": "Require exact issueId, version and title. Optional structures, extent, text evidence and notes are appended with the actor. No observedAt, care event IDs, approved photo or visible treatment plan link. A later observation preserves the previous one.",
+    "authority": "Gardener, site or collection grants, direct write, native record permits Logger",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/issue-contracts.ts",
+      "lib/plant-issues.ts#observeIssue",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-HLT-01"
+    ]
+  },
+  {
+    "id": "health.issues.monitor",
+    "domain": "Plant issues",
+    "name": "Set an existing issue to Monitoring",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.issues.observe"
+    ],
+    "coverage": "full",
+    "detail": "Append a version-checked observation with status Monitoring. Certainty and trend remain explicit. No automatic change to conditions, monitoring or treatment steps.",
+    "authority": "Gardener, site or collection grants, direct write, native record permits Logger",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/issue-contracts.ts",
+      "lib/plant-issues.ts#observeIssue",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "health.issues.resolve",
+    "domain": "Plant issues",
+    "name": "Set an existing issue to Resolved",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.issues.observe"
+    ],
+    "coverage": "full",
+    "detail": "Append a version-checked observation with status Resolved. Certainty and trend remain explicit. No automatic change to conditions, monitoring or treatment steps.",
+    "authority": "Gardener, site or collection grants, direct write, native record permits Logger",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/issue-contracts.ts",
+      "lib/plant-issues.ts#observeIssue",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "health.issues.dismiss",
+    "domain": "Plant issues",
+    "name": "Set an existing issue to Dismissed",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.issues.observe"
+    ],
+    "coverage": "full",
+    "detail": "Append a version-checked observation with status Dismissed. Certainty and trend remain explicit. No automatic change to conditions, monitoring or treatment steps.",
+    "authority": "Gardener, site or collection grants, direct write, native record permits Logger",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/issue-contracts.ts",
+      "lib/plant-issues.ts#observeIssue",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "health.issues.recur",
+    "domain": "Plant issues",
+    "name": "Set an existing issue to Recurring",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.issues.observe"
+    ],
+    "coverage": "full",
+    "detail": "Append a version-checked observation with status Recurring. Certainty and trend remain explicit. No automatic change to conditions, monitoring or treatment steps.",
+    "authority": "Gardener, site or collection grants, direct write, native record permits Logger",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/issue-contracts.ts",
+      "lib/plant-issues.ts#observeIssue",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "health.issues.reopen",
+    "domain": "Plant issues",
+    "name": "Set an existing issue to Open",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [
+      "care.issues.observe"
+    ],
+    "coverage": "full",
+    "detail": "Append a version-checked observation with status Open. Certainty and trend remain explicit. No automatic change to conditions, monitoring or treatment steps.",
+    "authority": "Gardener, site or collection grants, direct write, native record permits Logger",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/issue-contracts.ts",
+      "lib/plant-issues.ts#observeIssue",
+      "prisma/schema.prisma"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "health.issues.multiple",
+    "domain": "Plant issues",
+    "name": "Link several issues and checks in one capture",
+    "native": [
+      "app/care/inspections/page.tsx",
+      "app/care/inspections/actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native recording accepts up to 15 distinct titles and checks in one transaction. Individual observations and grouped checks cannot share this transaction or its evidence links.",
+    "authority": "Native Logger",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/issue-contracts.ts",
+      "lib/plant-issues.ts#observeIssue",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-HLT-01"
+    ]
+  },
+  {
+    "id": "health.pests.history",
+    "domain": "Area pests",
+    "name": "Review pest observations for a location",
+    "native": [
+      "app/care/intelligence/page.tsx"
+    ],
+    "operations": [
+      "intelligence.pests.read"
+    ],
+    "coverage": "limited",
+    "detail": "Reads structured area notes by creation time, up to 50 with offset through 5,000. A fingerprint is accepted but not compared. Does not diagnose individual plants.",
+    "authority": "Gardener, site or collection grants",
+    "evidence": [
+      "lib/collection-audit.ts#pest",
+      "lib/integrations/audit-contracts.ts",
+      "scripts/check-integrations-intelligence.ts"
+    ],
+    "backlog": [
+      "B-HLT-01"
+    ]
+  },
+  {
+    "id": "health.pests.observe",
+    "domain": "Area pests",
+    "name": "Record a reported location observation",
+    "native": [
+      "app/care/intelligence/page.tsx"
+    ],
+    "operations": [
+      "intelligence.pests.record"
+    ],
+    "coverage": "full",
+    "detail": "A nonfuture observedAt, observed true, pest and evidence create an AREA_PEST_OBSERVATION note. The native intelligence page displays recent records. No issue or treatment is inferred.",
+    "authority": "Gardener, site or collection grants, direct write",
+    "evidence": [
+      "lib/collection-audit.ts#pest",
+      "lib/integrations/audit-contracts.ts",
+      "scripts/check-integrations-intelligence.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "health.conditions.read",
+    "domain": "Plant conditions",
+    "name": "Review condition history and follow-up",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [
+      "care.tasks.read"
+    ],
+    "coverage": "partial",
+    "detail": "The queue can surface condition work by title and date but lacks the underlying condition record, status, severity, notes and stable condition ID. PlantIssue is separate.",
+    "authority": "Gardener, site or collection grants",
+    "evidence": [
+      "app/actions.ts",
+      "lib/care-queue-mutations.ts",
+      "prisma/schema.prisma",
+      "lib/integrations/planning.ts"
+    ],
+    "backlog": [
+      "B-HLT-03"
+    ]
+  },
+  {
+    "id": "health.conditions.create",
+    "domain": "Plant conditions",
+    "name": "Record a condition",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Category, severity, observedAt, status, notes and followUpAt belong to PlantCondition. Issue observation writes do not change this record.",
+    "authority": "Native Logger, no equivalent external grant",
+    "evidence": [
+      "app/actions.ts",
+      "lib/care-queue-mutations.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-HLT-03"
+    ]
+  },
+  {
+    "id": "health.conditions.update",
+    "domain": "Plant conditions",
+    "name": "Review severity and schedule follow-up",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "A queue review or record edit can update status, notes, severity and follow-up. Issue observation writes do not change this record.",
+    "authority": "Native Logger, no equivalent external grant",
+    "evidence": [
+      "app/actions.ts",
+      "lib/care-queue-mutations.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-HLT-03"
+    ]
+  },
+  {
+    "id": "health.conditions.resolve",
+    "domain": "Plant conditions",
+    "name": "Resolve a condition",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native resolution clears follow-up and records resolvedAt. Issue observation writes do not change this record.",
+    "authority": "Native Logger, no equivalent external grant",
+    "evidence": [
+      "app/actions.ts",
+      "lib/care-queue-mutations.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-HLT-03"
+    ]
+  },
+  {
+    "id": "health.conditions.reopen",
+    "domain": "Plant conditions",
+    "name": "Reopen a condition",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Leaving RESOLVED clears resolvedAt and emits a reopening event. Issue observation writes do not change this record.",
+    "authority": "Native Logger, no equivalent external grant",
+    "evidence": [
+      "app/actions.ts",
+      "lib/care-queue-mutations.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-HLT-03"
+    ]
+  },
+  {
+    "id": "health.quarantine.read",
+    "domain": "Quarantine",
+    "name": "Review isolation and history",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Treatment warnings may mention isolation but give no complete chronology.",
+    "authority": "Native Gardener only",
+    "evidence": [
+      "app/actions.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-HLT-03"
+    ]
+  },
+  {
+    "id": "health.quarantine.start",
+    "domain": "Quarantine",
+    "name": "Start quarantine",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native fields include reason, risk, dates, location and notes. A move or isolation recipe cannot substitute.",
+    "authority": "Native Gardener directly. Logger through an independent plan step.",
+    "evidence": [
+      "app/actions.ts",
+      "prisma/schema.prisma",
+      "app/treatment-actions.ts#completeTreatmentPlanStep"
+    ],
+    "backlog": [
+      "B-HLT-03"
+    ]
+  },
+  {
+    "id": "health.quarantine.update",
+    "domain": "Quarantine",
+    "name": "Revise quarantine",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Change reason, risk, target release date and notes on an active record.",
+    "authority": "Native Gardener only",
+    "evidence": [
+      "app/actions.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-HLT-03"
+    ]
+  },
+  {
+    "id": "health.quarantine.release",
+    "domain": "Quarantine",
+    "name": "Release from quarantine",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Explicit transition to RELEASED. Elapsed time is insufficient.",
+    "authority": "Native Gardener directly. Logger through an independent plan step.",
+    "evidence": [
+      "app/actions.ts",
+      "prisma/schema.prisma",
+      "app/treatment-actions.ts#completeTreatmentPlanStep"
+    ],
+    "backlog": [
+      "B-HLT-03"
+    ]
+  },
+  {
+    "id": "health.quarantine.cancel",
+    "domain": "Quarantine",
+    "name": "Cancel quarantine",
+    "native": [
+      "app/instances/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "CANCELLED records an administrative end distinct from release.",
+    "authority": "Native Gardener only",
+    "evidence": [
+      "app/actions.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-HLT-03"
+    ]
+  },
+  {
+    "id": "health.recipes.select",
+    "domain": "Treatment selection",
+    "name": "Select a formulation and review safety",
+    "native": [
+      "app/treatments/apply/page.tsx",
+      "app/treatment-actions.ts"
+    ],
+    "operations": [
+      "recipes.search",
+      "recipes.read",
+      "recipes.validate",
+      "products.read"
+    ],
+    "coverage": "partial",
+    "detail": "Use TREATMENT. A product is an ingredient, a recipe is the current TreatmentDefinition. updatedAt guards edits but is not a retrievable revision. Recipe reads return ingredients, reference water, safetyNotes and instructions. Limits, contraindications, PPE and tag cautions lack complete projections. labelVerified is false.",
+    "authority": "Collection or site grants, separate product and recipe reads",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "scripts/check-integrations-catalog.ts"
+    ],
+    "backlog": [
+      "B-HLT-04"
+    ]
+  },
+  {
+    "id": "health.recipes.scale",
+    "domain": "Treatment selection",
+    "name": "Scale a treatment recipe for a target water volume",
+    "native": [
+      "app/treatments/apply/page.tsx",
+      "app/treatment-actions.ts"
+    ],
+    "operations": [
+      "recipes.scale"
+    ],
+    "coverage": "limited",
+    "detail": "TREATMENT requires a structurally valid formulation with reference water and a positive targetWater. Decimal ingredient amounts keep their units. Ambiguous units, unavailable formulations and out-of-range results fail. No historical revision lookup, label verification or application record.",
+    "authority": "Collection or site grants including products.read",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "scripts/check-integrations-catalog.ts",
+      "lib/recipe-scaling.ts"
+    ],
+    "backlog": [
+      "B-HLT-04"
+    ]
+  },
+  {
+    "id": "health.applications.record",
+    "domain": "Treatment recording",
+    "name": "Record a standalone treatment",
+    "native": [
+      "app/treatment-actions.ts",
+      "app/treatments/batch/page.tsx"
+    ],
+    "operations": [
+      "treatments.record.preview",
+      "treatments.record.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Even one target uses batch semantics. Required doseAmount, doseUnit and waterVolumeMl describe shared quantities. No plant dose or water is copied. Product selection, strength, target area, explicit condition, follow-up, plan step and quarantine options are absent.",
+    "authority": "Logger, separately scoped targets, collection recipe/product reads and browser attestation",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
+      "lib/protocols/volumes.ts",
+      "app/account/integrations/review/[id]/page.tsx",
+      "scripts/check-integrations-workflows.ts"
+    ],
+    "backlog": [
+      "B-HLT-04"
+    ]
+  },
+  {
+    "id": "health.applications.batch",
+    "domain": "Treatment recording",
+    "name": "Apply one treatment to exact targets",
+    "native": [
+      "app/treatment-actions.ts",
+      "app/treatments/batch/page.tsx"
+    ],
+    "operations": [
+      "treatments.record.preview",
+      "treatments.record.commit"
+    ],
+    "coverage": "partial",
+    "detail": "1–50 distinct active plants versus 250 native. One appliedAt, method and notes. The service may link a matching open or improving condition. No per-plant doses, notes or selected steps. Receipt returns application IDs, no batch ID.",
+    "authority": "Logger, separately scoped targets, collection recipe/product reads and browser attestation",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
+      "lib/protocols/volumes.ts",
+      "app/account/integrations/review/[id]/page.tsx",
+      "scripts/check-integrations-workflows.ts"
+    ],
+    "backlog": [
+      "B-HLT-04"
+    ]
+  },
+  {
+    "id": "health.applications.review",
+    "domain": "Treatment recording",
+    "name": "Review safety and timing conflicts",
+    "native": [
+      "app/treatment-actions.ts",
+      "app/treatments/batch/page.tsx"
+    ],
+    "operations": [
+      "treatments.record.preview",
+      "treatments.record.commit",
+      "treatments.regimen.preview",
+      "treatments.regimen.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Checks active formulation, prior applications, bloom, isolation, conditions, cautions and limits. Linked regimens add pinned recipe, concentration, overlap, timing and expiration checks. Late application can carry a warning. There is no separate conflict query.",
+    "authority": "Logger, separately scoped targets, collection recipe/product reads and browser attestation for standalone, Gardener member and broader grants for regimen",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
+      "lib/protocols/volumes.ts",
+      "app/account/integrations/review/[id]/page.tsx",
+      "scripts/check-integrations-workflows.ts",
+      "lib/integrations/preparation.ts",
+      "lib/protocols/treatment-conflict.ts"
+    ],
+    "backlog": [
+      "B-HLT-04"
+    ]
+  },
+  {
+    "id": "health.applications.override",
+    "domain": "Treatment recording",
+    "name": "Override blocking interval warnings",
+    "native": [
+      "app/treatment-actions.ts",
+      "app/treatments/batch/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Native users can document an early-interval exception. Delegated overrides risk bypassing the label review. Keep this decision in AxilDB and return only scoped blocking reasons.",
+    "authority": "Native review only",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
+      "lib/protocols/volumes.ts",
+      "app/account/integrations/review/[id]/page.tsx",
+      "scripts/check-integrations-workflows.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "health.preparations.record",
+    "domain": "Shared preparations",
+    "name": "Record one preparation and its actual applications",
+    "native": [
+      "app/treatments/batch/page.tsx",
+      "app/treatment-actions.ts"
+    ],
+    "operations": [
+      "treatments.preparation.preview",
+      "treatments.preparation.commit"
+    ],
+    "coverage": "limited",
+    "detail": "preparedAndApplied true, one active product, preparedAt no later than appliedAt, exact shared quantity, unit, method and 1–100 unique plants. No plan advancement. The mix is stored once. Generic batches cannot be read back as sharedPreparationV1.",
+    "authority": "Gardener, site or collection grants and browser approval and separate prepared-and-applied attestation",
+    "evidence": [
+      "lib/integrations/preparation.ts",
+      "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
+      "lib/protocols/volumes.ts",
+      "lib/integrations/audit-contracts.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-HLT-04"
+    ]
+  },
+  {
+    "id": "health.preparations.measure",
+    "domain": "Shared preparations",
+    "name": "Record individual shares without a Workflow",
+    "native": [
+      "app/treatments/batch/page.tsx",
+      "app/treatment-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native batch measurements allow positive dose and solution per plant with concentration and capacity checks. The unlinked mix contract accepts only plant IDs. No division by target count.",
+    "authority": "Native Logger only",
+    "evidence": [
+      "lib/integrations/preparation.ts",
+      "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
+      "lib/protocols/volumes.ts",
+      "lib/integrations/audit-contracts.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-HLT-04"
+    ]
+  },
+  {
+    "id": "health.preparations.read",
+    "domain": "Shared preparations",
+    "name": "Recover actual mix and surviving applications",
+    "native": [
+      "app/treatments/batch/page.tsx",
+      "app/treatment-actions.ts"
+    ],
+    "operations": [
+      "treatments.preparation.read"
+    ],
+    "coverage": "limited",
+    "detail": "Requires a known preparationId. Returns one mix, nonvoid application IDs, plant IDs and nullable individualVolumeMl. Remaining and discarded quantities stay null. Changed links can fail the read. No batch discovery or void history.",
+    "authority": "Gardener, site or collection grants",
+    "evidence": [
+      "lib/integrations/preparation.ts",
+      "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
+      "lib/protocols/volumes.ts",
+      "lib/integrations/audit-contracts.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-HLT-04",
+      "B-HLT-08"
+    ]
+  },
+  {
+    "id": "health.regimen.apply",
+    "domain": "Shared preparations",
+    "name": "Advance exact pending treatment applications",
+    "native": [
+      "app/treatments/batch/page.tsx",
+      "app/treatment-actions.ts"
+    ],
+    "operations": [
+      "treatments.regimen.preview",
+      "treatments.regimen.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Match 1–100 distinct plant IDs to exact enrollmentId, version and stepId. Only eligible active TREAT obligations for a single-product preparation advance. The linked step and obligation share identity. Actual time anchors subsequent timing. Omitted plants do not advance.",
+    "authority": "Gardener member, collection or site grants and browser approval plus physical attestation and all preparation and recording dependencies",
+    "evidence": [
+      "lib/integrations/preparation.ts",
+      "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
+      "lib/protocols/volumes.ts",
+      "lib/integrations/audit-contracts.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/applications.ts"
+    ],
+    "backlog": [
+      "B-HLT-04"
+    ]
+  },
+  {
+    "id": "health.regimen.volumes",
+    "domain": "Shared preparations",
+    "name": "Preserve measured and unknown application volumes",
+    "native": [
+      "app/treatments/batch/page.tsx",
+      "app/treatment-actions.ts"
+    ],
+    "operations": [
+      "treatments.regimen.preview",
+      "treatments.regimen.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Omission preserves unknown, explicit null and zero fail. Positive individualVolumeMl must leave capacity for unmeasured plants. No individual product dose. Browser confirmation says all individual quantities are unknown even when measurements appear in the review. Do not approve a contradictory statement.",
+    "authority": "Gardener member, collection or site grants and browser approval plus separate physical attestation",
+    "evidence": [
+      "lib/integrations/preparation.ts",
+      "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
+      "lib/protocols/volumes.ts",
+      "lib/integrations/audit-contracts.ts",
+      "scripts/check-protocols-api.ts",
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "backlog": [
+      "B-HLT-05"
+    ]
+  },
+  {
+    "id": "health.applications.history",
+    "domain": "Treatment history",
+    "name": "Review treatment application history",
+    "native": [
+      "app/treatments/page.tsx",
+      "app/treatments/plans/[id]/page.tsx"
+    ],
+    "operations": [
+      "treatments.history.read"
+    ],
+    "coverage": "partial",
+    "detail": "Newest first, 25 by default, up to 100 per page and offset 10,000, optionally by plant. Nonvoid name snapshots, date, notes and nullable dose/water only. No method, safety snapshot, preparation ID, step, individual volume, outcomes or correction trail.",
+    "authority": "History grant, including location or resource scope",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/integrations/planning.ts",
+      "lib/integrations/preparation.ts",
+      "lib/protocols/plan-scope.ts",
+      "lib/collection-visibility.ts",
+      "lib/integrations/authorization.ts",
+      "lib/integrations/mutations.ts"
+    ],
+    "backlog": [
+      "B-HLT-04",
+      "B-HLT-08"
+    ]
+  },
+  {
+    "id": "health.applications.visibility",
+    "domain": "Treatment history",
+    "name": "Restrict Workflow-linked treatment reads to eligible members",
+    "native": [
+      "app/treatments/page.tsx",
+      "app/treatments/plans/[id]/page.tsx"
+    ],
+    "operations": [
+      "treatments.history.read",
+      "care.plans.read",
+      "treatments.preparation.read"
+    ],
+    "coverage": "unverified",
+    "detail": "Native visiblePlans and visibleApplications distinguish actual membership from site administration and public visibility. These reads lack the same predicates. Verify the effective end-to-end boundary on disposable fixtures before relying on parity.",
+    "authority": "Resource visibility for history, Gardener collection context for plan and preparation",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/integrations/planning.ts",
+      "lib/integrations/preparation.ts",
+      "lib/protocols/plan-scope.ts",
+      "lib/collection-visibility.ts",
+      "lib/integrations/authorization.ts",
+      "lib/integrations/mutations.ts"
+    ],
+    "backlog": [
+      "B-HLT-08"
+    ]
+  },
+  {
+    "id": "health.applications.report",
+    "domain": "Treatment history",
+    "name": "Filter treatment reports and compare outcomes",
+    "native": [
+      "app/treatments/reports/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Application pages do not reproduce the summary by treatment, active plans, distinct plants and outcome statistics with treatment, status and outcome filters. CSV is assessed separately in media.exports.treatments.",
+    "authority": "Native report access only",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/integrations/planning.ts",
+      "lib/integrations/preparation.ts",
+      "lib/protocols/plan-scope.ts",
+      "lib/collection-visibility.ts",
+      "lib/integrations/authorization.ts",
+      "lib/integrations/mutations.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-HLT-04"
+    ]
+  },
+  {
+    "id": "health.plans.start",
+    "domain": "Treatment plans",
+    "name": "Start one standard regimen",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "care.plans.preview",
+      "care.plans.commit"
+    ],
+    "coverage": "limited",
+    "detail": "A published compatible revision, one active plant and recipe, startDate matching the simulated first date, 0–24 repeats plus initial application, interval and follow-up 1–365 days within recipe limits. Activation creates one linked plan through enrollment, with no actual applications. No condition, custom description or assignee.",
+    "authority": "Gardener member, collection or site grants and browser approval including protocols.enroll pair",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/protocols/enrollment.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.plans.campaign",
+    "domain": "Treatment plans",
+    "name": "Start a treatment campaign across accessions",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native enrollment handles treatment protocols and regimen review. Generic external enrollment rejects regimens. Shared applications require existing steps and cannot create a campaign.",
+    "authority": "Native Gardener member",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/protocols/enrollment.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/protocols.ts",
+      "lib/protocols/regimen.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.plans.read",
+    "domain": "Treatment plans",
+    "name": "Review plan progress and due applications",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "care.plans.read",
+      "care.tasks.read",
+      "protocols.progress.read"
+    ],
+    "coverage": "partial",
+    "detail": "Known planId yields title, status and up to 60 steps with scheduled and completed dates and nonvoid application IDs. Queue carries overdue and step IDs, progress carries counts and pending tasks. No direct enrollment-to-plan ID, instructions, recipe snapshot or final assessment in plan detail.",
+    "authority": "Gardener, site or collection grants plus member access for progress",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/protocols/enrollment.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/protocols.ts"
+    ],
+    "backlog": [
+      "B-HLT-06",
+      "B-HLT-08"
+    ]
+  },
+  {
+    "id": "health.plans.add",
+    "domain": "Treatment plans",
+    "name": "Add an independent plan step",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "A new step can carry type, recipe, required flag, instructions and date.",
+    "authority": "Native Gardener",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/protocols/enrollment.ts",
+      "scripts/check-protocols-api.ts",
+      "app/treatment-actions.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.plans.edit",
+    "domain": "Treatment plans",
+    "name": "Edit a pending independent step",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Title, type, instructions, required flag and scheduled date can change.",
+    "authority": "Native Gardener",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/protocols/enrollment.ts",
+      "scripts/check-protocols-api.ts",
+      "app/treatment-actions.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.plans.complete",
+    "domain": "Treatment plans",
+    "name": "Complete an independent non-application step",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native completion accepts notes, requires an existing photo for PHOTO and can start or release quarantine as a side effect. APPLY_TREATMENT requires an actual application instead.",
+    "authority": "Native Logger",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/protocols/enrollment.ts",
+      "scripts/check-protocols-api.ts",
+      "app/treatment-actions.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.plans.apply",
+    "domain": "Treatment plans",
+    "name": "Record an independent plan application",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Standalone recording omits step IDs. Regimen recording requires a linked enrollment.",
+    "authority": "Native Logger",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/protocols/enrollment.ts",
+      "scripts/check-protocols-api.ts",
+      "app/treatment-actions.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.plans.amend",
+    "domain": "Treatment plans",
+    "name": "Amend the final assessment",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "A completed independent plan accepts a reason, final outcome, effectiveness and notes.",
+    "authority": "Native Gardener",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/protocols/enrollment.ts",
+      "scripts/check-protocols-api.ts",
+      "app/treatment-actions.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.plans.skip",
+    "domain": "Treatment plans",
+    "name": "Skip an independent plan step",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "care.plans.control.preview",
+      "care.plans.control.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Requires a pending, unapplied stepId and reason. Active condition-free plans only, up to 60 steps. Linked enrollments are ineligible.",
+    "authority": "Gardener, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/protocols/enrollment.ts",
+      "scripts/check-protocols-api.ts",
+      "app/treatment-actions.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.plans.finish",
+    "domain": "Treatment plans",
+    "name": "Finish an independent plan",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "care.plans.control.preview",
+      "care.plans.control.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Requires completed required steps, reason, outcome and effectiveness. No condition review or linked reminder. Active condition-free plans only, up to 60 steps. Linked enrollments are ineligible.",
+    "authority": "Gardener, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/protocols/enrollment.ts",
+      "scripts/check-protocols-api.ts",
+      "app/treatment-actions.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.plans.cancel",
+    "domain": "Treatment plans",
+    "name": "Cancel an independent plan",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "care.plans.control.preview",
+      "care.plans.control.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Requires reason without stepId or outcome. Cancelling does not report an application. Active condition-free plans only, up to 60 steps. Linked enrollments are ineligible.",
+    "authority": "Gardener, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/planning.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/audit-contracts.ts",
+      "lib/protocols/enrollment.ts",
+      "scripts/check-protocols-api.ts",
+      "app/treatment-actions.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.regimen.pause",
+    "domain": "Regimen control",
+    "name": "Pause a regimen",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Suspends the linked plan and removes temporary care. Both generic protocol decisions and standalone plan controls exclude this linked path.",
+    "authority": "Native Gardener member",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/planning.ts",
+      "lib/protocols/engine.ts",
+      "lib/protocols/treatment-timing.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.regimen.resume",
+    "domain": "Regimen control",
+    "name": "Resume a regimen",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Revalidates projections and obligations before restart. Both generic protocol decisions and standalone plan controls exclude this linked path.",
+    "authority": "Native Gardener member",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/planning.ts",
+      "lib/protocols/engine.ts",
+      "lib/protocols/treatment-timing.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.regimen.cancel",
+    "domain": "Regimen control",
+    "name": "Terminate a regimen",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Cancels pending linked steps and closes the active visit. Both generic protocol decisions and standalone plan controls exclude this linked path.",
+    "authority": "Native Manager member",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/planning.ts",
+      "lib/protocols/engine.ts",
+      "lib/protocols/treatment-timing.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.regimen.evaluate",
+    "domain": "Regimen control",
+    "name": "Submit regimen follow-up evidence",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Only an observed answer should decide outcome. A due evaluation remains outstanding. Both generic protocol decisions and standalone plan controls exclude this linked path.",
+    "authority": "Native Gardener member",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/planning.ts",
+      "lib/protocols/engine.ts",
+      "lib/protocols/treatment-timing.ts"
+    ],
+    "backlog": [
+      "B-HLT-06"
+    ]
+  },
+  {
+    "id": "health.regimen.postpone",
+    "domain": "Regimen control",
+    "name": "Adjudicate missed treatment timing",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Changing a treatment deadline requires a reason, later local time and conflict review. Keep decisions with a human manager. Offer scoped read-only deadline and hold reasons.",
+    "authority": "Native Manager member only",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/planning.ts",
+      "lib/protocols/engine.ts",
+      "lib/protocols/treatment-timing.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "health.outcomes.observe",
+    "domain": "Treatment correction",
+    "name": "Record a specific application outcome",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/treatment-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native nonvoid application outcomes capture effectiveness, response, severity, adverse effects and notes. Neither plan FINISH nor elapsed time supplies this evidence.",
+    "authority": "Native Logger",
+    "evidence": [
+      "lib/protocols/corrections.ts",
+      "lib/protocols/void-application.ts",
+      "prisma/schema.prisma",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-HLT-07"
+    ]
+  },
+  {
+    "id": "health.applications.correct",
+    "domain": "Treatment correction",
+    "name": "Correct an application with a reason",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/treatment-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native correction records actor, reason and time, updates notes and adverse reaction, and reviews dependent evidence. Only nonbatch applications allow dose, water, strength or method changes. The update alone is not a full before-image.",
+    "authority": "Native Gardener",
+    "evidence": [
+      "lib/protocols/corrections.ts",
+      "lib/protocols/void-application.ts",
+      "prisma/schema.prisma",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-HLT-07"
+    ]
+  },
+  {
+    "id": "health.applications.void",
+    "domain": "Treatment correction",
+    "name": "Void one erroneous regimen application",
+    "native": [
+      "app/treatments/plans/[id]/page.tsx",
+      "app/treatment-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native manager validates recordedInError, timestamp, enrollment version, step and original evidence. Retains the application, marks a batch item VOIDED and invokes evidence review. No generic reversal or automatic replay.",
+    "authority": "Native Manager member",
+    "evidence": [
+      "lib/protocols/corrections.ts",
+      "lib/protocols/void-application.ts",
+      "prisma/schema.prisma",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-HLT-07"
+    ]
+  }
+]

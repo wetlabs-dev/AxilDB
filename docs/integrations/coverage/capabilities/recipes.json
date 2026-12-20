@@ -1,0 +1,958 @@
+[
+  {
+    "id": "recipes.product.search",
+    "domain": "Products",
+    "name": "Find a registered product",
+    "native": [
+      "app/fertilizers/page.tsx",
+      "app/treatments/page.tsx"
+    ],
+    "operations": [
+      "products.search"
+    ],
+    "coverage": "limited",
+    "detail": "Requires collection and kind, optional name substring, ID order, offset ≤10,000, page ≤100. No manufacturer, lot or active filter. Inspect active before selecting.",
+    "authority": "Visible collection with required catalog grants. Read only.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts",
+      "scripts/check-integrations-parity.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "recipes.fertilizer.read",
+    "domain": "Products",
+    "name": "Review fertilizer analysis",
+    "native": [
+      "app/fertilizers/page.tsx"
+    ],
+    "operations": [
+      "products.read"
+    ],
+    "coverage": "partial",
+    "detail": "Brand returned as manufacturer, product type, NPK as nullable strings, analysis and concentration notes, dilution, source URL and name, confidence and notes. No secondary nutrients, manufacturer feed quantities or review history.",
+    "authority": "Visible collection with required catalog grants. Read only.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts",
+      "scripts/check-integrations-parity.ts"
+    ],
+    "backlog": [
+      "B-REC-02"
+    ]
+  },
+  {
+    "id": "recipes.fertilizer.create",
+    "domain": "Products",
+    "name": "Register a fertilizer product",
+    "native": [
+      "app/actions.ts#createFertilizerProduct",
+      "app/fertilizers/page.tsx"
+    ],
+    "operations": [
+      "products.create"
+    ],
+    "coverage": "partial",
+    "detail": "Name and fields with optional brand, type, NPK 0–100, descriptive notes, dilution and source. USER_ENTERED. No structured manufacturer feed or secondary nutrients. C-PRODUCT covers empty SDK discovery properties despite successful explicit replay.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts",
+      "scripts/check-integrations-parity.ts"
+    ],
+    "backlog": [
+      "B-REC-02",
+      "C-PRODUCT"
+    ]
+  },
+  {
+    "id": "recipes.fertilizer.edit",
+    "domain": "Products",
+    "name": "Correct fertilizer data",
+    "native": [
+      "app/actions.ts#updateFertilizerProduct"
+    ],
+    "operations": [
+      "products.update"
+    ],
+    "coverage": "partial",
+    "detail": "Partial fields with expectedUpdatedAt. Zero is valid. Null nutrient removal unavailable. Existing row supplies missing values. Resets confidence and review markers. SDK discovery gap C-PRODUCT also affects update.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts",
+      "scripts/check-integrations-parity.ts"
+    ],
+    "backlog": [
+      "B-REC-02",
+      "C-PRODUCT"
+    ]
+  },
+  {
+    "id": "recipes.fertilizer.nutrients",
+    "domain": "Products",
+    "name": "Enter secondary and trace elements",
+    "native": [
+      "app/actions.ts#updateFertilizerProduct"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No structured calcium, magnesium, sulfur, iron, manganese, zinc, copper, boron, molybdenum, chlorine, nickel or silicon. Analysis prose cannot round-trip these values.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/catalog-service.ts",
+      "prisma/schema.prisma"
+    ],
+    "backlog": [
+      "B-REC-02"
+    ]
+  },
+  {
+    "id": "recipes.fertilizer.review",
+    "domain": "Products",
+    "name": "Mark a product reviewed",
+    "native": [
+      "app/actions.ts#markFertilizerProductReviewed"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Verification belongs to a human reviewing the source. Expose review status and time without granting an integration the ability to claim independent verification.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/catalog-service.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "recipes.treatment.read",
+    "domain": "Products",
+    "name": "Review treatment label metadata",
+    "native": [
+      "app/treatments/page.tsx"
+    ],
+    "operations": [
+      "products.read"
+    ],
+    "coverage": "partial",
+    "detail": "Manufacturer, type, active ingredient, concentration, registration, label and safety data links, website and notes. Form is accepted on write but absent on read. No lot, purchase, container, storage, expiry or pet safety.",
+    "authority": "Visible collection with required catalog grants. Read only.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts",
+      "scripts/check-integrations-parity.ts"
+    ],
+    "backlog": [
+      "B-REC-03"
+    ]
+  },
+  {
+    "id": "recipes.treatment.create",
+    "domain": "Products",
+    "name": "Register a treatment product",
+    "native": [
+      "app/treatment-actions.ts",
+      "app/treatments/page.tsx"
+    ],
+    "operations": [
+      "products.create"
+    ],
+    "coverage": "partial",
+    "detail": "Supports name, manufacturer, formulation form, ingredient, concentration, type, registration number, URLs and label notes. No inventory metadata or pet safety. SDK explicit replay succeeded despite C-PRODUCT.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts",
+      "scripts/check-integrations-parity.ts"
+    ],
+    "backlog": [
+      "B-REC-03",
+      "C-PRODUCT"
+    ]
+  },
+  {
+    "id": "recipes.treatment.edit",
+    "domain": "Products",
+    "name": "Correct treatment product data",
+    "native": [
+      "app/treatment-actions.ts"
+    ],
+    "operations": [
+      "products.update"
+    ],
+    "coverage": "partial",
+    "detail": "Expected timestamp, optional name and partial fields, collision checks. Existing data feeds the form, omitted dates pass through date-only normalization. No explicit null clear or inventory patch. See C-PRODUCT.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts",
+      "scripts/check-integrations-parity.ts"
+    ],
+    "backlog": [
+      "B-REC-03",
+      "C-PRODUCT"
+    ]
+  },
+  {
+    "id": "recipes.product.archive",
+    "domain": "Products",
+    "name": "Withdraw a product",
+    "native": [
+      "app/actions.ts#archiveFertilizerProduct",
+      "app/treatment-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native active toggle for either kind. No product archive command. Recipe archive affects a different entity.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts",
+      "scripts/check-integrations-parity.ts"
+    ],
+    "backlog": [
+      "B-REC-04"
+    ]
+  },
+  {
+    "id": "recipes.product.restore",
+    "domain": "Products",
+    "name": "Reactivate a product",
+    "native": [
+      "app/actions.ts#archiveFertilizerProduct",
+      "app/treatment-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No return to active use. Updating label fields does not restore a product.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts",
+      "scripts/check-integrations-parity.ts"
+    ],
+    "backlog": [
+      "B-REC-04"
+    ]
+  },
+  {
+    "id": "recipes.formula.search",
+    "domain": "Formulations",
+    "name": "Search recipes by kind",
+    "native": [
+      "app/fertilizers/page.tsx",
+      "app/treatments/page.tsx"
+    ],
+    "operations": [
+      "recipes.search"
+    ],
+    "coverage": "limited",
+    "detail": "Name substring, ID order, ≤100 records, offset ≤10,000. Registry dependencies omit the product read required by executeCatalog. Each matching recipe triggers a separate detail lookup.",
+    "authority": "Collection-scoped search plus products.read enforced at runtime.",
+    "evidence": [
+      "lib/integrations/registry.ts",
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts"
+    ],
+    "backlog": [
+      "B-REC-10"
+    ]
+  },
+  {
+    "id": "recipes.formula.read",
+    "domain": "Formulations",
+    "name": "Inspect a fertilizer formulation",
+    "native": [
+      "app/fertilizers/page.tsx"
+    ],
+    "operations": [
+      "recipes.read",
+      "recipes.usage.read"
+    ],
+    "coverage": "partial",
+    "detail": "Lifecycle, reference water, ingredients with amounts, units and active state, instructions and safety notes. Usage adds guidance. No ingredient notes, declared or calculated NPK, strength, application method or complete dose data in detail.",
+    "authority": "Recipe and product reads in collection. Usage adds whole-collection graph grants.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts"
+    ],
+    "backlog": [
+      "B-REC-05"
+    ]
+  },
+  {
+    "id": "recipes.formula.create",
+    "domain": "Formulations",
+    "name": "Create a fertilizer recipe",
+    "native": [
+      "app/actions.ts#createFertilizerRecipe"
+    ],
+    "operations": [
+      "recipes.create"
+    ],
+    "coverage": "partial",
+    "detail": "Name, description, 1–20 distinct active products, positive amounts, notes, units, reference water, application method, dilution instructions and safety notes. No strength, dose, NPK, seasonal or frequency fields. Rejects nonempty sourceUrls. Treatment category or limits do not configure a fertilizer.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts"
+    ],
+    "backlog": [
+      "B-REC-05"
+    ]
+  },
+  {
+    "id": "recipes.formula.edit",
+    "domain": "Formulations",
+    "name": "Replace a fertilizer formulation",
+    "native": [
+      "app/actions.ts#updateFertilizerRecipe"
+    ],
+    "operations": [
+      "recipes.update"
+    ],
+    "coverage": "partial",
+    "detail": "Requires version, name, reference water and full ingredients. No empty list. Draft retained, archived recipes rejected. Product rows are recreated, so missing ingredient notes can be lost even though absent from read. No historical reconstruction.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts"
+    ],
+    "backlog": [
+      "B-REC-05"
+    ]
+  },
+  {
+    "id": "recipes.formula.draft",
+    "domain": "Formulations",
+    "name": "Save a new draft or deactivate a recipe",
+    "native": [
+      "app/actions.ts#createFertilizerRecipe",
+      "app/actions.ts#updateFertilizerRecipe"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native active and draft flags are not writable by recipe creation or update. Archival and activation have different consequences.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts"
+    ],
+    "backlog": [
+      "B-REC-05"
+    ]
+  },
+  {
+    "id": "recipes.treatment.recipe-read",
+    "domain": "Formulations",
+    "name": "Inspect a treatment recipe",
+    "native": [
+      "app/treatments/page.tsx"
+    ],
+    "operations": [
+      "recipes.read"
+    ],
+    "coverage": "partial",
+    "detail": "Core ingredients, reference water in ML, instructions and safetyNotes. Missing category, application method, limits, sources, PPE, caution tags, condition suitability, repeat policy and detailed hazards. Null reference means unknown.",
+    "authority": "Visible collection with required catalog grants. Read only.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts"
+    ],
+    "backlog": [
+      "B-REC-06"
+    ]
+  },
+  {
+    "id": "recipes.treatment.recipe-create",
+    "domain": "Formulations",
+    "name": "Author a treatment recipe",
+    "native": [
+      "app/treatment-actions.ts",
+      "app/treatments/page.tsx"
+    ],
+    "operations": [
+      "recipes.create"
+    ],
+    "coverage": "partial",
+    "detail": "Provides ingredients, reference water converted to mL, instructions, category, method, safetyNotes, ≤10 source URLs, minimum interval 1–365 days and maximum applications 1–10,000. Cannot set full targeting, dose, repeat defaults or applicability.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts"
+    ],
+    "backlog": [
+      "B-REC-06"
+    ]
+  },
+  {
+    "id": "recipes.treatment.recipe-edit",
+    "domain": "Formulations",
+    "name": "Revise a treatment recipe",
+    "native": [
+      "app/treatment-actions.ts"
+    ],
+    "operations": [
+      "recipes.update"
+    ],
+    "coverage": "partial",
+    "detail": "Full formulation and expectedUpdatedAt. Fixture showed omitted category changing MECHANICAL to OTHER and sourceUrls clearing to []. Input defaults precede preservation checks. Applicability links are retained separately. Ingredient notes omitted during replacement are also at risk. Source trace also shows replacement links with no productRole input. The role, notes and ordering need preservation tests.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "evidence": [
+      "lib/integrations/service.ts",
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts",
+      "scripts/check-integrations-parity.ts"
+    ],
+    "backlog": [
+      "B-REC-01",
+      "B-REC-06"
+    ]
+  },
+  {
+    "id": "recipes.treatment.safety",
+    "domain": "Formulations",
+    "name": "Set hazards and applicability",
+    "native": [
+      "app/treatment-actions.ts",
+      "app/treatments/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No general editor for PPE, precaution, disposal, contraindication, incompatibility, quarantine, reentry, pet safety, ventilation, indoor, aquatic, heat, blooms, light or temperature rules, condition suitability or tag cautions. Safety prose and downstream warnings are insufficient.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/catalog-service.ts",
+      "lib/treatments.ts",
+      "lib/integrations/workflow-contracts.ts"
+    ],
+    "backlog": [
+      "B-REC-06"
+    ]
+  },
+  {
+    "id": "recipes.treatment.archive",
+    "domain": "Formulations",
+    "name": "Deactivate a treatment definition",
+    "native": [
+      "app/treatment-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native activation toggle can withdraw a treatment. recipes.archive resolves fertilizer IDs only. Keep existing applications and plan history.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/integrations/relational.ts",
+      "lib/treatments.ts"
+    ],
+    "backlog": [
+      "B-REC-04"
+    ]
+  },
+  {
+    "id": "recipes.treatment.restore",
+    "domain": "Formulations",
+    "name": "Reactivate a treatment definition",
+    "native": [
+      "app/treatment-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Neither fertilizer activation nor restoration applies to a treatment ID. Recheck active products and safety before reuse.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/integrations/relational.ts",
+      "lib/treatments.ts"
+    ],
+    "backlog": [
+      "B-REC-04"
+    ]
+  },
+  {
+    "id": "recipes.formula.validate",
+    "domain": "Formulations",
+    "name": "Check structure before scaling",
+    "native": [
+      "app/fertilizers/page.tsx",
+      "app/treatments/page.tsx"
+    ],
+    "operations": [
+      "recipes.validate"
+    ],
+    "coverage": "limited",
+    "detail": "Both kinds. Flags inactive lifecycle, missing reference, absent or inactive ingredients and invalid quantities or units. labelVerified is false. No inference of compatibility or label compliance.",
+    "authority": "Collection validation and product reads.",
+    "evidence": [
+      "lib/integrations/catalog.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/catalog-service.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "recipes.formula.scale",
+    "domain": "Formulations",
+    "name": "Scale a fertilizer reference volume",
+    "native": [
+      "app/fertilizers/page.tsx",
+      "app/treatments/page.tsx"
+    ],
+    "operations": [
+      "recipes.scale"
+    ],
+    "coverage": "limited",
+    "detail": "Positive reference and target ≤1,000,000 in ML, L, US_GAL or IMP_GAL. Ingredient inputs ≥0.00000001 and ≤1,000,000. Decimal ratio preserves unit, rounds to eight decimal places, rejects rounded zero. Spoons or drops remain counts in original units. No density inference.",
+    "authority": "Collection scaling and product reads.",
+    "evidence": [
+      "lib/recipe-scaling.ts",
+      "lib/integrations/workflow-contracts.ts",
+      "lib/integrations/catalog.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "recipes.formula.snapshot",
+    "domain": "Formulations",
+    "name": "Retrieve recorded formulation evidence",
+    "native": [
+      "app/instances/[id]/page.tsx",
+      "app/treatments/reports/page.tsx"
+    ],
+    "operations": [
+      "care.history.read",
+      "treatments.history.read",
+      "treatments.preparation.read"
+    ],
+    "coverage": "partial",
+    "detail": "Care projection omits recipe snapshots. Treatment history returns selected applied values and preparation has separate shared quantities. Neither yields all stored product and safety snapshots. Older events without snapshots remain unknown.",
+    "authority": "History scope per plant. Preparation requires collection and dependency grants.",
+    "evidence": [
+      "lib/integrations/workflows.ts",
+      "lib/integrations/preparation.ts",
+      "lib/care-queue-mutations.ts",
+      "lib/catalog-service.ts"
+    ],
+    "backlog": [
+      "B-REC-07"
+    ]
+  },
+  {
+    "id": "recipes.formula.compare",
+    "domain": "Fertilizer lifecycle",
+    "name": "Compare fertilizer concentrations",
+    "native": [
+      "app/fertilizers/page.tsx"
+    ],
+    "operations": [
+      "recipes.compare"
+    ],
+    "coverage": "limited",
+    "detail": "Two IDs, normalized mass or volume per liter, method, guidance and product identity. Explicit tolerance 0–25%, default zero. Bare spoons and drops are ambiguous for comparison. No chemical or label equivalence.",
+    "authority": "Visible collection with required catalog grants. Read only.",
+    "evidence": [
+      "lib/recipe-comparison.ts",
+      "scripts/check-recipe-comparison.ts",
+      "lib/integrations/relational-contracts.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "recipes.formula.usage",
+    "domain": "Fertilizer lifecycle",
+    "name": "Review fertilizer dependencies",
+    "native": [
+      "app/fertilizers/page.tsx"
+    ],
+    "operations": [
+      "recipes.usage.read"
+    ],
+    "coverage": "limited",
+    "detail": "Definition, direct, inherited, effective, potential and scheduled IDs, historical and pending counts. Hidden pending previews or oversized graphs fail closed. No partial counts.",
+    "authority": "Full collection recipe, product, instance, definition and care history grants.",
+    "evidence": [
+      "lib/recipe-lifecycle-service.ts",
+      "lib/integrations/relational.ts",
+      "lib/integrations/relational-contracts.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "recipes.formula.activate",
+    "domain": "Fertilizer lifecycle",
+    "name": "Publish a fertilizer draft",
+    "native": [
+      "app/fertilizers/page.tsx"
+    ],
+    "operations": [
+      "recipes.activate"
+    ],
+    "coverage": "full",
+    "detail": "Enables structurally valid nonarchived fertilizer, clears draft, retains identity, guidance and dependent records. Requires current version. No label verification.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "evidence": [
+      "lib/recipe-lifecycle-service.ts",
+      "lib/integrations/relational.ts",
+      "lib/integrations/relational-contracts.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "recipes.formula.archive",
+    "domain": "Fertilizer lifecycle",
+    "name": "Archive an unused fertilizer",
+    "native": [
+      "app/actions.ts#archiveFertilizerRecipe"
+    ],
+    "operations": [
+      "recipes.archive"
+    ],
+    "coverage": "limited",
+    "detail": "Blocks current references and pending care previews even if inactive. Historical events remain. Cannot archive treatment definitions here.",
+    "authority": "Gardener with MFA, full usage graph grants and version. Direct write.",
+    "evidence": [
+      "lib/recipe-lifecycle-service.ts",
+      "lib/integrations/relational.ts",
+      "lib/integrations/relational-contracts.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "recipes.formula.restore",
+    "domain": "Fertilizer lifecycle",
+    "name": "Restore fertilizer availability",
+    "native": [
+      "app/actions.ts#archiveFertilizerRecipe"
+    ],
+    "operations": [
+      "recipes.restore"
+    ],
+    "coverage": "full",
+    "detail": "Validates version, product eligibility and explicit units before clearing archive and draft and enabling. Does not restore former assignments.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "evidence": [
+      "lib/recipe-lifecycle-service.ts",
+      "lib/integrations/relational.ts",
+      "lib/integrations/relational-contracts.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "recipes.formula.consolidate",
+    "domain": "Fertilizer lifecycle",
+    "name": "Reassign dependencies and archive sources",
+    "native": [
+      "app/fertilizers/page.tsx"
+    ],
+    "operations": [
+      "recipes.consolidate.preview",
+      "recipes.consolidate.commit"
+    ],
+    "coverage": "limited",
+    "detail": "1–20 mappings to existing active valid destinations. Caps of 250 each for guides, overrides, plants and pending approvals. Any outstanding relevant care preview blocks execution. RETAIN_SOURCE keeps guidance on archived source. Recheck assignments and cadence, commit atomically, preserve snapshots and inheritances. No treatment or substrate merge.",
+    "authority": "Gardener with MFA. Whole collection graph, assignment and archive rights and browser approval.",
+    "evidence": [
+      "lib/recipe-lifecycle-service.ts",
+      "lib/integrations/relational.ts",
+      "lib/integrations/relational-contracts.ts",
+      "scripts/check-integrations-relational.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "recipes.substrate.list",
+    "domain": "Substrate formulations",
+    "name": "Find active substrate versions",
+    "native": [
+      "app/substrates/page.tsx",
+      "app/substrate-actions.ts"
+    ],
+    "operations": [
+      "substrates.list"
+    ],
+    "coverage": "limited",
+    "detail": "Nonarchived families with active version only. Name then ID, ≤50 per page, offset ≤5,000. Family ID, name, version ID and number. No draft or past recipe content.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/integrations/operations-care.ts",
+      "lib/integrations/audit-contracts.ts"
+    ],
+    "backlog": [
+      "B-REC-08"
+    ]
+  },
+  {
+    "id": "recipes.substrate.scale",
+    "domain": "Substrate formulations",
+    "name": "Calculate component volumes",
+    "native": [
+      "app/substrates/page.tsx",
+      "app/substrate-actions.ts"
+    ],
+    "operations": [
+      "substrates.scale"
+    ],
+    "coverage": "limited",
+    "detail": "Current active version, positive input ≤10,000 L or mL, ≤50 positive components and validated total. Returns percent, instructions and nominal loose mL rounded to 0.001 mL. Settled yield can differ.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/integrations/operations-care.ts",
+      "lib/substrates.ts",
+      "scripts/check-substrates.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "recipes.substrate.component",
+    "domain": "Substrate formulations",
+    "name": "Create and edit components",
+    "native": [
+      "app/substrates/page.tsx",
+      "app/substrate-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No component directory or edit of component attributes. Scaling returns display names without reusable component IDs.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/substrates.ts",
+      "lib/substrate-recommendations.ts",
+      "scripts/check-substrates.ts"
+    ],
+    "backlog": [
+      "B-REC-08"
+    ]
+  },
+  {
+    "id": "recipes.substrate.component-status",
+    "domain": "Substrate formulations",
+    "name": "Archive or restore a component",
+    "native": [
+      "app/substrates/page.tsx",
+      "app/substrate-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native toggle retains linked recipe history. No external eligibility management.",
+    "authority": "Native manager or higher. No external grant.",
+    "evidence": [
+      "lib/substrates.ts",
+      "lib/substrate-recommendations.ts",
+      "scripts/check-substrates.ts"
+    ],
+    "backlog": [
+      "B-REC-08"
+    ]
+  },
+  {
+    "id": "recipes.substrate.create",
+    "domain": "Substrate formulations",
+    "name": "Create a recipe family",
+    "native": [
+      "app/substrates/page.tsx",
+      "app/substrate-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No name, description, initial version or ordered percentage composition editor. Catalog kind excludes substrate.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/substrates.ts",
+      "lib/substrate-recommendations.ts",
+      "scripts/check-substrates.ts"
+    ],
+    "backlog": [
+      "B-REC-08"
+    ]
+  },
+  {
+    "id": "recipes.substrate.edit",
+    "domain": "Substrate formulations",
+    "name": "Edit family and draft details",
+    "native": [
+      "app/substrates/page.tsx",
+      "app/substrate-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No family metadata or draft component, order, percentage and notes changes.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/substrates.ts",
+      "lib/substrate-recommendations.ts",
+      "scripts/check-substrates.ts"
+    ],
+    "backlog": [
+      "B-REC-08"
+    ]
+  },
+  {
+    "id": "recipes.substrate.revise",
+    "domain": "Substrate formulations",
+    "name": "Copy a version into a new draft",
+    "native": [
+      "app/substrates/page.tsx",
+      "app/substrate-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No sourceVersionId or changeSummary command. Keep prior versions and recorded use immutable.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/substrates.ts",
+      "lib/substrate-recommendations.ts",
+      "scripts/check-substrates.ts"
+    ],
+    "backlog": [
+      "B-REC-08"
+    ]
+  },
+  {
+    "id": "recipes.substrate.activate",
+    "domain": "Substrate formulations",
+    "name": "Publish a version",
+    "native": [
+      "app/substrates/page.tsx",
+      "app/substrate-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No validation and activation transition. Publication does not itself repot or replace an accession’s substrate.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/substrates.ts",
+      "lib/substrate-recommendations.ts",
+      "scripts/check-substrates.ts"
+    ],
+    "backlog": [
+      "B-REC-08"
+    ]
+  },
+  {
+    "id": "recipes.substrate.archive",
+    "domain": "Substrate formulations",
+    "name": "Archive a family",
+    "native": [
+      "app/substrates/page.tsx",
+      "app/substrate-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No retirement toggle for a substrate family. Historical version IDs must still resolve.",
+    "authority": "Native manager or higher. No external grant.",
+    "evidence": [
+      "lib/substrates.ts",
+      "lib/substrate-recommendations.ts",
+      "scripts/check-substrates.ts"
+    ],
+    "backlog": [
+      "B-REC-08"
+    ]
+  },
+  {
+    "id": "recipes.substrate.restore",
+    "domain": "Substrate formulations",
+    "name": "Restore a family",
+    "native": [
+      "app/substrates/page.tsx",
+      "app/substrate-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No family reactivation or revalidation of referenced components.",
+    "authority": "Native manager or higher. No external grant.",
+    "evidence": [
+      "lib/substrates.ts",
+      "lib/substrate-recommendations.ts",
+      "scripts/check-substrates.ts"
+    ],
+    "backlog": [
+      "B-REC-08"
+    ]
+  },
+  {
+    "id": "recipes.substrate.recommend",
+    "domain": "Substrate formulations",
+    "name": "Select a recommended substrate",
+    "native": [
+      "app/substrates/page.tsx",
+      "app/substrate-actions.ts"
+    ],
+    "operations": [
+      "substrates.history.read"
+    ],
+    "coverage": "partial",
+    "detail": "Only through active accession. Up to 50 choices with version ID, rank and suitability. No notes, recommendation source or direct lookup for a definition without plants. Ties need review.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "evidence": [
+      "lib/integrations/repot.ts",
+      "lib/substrate-recommendations.ts"
+    ],
+    "backlog": [
+      "B-REC-09"
+    ]
+  },
+  {
+    "id": "recipes.substrate.preference",
+    "domain": "Substrate formulations",
+    "name": "Maintain definition preferences",
+    "native": [
+      "app/substrates/page.tsx",
+      "app/substrate-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No add, change, remove or reviewed suggestion import for version, rank, suitability, notes and source. Preference edits are administrative only.",
+    "authority": "Native gardener or higher. No external grant.",
+    "evidence": [
+      "lib/substrates.ts",
+      "lib/substrate-recommendations.ts",
+      "scripts/check-substrates.ts"
+    ],
+    "backlog": [
+      "B-REC-09"
+    ]
+  },
+  {
+    "id": "recipes.treatment.starters",
+    "domain": "Treatment recipes",
+    "name": "Initialize starter treatments",
+    "native": [
+      "app/treatments/page.tsx",
+      "app/treatment-actions.ts#ensureStarterTreatments"
+    ],
+    "operations": [
+      "recipes.create"
+    ],
+    "coverage": "partial",
+    "detail": "Manual formulation entry cannot initialize the five curated templates with their possible condition links.",
+    "authority": "Gardener or higher. Protect existing custom definitions on repeat.",
+    "evidence": [
+      "app/treatment-actions.ts",
+      "lib/integrations/catalog.ts"
+    ],
+    "backlog": [
+      "B-REC-06"
+    ]
+  }
+]

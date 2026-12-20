@@ -1,3 +1,5 @@
+> **Historical evidence** · This report describes its own revision and tests. Consult the [coverage guide](coverage/README.md) for current behavior and limitations.
+
 # Writable integration implementation report
 
 Date: December 11, 2026. Baseline: `74a16ac`. This is a bounded priority-workflow implementation under the specification’s explicit provision to prioritize complete workflows over superficial domain coverage.

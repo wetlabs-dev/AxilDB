@@ -1,3 +1,5 @@
+> **Historical evidence** · This report describes its own revision and tests. Consult the [coverage guide](coverage/README.md) for current behavior and limitations.
+
 # First-party OAuth implementation report
 
 Date: December 9, 2026. This report supersedes the external-provider authentication portions of the phase-one report.

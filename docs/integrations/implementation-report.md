@@ -1,3 +1,5 @@
+> **Historical evidence** · This report describes its own revision and tests. Consult the [coverage guide](coverage/README.md) for current behavior and limitations.
+
 > Historical phase-one report. External-provider authentication described here was superseded by [first-party OAuth](first-party-oauth-report.md).
 
 # Phase 1 implementation report — December 8, 2026

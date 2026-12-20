@@ -1,5 +1,7 @@
 # Collection intelligence
 
+See the [current coverage guide](coverage/README.md), [action and field assessments](coverage/capabilities/intelligence.json) and [research findings](coverage/gaps-research.md). Use the [registry inventory](coverage/inventory.json) for exact operation names, dependencies and schemas.
+
 Open **Care → Collection intelligence** as a gardener. This page shows collection counts, attention items, routine workload, inspection intervals, location patterns, guide comparisons, recorded outcomes and wishlist quality. Each ratio uses the denominator shown in that card. An empty sample provides no evidence. For example, two recurring pest issues in a room warrant inspection, but do not establish where a pest originated.
 
 ## Investigate a finding
@@ -14,7 +16,7 @@ For a check you performed or a problem you observed, use [Inspections & plant is
 
 Enable only needed operations on the integration client and grant them for the intended collection. Existing grants stay unchanged. A gardener with two-factor authentication must authorize each operation and every dependency in the [inventory](coverage/inventory.json). Location-only or single-plant grants cannot authorize a collection aggregate. A client with recommendation read access can read other contributors’ advice for that collection. Do not submit private notes, personal data or credentials.
 
-The REST prefix is `/api/v1/intelligence/`. Replace each slash in a relative route with an underscore and prepend `intelligence_` for the MCP tool. For example, use `intelligence_attention_read` with a collection ID. All reads use GET with `collectionId`. All writes use POST with `collectionId` and a fresh `idempotencyKey`. Reuse that key only when retrying an identical request. Refresh the connected tool list after adding grants.
+The REST prefix is `/api/v1/intelligence/`. Replace each slash in a relative route with an underscore and prepend `intelligence_` for the MCP tool. For example, use `intelligence_attention_read` with a collection ID. Intelligence reads use GET with `collectionId`. Intelligence writes use POST with `collectionId` and a fresh `idempotencyKey`. Reuse that key only when retrying an identical request. Refresh the connected tool list after adding grants.
 
 | Route | Meaning |
 | --- | --- |
@@ -26,12 +28,12 @@ The REST prefix is `/api/v1/intelligence/`. Replace each slash in a relative rou
 | acquisitions/read | Wishlist overlap and missing acquisition sources without sellers or prices |
 | workload/read | All open care queue categories, due today, overdue, upcoming and inspection session counts with optional capacity from 1 to 500 |
 | inspections/read | Compare with an optional active profileId using canonical overrides and watches |
-| curator/read | Twenty latest jobs, categorized deferrals, retries and untrusted cadence results |
+| curator/read | Twenty latest jobs by update, retry state and categorized deferrals. Up to six untrusted cadence proposals per job. No job lookup by ID |
 | recommendations/read | Twenty-five external proposals at a time with offset and review outcomes |
 | recommendations/submit | Evidence-backed advice about a local definition |
 | research/request | Human review of an identity, husbandry, propagation or habitat question |
 | monitor/configure | Set enabled and a positive count threshold for this authorization and collection |
-| monitor/run | Recompute attention counts and return changed alerts, including an empty set when resolved |
+| monitor/run | Return current threshold alerts and a changed flag. An empty alert list can signal resolution |
 
 ## Review an inspection interval
 
@@ -51,18 +53,20 @@ An example submission follows. Replace both IDs with authorized IDs.
 }
 ```
 
-1. Check the evidence in the collection inbox. Confidence is supplied by the contributor. Sources are displayed as untrusted text and never fetched. Equivalent intervals on one definition share a record with up to ten evidence contributions. Other advice matches by normalized title and reasoning within a topic. A concurrent alternative in the same topic can trigger a conflict flag.
-2. Select up to 25 entries and save a decision. Snoozing changes status for seven days. Snoozed entries remain visible. Reassess to reopen. Acceptance alone has no effect on the schedule.
+1. Check the evidence in the collection inbox. Confidence is supplied by the contributor. Sources are displayed as untrusted text and never fetched. An identical activity, interval and unit on one definition share a record with up to ten evidence contributions. The collection accepts up to 100 new entries per rolling day. Other advice matches by normalized title and reasoning within a topic. Another proposal in the same topic for that definition can trigger a conflict flag.
+2. In the browser, select up to 25 entries and save a decision. Snoozing changes status for seven days. Snoozed entries remain visible. Reassess to reopen. Acceptance alone has no effect on the schedule.
 3. For accepted general or pest inspection advice, send the missing interval to administrator review. This creates a pending AI research proposal labeled **External integration**. An existing interval or pending review blocks preparation. An administrator can inspect the interval in **Care cadence research** and approve or reject it. Review is independent of the submitting integration. Approved changes follow the existing cadence service. Other advice requires the normal product workflow, including separate movement approvals.
 4. Review the resulting status. Record feedback on accepted advice only. Feedback does not attest to physical care.
 
 ## Investigate findings
 
-Use `details/read` with a collection ID, metric, result, limit and offset. Use the fingerprint returned by the originating report on subsequent requests. Refresh on `assessment_changed`. Environmental metrics are `humidity` and `temperature`. Attention metrics are `profile`, `placement`, `issues`, `repotting` and `sports`. Start directly with `configuration` or `fertilizer` for effective intervals or missing recipes. Choose `affected`, `excluded`, `matched` or `all`. Location sources follow the two required-range sources in minimum and maximum order. Celsius and percentage bounds are inclusive. Results are recorded profiles, not sensor readings. Missing or reversed bounds are excluded.
+Use `details/read` with a collection ID, metric, result, limit and offset. Request 1–50 rows, default 25, with offset up to 5,000. Send the originating attention or environment fingerprint on subsequent requests. For configuration and fertilizer, reuse the fingerprint from the first detail page. Refresh on `assessment_changed`. Environmental metrics are `humidity` and `temperature`. Attention metrics are `profile`, `placement`, `issues`, `repotting` and `sports`. Start directly with `configuration` or `fertilizer` for effective intervals or missing recipes. Choose `affected`, `excluded`, `matched` or `all`. Location sources follow the two required-range sources in minimum and maximum order. Celsius and percentage bounds are inclusive. Results are recorded profiles, not sensor readings. Missing or reversed bounds are excluded.
 
-Use `sources/read` with the acquisition fingerprint for missing source IDs. Use `pests/record` only for physical observations explicitly reported by the user. Supply locationId, pest, evidence, observedAt, observed true and an idempotency key. Review location records with `pests/read`. These observations never create plant issues.
+Use `sources/read` with the acquisition fingerprint to obtain acquisition, definition and accession IDs for records without source data. The fingerprint covers missing sources only. The report stops above 5,000 missing records or 50 linked plants per acquisition. Use `pests/record` only for physical observations explicitly reported by the user. Supply locationId, pest, evidence, observedAt, observed true and an idempotency key. Review location records with `pests/read`. These observations never create plant issues.
 
 ## Prepare a change
+
+The intelligence route prefix spans several permission groups. Profile editing, simulation and area observations use health permissions. Guide, override and cadence changes use care permissions. Location ranges use collection permissions. Ending an inspection watch and running the on-demand monitor use intelligence permissions. Read the exact operations for the intended action before requesting consent.
 
 For each route below, POST to its preview endpoint, show the exact returned approval URL to the user and wait for browser approval. Then POST to commit with the same collectionId, previewId and a new idempotencyKey. For example, use `profiles/preview` then `profiles/commit`. Both permissions and the underlying read scopes are needed. Retry identical commits with the same key. Changes invalidate stale previews. Use `mutations.preview.read` to check status.
 
@@ -70,14 +74,16 @@ For each route below, POST to its preview endpoint, show the exact returned appr
 - Overrides accept one active plantInstanceId, activity and SET with interval and unit or CLEAR. Watches end an existing temporary watch by plantInstanceId and watchId. Continue using the existing inspection monitor operation to start one.
 - Locations and guides accept locationId or definitionId respectively, dimension humidity or temperature, min, max and evidence. These manager-only changes update one local range. Linked guides require separate review. Other fields remain unchanged.
 - Cadences accept definitionId and kind MISSING_CADENCES. A manager must explicitly approve queued research. The native Curator worker enforces participation, provider validation and budget. One request per definition per rolling day, with no concurrent duplicate. The queue is owned by the approving collection after commit. Review returned sources as untrusted text. Advice never records a physical action.
-- An optional accepted recommendationId can link a compatible definition to a guide, interval override, watch end or research request. A committed request records the preview link independently of feedback. Job completion and biological outcomes are separate.
+- An optional accepted recommendationId needs `intelligence.recommendations.read` in addition to the domain permissions. It can link a compatible definition to a guide, interval override, watch end or research request. A committed request records the preview link independently of feedback. Job completion and biological outcomes are separate.
 
 ## Monitoring and limits
 
-The dashboard supports personal daily, weekly, monthly and event watches for active plants missing placements or having open or recurring issues. It uses the scheduling user’s saved timezone. Events advance the watch to the next worker cycle with hourly reconciliation. Each wake processes up to five watches. A changed membership, status or issue update changes the digest. The dashboard and audit log retain change information. External threshold watches remain explicitly invoked and scoped to each authorization. No outbound alert or autonomous treatment is sent.
+The dashboard supports personal daily, weekly, monthly and event watches for active plants missing placements or having open or recurring issues. It uses the scheduling user’s saved timezone. Events advance the watch to the next worker cycle with hourly reconciliation. Each wake processes up to five watches. A changed membership, status or issue update changes the digest. The dashboard and audit log retain change information. External threshold watches remain explicitly invoked and scoped to each authorization and collection. Configuration requires `enabled` and `threshold` from 1 to 10,000 and resets prior alerts. Running a disabled watch returns unchanged state. No integration operation manages the dashboard schedule. No outbound alert or autonomous treatment is sent.
 
-Accession reports support up to 5,000 active plants. Inspection simulation samples up to 500 plants and considers the next interval. History and location groups remain bounded. No full recurring calendar projection, arbitrary guide editing, seller analysis or scheduled cross-collection polling is provided.
+Accession reports support up to 5,000 active plants. Inspection simulation samples up to 500 plants and considers the next interval. Attention also stops above 50 open or recurring issues or 50 queued repots on one plant. Location comparisons consider the first 100 groups. History includes inactive plants and returns up to 100 propagation and issue groups each and 50 treatment groups. Treatment counts use outcome rows without checking the parent void marker. Check the underlying records before using those counts. Grouped history has no direct member lookup. No full recurring calendar projection, arbitrary guide editing, seller analysis or scheduled cross-collection polling is provided.
 
-## Operations
+## Research boundaries
 
-The release follows the routine Updates path from 46a4ed6. The previously repaired production database already received worker cadence reads. Fresh Phase II provisioning includes scripts/deployment-agent/cadence-reader.sql. Research preview fails closed when the reader permission is missing. This release contains no schema DDL. Existing grants and credentials stay intact. Check the target and off-host recovery point, run preflight, approve the update and verify worker health and OAuth. Image rollback preserves new records. Disable watches and resolve pending jobs before a planned rollback. Never overwrite later writes with an old database snapshot.
+`research/request` places a question in the review inbox. It never invokes a provider. Only the reviewed missing-cadence route queues paid research. Other Curator research, provider administration, Green Thumb questions, identification drafts and final adjudication remain in AxilDB. A committed recommendation link identifies an implementation step. Check research and review status separately before drawing conclusions.
+
+For deployment and recovery requirements see the [current coverage guide](coverage/README.md). Previous release-specific upgrade instructions do not establish readiness for another release.

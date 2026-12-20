@@ -1,0 +1,1392 @@
+[
+  {
+    "id": "workflows.templates.read",
+    "domain": "Protocol library",
+    "name": "Discover published revisions",
+    "native": [
+      "app/workflows/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.templates.read"
+    ],
+    "coverage": "limited",
+    "detail": "Optional protocolId or revisionId. Newest published first with current flag, name, kind, category, typed parameters, action kinds and evaluation options. 10 by default, 25 maximum, offset 5,000. Archived templates, outcome, descriptions, instructions, timing, care and routing omitted.",
+    "authority": "Active Gardener member, MFA, site or collection grants",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.drafts.read",
+    "domain": "Protocol library",
+    "name": "Discover drafts and archived templates",
+    "native": [
+      "app/workflows/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "No draft or archive listing, current editable version or draft body. Revision number is independent of Protocol.version. A caller cannot safely derive an edit token from publication history.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.drafts.starter",
+    "domain": "Protocol library",
+    "name": "Create a draft from a starter",
+    "native": [
+      "app/workflows/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.edit.preview",
+      "protocols.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "STARTER accepts index 0–4 including tissue culture and multi-application treatment. No list of index mappings in templates.read. Commit returns ID without version.",
+    "authority": "Manager member, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/starters.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.drafts.create",
+    "domain": "Protocol library",
+    "name": "Start a custom draft",
+    "native": [
+      "app/workflows/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native CREATE accepts a name and botanical or treatment kind. STARTER cannot create a custom initial definition.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.drafts.recipe",
+    "domain": "Protocol library",
+    "name": "Start a treatment draft from a recipe",
+    "native": [
+      "app/workflows/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native recipeDraft derives a regimen for review. A generic starter has no recipe-specific setup.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/recipe-draft.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.drafts.rename",
+    "domain": "Protocol library",
+    "name": "Rename a draft",
+    "native": [
+      "app/workflows/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.edit.preview",
+      "protocols.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "RENAME uses known ID, version and name, preserving draft content through SAVE. No external version discovery or fresh version in receipt.",
+    "authority": "Manager member, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.templates.duplicate",
+    "domain": "Protocol library",
+    "name": "Duplicate a protocol",
+    "native": [
+      "app/workflows/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.edit.preview",
+      "protocols.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "DUPLICATE copies the draft into a separate editable protocol. Requires independently obtained ID and version.",
+    "authority": "Manager member, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.templates.archive",
+    "domain": "Protocol library",
+    "name": "Archive a protocol",
+    "native": [
+      "app/workflows/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.edit.preview",
+      "protocols.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "ARCHIVE removes it from external template discovery without erasing revisions. Requires independently obtained ID and version.",
+    "authority": "Manager member, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.templates.restore",
+    "domain": "Protocol library",
+    "name": "Restore an archived protocol",
+    "native": [
+      "app/workflows/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.edit.preview",
+      "protocols.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "RESTORE requires the archived row and current version, neither discoverable here. Requires independently obtained ID and version.",
+    "authority": "Manager member, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.drafts.delete",
+    "domain": "Protocol library",
+    "name": "Delete an unused draft",
+    "native": [
+      "app/workflows/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Native confirmation checks that no published version exists. Retain destructive deletion in the browser. A manager-only archive projection can show eligibility without exposing deletion.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.templates.publish",
+    "domain": "Protocol library",
+    "name": "Publish an immutable revision",
+    "native": [
+      "app/workflows/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.publish.preview",
+      "protocols.publish.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Requires current Protocol.version from outside these operations. Revalidates graph, references and treatment limits and stores the definition, publisher and digest. Existing enrollments stay pinned.",
+    "authority": "Manager member, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.author.metadata",
+    "domain": "Protocol editor",
+    "name": "Edit applicability and intended outcome",
+    "native": [
+      "app/workflows/editor/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native metadata includes category, applicability, description, outcome and estimatedDays. External edit modes omit draft body updates.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/protocols/definition.ts",
+      "lib/protocols/store.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.author.parameters",
+    "domain": "Protocol editor",
+    "name": "Define typed parameters",
+    "native": [
+      "app/workflows/editor/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Up to 50 keys with type, unit, limits, choices, required flag and defaults. External edit modes omit draft body updates.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/protocols/definition.ts",
+      "lib/protocols/store.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.author.references",
+    "domain": "Protocol editor",
+    "name": "Bind contextual references",
+    "native": [
+      "app/workflows/editor/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Reference keys can target locations, profiles, substrates and treatment recipes with scoped lookups. External edit modes omit draft body updates.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/protocols/definition.ts",
+      "lib/protocols/store.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.author.stages",
+    "domain": "Protocol editor",
+    "name": "Configure stages and actions",
+    "native": [
+      "app/workflows/editor/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "1–50 ordered stages, up to 20 actions each, with entry or exit phase, instructions, optionality, manual gates and waiver policy. External edit modes omit draft body updates.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/protocols/definition.ts",
+      "lib/protocols/store.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.author.gates",
+    "domain": "Protocol editor",
+    "name": "Configure timed gates",
+    "native": [
+      "app/workflows/editor/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Hour or day waits can anchor to entry, activation, actions or a date parameter. External edit modes omit draft body updates.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/protocols/definition.ts",
+      "lib/protocols/store.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.author.recurrence",
+    "domain": "Protocol editor",
+    "name": "Configure repeated obligations",
+    "native": [
+      "app/workflows/editor/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Initial delay, count and interval, schedule or completion anchor and missed-window policy. External edit modes omit draft body updates.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/protocols/definition.ts",
+      "lib/protocols/store.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.author.care",
+    "domain": "Protocol editor",
+    "name": "Configure temporary care",
+    "native": [
+      "app/workflows/editor/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Up to six settings per stage across watering, fertilizing, inspection, profile and guidance, at entry or after actions. External edit modes omit draft body updates.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/protocols/definition.ts",
+      "lib/protocols/store.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.author.branches",
+    "domain": "Protocol editor",
+    "name": "Define evaluation branches and loops",
+    "native": [
+      "app/workflows/editor/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Question, optional or required evidence photo, answer routes, reevaluation and reviewEvery. External edit modes omit draft body updates.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/protocols/definition.ts",
+      "lib/protocols/store.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.author.regimen",
+    "domain": "Protocol editor",
+    "name": "Design a treatment schedule",
+    "native": [
+      "app/workflows/editor/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native regimen editor supports application count, timing, instructions and assessment structure. External edit modes omit draft body updates.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/protocols/definition.ts",
+      "lib/protocols/store.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.author.simulate",
+    "domain": "Protocol editor",
+    "name": "Simulate visit dates and branching before enrollment",
+    "native": [
+      "app/workflows/editor/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "The editor forecasts a draft using parameter values. Enrollment summaries estimate work per visit for a published revision and cannot substitute for an independent simulation.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/protocols/definition.ts",
+      "lib/protocols/store.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts",
+      "lib/protocols/simulate.ts",
+      "app/workflows/editor/forecast.ts"
+    ],
+    "backlog": [
+      "B-WFL-01"
+    ]
+  },
+  {
+    "id": "workflows.enroll.single",
+    "domain": "Enrollment",
+    "name": "Activate one published botanical protocol",
+    "native": [
+      "app/workflows/enroll/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.enroll.preview",
+      "protocols.enroll.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Submit current revision, title, one plant ID and typed values by unique key. Up to 50 values, including false or valid zero. Resolution applies defaults and validates references. No assignee input. Receipt identifies campaign, use progress to find enrollment.",
+    "authority": "Active Gardener member, MFA, site or collection grants and browser approval",
+    "evidence": [
+      "lib/protocols/enrollment.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-02"
+    ]
+  },
+  {
+    "id": "workflows.enroll.bulk",
+    "domain": "Enrollment",
+    "name": "Enroll a fixed set of plants",
+    "native": [
+      "app/workflows/enroll/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.enroll.preview",
+      "protocols.enroll.commit"
+    ],
+    "coverage": "limited",
+    "detail": "1–50 active plant IDs versus 100 native. Reject ineligible, duplicate or already enrolled targets and changed selections. No location descendants, definition, tag or exclusion selectors. A single campaign creates independent progress.",
+    "authority": "Active Gardener member, MFA, site or collection grants and browser approval",
+    "evidence": [
+      "lib/protocols/enrollment.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-02"
+    ]
+  },
+  {
+    "id": "workflows.enroll.extend",
+    "domain": "Enrollment",
+    "name": "Add plants to an existing campaign",
+    "native": [
+      "app/workflows/enroll/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.enroll.preview",
+      "protocols.enroll.commit",
+      "protocols.campaigns.read"
+    ],
+    "coverage": "limited",
+    "detail": "campaignId binds original title, revision and parameter values. Summary exposes original revision and title but omits saved parameter values. Caller must retain them.",
+    "authority": "Active Gardener member, MFA, site or collection grants and browser approval",
+    "evidence": [
+      "lib/protocols/enrollment.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-02"
+    ]
+  },
+  {
+    "id": "workflows.enroll.concurrent",
+    "domain": "Enrollment",
+    "name": "Maintain independent protocols on one accession",
+    "native": [
+      "app/workflows/enroll/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.enroll.preview",
+      "protocols.enroll.commit",
+      "protocols.progress.read"
+    ],
+    "coverage": "full",
+    "detail": "Different protocols may coexist up to 21 open enrollments. The review counts overlaps. Each enrollment has its own visit, tasks, version and attention. Conflicting settings can hold progress.",
+    "authority": "Active Gardener member, MFA, site or collection grants and browser approval",
+    "evidence": [
+      "lib/protocols/enrollment.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/definition.ts",
+      "lib/protocols/care-conflict.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.enroll.treatment",
+    "domain": "Enrollment",
+    "name": "Activate a treatment protocol",
+    "native": [
+      "app/workflows/enroll/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "care.plans.preview",
+      "care.plans.commit",
+      "protocols.templates.read"
+    ],
+    "coverage": "partial",
+    "detail": "Standard single-plan contract only. Generic enrollment refuses regimens. A plan projects treatment steps from the same obligations, never an independent second progression. Custom campaigns and linked follow-up decisions remain native.",
+    "authority": "Active Gardener member, MFA, site or collection grants and browser approval",
+    "evidence": [
+      "lib/protocols/enrollment.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/integrations/protocols.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/planning.ts",
+      "docs/workflows/design.md"
+    ],
+    "backlog": [
+      "B-WFL-02"
+    ]
+  },
+  {
+    "id": "workflows.progress.read",
+    "domain": "Progress",
+    "name": "Inspect individual progression",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.progress.read"
+    ],
+    "coverage": "limited",
+    "detail": "Filter by enrollment, plant, campaign or status. Up to 25 rows, offset through 5,000. ID order. Version, stage key, assignee, wake time, attention, counts and up to 21 pending task IDs, kinds, occurrence and due times. No action key, eligibility time, plan ID or timing detail.",
+    "authority": "Active Gardener member, MFA, site or collection grants",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "workflows.progress.wait",
+    "domain": "Progress",
+    "name": "Advance through an elapsed timed gate",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.progress.read"
+    ],
+    "coverage": "full",
+    "detail": "The shared worker reevaluates eligibility and pending requirements. nextWakeAt is a scheduling signal. Time alone cannot supply a physical milestone, answer or observed outcome. The worker locks up to 25 due candidates individually, rechecks the initiator and blocks after five failed attempts with exponential backoff.",
+    "authority": "Active Gardener member, MFA, site or collection grants",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/worker.ts",
+      "scripts/check-protocol-clocks.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.progress.recurring",
+    "domain": "Progress",
+    "name": "Follow repeated work and missed windows",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.progress.read",
+      "protocols.history.read"
+    ],
+    "coverage": "limited",
+    "detail": "Uses common schedule or completion anchors, required review holds and recorded occurrences. Exact window policy, deadline and history of recalculated dates are absent from the projection.",
+    "authority": "Active Gardener member, MFA, site or collection grants",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "workflows.progress.temporary-care",
+    "domain": "Progress",
+    "name": "Apply and release temporary care",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.enroll.preview",
+      "protocols.enroll.commit",
+      "protocols.control.preview",
+      "protocols.control.commit",
+      "care.schedule.read"
+    ],
+    "coverage": "limited",
+    "detail": "Enrolled stage contributions start on entry or after required actions. Pause or closure removes them without rewriting defaults. Reads expose effective schedule sources but no complete contribution timeline or forecast.",
+    "authority": "Active Gardener member, MFA, site or collection grants and browser approval and Manager for control",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/care-conflict.ts",
+      "lib/integrations/schedules.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "workflows.progress.manual",
+    "domain": "Progress",
+    "name": "Confirm manual advancement",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native ADVANCE is restricted to pending ADVANCE or MANUAL work. Report and evaluation cannot satisfy it.",
+    "authority": "Native Gardener member",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "workflows.progress.waive",
+    "domain": "Progress",
+    "name": "Waive an eligible milestone",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Only a manager can waive a configured waivable action with a reason. Preserve human adjudication and surface eligibility read-only, without manufacturing a report.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.progress.report",
+    "domain": "Progress",
+    "name": "Report an actual physical milestone",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.report.preview",
+      "protocols.report.commit"
+    ],
+    "coverage": "full",
+    "detail": "DEFLASK, RINSE, PLANT, VENT, UNCOVER or OBSERVE requires matching task, version, eligible performedAt, physicallyCompleted true and separate browser attestation. Excludes treatment and dedicated domain events.",
+    "authority": "Active Gardener member, MFA, site or collection grants and browser approval and physical confirmation",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/requirements.ts",
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.progress.records",
+    "domain": "Progress",
+    "name": "Satisfy tasks from canonical domain records",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "care.record.preview",
+      "care.record.commit",
+      "care.group.preview",
+      "care.group.commit",
+      "care.repot.preview",
+      "care.repot.commit",
+      "plants.instances.move",
+      "treatments.regimen.preview",
+      "treatments.regimen.commit"
+    ],
+    "coverage": "limited",
+    "detail": "The worker checks actor, time, eligibility and reference on events. Compatible inspections can satisfy multiple obligations. Other ambiguous matches wait for review. Linked treatment steps use application submission. Uploading a new evidence photo still needs the browser.",
+    "authority": "Each source grant and its own scope and confirmation, current enrollment authority",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/events.ts",
+      "lib/protocols/shared-care.ts",
+      "lib/protocols/applications.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "workflows.progress.bloom-check",
+    "domain": "Progress",
+    "name": "Report a bloom inspection",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "The dedicated INSPECT action writes BLOOM_CHECK only after confirmation. Neither OBSERVE nor reporting an actual botanical event replaces this check.",
+    "authority": "Native Gardener member",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/inspection-record.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "workflows.progress.propagation-check",
+    "domain": "Progress",
+    "name": "Report a propagation inspection",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "The dedicated INSPECT action writes PROPAGATION_CHECK only after confirmation. Neither OBSERVE nor reporting an actual botanical event replaces this check.",
+    "authority": "Native Gardener member",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/inspection-record.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "workflows.evaluation.submit",
+    "domain": "Progress",
+    "name": "Answer an eligible evaluation",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.evaluate.preview",
+      "protocols.evaluate.commit"
+    ],
+    "coverage": "full",
+    "detail": "Supply version, taskId, configured answer, observedAt, optional measurement and notes. Shared validation checks eligibility. Answers drive branching. Evidence-required stages need separate permissions. Excludes linked treatment enrollments.",
+    "authority": "Active Gardener member, MFA, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/evaluation.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.evaluation.repeat",
+    "domain": "Progress",
+    "name": "Return for reevaluation after a conditional branch",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.evaluate.preview",
+      "protocols.evaluate.commit",
+      "protocols.progress.read",
+      "protocols.control.preview",
+      "protocols.control.commit"
+    ],
+    "coverage": "limited",
+    "detail": "The same engine can revisit stages. reviewEvery may hold a further evaluation for Manager retry. Answer labels are readable but destination keys and future timing are absent.",
+    "authority": "Active Gardener member, MFA, site or collection grants and browser approval and Manager for retry",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "workflows.evaluation.photo",
+    "domain": "Progress",
+    "name": "Attach a qualifying photo to an evaluation",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.evidence.preview",
+      "protocols.evidence.commit"
+    ],
+    "coverage": "full",
+    "detail": "Requires a qualifying photoId, same accession and eligible evidence window. No upload or moderation permission is conferred.",
+    "authority": "Active Gardener member, MFA, site or collection grants and browser approval plus media.timeline.read and botany.blooms.read",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.evaluation.issue",
+    "domain": "Progress",
+    "name": "Attach an issue observation to an evaluation",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.observation.preview",
+      "protocols.observation.commit",
+      "care.issues.read"
+    ],
+    "coverage": "limited",
+    "detail": "observationId required, photoId optional. Only the latest ten observations per issue are discoverable from issues.read. A linked observation does not resolve the issue.",
+    "authority": "Active Gardener member, MFA, site or collection grants and browser approval plus issue, media and bloom reads even without a photo",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "workflows.evaluation.context",
+    "domain": "Progress",
+    "name": "Associate a note or active quarantine",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native noteLink and quarantineLink bind ID, accession and updatedAt to the observation window. The external schema accepts neither.",
+    "authority": "Native Gardener member",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/engine.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "workflows.control.pause",
+    "domain": "Workflow controls",
+    "name": "Pause an active enrollment",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.control.preview",
+      "protocols.control.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Require reason. Removes current temporary settings and suspends wake time. Requires current version and excludes linked treatments and obligations under historical review.",
+    "authority": "Manager member, site or collection grants and browser approval externally, Gardener member natively",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/protocols/engine.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-02"
+    ]
+  },
+  {
+    "id": "workflows.control.resume",
+    "domain": "Workflow controls",
+    "name": "Resume a paused enrollment",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.control.preview",
+      "protocols.control.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Recomputes a digest of deadlines, omitted tasks, holds and settings. Resuming may block. Requires current version and excludes linked treatments and obligations under historical review.",
+    "authority": "Manager member, site or collection grants and browser approval externally, Gardener member natively",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/protocols/engine.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-02"
+    ]
+  },
+  {
+    "id": "workflows.control.cancel",
+    "domain": "Workflow controls",
+    "name": "Cancel an enrollment",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.control.preview",
+      "protocols.control.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Reason required. Ends the visit without claiming planned care happened. Requires current version and excludes linked treatments and obligations under historical review.",
+    "authority": "Manager member, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/protocols/engine.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-02"
+    ]
+  },
+  {
+    "id": "workflows.control.assign",
+    "domain": "Workflow controls",
+    "name": "Assign or clear responsibility",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.control.preview",
+      "protocols.control.commit"
+    ],
+    "coverage": "limited",
+    "detail": "An eligible assigneeId or explicit null changes responsibility only. No member lookup operation. Requires current version and excludes linked treatments and obligations under historical review.",
+    "authority": "Manager member, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/protocols/engine.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-02"
+    ]
+  },
+  {
+    "id": "workflows.control.retry",
+    "domain": "Workflow controls",
+    "name": "Retry blocked progression",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.control.preview",
+      "protocols.control.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Requires reason and renewed authority. Rechecks configuration and evidence holds. Cannot resolve disputed facts. Requires current version and excludes linked treatments and obligations under historical review.",
+    "authority": "Manager member, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/protocols/engine.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts"
+    ],
+    "backlog": [
+      "B-WFL-02"
+    ]
+  },
+  {
+    "id": "workflows.control.bulk",
+    "domain": "Workflow controls",
+    "name": "Change a reviewed campaign subset",
+    "native": [
+      "app/workflows/Bulk.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "missing",
+    "detail": "Native bulk selection handles 1–25 distinct versioned enrollments for PAUSE, CANCEL or ASSIGN. Individual calls cannot guarantee atomic campaign changes.",
+    "authority": "Native Gardener for pause and Manager for cancellation or assignment",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/protocols/engine.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/bulk.ts"
+    ],
+    "backlog": [
+      "B-WFL-02"
+    ]
+  },
+  {
+    "id": "workflows.control.migrate",
+    "domain": "Workflow controls",
+    "name": "Migrate one compatible enrollment",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.migrate.preview",
+      "protocols.migrate.commit"
+    ],
+    "coverage": "full",
+    "detail": "Review a newer same-protocol revision against up to 100 visits. Reject blocked, changed visited stages, parameter or reference drift, or changed linked regimen stages. Preserve deadlines and historical revisions.",
+    "authority": "Manager member, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/protocols/engine.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/migrate.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.control.conflict",
+    "domain": "Workflow controls",
+    "name": "Resolve conflicting temporary settings",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [
+      "protocols.control.preview",
+      "protocols.control.commit",
+      "protocols.insights.read"
+    ],
+    "coverage": "limited",
+    "detail": "Review blocking attention, pause or cancel a conflicting enrollment and retry. The external summary lacks the complete conflicting contributions and cannot authorize a forced overwrite.",
+    "authority": "Manager member, site or collection grants and browser approval",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/protocols/engine.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/care-conflict.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "workflows.control.evidence",
+    "domain": "Workflow controls",
+    "name": "Adjudicate ambiguous evidence",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "A person must select a matching canonical event and verify the original context. Keep selection in AxilDB. Expose scoped hold status and review link only.",
+    "authority": "Native Manager member only",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/protocols/engine.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/events.ts#resolveEvidence"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.control.reconcile",
+    "domain": "Workflow controls",
+    "name": "Reconcile corrected or disputed history",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx",
+      "app/workflow-actions.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Corrected evidence can halt work, end care contributions and place linked steps under review. A manager can retire disputed work or accept a qualifying current watering correction. Offer scoped review state without replay, deletion or automated decisions.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/protocols/engine.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "lib/protocols/store.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/corrections.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.history.read",
+    "domain": "Workflow reporting",
+    "name": "Review enrollment history",
+    "native": [
+      "app/workflows/accessions/[id]/page.tsx"
+    ],
+    "operations": [
+      "protocols.history.read"
+    ],
+    "coverage": "limited",
+    "detail": "Newest first with nextBeforeId, or offset through 5,000 and 25 entries per page. Visit, stage, revision, task, application source, answer and measurement where present. No general evidence body, actor, private reasons or corrected timing snapshot.",
+    "authority": "Active Gardener member, MFA, site or collection grants",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/history.ts"
+    ],
+    "backlog": [
+      "B-WFL-03"
+    ]
+  },
+  {
+    "id": "workflows.campaigns.summary",
+    "domain": "Workflow reporting",
+    "name": "Review campaign totals and progression groups",
+    "native": [
+      "app/workflows/Campaign.tsx"
+    ],
+    "operations": [
+      "protocols.campaigns.read"
+    ],
+    "coverage": "limited",
+    "detail": "One known campaign. Counts, outcomes, dates and stage groups reflect caller timezone. Use zero-based page with 25 dates and groups, more flag and at most eight outcome buckets. No independent campaign directory.",
+    "authority": "Active Gardener member, MFA, site or collection grants",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/campaign.ts"
+    ],
+    "backlog": [
+      "B-WFL-02"
+    ]
+  },
+  {
+    "id": "workflows.insights.counts",
+    "domain": "Workflow reporting",
+    "name": "Review operational Workflow intelligence",
+    "native": [
+      "app/workflows/page.tsx"
+    ],
+    "operations": [
+      "protocols.insights.read"
+    ],
+    "coverage": "full",
+    "detail": "Collection counts for open, active, blocked, temporary conflicts, substrate holds, late evaluations and late treatments as of query time. Counts enrollments, not pending task rows.",
+    "authority": "Active Gardener member, MFA, site or collection grants",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/insights.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.recovery.retry",
+    "domain": "Workflow reporting",
+    "name": "Recover a committed change after lost acknowledgement",
+    "native": [
+      "app/workflows/page.tsx"
+    ],
+    "operations": [
+      "protocols.control.preview",
+      "protocols.control.commit",
+      "protocols.progress.read"
+    ],
+    "coverage": "full",
+    "detail": "Retry an identical authorized request with the same key. The parent receipt guards the transaction. A new RETRY decision addresses a blocked enrollment only. Background reconciliation uses independent event identity and authority checks.",
+    "authority": "Manager member, site or collection grants and browser approval for control, Gardener for progress",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/configuration.ts",
+      "lib/integrations/mutations.ts",
+      "scripts/check-protocol-interruption.ts",
+      "scripts/check-protocol-recovery.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.recovery.diagnostics",
+    "domain": "Workflow reporting",
+    "name": "Inspect worker diagnostics",
+    "native": [
+      "app/workflows/Diagnostics.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Administrative worker state and repair tools could expose unrelated processing details. Only scoped attention, next wake and counts should be projected.",
+    "authority": "Native Manager member only",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/worker.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.legacy.history",
+    "domain": "Workflow reporting",
+    "name": "Read retired checklist runs",
+    "native": [
+      "app/workflows/archive/page.tsx",
+      "app/workflows/runs/[id]/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Historical outputs can contain private notes and linked artifacts. Keep original outputs under native review. A future scoped status projection could omit evidence and private notes.",
+    "authority": "Authorized native members",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/legacy.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "workflows.legacy.retire",
+    "domain": "Workflow reporting",
+    "name": "Acknowledge interruptions or retire legacy runs",
+    "native": [
+      "app/workflow-actions.ts#reviewLegacyRun"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Manager disposition preserves the historical execution record. Keep decisions in AxilDB, with at most a read-only disposition summary. Legacy execution is disabled.",
+    "authority": "Native Manager only",
+    "evidence": [
+      "lib/integrations/protocols.ts",
+      "lib/integrations/protocol-contracts.ts",
+      "scripts/check-protocols-api.ts",
+      "lib/protocols/legacy.ts"
+    ],
+    "backlog": []
+  }
+]
