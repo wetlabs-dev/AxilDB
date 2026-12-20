@@ -88,7 +88,7 @@ Normalizing a recipe with `recipes_update` preserves its existing draft state. P
   "id": "existing-dilute-recipe-id",
   "collectionId": "your-collection-id",
   "expectedUpdatedAt": "timestamp-returned-by-recipes-read",
-  "idempotencyKey": "publish-existing-dilute-001"
+  "idempotencyKey": "<unique-request-id>"
 }
 ```
 

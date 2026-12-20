@@ -34,11 +34,12 @@ for (const key of [
 ])
   process.env[key] = '3000' // Disposable fixture only, including paired REST and MCP denials
 const base = process.env.NEXT_PUBLIC_APP_URL
-const recoveryKey='cb02185d-f715-4309-8c00-69a10061d6b2'
+// Stable request identifier shared by the pre-restore and post-restore fixtures.
+const recoveryFixtureId = 'cb02185d-f715-4309-8c00-69a10061d6b2'
 async function verifyRestoredReview(){
   try {
     const row=await prisma.integrationMutationPreview.findFirstOrThrow({where:{
-      parameters:{path:['idempotencyKey'],equals:recoveryKey},approvedAt:{not:null},
+      parameters:{path:['idempotencyKey'],equals:recoveryFixtureId},approvedAt:{not:null},
       consumedAt:null,deniedAt:null,expiresAt:{gt:new Date()}}})
     const {collectionId}=row
     const before=await prisma.protocol.count({where:{collectionId}})
@@ -906,7 +907,7 @@ async function main() {
     assert(browserReview.summary.includes('Revision 1 → 3'))
     await prisma.user.update({where:{id:user.id},data:{emailVerifiedAt:new Date()}})
     const pendingEdit=await sdk.callTool({name:'protocols_edit_preview',arguments:{collectionId,
-      idempotencyKey:recoveryKey,protocolEdit:{operation:'STARTER',index:0}}})
+      idempotencyKey:recoveryFixtureId,protocolEdit:{operation:'STARTER',index:0}}})
     assert(!pendingEdit.isError)
     const pendingId=(pendingEdit.structuredContent as {previewId:string}).previewId
     await prisma.integrationMutationPreview.update({where:{id:pendingId},data:{approvedAt:new Date()}})

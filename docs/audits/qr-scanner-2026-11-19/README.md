@@ -45,7 +45,7 @@ TypeScript, production build, direct scanner-source lint, changed-source lint co
 | iPhone installed PWA | Physical-device verification required |
 | Android Chrome and installed PWA | Physical-device verification required |
 | Desktop Safari | Manual verification required |
-| Physical Brother/small accession labels, angled/obscured labels, indoor/dim light, glossy media | Physical print verification required |
+| Small accession labels printed on Brother stock, partly obscured or angled labels, dim indoor light and glossy media | Physical print verification required |
 
 On each phone, check initial permission, repeated reopen, rear-camera selection, inline preview, rotation/safe areas, background/return, flashlight when available, same-record scans, cross-collection navigation and camera release after close. Test a normal watering round: scan, view the instance, explicitly record Quick Water, scan the next label. Scanning itself must not record watering.
 
