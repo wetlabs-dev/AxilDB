@@ -1,3 +1,4 @@
+import {collectionRoleAtLeast} from '../roles'
 import {prepareRecord,readRecords} from './records'
 import { protocolReviewRole, protocolRead, changes, isProtocol, inspectProtocol, applyProtocol } from './protocols'
 import { authorize, reviewDigest } from '../protocols/store'
@@ -61,7 +62,8 @@ async function permission(
   op: Operation,
   c: string
 ) {
-  const actor = await collectionContext(db, ctx, c, 'GARDENER')
+  const note=op.id.startsWith('collection.notes.')
+  const actor = await collectionContext(db, ctx, c, note?'LOGGER':'GARDENER')
   if (
     [
       'adminChange',
@@ -75,9 +77,11 @@ async function permission(
   )
     return fail(403, 'manager_required')
   if(op.handler==='recordChange'||op.handler==='recordRead'){
-    const manager=/^botany\.purchases\.|^plants\.identity\.|^plants\.taxonomy\.edit\./.test(op.id)
+    const manager=/^collection\.(profile\.|wishlist\.|directory\.(merge|status)|definitions\.(merge|submit)|accessions\.merge|locations\.(edit|types|climate))|^botany\.purchases\.|^plants\.identity\.|^plants\.taxonomy\.edit\./.test(op.id)
     if(!actor.membership || (manager&&actor.role!=='MANAGER'))return fail(403,'membership_required')
-    await authorize(db,{userId:ctx.user.id,collectionId:c},manager?'MANAGER':'GARDENER')
+    if(note){
+      if(actor.collection.status!=='ACTIVE'||!collectionRoleAtLeast(actor.membership.role,'LOGGER')||!(await db.userTwoFactor.findUnique({where:{userId:ctx.user.id}}))?.enabledAt)return fail(403,'membership_required')
+    }else await authorize(db,{userId:ctx.user.id,collectionId:c},manager?'MANAGER':'GARDENER')
   }
   if(op.id.startsWith('protocols.')) await authorize(db,{userId:ctx.user.id,collectionId:c},
     protocolReviewRole(op.id))
@@ -319,7 +323,7 @@ async function inspect(
       )
     }
   } else if ('dimension' in p) {
-    if (p.min > p.max || (p.dimension === 'humidity' && p.min < 0))
+    if (p.min > p.max || (p.dimension === 'humidity' && (p.min < 0||p.max>100))||('locationId' in p && p.dimension==='temperature' && (p.min< -60||p.max>80)))
       return fail(400, 'invalid_range')
     const location = 'locationId' in p
     const row = location

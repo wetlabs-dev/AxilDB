@@ -454,6 +454,8 @@ export async function acceptPlantTransferPackage(options: {
     },
   })
   if (request.status !== 'PENDING') throw new Error('This transfer request has already been reviewed.')
+  if ((request.transferManifest as {kind?:string}|null)?.kind==='IDENTITY_ONLY')
+    throw Error('This identity-only offer needs a signed-in integration review. It cannot include notes or photos.')
 
   const sourceInstance = request.sourcePlantInstance
   const sourceCollectionId = request.sourceCollectionId

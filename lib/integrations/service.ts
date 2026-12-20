@@ -184,7 +184,11 @@ async function executeWithinTransaction(context: IntegrationContext, op: Operati
       const where: Prisma.PlantDefinitionWhereInput = { AND: [scope.definition, { ...(query.collectionId ? { collectionId: query.collectionId } : {}), ...(query.q ? { OR: ['genus', 'species', 'cultivarName'].map(field => ({ [field]: { contains: query.q, mode: 'insensitive' } })) } : {}) }] }
       result = page(await db.plantDefinition.findMany({ where, select: definitionSelect, orderBy: query.sort === 'name' ? [{ genus: 'asc' }, { species: 'asc' }, { id: 'asc' }] : { id: 'asc' }, ...paging(query) }), query); break
     }
-    case 'definition': result = await db.plantDefinition.findFirst({ where: { AND: [scope.definition, { id }] }, select: definitionSelect }); break
+    case 'definition': {
+      const row = await db.plantDefinition.findFirst({ where: { AND: [scope.definition, { id }] }, select: { ...definitionSelect, updatedAt: true } })
+      result = row && { ...row, updatedAt: row.updatedAt.toISOString() }
+      break
+    }
     default: return fail(404, 'operation_not_found')
   }
   if (!result) return fail(404, 'resource_not_found')

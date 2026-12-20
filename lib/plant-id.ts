@@ -79,6 +79,10 @@ export async function generatePlantId(
   },
 ) {
   const prefix = await plantIdPrefix(client, options)
+  return nextPlantIdForPrefix(client, prefix, options)
+}
+
+export async function nextPlantIdForPrefix(client:PlantIdClient,prefix:string,options:{collectionId:string;excludePlantInstanceId?:string|null}) {
 
   const existing = await client.plantInstance.findMany({
     where: {

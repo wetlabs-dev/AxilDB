@@ -475,12 +475,14 @@ export default async function CollectionTransfersPage({ searchParams }: { search
                 {preview.senderNote && <p className="mt-3 rounded-md bg-[#f5f0e2] p-3 text-sm">{preview.senderNote}</p>}
                 {request.status === 'PENDING' && (
                   <div className="mt-4 grid gap-3 lg:grid-cols-2">
+                    {(request.transferManifest as {kind?:string}|null)?.kind==='IDENTITY_ONLY' ?
+                      <p className="rounded-lg border p-3 text-sm">Identity only. To accept, request a transfer review through your integration. Photos, notes and purchase details stay with the sender.</p> :
                     <form action={acceptPlantTransferRequest} className="grid gap-2 rounded-lg border border-green-200 bg-green-50/60 p-3">
                       <input type="hidden" name="collectionSlug" value={collection.slug} />
                       <input type="hidden" name="id" value={request.id} />
                       <TextArea label="Receiver note" name="receiverNote" />
                       <Button>Accept transfer</Button>
-                    </form>
+                    </form>}
                     <form action={declinePlantTransferRequest} className="grid gap-2 rounded-lg border border-red-200 bg-red-50/40 p-3">
                       <input type="hidden" name="collectionSlug" value={collection.slug} />
                       <input type="hidden" name="id" value={request.id} />

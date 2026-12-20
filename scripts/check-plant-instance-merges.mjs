@@ -3,11 +3,12 @@ import fs from 'node:fs'
 const read = (path) => fs.readFileSync(path, 'utf8')
 const schema = read('prisma/schema.prisma')
 const migration = read('prisma/migrations/20260819120000_plant_instance_merges/migration.sql')
-const action = read('app/plant-instance-merge-actions.ts')
+const action = read('lib/merge-specimens.ts')
 const detail = read('app/instances/[id]/page.tsx')
 const timeline = read('lib/timeline/plantTimeline.ts')
 
 const checks = [
+  ['shared merge transaction', read('app/plant-instance-merge-actions.ts').includes('mergeSpecimens(tx') && read('lib/integrations/collection-merges.ts').includes('mergeSpecimens(')],
   ['immutable merge model', schema.includes('model PlantInstanceMerge') && schema.includes('model PlantInstanceMergeConstituent')],
   ['production migration', migration.includes('CREATE TABLE "PlantInstanceMerge"') && migration.includes('ON DELETE RESTRICT')],
   ['same-definition eligibility', action.includes('definitionIds.size !== 1')],

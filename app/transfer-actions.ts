@@ -324,7 +324,7 @@ export async function declinePlantTransferRequest(fd: FormData) {
     },
   })
   await prisma.plantTransferRequest.update({
-    where: { id: request.id },
+    where: { id: request.id, status: 'PENDING', updatedAt: request.updatedAt },
     data: { status: 'DECLINED', reviewedById: user.id, reviewedAt: new Date(), receiverNote },
   })
   await audit(user, 'DECLINE', 'PLANT_TRANSFER_REQUEST', request.id, `Declined transfer of ${request.sourcePlantInstance.plantId} from ${request.sourceCollection.name}`, undefined, collection.id)
@@ -355,7 +355,7 @@ export async function cancelPlantTransferRequest(fd: FormData) {
     include: { targetCollection: true, sourcePlantInstance: true },
   })
   await prisma.plantTransferRequest.update({
-    where: { id: request.id },
+    where: { id: request.id, status: 'PENDING', updatedAt: request.updatedAt },
     data: { status: 'CANCELLED', reviewedById: user.id, reviewedAt: new Date() },
   })
   await audit(user, 'CANCEL', 'PLANT_TRANSFER_REQUEST', request.id, `Cancelled transfer of ${request.sourcePlantInstance.plantId} to ${request.targetCollection.name}`, undefined, collection.id)

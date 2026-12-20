@@ -35,7 +35,9 @@ const identityFields = {
   gbifUrl: true,
 } as const
 
+import {readAdministration,reviewAdministration} from './collection-admin'
 export async function readRecords(db: DB, ctx: Context, op: string, input: Record<string, unknown>) {
+  if(op.startsWith('collection.'))return readAdministration(db,ctx,op,input)
   if (op === 'products.inventory.read') return readStock(db, s.lookup.parse(input))
   if (op.startsWith('botany.')) return readCommerce(db, ctx, op, input)
   if (op === 'plants.taxonomy.read') {
@@ -442,7 +444,7 @@ async function accessionChange(db: DB, ctx: Context, op: string, input: unknown)
 // The callback is never run by a preview, a status lookup or the browser approval.
 export async function prepareRecord(db: DB, ctx: Context, operation: string, input: Record<string, unknown>) {
   const op = operation.replace(/\.(preview|commit)$/, '')
-  const review: Proposal = op.startsWith('botany.')
+  const review: Proposal = op.startsWith('collection.') ? await reviewAdministration(db,ctx,op,input,definitionChange) : op.startsWith('botany.')
     ? await reviewCommerce(db, ctx, op, input)
     : op.startsWith('products.') || op.startsWith('recipes.')
     ? await reviewProduct(db, ctx, op, input)

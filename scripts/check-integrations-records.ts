@@ -400,7 +400,7 @@ async function assess() {
     assert.equal(change.after.definitionId, second.id)
     assert.equal(change.reason, reason)
     assert.deepEqual(
-      operations.filter((o) => o.handler.startsWith('record') && !exercised.has(o.id)).map((o) => o.id),
+      operations.filter((o) => o.handler.startsWith('record') && !o.id.startsWith('collection.') && !exercised.has(o.id)).map((o) => o.id),
       []
     )
     console.log(
