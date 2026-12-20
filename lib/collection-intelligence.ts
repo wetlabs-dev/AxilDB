@@ -1,5 +1,6 @@
+import { deferral, researchSources } from './curator-research'
 import { openStatuses } from '@/lib/plant-issues'
-import { visibleApplications } from '@/lib/protocols/plan-scope'
+import { reportApplications } from './treatment-report-scope'
 import { filterAuthorizedCare } from '@/lib/protocols/authority'
 import { activeProtocolCare } from '@/lib/inspections'
 import {
@@ -31,9 +32,10 @@ function metric(
   measure: string,
   count: number,
   sample: number,
-  interpretation: string
+  interpretation: string,
+  group?: Metric['group']
 ) {
-  return { measure, count, sample, interpretation }
+  return { measure, count, sample, interpretation, ...(group ? { group } : {}) }
 }
 export async function attention(db: DB, collectionId: string) {
   const where = { collectionId, status: 'ACTIVE' }
@@ -99,7 +101,8 @@ export async function summary(db: DB, collectionId: string) {
         'Active accessions',
         await db.plantInstance.count({ where: { ...where, status: 'ACTIVE' } }),
         total,
-        'All recorded accessions form the comparison group.'
+        'All recorded accessions form the comparison group.',
+        { kind: 'active' }
       ),
       metric(
         'Definitions in use',
@@ -110,7 +113,8 @@ export async function summary(db: DB, collectionId: string) {
           },
         }),
         definitions,
-        'Definitions represented by active plants.'
+        'Definitions represented by active plants.',
+        { kind: 'represented' }
       ),
     ],
     'Accession counts do not establish survival rates.'
@@ -127,28 +131,32 @@ export async function history(db: DB, collectionId: string, userId: string) {
     where,
     _count: true,
     orderBy: [{ method: 'asc' }, { successStatus: 'asc' }],
-    take: 100,
+    take: 101,
   })
   const issues = await db.plantIssue.groupBy({
     by: ['category', 'status'],
     where: { plant },
     _count: true,
     orderBy: [{ category: 'asc' }, { status: 'asc' }],
-    take: 100,
+    take: 101,
   })
-  const outcomeScope = {collectionId, application: {collectionId, voidedAt:null,
-    plantInstance:{collectionId}, ...visibleApplications(userId)}}
+  const outcomeScope = {
+    collectionId,
+    application: reportApplications(collectionId, userId),
+  }
   const treatments = await db.treatmentApplicationOutcome.groupBy({
     by: ['effectiveness'],
     where: outcomeScope,
     _count: true,
     orderBy: { effectiveness: 'asc' },
-    take: 50,
+    take: 51,
   })
   const issueCount = await db.plantIssue.count({ where: { plant } })
-  const treatmentCount = await db.treatmentApplicationOutcome.count({ where: outcomeScope })
+  const treatmentCount = await db.treatmentApplicationOutcome.count({
+    where: outcomeScope,
+  })
   const propagationCount = await db.propagationEvent.count({ where })
-  return report(
+  const data = report(
     [
       metric(
         'Open blooms',
@@ -156,35 +164,49 @@ export async function history(db: DB, collectionId: string, userId: string) {
           where: { collectionId, plantInstance: plant, bloomEndDate: null },
         }),
         blooms,
-        'Check for unrecorded bloom endings.'
+        'Check for unrecorded bloom endings.',
+        { kind: 'blooms' }
       ),
-      ...methods.map((m) =>
-        metric(
-          'Propagation · ' + m.method + ' · ' + m.successStatus,
-          m._count,
-          propagationCount,
-          'Recorded outcome by method.'
-        )
-      ),
-      ...issues.map((m) =>
-        metric(
-          'Issue · ' + m.category + ' · ' + m.status,
-          m._count,
-          issueCount,
-          'Review recurring categories for inspection priorities.'
-        )
-      ),
-      ...treatments.map((m) =>
-        metric(
-          'Treatment · ' + m.effectiveness,
-          m._count,
-          treatmentCount,
-          'Reported effectiveness only.'
-        )
-      ),
+      ...methods
+        .slice(0, 100)
+        .map((m) =>
+          metric(
+            'Propagation · ' + m.method + ' · ' + m.successStatus,
+            m._count,
+            propagationCount,
+            'Recorded outcome by method.',
+            { kind: 'propagation', method: m.method, status: m.successStatus }
+          )
+        ),
+      ...issues
+        .slice(0, 100)
+        .map((m) =>
+          metric(
+            'Issue · ' + m.category + ' · ' + m.status,
+            m._count,
+            issueCount,
+            'Review recurring categories for inspection priorities.',
+            { kind: 'issues', category: m.category, status: m.status }
+          )
+        ),
+      ...treatments
+        .slice(0, 50)
+        .map((m) =>
+          metric(
+            'Treatment · ' + m.effectiveness,
+            m._count,
+            treatmentCount,
+            'Reported effectiveness only.',
+            { kind: 'treatment', effectiveness: m.effectiveness }
+          )
+        ),
     ],
-    'All recorded history, including inactive plants. Repeated events may describe one plant. No causal inference. At most 100 groups per domain and 50 treatment groups.'
+    'All recorded history, including inactive plants. Repeated events may describe one plant. Each outcome on a visible, nonvoid application counts separately. No causal inference. At most 100 groups per domain and 50 treatment groups.'
   )
+  return {
+    ...data,
+    truncated: methods.length > 100 || issues.length > 100 || treatments.length > 50,
+  }
 }
 export async function acquisitions(db: DB, collectionId: string) {
   const where = { collectionId, acquisitionStatus: 'WISHLIST' as const }
@@ -204,13 +226,15 @@ export async function acquisitions(db: DB, collectionId: string) {
           },
         }),
         total,
-        'Check whether already represented definitions still belong on the wishlist.'
+        'Check whether already represented definitions still belong on the wishlist.',
+        { kind: 'wishlist' }
       ),
       metric(
         'Acquisitions without a source',
         missing.items.length,
         purchases,
-        'Review provenance before relying on acquisition history.'
+        'Review provenance before relying on acquisition history.',
+        { kind: 'missingSource' }
       ),
     ],
     'Exact local definition matches only. No price or seller assessment.'
@@ -246,6 +270,16 @@ export async function workload(
   capacity: number,
   now = new Date()
 ) {
+  return (await workloadAssessment(db, collectionId, userId, capacity, now)).report
+}
+export async function workloadAssessment(
+  db: DB,
+  collectionId: string,
+  userId: string,
+  capacity: number,
+  now = new Date(),
+  includeWorkflows = false
+) {
   if (
     (await db.plantInstance.count({
       where: { collectionId, status: 'ACTIVE' },
@@ -265,10 +299,15 @@ export async function workload(
     timezone,
     persistQuietPlan: false,
     scopedWorkflowReads: true,
+    internalWorkflows: includeWorkflows,
+    workflowSessionVerified: includeWorkflows,
     now,
   })
   const today = dateInputValue(now, timezone)
-  const due = items.filter((i) => !i.quietToday && !i.schedulingConflict && dateInputValue(i.dueAt, timezone) <= today)
+  const due = items.filter(
+    (i) =>
+      !i.quietToday && !i.schedulingConflict && dateInputValue(i.dueAt, timezone) <= today
+  )
   const checks = due.filter(
     (i) =>
       ['HEALTH_CHECK', 'PEST_CHECK'].includes(i.taskType) &&
@@ -290,68 +329,91 @@ export async function workload(
   const coordinate = new Map(
     profiles.map((p) => [
       p.id,
-      (p.inspectionProfile ?? p.plantDefinition.inspectionProfile)
-        ?.coordinate ?? true,
+      (p.inspectionProfile ?? p.plantDefinition.inspectionProfile)?.coordinate ?? true,
     ])
   )
-  const sessions = new Set(
-    checks.map((i) =>
-      collection.inspectionCombined && coordinate.get(i.plantInstanceId!)
-        ? i.plantInstanceId
-        : i.key
-    )
+  // Stabilize equal priorities and due dates before assigning capacity or a session representative.
+  items.sort(
+    (a, b) =>
+      b.priority - a.priority ||
+      a.dueAt.getTime() - b.dueAt.getTime() ||
+      (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
   )
-  const fertilizer = items.filter((i) => i.taskType === 'FERTILIZE')
-  return report(
+  const sessions = new Map(
+    checks.map((i) => [
+      i.key,
+      collection.inspectionCombined && coordinate.get(i.plantInstanceId!)
+        ? i.plantInstanceId!
+        : i.key,
+    ])
+  )
+  const counted = new Set<string>()
+  const rows = items.map((i, index) => {
+    const sessionId = sessions.get(i.key) ?? null
+    const dueDate = dateInputValue(i.dueAt, timezone)
+    const flags = {
+      overdue: dueDate < today,
+      today: !i.quietToday && !i.schedulingConflict && dueDate === today,
+      upcoming: !i.schedulingConflict && dueDate > today,
+      conflict: !!i.schedulingConflict,
+      sessions: !!sessionId && !counted.has(sessionId),
+      withoutRecipe: !i.fertilizerRecipeId,
+      overflow: index >= capacity,
+    }
+    if (sessionId) counted.add(sessionId)
+    return {
+      id: i.key,
+      plantInstanceId: i.plantInstanceId ?? null,
+      taskType: i.taskType,
+      dueDate,
+      sessionId,
+      enrollmentIds: [...new Set(i.enrollmentIds)].sort(),
+      flags,
+    }
+  })
+  type Kind = keyof (typeof rows)[number]['flags'] | (typeof careTaskTypes)[number]
+  function sample(kind: Kind) {
+    return kind === 'sessions'
+      ? rows.filter((r) => r.sessionId)
+      : kind === 'withoutRecipe'
+      ? rows.filter((r) => r.taskType === 'FERTILIZE')
+      : rows
+  }
+  function matches(row: (typeof rows)[number], kind: Kind) {
+    return kind in row.flags
+      ? row.flags[kind as keyof typeof row.flags]
+      : row.taskType === kind
+  }
+  function measure(kind: Kind, label: string, note: string) {
+    const data = sample(kind)
+    return metric(label, data.filter((r) => matches(r, kind)).length, data.length, note, {
+      kind,
+    })
+  }
+  const data = report(
     [
-      metric(
-        'Overdue tasks',
-        items.filter((i) => dateInputValue(i.dueAt, timezone) < today).length,
-        items.length,
-        'Includes missed care held during Quiet Days.'
-      ),
-      metric(
-        'Due today',
-        due.filter((i) => dateInputValue(i.dueAt, timezone) === today).length,
-        items.length,
-        'Excludes earlier dates.'
-      ),
-      metric(
-        'Upcoming',
-        items.filter((i) => !i.schedulingConflict && dateInputValue(i.dueAt, timezone) > today).length,
-        items.length,
-        'Later queue dates.'
-      ),
-      metric(
+      measure('overdue', 'Overdue tasks', 'Includes missed care held during Quiet Days.'),
+      measure('today', 'Due today', 'Excludes earlier dates.'),
+      measure('upcoming', 'Upcoming', 'Later queue dates.'),
+      measure(
+        'conflict',
         'Scheduling conflicts',
-        items.filter((i) => i.schedulingConflict).length,
-        items.length,
         'These open tasks need a date review before scheduling.'
       ),
-      metric(
+      measure(
+        'sessions',
         'Inspection sessions',
-        sessions.size,
-        checks.length,
         'Due and overdue routine checks grouped by profile preference.'
       ),
-      ...careTaskTypes.map((k) =>
-        metric(
-          k,
-          items.filter((i) => i.taskType === k).length,
-          items.length,
-          'Routine queue tasks.'
-        )
-      ),
-      metric(
+      ...careTaskTypes.map((k) => measure(k, k, 'Routine queue tasks.')),
+      measure(
+        'withoutRecipe',
         'Fertilizing without a recipe',
-        fertilizer.filter((i) => !i.fertilizerRecipeId).length,
-        fertilizer.length,
         'Review effective recipe assignments.'
       ),
-      metric(
+      measure(
+        'overflow',
         'Tasks beyond capacity',
-        Math.max(0, items.length - capacity),
-        items.length,
         `At ${capacity} tasks per session, allow ${Math.ceil(
           items.length / capacity
         )} sessions.`
@@ -359,27 +421,22 @@ export async function workload(
     ],
     `Open queue on ${today} in ${timezone}. Counts include condition tasks, reminders and treatments. Combined visits do not reduce individual task totals. Completed entries excluded.`
   )
+  const context = { timezone, assessmentDate: today, capacity, includeWorkflows }
+  return {
+    report: { ...data, fingerprint: hash([collectionId, context, rows]) },
+    context,
+    members: (kind: Kind) =>
+      sample(kind).map((row) => {
+        const { flags, ...item } = row
+        return { ...item, included: matches(row, kind) }
+      }),
+  }
 }
 const phase = 'COLLECTION_INTELLIGENCE'
 const suggestionType = 'ADVICE'
-function deferral(reason: string) {
-  if (/OPENAI_API_KEY/.test(reason))
-    return ['PROVIDER_UNAVAILABLE', 'Provider configuration missing']
-  if (/participating/.test(reason))
-    return ['DISABLED', 'Collection participation disabled']
-  if (/budget/i.test(reason)) return ['BUDGET', 'Budget limit']
-  if (/429|rate limit/i.test(reason))
-    return ['RATE_LIMIT', 'Provider rate limit']
-  if (/timeout|timed out/i.test(reason)) return ['TIMEOUT', 'Provider timeout']
-  if (/permission denied/i.test(reason))
-    return ['ACCESS', 'Worker permissions require review']
-  if (/json|response|schema/i.test(reason))
-    return ['RESPONSE', 'Provider response validation failed']
-  return ['RETRY', 'Retry pending · review administrator diagnostics']
-}
 export async function curator(db: DB, collectionId: string) {
   const jobs = await db.aiCuratorJob.findMany({
-    where: { collectionId },
+    where: { collectionId, OR: [{ plantDefinitionId: null }, { plantDefinition: { collectionId } }] },
     orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
     take: 20,
     select: {
@@ -398,6 +455,7 @@ export async function curator(db: DB, collectionId: string) {
         orderBy: { id: 'asc' },
         select: {
           id: true,
+          plantDefinitionId: true,
           activity: true,
           status: true,
           applicability: true,
@@ -423,29 +481,22 @@ export async function curator(db: DB, collectionId: string) {
         j.status === 'DEFERRED' ? deferral(j.blockingReason ?? '')[0] : null,
       reason:
         j.status === 'DEFERRED' ? deferral(j.blockingReason ?? '')[1] : null,
-      proposals: j.cadenceProposals.map(
-        ({ sourceReferences, rationale, ...p }) => ({
+      proposals: j.cadenceProposals
+        .filter((p) => p.plantDefinitionId === j.plantDefinitionId)
+        .map(({ plantDefinitionId: _definition, sourceReferences, rationale, ...p }) => ({
           ...p,
           rationale: rationale.slice(0, 500),
-          sources: Array.isArray(sourceReferences)
-            ? sourceReferences
-                .flatMap((r) =>
-                  r &&
-                  typeof r === 'object' &&
-                  !Array.isArray(r) &&
-                  typeof r.url === 'string' &&
-                  /^https:\/\/[^@/?#\s]+(?:[/?#]|$)/.test(r.url)
-                    ? [r.url.slice(0, 400)]
-                    : []
-                )
-                .slice(0, 5)
-            : [],
-        })
-      ),
+          sources: researchSources(sourceReferences),
+        })),
       updatedAt: j.updatedAt.toISOString(),
     })),
     pendingSuggestions: await db.aiCuratorSuggestion.count({
-      where: { collectionId, status: 'PENDING', NOT: { phase } },
+      where: {
+        collectionId,
+        status: 'PENDING',
+        NOT: { phase },
+        OR: [{ plantDefinitionId: null }, { plantDefinition: { collectionId } }],
+      },
     }),
   }
 }
@@ -601,7 +652,8 @@ export async function decide(
   userId: string,
   id: string,
   version: string,
-  decision: string
+  decision: string,
+  feedbackPreviewId?: string
 ) {
   await lock(db, 'advice:' + collectionId)
   if (decision === 'PREPARE') {
@@ -613,12 +665,13 @@ export async function decide(
         suggestionType,
         collectionId,
         status: 'ACCEPTED',
+        targetEntityId: null,
         updatedAt: new Date(version),
         plantDefinition: { collectionId },
       },
     })
     const p = schema.proposal.parse(row.suggestedValue)
-    if (!p.cadence || row.plantDefinitionId !== p.definitionId)
+    if (!p.cadence || p.topic !== 'CARE' || row.targetField !== p.topic || row.plantDefinitionId !== p.definitionId)
       throw Error('No inspection proposal.')
     const { activity, interval, unit } = p.cadence
     const where = { plantDefinitionId: p.definitionId, activity }
@@ -642,6 +695,11 @@ export async function decide(
         provider: 'External integration',
         recoveryKey: 'advice:' + id,
       },
+    })
+    // Also bump the advice revision so an older configuration review cannot link it a second time.
+    await db.aiCuratorSuggestion.update({
+      where: { id, updatedAt: row.updatedAt, targetEntityId: null },
+      data: { updatedAt: new Date() },
     })
     await db.auditLog.create({
       data: {
@@ -684,11 +742,11 @@ export async function decide(
       ...(feedback ? { status: 'ACCEPTED' } : {}),
     },
     data: {
-      reviewedAt: new Date(),
-      reviewedByUserId: userId,
       ...(feedback
         ? { reviewNote: decision }
         : {
+            reviewedAt: new Date(),
+            reviewedByUserId: userId,
             status: decision,
             expiresAt:
               decision === 'SNOOZED'
@@ -706,6 +764,7 @@ export async function decide(
       entityType: 'AiCuratorSuggestion',
       entityId: id,
       summary: decision,
+      ...(feedback ? { metadata: JSON.stringify({ previousVersion: version, feedbackPreviewId }) } : {}),
     },
   })
 }
@@ -852,6 +911,14 @@ export async function simulation(
   userId: string,
   profileId?: string
 ) {
+  return (await simulationAssessment(db, collectionId, userId, profileId)).report
+}
+export async function simulationAssessment(
+  db: DB,
+  collectionId: string,
+  userId: string,
+  profileId?: string
+) {
   const timezone = timeZoneForPreference(
     await db.emailPreference.findUnique({ where: { userId } })
   )
@@ -873,9 +940,11 @@ export async function simulation(
     take: 500,
     orderBy: { id: 'asc' },
     select: {
+      id: true,
       inspectionProfile: true,
       inspectionAssignedAt: true,
-      protocolEnrollments: activeProtocolCare, careCadenceOverrides: true,
+      protocolEnrollments: activeProtocolCare,
+      careCadenceOverrides: true,
       inspectionWatches: { where: { endedAt: null } },
       plantDefinition: {
         select: {
@@ -886,75 +955,99 @@ export async function simulation(
       },
     },
   })
-  await filterAuthorizedCare(db,collectionId,plants)
+  await filterAuthorizedCare(db, collectionId, plants)
   const metrics: Metric[] = []
-  for (const next of profile ? [null, profile] : [null]) {
-    const counts = [0, 0]
-    let pairs = 0,
-      watched = 0,
-      missing = 0
-    for (const plant of plants) {
-      const dates = inspectionActivities.map((activity, index) => {
+  const context = {
+    timezone,
+    assessmentDate: dateInputValue(now, timezone),
+    profileId: profileId ?? null,
+  }
+  const scenarios = (profile ? [null, profile] : [null]).map((next) => {
+    const scenario = next ? ('proposed' as const) : ('current' as const)
+    const prefix = next ? 'Proposed · ' : 'Current · '
+    const rows = plants.map((plant) => {
+      if (
+        [plant.inspectionProfile, plant.plantDefinition.inspectionProfile].some(
+          (p) => p && p.collectionId !== collectionId
+        )
+      )
+        return fail(409, 'scope_changed')
+      const checks = inspectionActivities.map((activity) => {
         const result = inspectionCadence(
           activity,
-          next
-            ? { ...plant, inspectionProfile: next, inspectionAssignedAt: now }
-            : plant,
+          next ? { ...plant, inspectionProfile: next, inspectionAssignedAt: now } : plant,
           now,
           timezone
         )
-        if (result.source === 'Temporary monitoring') watched++
         const due = cadenceDueAt(now, result.cadence, timezone)
-        if (!due) {
-          missing++
-          return null
+        return {
+          activity,
+          watched: result.source === 'Temporary monitoring',
+          missing: !due,
+          date:
+            due && due <= addCalendarDays(now, 30, timezone)
+              ? dateInputValue(due, timezone)
+              : null,
         }
-        if (due <= addCalendarDays(now, 30, timezone)) {
-          counts[index]++
-          return dateInputValue(due, timezone)
-        }
-        return null
       })
-      if (dates[0] && dates[0] === dates[1]) pairs++
+      const [healthDate, pestDate] = checks.map((c) => c.date)
+      return { plantInstanceId: plant.id, healthDate, pestDate, checks }
+    })
+    type Kind = 'health' | 'pest' | 'pairs' | 'watches' | 'unscheduled'
+    function members(kind: Kind) {
+      return rows.flatMap(({ checks, ...row }) => {
+        if (kind === 'watches' || kind === 'unscheduled')
+          return checks.map((c) => ({
+            ...row,
+            id: row.plantInstanceId + ':' + c.activity,
+            activity: c.activity as string | null,
+            included: kind === 'watches' ? c.watched : c.missing,
+          }))
+        return [
+          {
+            ...row,
+            id: row.plantInstanceId,
+            activity: null,
+            included:
+              kind === 'health'
+                ? !!row.healthDate
+                : kind === 'pest'
+                ? !!row.pestDate
+                : !!row.healthDate && row.healthDate === row.pestDate,
+          },
+        ]
+      })
     }
-    const prefix = next ? 'Proposed · ' : 'Current · '
-    metrics.push(
-      metric(
-        prefix + 'Health checks',
-        counts[0],
-        plants.length,
-        'Next interval within 30 days.'
-      ),
-      metric(
-        prefix + 'Pest checks',
-        counts[1],
-        plants.length,
-        'Next interval within 30 days.'
-      ),
-      metric(
-        prefix + 'Same-day pairs',
-        pairs,
-        plants.length,
-        'Potential combined visits.'
-      ),
-      metric(
-        prefix + 'Temporary watches',
-        watched,
-        plants.length * 2,
-        'Effective monitoring intervals.'
-      ),
-      metric(
-        prefix + 'Unscheduled checks',
-        missing,
-        plants.length * 2,
-        'Review missing inspection intervals.'
+    function measure(kind: Kind, label: string, note: string) {
+      const data = members(kind)
+      metrics.push(
+        metric(prefix + label, data.filter((r) => r.included).length, data.length, note, {
+          kind,
+          scenario,
+        })
       )
-    )
-  }
-  return report(
+    }
+    measure('health', 'Health checks', 'Next interval within 30 days.')
+    measure('pest', 'Pest checks', 'Next interval within 30 days.')
+    measure('pairs', 'Same-day pairs', 'Potential combined visits.')
+    measure('watches', 'Temporary watches', 'Effective monitoring intervals.')
+    measure('unscheduled', 'Unscheduled checks', 'Review missing inspection intervals.')
+    return { scenario, rows, members }
+  })
+  const data = report(
     metrics,
     `First ${plants.length} of ${total} active local accessions. Assumes both checks completed today in ${timezone}. Compares the next interval only with current watches held constant. The actual queue uses recorded history and calendar adjustments.`
   )
+  return {
+    report: {
+      ...data,
+      truncated: plants.length < total,
+      fingerprint: hash([collectionId, context, total, scenarios.map((s) => s.rows)]),
+    },
+    context,
+    total,
+    scenarios,
+  }
 }
 
 export async function patterns(db: DB, collectionId: string) {
@@ -964,12 +1057,12 @@ export async function patterns(db: DB, collectionId: string) {
     by: [...by],
     where,
     orderBy: { currentLocationId: 'asc' },
-    take: 100,
+    take: 101,
     _count: true,
   })
-  const ids = groups.flatMap((g) =>
-    g.currentLocationId ? [g.currentLocationId] : []
-  )
+  const ids = groups
+    .slice(0, 100)
+    .flatMap((g) => (g.currentLocationId ? [g.currentLocationId] : []))
   const locations = await db.location.findMany({
     where: { collectionId, id: { in: ids } },
     select: { id: true, name: true },
@@ -983,21 +1076,22 @@ export async function patterns(db: DB, collectionId: string) {
     },
     _count: true,
   })
-  return report(
+  const data = report(
     groups.flatMap((g) => {
       const location = locations.find((l) => l.id === g.currentLocationId)
       return location
         ? [
             metric(
               location.name + ' · ' + location.id,
-              affected.find((a) => a.currentLocationId === location.id)
-                ?._count ?? 0,
+              affected.find((a) => a.currentLocationId === location.id)?._count ?? 0,
               g._count,
-              'Accessions with open or recurring issues.'
+              'Accessions with open or recurring issues.',
+              { kind: 'location', locationId: location.id }
             ),
           ]
         : []
     }),
     'First 100 location groups by ID. Current placement may differ from location at onset. Small samples cannot establish cause.'
   )
+  return { ...data, truncated: groups.length > 100 }
 }

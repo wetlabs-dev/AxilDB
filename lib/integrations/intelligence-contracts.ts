@@ -1,3 +1,4 @@
+import { group } from './review-reports-contracts'
 import { z } from 'zod'
 import { writeIdentity } from './workflow-contracts'
 const id = z.string().min(1).max(100)
@@ -9,6 +10,7 @@ export const scenario = scope.extend({
 export const metric = z
   .object({
     key: z.string().optional(),
+    group: group.optional(),
     measure: z.string(),
     count: z.number(),
     sample: z.number(),
@@ -18,6 +20,7 @@ export const metric = z
 export const report = z
   .object({
     metrics: z.array(metric),
+    truncated: z.boolean().optional(),
     limitations: z.array(z.string()),
     fingerprint: z.string(),
   })

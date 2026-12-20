@@ -1,3 +1,5 @@
+import { feedbackAccess, linkImplementation } from './review-feedback'
+import { proposal } from './intelligence-contracts'
 import {cadenceActivities} from '../care-cadences'
 import {reconcileCareAdjustment} from '../care-cadence-service'
 import {session} from './review-health-contracts'
@@ -62,6 +64,7 @@ type Change = ReturnType<(typeof _contracts)[number]['parse']>
 const opFor = (id: string) => operations.find((o) => o.id === id)!
 // Optional evidence must remain authorized on preview, browser review, commit and retry.
 async function sessionAccess(db:DB,ctx:IntegrationContext,op:Operation,input:unknown) {
+  if (op.id.startsWith('intelligence.recommendations.feedback.')) return feedbackAccess(db, ctx, input)
   if (!op.id.startsWith('health.session.')) return
   const {collectionId,photoId,treatmentId}=session.parse(input)
   if (photoId) await requireCollectionScope(db,ctx,opFor('media.timeline.read'),collectionId)
@@ -147,17 +150,29 @@ async function inspect(
       opFor('intelligence.recommendations.read'),
       c
     )
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'advice:' + c},0))`
     const r = await db.aiCuratorSuggestion.findFirst({
       where: {
         id: recommendationId,
         collectionId: c,
         phase: 'COLLECTION_INTELLIGENCE',
         suggestionType: 'ADVICE',
+        plantDefinition: { collectionId: c },
         status: 'ACCEPTED',
       },
     })
-    if (!r || r.targetEntityId || !r.plantDefinitionId)
+    if (!r || r.targetEntityId || !r.plantDefinitionId ||
+        await db.careCadenceProposal.findUnique({
+          where: { recoveryKey: 'advice:' + recommendationId },
+          select: { id: true },
+        }))
       return fail(409, 'recommendation_unavailable')
+    const advice = proposal.parse(r.suggestedValue)
+    if (advice.definitionId !== r.plantDefinitionId || advice.topic !== r.targetField ||
+        (advice.cadence && (!('activity' in p) || p.change !== 'SET' ||
+          advice.cadence.activity !== p.activity || advice.cadence.interval !== p.interval ||
+          advice.cadence.unit !== p.unit)))
+      return fail(409, 'recommendation_target_mismatch')
     const plant =
       'plantInstanceId' in p
         ? await db.plantInstance.findFirst({
@@ -691,16 +706,10 @@ export async function configuration(
       where: { id: previewId },
       data: { consumedAt: new Date() },
     })
-    if ('recommendationId' in p && p.recommendationId)
-      await db.aiCuratorSuggestion.update({
-        where: {
-          id: p.recommendationId,
-          collectionId: c,
-          status: 'ACCEPTED',
-          targetEntityId: null,
-        },
-        data: { targetEntityId: previewId, targetEntityType: 'IMPLEMENTATION' },
-      })
+    if ('recommendationId' in p && p.recommendationId) {
+      if ('locationId' in p) return fail(409, 'recommendation_target_mismatch')
+      await linkImplementation(db, p, previewId, row.approvedAt, applied.id)
+    }
     return {
       previewId,
       id: applied.id,

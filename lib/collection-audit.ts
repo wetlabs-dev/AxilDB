@@ -470,3 +470,50 @@ export async function missingSources(db: DB, c: string) {
     })),
   }
 }
+
+// The report fingerprint identifies the aggregate. Bind continuation to the
+// full ordered denominator as well, so an equal-count substitution invalidates it.
+export function memberPage<
+  T extends { id: string; included: boolean; plantInstanceId?: string | null }
+>(
+  input: {
+    collectionId: string
+    group: unknown
+    offset: number
+    limit: number
+    fingerprint?: string
+    reportFingerprint?: string
+  },
+  report: { fingerprint: string },
+  rows: T[],
+  sampleDefinition: string,
+  population = rows.length,
+  distinctPlants: number | null = new Set(
+    rows.flatMap((r) => (r.plantInstanceId ? [r.plantInstanceId] : []))
+  ).size
+) {
+  if (rows.length > 50000) return fail(422, 'audit_scope_too_large')
+  const { offset, limit, reportFingerprint, fingerprint: expected, ...selection } = input
+  if (offset && !expected) return fail(400, 'fingerprint_required')
+  const fingerprint = digest([selection, report.fingerprint, population, rows])
+  if (
+    (expected && expected !== fingerprint) ||
+    (reportFingerprint && reportFingerprint !== report.fingerprint)
+  )
+    return fail(409, 'assessment_changed')
+  const hasMore = offset + limit < rows.length
+  return {
+    group: input.group,
+    fingerprint,
+    reportFingerprint: report.fingerprint,
+    sampleDefinition,
+    count: rows.filter((r) => r.included).length,
+    sample: rows.length,
+    population,
+    truncated: rows.length < population,
+    distinctPlants,
+    hasMore,
+    nextOffset: hasMore ? offset + limit : null,
+    items: rows.slice(offset, offset + limit),
+  }
+}

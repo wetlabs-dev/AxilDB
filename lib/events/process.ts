@@ -1,3 +1,4 @@
+import {triggerEventWatches} from '../collection-watch'
 import { reconcileProtocolEvent } from '../protocols/events'
 import { assertMigrationOutboundReleased } from '@/lib/migration-hold'
 import { Prisma, type DomainEvent, type PrismaClient } from '@prisma/client'
@@ -96,6 +97,6 @@ export async function processDomainEventBatch(prisma: PrismaClient, config = eve
     else counts.deadLettered += 1
   }
   // Move event watches forward. The periodic worker remains the recovery path.
-  if(changedCollections.size)await prisma.aiCuratorSuggestion.updateMany({where:{phase:'COLLECTION_INTELLIGENCE',suggestionType:'SCHEDULE',status:'WATCHING',collectionId:{in:[...changedCollections]},suggestedValue:{path:['frequency'],equals:'EVENT'}},data:{status:'TRIGGERED'}}).catch(()=>console.warn('Watch notification deferred until the next scheduled scan.'))
+  if(changedCollections.size)await triggerEventWatches(prisma,[...changedCollections]).catch(()=>console.warn('Watch notification deferred until the next scheduled scan.'))
   return counts
 }

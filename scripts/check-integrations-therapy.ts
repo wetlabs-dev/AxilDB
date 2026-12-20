@@ -237,6 +237,14 @@ runFixture(
     const { planId, ...link } = await selection(a.id)
     const current = await plan(a.id)
     assert.equal(current.steps.length, 1)
+    const workload = await call('intelligence.workload.members', {
+      group: { kind: 'TREATMENT' },
+      includeWorkflows: true,
+      limit: 50,
+    })
+    assert(workload.items.some((r: { included: boolean; enrollmentIds: string[] }) =>
+      r.included && r.enrollmentIds.includes(link.enrollmentId)
+    ))
     const mix = {
       productId: product.id,
       preparedAt: new Date().toISOString(),
@@ -298,7 +306,18 @@ runFixture(
     await set(restricted)
     await commit('treatments.void', previewId, true)
     await set(grants)
+    const group = { kind: 'treatment', treatmentId: recipe.id, effectiveness: 'MODERATE' }
+    const history = 'intelligence.history.members'
+    const before = await call(history, { group })
+    const linked = before.items.find((r: { applicationId: string }) => r.applicationId === item.id)
+    assert.equal(linked.enrollmentId, link.enrollmentId)
+    assert(linked.included)
     await commit('treatments.void', previewId)
+    await call(history, { group, fingerprint: before.fingerprint }, true)
+    const after = await call(history, { group })
+    assert.equal(after.sample, before.sample - 1)
+    assert.equal(after.count, before.count - 1)
+    assert(await prisma.treatmentApplicationOutcome.findUnique({ where: { id: linked.id } }))
     const disputed = (await call('treatments.batches.read', { id: preparationId })).items[0]
     assert.equal(disputed.validCount, 0)
     assert.equal(disputed.voidCount, 1)

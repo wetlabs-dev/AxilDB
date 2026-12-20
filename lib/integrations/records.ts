@@ -44,7 +44,11 @@ import * as lifecycleReview from './review-lifecycle'
 import * as designerReview from './review-designer'
 import * as obligationsReview from './review-obligations'
 import * as campaignsReview from './review-campaigns'
-const careServices={lifecycle:lifecycleReview,designer:designerReview,obligations:obligationsReview,campaigns:campaignsReview,calendar:calendarReview,health:healthReview,therapy:therapyReview,husbandry:husbandryReview}
+import * as reportsReview from './review-reports'
+import * as researchReview from './review-research'
+import * as feedbackReview from './review-feedback'
+import * as monitoringReview from './review-monitoring'
+const careServices={reports:reportsReview,research:researchReview,feedback:feedbackReview,monitoring:monitoringReview,lifecycle:lifecycleReview,designer:designerReview,obligations:obligationsReview,campaigns:campaignsReview,calendar:calendarReview,health:healthReview,therapy:therapyReview,husbandry:husbandryReview}
 import {readAdministration,reviewAdministration} from './collection-admin'
 export async function readRecords(db: DB, ctx: Context, op: string, input: Record<string, unknown>) {
   const spec=reviewSpec(op)

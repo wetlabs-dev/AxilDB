@@ -7,7 +7,11 @@ import { specs as lifecycle } from './review-lifecycle-contracts'
 import { specs as designer } from './review-designer-contracts'
 import { specs as obligations } from './review-obligations-contracts'
 import { specs as campaigns } from './review-campaigns-contracts'
-const specs = { lifecycle, designer, obligations, campaigns, calendar, health, therapy, husbandry }
+import { specs as reports } from './review-reports-contracts'
+import { specs as research } from './review-research-contracts'
+import { specs as feedback } from './review-feedback-contracts'
+import { specs as monitoring } from './review-monitoring-contracts'
+const specs = { reports, research, feedback, monitoring, lifecycle, designer, obligations, campaigns, calendar, health, therapy, husbandry }
 export const reviews = (Object.keys(specs) as (keyof typeof specs)[]).flatMap((domain) =>
   specs[domain].map((spec) => ({ ...spec, domain }))
 )

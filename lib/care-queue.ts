@@ -21,19 +21,8 @@ import { plantDisplayName as formatPlantDisplayName } from '@/lib/utils'
 import { defaultLifecycleDateForType, isTransitionalPlantInstanceType, plantInstanceTypeLabel } from '@/lib/plant-instance-types'
 import { locationPathWithCodes, type LocationNode } from '@/lib/locations'
 
-export const careTaskTypes = [
-  'WATER',
-  'PRUNE',
-  'FERTILIZE',
-  'REPOT',
-  'PROPAGATION_CHECK',
-  'PEST_CHECK',
-  'HEALTH_CHECK',
-  'BLOOM_CHECK',
-  'QUARANTINE_REVIEW',
-  'TREATMENT',
-  'REMINDER',
-] as const
+import { careTaskTypes } from './care-task-types'
+export { careTaskTypes }
 
 const latestCareEventTypes = [
   'WATERED',
@@ -66,6 +55,7 @@ export type CareQueueItem = {
   key: string
   taskType: CareTaskType
   source: 'derived' | 'reminder' | 'treatment-plan' | 'protocol'
+  enrollmentIds?: string[]
   workflows?: { label:string; href:string }[]
   workflowTiming?: { type: 'Evaluation' | 'Milestone' | 'Stage confirmation' | 'Review' | 'Treatment application'; eligibleAt: string | null }
   title: string
@@ -317,12 +307,12 @@ export async function getCareQueue(
     prisma.plantCareAdjustment.findMany({ where: { collectionId, plantInstanceId: { in: activePlantInstanceIds } } }),
     latestInstancePhotos(prisma, collectionId, activePlantInstanceIds),
     prisma.bloomEvent.findMany({
-      where: { collectionId, bloomEndDate: null, plantInstance: { status: 'ACTIVE' } },
+      where: { collectionId, bloomEndDate: null, plantInstance: { collectionId, status: 'ACTIVE' } },
       include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: !digestOnly } } } } },
       orderBy: { bloomStartDate: 'desc' },
     }),
     prisma.plantQuarantine.findMany({
-      where: { collectionId, status: 'ACTIVE', plantInstance: { status: 'ACTIVE' } },
+      where: { collectionId, status: 'ACTIVE', plantInstance: { collectionId, status: 'ACTIVE' } },
       include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: !digestOnly } } } } },
       orderBy: { targetReleaseDate: 'asc' },
     }),
@@ -343,7 +333,7 @@ export async function getCareQueue(
     }),
     prisma.collectionQuietDayShiftRule.findMany({ where: { collectionId, active: true } }),
     prisma.treatmentPlanStep.findMany({
-      where: { collectionId, status: 'PENDING', plan: { status: 'ACTIVE', plantInstance: { status: 'ACTIVE' }, ...(hideLinked?{protocolEnrollment:null}:{}) } },
+      where: { collectionId, status: 'PENDING', plan: { collectionId, status: 'ACTIVE', plantInstance: { collectionId, status: 'ACTIVE' }, ...(hideLinked?{protocolEnrollment:null}:{}) } },
       include: { treatment: !digestOnly, plan: { include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: !digestOnly } } } }, protocolEnrollment:{select:{id:true,context:true}}, steps: { select: { status: true } } } } },
       orderBy: [{ scheduledAt: 'asc' }, { sortOrder: 'asc' }],
     }),
@@ -610,7 +600,7 @@ export async function getCareQueue(
       key: `TREATMENT:${step.id}`,
       taskType: 'TREATMENT',
       source: 'treatment-plan',
-      ...(staff && step.plan.protocolEnrollment ? { workflowTiming: {
+      ...(staff && step.plan.protocolEnrollment ? { enrollmentIds: [step.plan.protocolEnrollment.id], workflowTiming: {
         type: 'Treatment application' as const, eligibleAt: step.scheduledAt.toISOString()
       }} : {}),
       title: step.title,
@@ -753,12 +743,14 @@ export async function getCareQueue(
           const shared=compatible ? routineMatch??combined.get(key) : undefined
           const href=collectionPath(collectionSlug,'/workflows/accessions/'+e.id)
           if(shared){
+            shared.enrollmentIds ??= []
+            shared.enrollmentIds.push(e.id)
             shared.workflows ??= []
             shared.workflows.push({label:def.name+' · '+title,href})
             continue
           }
           const overdueDays=Math.max(0,daysBetween(now,dueAt,timezone))
-          const item:(typeof plan)[number]={key:'PROTOCOL:'+task.id,source:'protocol',quietDayReason:null,taskType:'REMINDER',title,manualSchedule:true,
+          const item:(typeof plan)[number]={key:'PROTOCOL:'+task.id,enrollmentIds:[e.id],source:'protocol',quietDayReason:null,taskType:'REMINDER',title,manualSchedule:true,
             workflowTiming:{type:task.kind==='REVIEW'?'Review':task.kind==='EVALUATE'?'Evaluation':
               task.kind==='ADVANCE'?'Stage confirmation':'Milestone',eligibleAt:task.eligibleAt?.toISOString()??null},
             reason:'Workflow · '+def.name+' · '+(stage?.title??'Review'),dueAt,overdueDays,priority:clampPriority(90+overdueDays*10),

@@ -87,7 +87,7 @@ assert.match(exportRoute, /doseUnit/)
 
 const careQueue = readFileSync('lib/care-queue.ts', 'utf8')
 assert.match(careQueue, /source: 'treatment-plan'/)
-assert.match(careQueue, /status: 'PENDING', plan: \{ status: 'ACTIVE'/)
+assert.match(careQueue, /status: 'PENDING', plan: \{ collectionId, status: 'ACTIVE', plantInstance: \{ collectionId, status: 'ACTIVE'/)
 assert.match(careQueue, /\/treatments\/plans\/\$\{step\.plan\.id\}/)
 
 const greenThumb = readFileSync('app/api/ai/green-thumb/route.ts', 'utf8')

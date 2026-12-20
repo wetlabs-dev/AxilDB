@@ -1,3 +1,4 @@
+import { reviewedResearchReason } from './curator-research'
 import { enqueueCalibrationBatch, runCalibrationJob } from '@/lib/cadence-calibration'
 import { consolidationContext, husbandryLinkTarget, validCompatibilityAssessment, lockHusbandryGraph, validateHusbandryLinkProposal, husbandryFingerprint, criticalGuideConflicts } from '@/lib/husbandry-consolidation'
 import { validWindowRecommendation } from '@/lib/repotting'
@@ -19,7 +20,6 @@ import { plantName } from '@/lib/utils'
 const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses'
 const SETTINGS_ID = 'global'
 const ACTIVE_JOB_STATUSES = ['QUEUED', 'RUNNING', 'DEFERRED', 'WAITING_FOR_HUMAN']
-const TERMINAL_JOB_STATUSES = ['COMPLETED', 'SKIPPED', 'CANCELLED', 'EXPIRED']
 const SIMPLE_ACCEPT_FIELDS = ['description', 'wikipediaUrl', 'inaturalistUrl', 'powoUrl', 'gbifUrl'] as const
 const IMAGE_HUMAN_BLOCK_REASON = 'AI Curator cannot create a reliable type image without a human-provided photograph.'
 const APPLYABLE_TARGET_FIELDS = ['references', 'tags', 'aliases', 'substrate', 'fertilizer', 'authority', 'husbandry', 'repottingWindows', 'husbandryLink'] as const
@@ -1740,7 +1740,8 @@ export async function recoverCadenceResearchLeases(prisma: PrismaClient, now = n
 export async function queueReviewedResearch(tx:Prisma.TransactionClient,collectionId:string,definitionId:string){
  await tx.$executeRaw`SELECT pg_advisory_xact_lock(186104, 1)`
  const settings=await tx.aiCuratorSettings.findUniqueOrThrow({where:{id:'global',enabled:true}})
+ if (!(Number(settings.dailyBudgetDollars)>0 && Number(settings.monthlyBudgetDollars)>0)) throw Error('Research budget unavailable')
  const d=await tx.plantDefinition.findFirstOrThrow({where:{id:definitionId,collectionId,collection:{aiFeaturesEnabled:true,aiCuratorEnabled:true,status:'ACTIVE'}},include:researchDefinitionInclude})
  if(!missingActivities(d,false).length||await tx.aiCuratorJob.findFirst({where:{collectionId,plantDefinitionId:definitionId,targetField:'careCadences',OR:[{status:{in:ACTIVE_JOB_STATUSES}},{createdAt:{gte:new Date(Date.now()-86400000)}}]}}))throw Error('Research unavailable or already requested')
- return tx.aiCuratorJob.create({ data: { collectionId: d.collectionId!, plantDefinitionId: d.id, phase: 'ENRICHMENT', jobType: 'CADENCE_RESEARCH', targetEntityType: 'PLANT_DEFINITION', targetEntityId: d.id, targetField: 'careCadences', priority: 1000, reason: 'Research missing care cadences', estimatedCostDollars: estimatedJobCost(settings.model).toFixed(6), maxAttempts: settings.maxAttempts, model: settings.model, promptVersion: settings.promptVersion } })
+ return tx.aiCuratorJob.create({ data: { collectionId: d.collectionId!, plantDefinitionId: d.id, phase: 'ENRICHMENT', jobType: 'CADENCE_RESEARCH', targetEntityType: 'PLANT_DEFINITION', targetEntityId: d.id, targetField: 'careCadences', priority: 1000, reason: reviewedResearchReason, estimatedCostDollars: estimatedJobCost(settings.model).toFixed(6), maxAttempts: settings.maxAttempts, model: settings.model, promptVersion: settings.promptVersion } })
 }
