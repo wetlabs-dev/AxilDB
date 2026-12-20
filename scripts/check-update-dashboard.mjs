@@ -137,9 +137,11 @@ export async function checkDashboard(context, base, state) {
           checks: [
             { name: 'Runtime and schema', ok: true, message: 'Image identity verified.' },
             {
-              name: 'Storage',
+              name: blocked ? 'Storage' : 'Owner recovery and downtime approval',
               ok: !blocked,
-              message: blocked ? 'Insufficient disk space.' : 'Space available for both builds.',
+              message: blocked
+                ? 'Insufficient disk space.'
+                : 'Both images use the reviewed build inputs. Proceed only with a fresh verified off-host VM recovery point. Approve downtime, both image rebuilds and the displayed database changes. Image recovery retains schema changes.',
             },
           ],
         })
@@ -240,6 +242,24 @@ export async function checkDashboard(context, base, state) {
   blocked = false
   await button('Run Preflight').click()
   await expect(button('Review Upgrade')).toBeEnabled()
+  // Long check descriptions must wrap without squeezing the status label.
+  const badges = page.locator('.up-checks .up-badge')
+  await expect(badges).toHaveText(['Pass', 'Pass'])
+  for (const width of [1440, 820, 360]) {
+    await resize(width)
+    for (const badge of await badges.all()) {
+      const singleLine = await badge.evaluate((element) => {
+        const style = getComputedStyle(element)
+        const height =
+          element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+        return (
+          height <= parseFloat(style.lineHeight) + 1 && element.scrollWidth <= element.clientWidth
+        )
+      })
+      assert.ok(singleLine, 'Preflight badge wrapped or overflowed at ' + width)
+    }
+  }
+  await resize(1440)
   await capture('preflight')
   await button('Review Upgrade').click()
   snapshot.checked = { ...check, revision: 'e'.repeat(40) }

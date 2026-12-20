@@ -251,6 +251,10 @@
   border: var(--line);
   border-radius: 0.6rem;
 }
+.up-checks .up-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .up-checks p {
   color: var(--ax-muted-strong);
   font-size: 0.85rem;
