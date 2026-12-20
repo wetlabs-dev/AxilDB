@@ -31,15 +31,20 @@
       "app/workflows/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No draft or archive listing, current editable version or draft body. Revision number is independent of Protocol.version. A caller cannot safely derive an edit token from publication history.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.drafts.list",
+      "workflows.drafts.read"
+    ],
+    "coverage": "limited",
+    "detail": "List current or archived protocols separately, then retrieve one typed draft with editable version, published number and publication readiness.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -55,17 +60,21 @@
     ],
     "operations": [
       "protocols.edit.preview",
-      "protocols.edit.commit"
+      "protocols.edit.commit",
+      "workflows.drafts.list",
+      "workflows.drafts.read"
     ],
     "coverage": "limited",
-    "detail": "STARTER accepts index 0–4 including tissue culture and multi-application treatment. No list of index mappings in templates.read. Commit returns ID without version.",
-    "authority": "Manager member, site or collection grants and browser approval",
+    "detail": "Use the existing reviewed edit commands with a current editable version or a starter index. List archives separately for restoration. Read the resulting version from the receipt.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
       "scripts/check-protocols-api.ts",
-      "lib/protocols/starters.ts"
+      "lib/protocols/starters.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -79,15 +88,22 @@
       "app/workflows/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native CREATE accepts a name and botanical or treatment kind. STARTER cannot create a custom initial definition.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.drafts.list",
+      "workflows.drafts.read",
+      "workflows.drafts.create.preview",
+      "workflows.drafts.create.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Create an unpublished typed draft, botanical or treatment. Supply at least one stage. Publication has a separate stricter validator.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -101,16 +117,22 @@
       "app/workflows/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native recipeDraft derives a regimen for review. A generic starter has no recipe-specific setup.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.references.read",
+      "workflows.drafts.recipe.preview",
+      "workflows.drafts.recipe.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Create a treatment draft from a current local treatment recipe. Recipe defaults and references are reviewed again on commit.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
       "scripts/check-protocols-api.ts",
-      "lib/protocols/recipe-draft.ts"
+      "lib/protocols/recipe-draft.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -126,16 +148,20 @@
     ],
     "operations": [
       "protocols.edit.preview",
-      "protocols.edit.commit"
+      "protocols.edit.commit",
+      "workflows.drafts.list",
+      "workflows.drafts.read"
     ],
     "coverage": "limited",
-    "detail": "RENAME uses known ID, version and name, preserving draft content through SAVE. No external version discovery or fresh version in receipt.",
-    "authority": "Manager member, site or collection grants and browser approval",
+    "detail": "Use the existing reviewed edit commands with a current editable version or a starter index. List archives separately for restoration. Read the resulting version from the receipt.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -151,16 +177,20 @@
     ],
     "operations": [
       "protocols.edit.preview",
-      "protocols.edit.commit"
+      "protocols.edit.commit",
+      "workflows.drafts.list",
+      "workflows.drafts.read"
     ],
     "coverage": "limited",
-    "detail": "DUPLICATE copies the draft into a separate editable protocol. Requires independently obtained ID and version.",
-    "authority": "Manager member, site or collection grants and browser approval",
+    "detail": "Use the existing reviewed edit commands with a current editable version or a starter index. List archives separately for restoration. Read the resulting version from the receipt.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -176,16 +206,20 @@
     ],
     "operations": [
       "protocols.edit.preview",
-      "protocols.edit.commit"
+      "protocols.edit.commit",
+      "workflows.drafts.list",
+      "workflows.drafts.read"
     ],
     "coverage": "limited",
-    "detail": "ARCHIVE removes it from external template discovery without erasing revisions. Requires independently obtained ID and version.",
-    "authority": "Manager member, site or collection grants and browser approval",
+    "detail": "Use the existing reviewed edit commands with a current editable version or a starter index. List archives separately for restoration. Read the resulting version from the receipt.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -201,16 +235,20 @@
     ],
     "operations": [
       "protocols.edit.preview",
-      "protocols.edit.commit"
+      "protocols.edit.commit",
+      "workflows.drafts.list",
+      "workflows.drafts.read"
     ],
     "coverage": "limited",
-    "detail": "RESTORE requires the archived row and current version, neither discoverable here. Requires independently obtained ID and version.",
-    "authority": "Manager member, site or collection grants and browser approval",
+    "detail": "Use the existing reviewed edit commands with a current editable version or a starter index. List archives separately for restoration. Read the resulting version from the receipt.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -246,16 +284,21 @@
     ],
     "operations": [
       "protocols.publish.preview",
-      "protocols.publish.commit"
+      "protocols.publish.commit",
+      "workflows.drafts.list",
+      "workflows.drafts.read",
+      "workflows.references.read"
     ],
     "coverage": "limited",
-    "detail": "Requires current Protocol.version from outside these operations. Revalidates graph, references and treatment limits and stores the definition, publisher and digest. Existing enrollments stay pinned.",
-    "authority": "Manager member, site or collection grants and browser approval",
+    "detail": "Approve a single version with validated graph, defaults and references. Publish creates an immutable revision and returns the editable version. Existing enrollments retain their revision.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -269,15 +312,23 @@
       "app/workflows/editor/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native metadata includes category, applicability, description, outcome and estimatedDays. External edit modes omit draft body updates.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.drafts.create.preview",
+      "workflows.drafts.create.commit",
+      "workflows.drafts.save.preview",
+      "workflows.drafts.save.commit",
+      "workflows.drafts.read"
+    ],
+    "coverage": "limited",
+    "detail": "Typed full replacement with matching version. Supports descriptive metadata, applicability and up to 50 parameters including false and zero. Draft and transport size limits apply.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/definition.ts",
       "lib/protocols/store.ts",
       "lib/integrations/protocol-contracts.ts",
-      "lib/integrations/protocols.ts"
+      "lib/integrations/protocols.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -291,15 +342,23 @@
       "app/workflows/editor/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Up to 50 keys with type, unit, limits, choices, required flag and defaults. External edit modes omit draft body updates.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.drafts.create.preview",
+      "workflows.drafts.create.commit",
+      "workflows.drafts.save.preview",
+      "workflows.drafts.save.commit",
+      "workflows.drafts.read"
+    ],
+    "coverage": "limited",
+    "detail": "Typed full replacement with matching version. Supports descriptive metadata, applicability and up to 50 parameters including false and zero. Draft and transport size limits apply.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/definition.ts",
       "lib/protocols/store.ts",
       "lib/integrations/protocol-contracts.ts",
-      "lib/integrations/protocols.ts"
+      "lib/integrations/protocols.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -313,15 +372,24 @@
       "app/workflows/editor/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Reference keys can target locations, profiles, substrates and treatment recipes with scoped lookups. External edit modes omit draft body updates.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.drafts.create.preview",
+      "workflows.drafts.create.commit",
+      "workflows.drafts.save.preview",
+      "workflows.drafts.save.commit",
+      "workflows.drafts.read",
+      "workflows.references.read"
+    ],
+    "coverage": "limited",
+    "detail": "Page active reference options and resolve local locations, profiles, substrates or treatment recipes and product dependencies. Recheck actual references at approval and commit.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/definition.ts",
       "lib/protocols/store.ts",
       "lib/integrations/protocol-contracts.ts",
-      "lib/integrations/protocols.ts"
+      "lib/integrations/protocols.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -335,15 +403,23 @@
       "app/workflows/editor/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "1–50 ordered stages, up to 20 actions each, with entry or exit phase, instructions, optionality, manual gates and waiver policy. External edit modes omit draft body updates.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.drafts.create.preview",
+      "workflows.drafts.create.commit",
+      "workflows.drafts.save.preview",
+      "workflows.drafts.save.commit",
+      "workflows.drafts.read"
+    ],
+    "coverage": "limited",
+    "detail": "Up to 50 stages and 20 actions per stage with instructions, eligibility anchors and recurrence. Save a draft before publication validation. No executable conditions.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/definition.ts",
       "lib/protocols/store.ts",
       "lib/integrations/protocol-contracts.ts",
-      "lib/integrations/protocols.ts"
+      "lib/integrations/protocols.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -357,15 +433,23 @@
       "app/workflows/editor/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Hour or day waits can anchor to entry, activation, actions or a date parameter. External edit modes omit draft body updates.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.drafts.create.preview",
+      "workflows.drafts.create.commit",
+      "workflows.drafts.save.preview",
+      "workflows.drafts.save.commit",
+      "workflows.drafts.read"
+    ],
+    "coverage": "limited",
+    "detail": "Up to 50 stages and 20 actions per stage with instructions, eligibility anchors and recurrence. Save a draft before publication validation. No executable conditions.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/definition.ts",
       "lib/protocols/store.ts",
       "lib/integrations/protocol-contracts.ts",
-      "lib/integrations/protocols.ts"
+      "lib/integrations/protocols.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -379,15 +463,23 @@
       "app/workflows/editor/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Initial delay, count and interval, schedule or completion anchor and missed-window policy. External edit modes omit draft body updates.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.drafts.create.preview",
+      "workflows.drafts.create.commit",
+      "workflows.drafts.save.preview",
+      "workflows.drafts.save.commit",
+      "workflows.drafts.read"
+    ],
+    "coverage": "limited",
+    "detail": "Up to 50 stages and 20 actions per stage with instructions, eligibility anchors and recurrence. Save a draft before publication validation. No executable conditions.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/definition.ts",
       "lib/protocols/store.ts",
       "lib/integrations/protocol-contracts.ts",
-      "lib/integrations/protocols.ts"
+      "lib/integrations/protocols.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -401,15 +493,23 @@
       "app/workflows/editor/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Up to six settings per stage across watering, fertilizing, inspection, profile and guidance, at entry or after actions. External edit modes omit draft body updates.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.drafts.create.preview",
+      "workflows.drafts.create.commit",
+      "workflows.drafts.save.preview",
+      "workflows.drafts.save.commit",
+      "workflows.drafts.read"
+    ],
+    "coverage": "limited",
+    "detail": "Up to six temporary settings per stage, conditional answer destinations and evaluation requirements. The native validator checks publication safety separately.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/definition.ts",
       "lib/protocols/store.ts",
       "lib/integrations/protocol-contracts.ts",
-      "lib/integrations/protocols.ts"
+      "lib/integrations/protocols.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -423,15 +523,23 @@
       "app/workflows/editor/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Question, optional or required evidence photo, answer routes, reevaluation and reviewEvery. External edit modes omit draft body updates.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.drafts.create.preview",
+      "workflows.drafts.create.commit",
+      "workflows.drafts.save.preview",
+      "workflows.drafts.save.commit",
+      "workflows.drafts.read"
+    ],
+    "coverage": "limited",
+    "detail": "Up to six temporary settings per stage, conditional answer destinations and evaluation requirements. The native validator checks publication safety separately.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/definition.ts",
       "lib/protocols/store.ts",
       "lib/integrations/protocol-contracts.ts",
-      "lib/integrations/protocols.ts"
+      "lib/integrations/protocols.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -445,15 +553,25 @@
       "app/workflows/editor/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native regimen editor supports application count, timing, instructions and assessment structure. External edit modes omit draft body updates.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.drafts.create.preview",
+      "workflows.drafts.create.commit",
+      "workflows.drafts.save.preview",
+      "workflows.drafts.save.commit",
+      "workflows.drafts.read",
+      "workflows.drafts.recipe.preview",
+      "workflows.drafts.recipe.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Edit the treatment definition with typed action timing, count, instructions and follow-up. Activation remains a separate treatment operation.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/definition.ts",
       "lib/protocols/store.ts",
       "lib/integrations/protocol-contracts.ts",
-      "lib/integrations/protocols.ts"
+      "lib/integrations/protocols.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -467,17 +585,23 @@
       "app/workflows/editor/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "The editor forecasts a draft using parameter values. Enrollment summaries estimate work per visit for a published revision and cannot substitute for an independent simulation.",
-    "authority": "Native Manager only",
+    "operations": [
+      "workflows.simulate",
+      "workflows.references.read",
+      "workflows.drafts.read"
+    ],
+    "coverage": "limited",
+    "detail": "Project the saved version or a proposed replacement, optionally with accession context. Up to 2,000 occurrences with immediate responses assumed. Does not create enrollments.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/definition.ts",
       "lib/protocols/store.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/integrations/protocols.ts",
       "lib/protocols/simulate.ts",
-      "app/workflows/editor/forecast.ts"
+      "app/workflows/editor/forecast.ts",
+      "lib/integrations/review-designer.ts",
+      "scripts/check-integrations-designer.ts"
     ],
     "backlog": [
       "B-WFL-01"
@@ -493,16 +617,22 @@
     ],
     "operations": [
       "protocols.enroll.preview",
-      "protocols.enroll.commit"
+      "protocols.enroll.commit",
+      "workflows.campaigns.read",
+      "workflows.campaigns.members",
+      "workflows.campaigns.enroll.preview",
+      "workflows.campaigns.enroll.commit"
     ],
     "coverage": "limited",
-    "detail": "Submit current revision, title, one plant ID and typed values by unique key. Up to 50 values, including false or valid zero. Resolution applies defaults and validates references. No assignee input. Receipt identifies campaign, use progress to find enrollment.",
-    "authority": "Active Gardener member, MFA, site or collection grants and browser approval",
+    "detail": "One to 100 botanical candidates by accession, active tag, definition or active location with optional descendants. Freeze IDs and explicit exclusions. Extend with the original title, revision and parameters. Treat regimens separately.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/enrollment.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/integrations/protocols.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-campaigns.ts",
+      "scripts/check-integrations-campaigns.ts"
     ],
     "backlog": [
       "B-WFL-02"
@@ -518,16 +648,22 @@
     ],
     "operations": [
       "protocols.enroll.preview",
-      "protocols.enroll.commit"
+      "protocols.enroll.commit",
+      "workflows.campaigns.read",
+      "workflows.campaigns.members",
+      "workflows.campaigns.enroll.preview",
+      "workflows.campaigns.enroll.commit"
     ],
     "coverage": "limited",
-    "detail": "1–50 active plant IDs versus 100 native. Reject ineligible, duplicate or already enrolled targets and changed selections. No location descendants, definition, tag or exclusion selectors. A single campaign creates independent progress.",
-    "authority": "Active Gardener member, MFA, site or collection grants and browser approval",
+    "detail": "One to 100 botanical candidates by accession, active tag, definition or active location with optional descendants. Freeze IDs and explicit exclusions. Extend with the original title, revision and parameters. Treat regimens separately.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/enrollment.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/integrations/protocols.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-campaigns.ts",
+      "scripts/check-integrations-campaigns.ts"
     ],
     "backlog": [
       "B-WFL-02"
@@ -544,16 +680,22 @@
     "operations": [
       "protocols.enroll.preview",
       "protocols.enroll.commit",
-      "protocols.campaigns.read"
+      "protocols.campaigns.read",
+      "workflows.campaigns.read",
+      "workflows.campaigns.members",
+      "workflows.campaigns.enroll.preview",
+      "workflows.campaigns.enroll.commit"
     ],
     "coverage": "limited",
-    "detail": "campaignId binds original title, revision and parameter values. Summary exposes original revision and title but omits saved parameter values. Caller must retain them.",
-    "authority": "Active Gardener member, MFA, site or collection grants and browser approval",
+    "detail": "One to 100 botanical candidates by accession, active tag, definition or active location with optional descendants. Freeze IDs and explicit exclusions. Extend with the original title, revision and parameters. Treat regimens separately.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/protocols/enrollment.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/integrations/protocols.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-campaigns.ts",
+      "scripts/check-integrations-campaigns.ts"
     ],
     "backlog": [
       "B-WFL-02"
@@ -596,10 +738,12 @@
     "operations": [
       "care.plans.preview",
       "care.plans.commit",
-      "protocols.templates.read"
+      "protocols.templates.read",
+      "treatments.enroll.preview",
+      "treatments.enroll.commit"
     ],
-    "coverage": "partial",
-    "detail": "Standard single-plan contract only. Generic enrollment refuses regimens. A plan projects treatment steps from the same obligations, never an independent second progression. Custom campaigns and linked follow-up decisions remain native.",
+    "coverage": "limited",
+    "detail": "Use the separate treatment enrollment review for a published regimen and up to 100 candidates. The treatment plan projects the same obligations. Botanical campaign decisions cannot change linked treatment plans.",
     "authority": "Active Gardener member, MFA, site or collection grants and browser approval",
     "evidence": [
       "lib/protocols/enrollment.ts",
@@ -607,7 +751,9 @@
       "lib/integrations/protocols.ts",
       "scripts/check-protocols-api.ts",
       "lib/integrations/planning.ts",
-      "docs/workflows/design.md"
+      "docs/workflows/design.md",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-WFL-02"
@@ -622,16 +768,19 @@
       "app/workflow-actions.ts"
     ],
     "operations": [
-      "protocols.progress.read"
+      "protocols.progress.read",
+      "workflows.obligations.read"
     ],
     "coverage": "limited",
-    "detail": "Filter by enrollment, plant, campaign or status. Up to 25 rows, offset through 5,000. ID order. Version, stage key, assignee, wake time, attention, counts and up to 21 pending task IDs, kinds, occurrence and due times. No action key, eligibility time, plan ID or timing detail.",
-    "authority": "Active Gardener member, MFA, site or collection grants",
+    "detail": "Read one current visit with instructions, condition routes, eligibility, recurrence windows, up to 21 pending tasks and six temporary care sources. Disputed evidence requires review.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/engine.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-obligations.ts",
+      "scripts/check-integrations-obligations.ts"
     ],
     "backlog": [
       "B-WFL-03"
@@ -671,16 +820,19 @@
     ],
     "operations": [
       "protocols.progress.read",
-      "protocols.history.read"
+      "protocols.history.read",
+      "workflows.obligations.read"
     ],
     "coverage": "limited",
-    "detail": "Uses common schedule or completion anchors, required review holds and recorded occurrences. Exact window policy, deadline and history of recalculated dates are absent from the projection.",
-    "authority": "Active Gardener member, MFA, site or collection grants",
+    "detail": "Read one current visit with instructions, condition routes, eligibility, recurrence windows, up to 21 pending tasks and six temporary care sources. Disputed evidence requires review.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/engine.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-obligations.ts",
+      "scripts/check-integrations-obligations.ts"
     ],
     "backlog": [
       "B-WFL-03"
@@ -699,18 +851,21 @@
       "protocols.enroll.commit",
       "protocols.control.preview",
       "protocols.control.commit",
-      "care.schedule.read"
+      "care.schedule.read",
+      "workflows.obligations.read"
     ],
     "coverage": "limited",
-    "detail": "Enrolled stage contributions start on entry or after required actions. Pause or closure removes them without rewriting defaults. Reads expose effective schedule sources but no complete contribution timeline or forecast.",
-    "authority": "Active Gardener member, MFA, site or collection grants and browser approval and Manager for control",
+    "detail": "Read one current visit with instructions, condition routes, eligibility, recurrence windows, up to 21 pending tasks and six temporary care sources. Disputed evidence requires review.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/engine.ts",
       "scripts/check-protocols-api.ts",
       "lib/protocols/care-conflict.ts",
-      "lib/integrations/schedules.ts"
+      "lib/integrations/schedules.ts",
+      "lib/integrations/review-obligations.ts",
+      "scripts/check-integrations-obligations.ts"
     ],
     "backlog": [
       "B-WFL-03"
@@ -724,15 +879,21 @@
       "app/workflows/accessions/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native ADVANCE is restricted to pending ADVANCE or MANUAL work. Report and evaluation cannot satisfy it.",
-    "authority": "Native Gardener member",
+    "operations": [
+      "workflows.obligations.read",
+      "workflows.advance.preview",
+      "workflows.advance.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Confirm an eligible manual checkpoint on one current botanical visit. Never substitute for reported care or evaluation.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/engine.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-obligations.ts",
+      "scripts/check-integrations-obligations.ts"
     ],
     "backlog": [
       "B-WFL-03"
@@ -800,11 +961,13 @@
       "care.repot.commit",
       "plants.instances.move",
       "treatments.regimen.preview",
-      "treatments.regimen.commit"
+      "treatments.regimen.commit",
+      "workflows.evidence.read",
+      "workflows.obligations.read"
     ],
     "coverage": "limited",
-    "detail": "The worker checks actor, time, eligibility and reference on events. Compatible inspections can satisfy multiple obligations. Other ambiguous matches wait for review. Linked treatment steps use application submission. Uploading a new evidence photo still needs the browser.",
-    "authority": "Each source grant and its own scope and confirmation, current enrollment authority",
+    "detail": "Use evidence pages of up to 25 and check correction state before interpreting an obligation. Check the history separately for evaluation answers. Private adjudication reasons stay in AxilDB.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
@@ -812,7 +975,9 @@
       "scripts/check-protocols-api.ts",
       "lib/protocols/events.ts",
       "lib/protocols/shared-care.ts",
-      "lib/protocols/applications.ts"
+      "lib/protocols/applications.ts",
+      "lib/integrations/review-obligations.ts",
+      "scripts/check-integrations-obligations.ts"
     ],
     "backlog": [
       "B-WFL-03"
@@ -826,16 +991,22 @@
       "app/workflows/accessions/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "The dedicated INSPECT action writes BLOOM_CHECK only after confirmation. Neither OBSERVE nor reporting an actual botanical event replaces this check.",
-    "authority": "Native Gardener member",
+    "operations": [
+      "workflows.obligations.read",
+      "workflows.inspections.preview",
+      "workflows.inspections.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Review one or both distinct eligible checks at one reported instant, bound to one enrollment. Separate physical attestation, one receipt and canonical event matching. No outcome is inferred.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/engine.ts",
       "scripts/check-protocols-api.ts",
-      "lib/protocols/inspection-record.ts"
+      "lib/protocols/inspection-record.ts",
+      "lib/integrations/review-obligations.ts",
+      "scripts/check-integrations-obligations.ts"
     ],
     "backlog": [
       "B-WFL-03"
@@ -849,16 +1020,22 @@
       "app/workflows/accessions/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "The dedicated INSPECT action writes PROPAGATION_CHECK only after confirmation. Neither OBSERVE nor reporting an actual botanical event replaces this check.",
-    "authority": "Native Gardener member",
+    "operations": [
+      "workflows.obligations.read",
+      "workflows.inspections.preview",
+      "workflows.inspections.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Review one or both distinct eligible checks at one reported instant, bound to one enrollment. Separate physical attestation, one receipt and canonical event matching. No outcome is inferred.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/engine.ts",
       "scripts/check-protocols-api.ts",
-      "lib/protocols/inspection-record.ts"
+      "lib/protocols/inspection-record.ts",
+      "lib/integrations/review-obligations.ts",
+      "scripts/check-integrations-obligations.ts"
     ],
     "backlog": [
       "B-WFL-03"
@@ -973,15 +1150,21 @@
       "app/workflows/accessions/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native noteLink and quarantineLink bind ID, accession and updatedAt to the observation window. The external schema accepts neither.",
-    "authority": "Native Gardener member",
+    "operations": [
+      "workflows.obligations.read",
+      "workflows.context.preview",
+      "workflows.context.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Bind a current versioned accession note or active quarantine to an eligible reported evaluation. Require independent evidence access. Never change the linked records.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/engine.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-obligations.ts",
+      "scripts/check-integrations-obligations.ts"
     ],
     "backlog": [
       "B-WFL-03"
@@ -997,17 +1180,23 @@
     ],
     "operations": [
       "protocols.control.preview",
-      "protocols.control.commit"
+      "protocols.control.commit",
+      "workflows.campaigns.read",
+      "workflows.campaigns.members",
+      "workflows.campaigns.pause.preview",
+      "workflows.campaigns.pause.commit"
     ],
     "coverage": "limited",
-    "detail": "Require reason. Removes current temporary settings and suspends wake time. Requires current version and excludes linked treatments and obligations under historical review.",
-    "authority": "Manager member, site or collection grants and browser approval externally, Gardener member natively",
+    "detail": "Pause active botanical enrollments with a reason. Remove current temporary settings without editing permanent care. Single protocol controls remain Manager-only.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/protocols/engine.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-campaigns.ts",
+      "scripts/check-integrations-campaigns.ts"
     ],
     "backlog": [
       "B-WFL-02"
@@ -1049,17 +1238,23 @@
     ],
     "operations": [
       "protocols.control.preview",
-      "protocols.control.commit"
+      "protocols.control.commit",
+      "workflows.campaigns.read",
+      "workflows.campaigns.members",
+      "workflows.campaigns.cancel.preview",
+      "workflows.campaigns.cancel.commit"
     ],
     "coverage": "limited",
-    "detail": "Reason required. Ends the visit without claiming planned care happened. Requires current version and excludes linked treatments and obligations under historical review.",
-    "authority": "Manager member, site or collection grants and browser approval",
+    "detail": "End selected botanical enrollments with a reason and retain previous visits and history. No care completion implied.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/protocols/engine.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-campaigns.ts",
+      "scripts/check-integrations-campaigns.ts"
     ],
     "backlog": [
       "B-WFL-02"
@@ -1075,17 +1270,24 @@
     ],
     "operations": [
       "protocols.control.preview",
-      "protocols.control.commit"
+      "protocols.control.commit",
+      "workflows.campaigns.read",
+      "workflows.campaigns.members",
+      "workflows.members.read",
+      "workflows.campaigns.assign.preview",
+      "workflows.campaigns.assign.commit"
     ],
     "coverage": "limited",
-    "detail": "An eligible assigneeId or explicit null changes responsibility only. No member lookup operation. Requires current version and excludes linked treatments and obligations under historical review.",
-    "authority": "Manager member, site or collection grants and browser approval",
+    "detail": "Use current eligible membership IDs and short role labels. Explicit null clears responsibility. History retains previous assignments. No account directory.",
+    "authority": "Manager for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/protocols/engine.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-campaigns.ts",
+      "scripts/check-integrations-campaigns.ts"
     ],
     "backlog": [
       "B-WFL-02"
@@ -1125,17 +1327,29 @@
       "app/workflows/Bulk.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native bulk selection handles 1–25 distinct versioned enrollments for PAUSE, CANCEL or ASSIGN. Individual calls cannot guarantee atomic campaign changes.",
-    "authority": "Native Gardener for pause and Manager for cancellation or assignment",
+    "operations": [
+      "workflows.campaigns.read",
+      "workflows.campaigns.members",
+      "workflows.members.read",
+      "workflows.campaigns.pause.preview",
+      "workflows.campaigns.pause.commit",
+      "workflows.campaigns.assign.preview",
+      "workflows.campaigns.assign.commit",
+      "workflows.campaigns.cancel.preview",
+      "workflows.campaigns.cancel.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Review up to 25 distinct open enrollment versions from one botanical campaign. Refuse stale or unavailable targets atomically. No bulk resume.",
+    "authority": "Gardener for pause, Manager for assignment or cancellation for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/protocols/engine.ts",
       "lib/integrations/protocol-contracts.ts",
       "lib/protocols/store.ts",
       "scripts/check-protocols-api.ts",
-      "lib/protocols/bulk.ts"
+      "lib/protocols/bulk.ts",
+      "lib/integrations/review-campaigns.ts",
+      "scripts/check-integrations-campaigns.ts"
     ],
     "backlog": [
       "B-WFL-02"
@@ -1246,16 +1460,20 @@
       "app/workflows/accessions/[id]/page.tsx"
     ],
     "operations": [
-      "protocols.history.read"
+      "protocols.history.read",
+      "workflows.evidence.read",
+      "workflows.obligations.read"
     ],
     "coverage": "limited",
-    "detail": "Newest first with nextBeforeId, or offset through 5,000 and 25 entries per page. Visit, stage, revision, task, application source, answer and measurement where present. No general evidence body, actor, private reasons or corrected timing snapshot.",
-    "authority": "Active Gardener member, MFA, site or collection grants",
+    "detail": "Use evidence pages of up to 25 and check correction state before interpreting an obligation. Check the history separately for evaluation answers. Private adjudication reasons stay in AxilDB.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "scripts/check-protocols-api.ts",
-      "lib/protocols/history.ts"
+      "lib/protocols/history.ts",
+      "lib/integrations/review-obligations.ts",
+      "scripts/check-integrations-obligations.ts"
     ],
     "backlog": [
       "B-WFL-03"
@@ -1269,16 +1487,20 @@
       "app/workflows/Campaign.tsx"
     ],
     "operations": [
-      "protocols.campaigns.read"
+      "protocols.campaigns.read",
+      "workflows.campaigns.read",
+      "workflows.campaigns.members"
     ],
     "coverage": "limited",
-    "detail": "One known campaign. Counts, outcomes, dates and stage groups reflect caller timezone. Use zero-based page with 25 dates and groups, more flag and at most eight outcome buckets. No independent campaign directory.",
-    "authority": "Active Gardener member, MFA, site or collection grants",
+    "detail": "Find botanical campaigns by protocol or campaign ID, with original parameters and independent enrollment versions. Existing summary provides stage counts and recorded outcomes.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/protocol-contracts.ts",
       "scripts/check-protocols-api.ts",
-      "lib/protocols/campaign.ts"
+      "lib/protocols/campaign.ts",
+      "lib/integrations/review-campaigns.ts",
+      "scripts/check-integrations-campaigns.ts"
     ],
     "backlog": [
       "B-WFL-02"

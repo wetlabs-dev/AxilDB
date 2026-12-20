@@ -6,16 +6,16 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 499 | 417 | 48 | 264 | 38 | 65 | 2 | 75 | 7 | 11.5% | 74.8% | 9.1% | 15.6% | 0.5% |
+| All | 499 | 416 | 46 | 291 | 36 | 42 | 1 | 76 | 7 | 11.1% | 81.0% | 8.7% | 10.1% | 0.2% |
 | [Core Access](capabilities/core.json) | 48 | 16 | 1 | 6 | 3 | 6 | 0 | 29 | 3 | 6.3% | 43.8% | 18.8% | 37.5% | 0.0% |
 | [Collection Management](capabilities/collection.json) | 64 | 59 | 0 | 49 | 10 | 0 | 0 | 5 | 0 | 0.0% | 83.1% | 16.9% | 0.0% | 0.0% |
 | [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 56 | 1 | 1 | 0 | 1 | 1 | 7.9% | 96.8% | 1.6% | 1.6% | 0.0% |
 | [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 61 | 0 | 0 | 0 | 2 | 0 | 14.1% | 100.0% | 0.0% | 0.0% | 0.0% |
-| [Botanical Lifecycle](capabilities/lifecycle.json) | 27 | 25 | 5 | 13 | 1 | 5 | 1 | 1 | 1 | 20.0% | 72.0% | 4.0% | 20.0% | 4.0% |
+| [Botanical Lifecycle](capabilities/lifecycle.json) | 27 | 24 | 3 | 21 | 0 | 0 | 0 | 2 | 1 | 12.5% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Products & Recipes](capabilities/recipes.json) | 44 | 43 | 2 | 21 | 9 | 11 | 0 | 1 | 0 | 4.7% | 53.5% | 20.9% | 25.6% | 0.0% |
 | [Intelligence & Research](capabilities/intelligence.json) | 45 | 27 | 4 | 14 | 5 | 4 | 0 | 18 | 0 | 14.8% | 66.7% | 18.5% | 14.8% | 0.0% |
 | [Media & Documentation](capabilities/media.json) | 75 | 62 | 13 | 20 | 8 | 20 | 1 | 11 | 2 | 21.0% | 53.2% | 12.9% | 32.3% | 1.6% |
-| [Workflows & Automation](capabilities/workflows.json) | 58 | 51 | 8 | 24 | 1 | 18 | 0 | 7 | 0 | 15.7% | 62.7% | 2.0% | 35.3% | 0.0% |
+| [Workflows & Automation](capabilities/workflows.json) | 58 | 51 | 8 | 43 | 0 | 0 | 0 | 7 | 0 | 15.7% | 100.0% | 0.0% | 0.0% | 0.0% |
 
 ## Registered operations
 
@@ -25,12 +25,12 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | Collection Management | 109 | 109 | 26 | 83 |
 | Care & Husbandry | 82 | 82 | 17 | 65 |
 | Health & Treatments | 74 | 74 | 19 | 55 |
-| Botanical Lifecycle | 17 | 17 | 5 | 12 |
+| Botanical Lifecycle | 34 | 34 | 10 | 24 |
 | Products & Recipes | 26 | 26 | 11 | 15 |
 | Intelligence & Research | 17 | 17 | 11 | 6 |
 | Media & Documentation | 23 | 23 | 14 | 9 |
-| Workflows & Automation | 23 | 23 | 5 | 18 |
-| All | 376 | 376 | 113 | 263 |
+| Workflows & Automation | 52 | 52 | 14 | 38 |
+| All | 422 | 422 | 127 | 295 |
 
 ## By domain
 
@@ -70,12 +70,12 @@ Each line belongs to the group in its first column.
 | Health & Treatments · Treatment plans | 11 | 11 | 0 | 11 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Health & Treatments · Treatment recording | 4 | 3 | 0 | 3 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Health & Treatments · Treatment selection | 2 | 2 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Botanical Lifecycle · Cultivar identity | 3 | 3 | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 33.3% | 66.7% | 0.0% | 33.3% | 0.0% |
-| Botanical Lifecycle · Development milestones | 5 | 5 | 2 | 1 | 0 | 2 | 0 | 0 | 0 | 40.0% | 60.0% | 0.0% | 40.0% | 0.0% |
-| Botanical Lifecycle · Flowering | 5 | 5 | 0 | 4 | 0 | 0 | 1 | 0 | 0 | 0.0% | 80.0% | 0.0% | 0.0% | 20.0% |
+| Botanical Lifecycle · Cultivar identity | 3 | 3 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Botanical Lifecycle · Development milestones | 5 | 5 | 1 | 4 | 0 | 0 | 0 | 0 | 0 | 20.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Botanical Lifecycle · Flowering | 5 | 4 | 0 | 4 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Botanical Lifecycle · Lineage | 3 | 2 | 0 | 2 | 0 | 0 | 0 | 0 | 1 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Botanical Lifecycle · Propagation | 7 | 6 | 2 | 3 | 0 | 1 | 0 | 1 | 0 | 33.3% | 83.3% | 0.0% | 16.7% | 0.0% |
-| Botanical Lifecycle · Sport history | 4 | 4 | 0 | 2 | 1 | 1 | 0 | 0 | 0 | 0.0% | 50.0% | 25.0% | 25.0% | 0.0% |
+| Botanical Lifecycle · Propagation | 7 | 6 | 2 | 4 | 0 | 0 | 0 | 1 | 0 | 33.3% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Botanical Lifecycle · Sport history | 4 | 4 | 0 | 4 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Products & Recipes · Fertilizer lifecycle | 6 | 6 | 2 | 4 | 0 | 0 | 0 | 0 | 0 | 33.3% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Products & Recipes · Formulations | 14 | 14 | 0 | 5 | 7 | 2 | 0 | 0 | 0 | 0.0% | 35.7% | 50.0% | 14.3% | 0.0% |
 | Products & Recipes · Products | 11 | 10 | 0 | 10 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
@@ -93,9 +93,9 @@ Each line belongs to the group in its first column.
 | Media & Documentation · Saved documents | 9 | 8 | 3 | 5 | 0 | 0 | 0 | 0 | 1 | 37.5% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Media & Documentation · Temporary sharing | 4 | 3 | 3 | 0 | 0 | 0 | 0 | 1 | 0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Media & Documentation · Visual records | 16 | 13 | 2 | 4 | 4 | 2 | 1 | 3 | 0 | 15.4% | 46.2% | 30.8% | 15.4% | 7.7% |
-| Workflows & Automation · Enrollment | 5 | 5 | 1 | 3 | 1 | 0 | 0 | 0 | 0 | 20.0% | 80.0% | 20.0% | 0.0% | 0.0% |
-| Workflows & Automation · Progress | 15 | 14 | 4 | 6 | 0 | 4 | 0 | 1 | 0 | 28.6% | 71.4% | 0.0% | 28.6% | 0.0% |
-| Workflows & Automation · Protocol editor | 10 | 10 | 0 | 0 | 0 | 10 | 0 | 0 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
-| Workflows & Automation · Protocol library | 11 | 10 | 0 | 7 | 0 | 3 | 0 | 1 | 0 | 0.0% | 70.0% | 0.0% | 30.0% | 0.0% |
-| Workflows & Automation · Workflow controls | 10 | 8 | 1 | 6 | 0 | 1 | 0 | 2 | 0 | 12.5% | 87.5% | 0.0% | 12.5% | 0.0% |
+| Workflows & Automation · Enrollment | 5 | 5 | 1 | 4 | 0 | 0 | 0 | 0 | 0 | 20.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Workflows & Automation · Progress | 15 | 14 | 4 | 10 | 0 | 0 | 0 | 1 | 0 | 28.6% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Workflows & Automation · Protocol editor | 10 | 10 | 0 | 10 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Workflows & Automation · Protocol library | 11 | 10 | 0 | 10 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Workflows & Automation · Workflow controls | 10 | 8 | 1 | 7 | 0 | 0 | 0 | 2 | 0 | 12.5% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Workflows & Automation · Workflow reporting | 7 | 4 | 2 | 2 | 0 | 0 | 0 | 3 | 0 | 50.0% | 100.0% | 0.0% | 0.0% | 0.0% |

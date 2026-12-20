@@ -9,16 +9,20 @@
     ],
     "operations": [
       "botany.propagations.preview",
-      "botany.propagations.commit"
+      "botany.propagations.commit",
+      "lifecycle.propagate.preview",
+      "lifecycle.propagate.commit"
     ],
     "coverage": "limited",
-    "detail": "LEAF, CUTTING, RHIZOME_SPLIT, DIVISION, CORM, TISSUE_CULTURE or RUNNER. Exact active source, matching local definition, optional active location and 1–50 identified children. Uses method-derived child type and PENDING. No initial notes or status choice. Deflasking time is factual. The native follower notification is not established for this adapter.",
-    "authority": "Gardener, site or collection grants and browser approval and prior factual report externally, Logger natively",
+    "detail": "Review 1–50 named offspring IDs on the receipt, with matching local definition, selected initial type, explicit outcome and optional notes. Each child creates an active accession. Seed requires declared pollen or explicit unknown and attested selfing when applicable. Original botany route defaults to PENDING and a method-derived type.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/botanical-lifecycle.ts",
       "lib/integrations/botanical-contracts.ts",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-01"
@@ -34,16 +38,20 @@
     ],
     "operations": [
       "botany.propagations.preview",
-      "botany.propagations.commit"
+      "botany.propagations.commit",
+      "lifecycle.propagate.preview",
+      "lifecycle.propagate.commit"
     ],
     "coverage": "limited",
-    "detail": "SEED takes an active seed parent, explicit local offspring definition, 1–50 children and occurrence date. No inference of hybrid identity. Native initial notes and success status omitted. The native follower notification is not established for this adapter.",
-    "authority": "Gardener, site or collection grants and browser approval and prior factual report externally, Logger natively",
+    "detail": "Review 1–50 named offspring IDs on the receipt, with matching local definition, selected initial type, explicit outcome and optional notes. Each child creates an active accession. Seed requires declared pollen or explicit unknown and attested selfing when applicable. Original botany route defaults to PENDING and a method-derived type.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/botanical-lifecycle.ts",
       "lib/integrations/botanical-contracts.ts",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-01"
@@ -81,16 +89,19 @@
       "app/actions.ts#createPropagationEvent"
     ],
     "operations": [
-      "botany.propagations.read"
+      "botany.propagations.read",
+      "lifecycle.lineage.read"
     ],
     "coverage": "limited",
-    "detail": "Date descending, pages of 20 up to 50, offset through 10,000. Method, date, status, version timestamp, link IDs, roles and child IDs. More than two parents or 50 children fails. Notes omitted.",
-    "authority": "Gardener, site or collection grants",
+    "detail": "Read direct events with parent roles, child links and notes, up to 25 per cursor page. Continue through returned accession IDs. The existing multi-hop projection remains bounded. Do not infer unknown pollen.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/botanical-lifecycle.ts",
       "lib/integrations/botanical-contracts.ts",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-01"
@@ -126,16 +137,23 @@
       "app/propagations/[id]/edit/page.tsx",
       "app/actions.ts#updatePropagationEvent"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native edits can change dates, method within reproductive mode, notes and success status. Outcome accepts only pending events. No versioned historical correction or reason.",
-    "authority": "Native Gardener",
+    "operations": [
+      "lifecycle.lineage.read",
+      "lifecycle.propagation.correct.preview",
+      "lifecycle.propagation.correct.commit",
+      "lifecycle.corrections.read"
+    ],
+    "coverage": "limited",
+    "detail": "Versioned event corrections preserve parentage and child records, chronology, prior fields, approval and reason. Reject reproductive mode changes. Earlier edits without a retained snapshot cannot be reconstructed.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/botanical-lifecycle.ts",
       "lib/integrations/botanical-contracts.ts",
       "scripts/check-integrations-botanical.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-01"
@@ -170,15 +188,18 @@
       "app/graphs/page.tsx"
     ],
     "operations": [
-      "botany.lineage.read"
+      "botany.lineage.read",
+      "lifecycle.lineage.read"
     ],
     "coverage": "limited",
-    "detail": "One root, ancestors, descendants or both. Depth 1–6, 100 nodes and 200 edges. Capacity truncation is flagged. Includes archived ancestors and roles, method and dates but no family-wide layout or identity inference.",
-    "authority": "Gardener, site or collection grants",
+    "detail": "Read direct events with parent roles, child links and notes, up to 25 per cursor page. Continue through returned accession IDs. The existing multi-hop projection remains bounded. Do not infer unknown pollen.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/lineage.ts",
       "lib/integrations/botanical.ts",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-01"
@@ -261,14 +282,16 @@
     "operations": [
       "botany.accessions.milestone"
     ],
-    "coverage": "full",
-    "detail": "GERMINATED requires an active sown seed without a prior germination, matching expectedUpdatedAt and nonfuture date at or after sowing. Omit newType.",
-    "authority": "Gardener, site or collection grants and explicit reportedByUser",
+    "coverage": "limited",
+    "detail": "Reported first milestone on an eligible active accession with exact version and optional notes. Seed germination follows sowing. Establishment of a transitional type requires the applicable new type.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/botanical-lifecycle.ts",
       "lib/integrations/botanical-contracts.ts",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": []
   },
@@ -284,13 +307,15 @@
       "botany.accessions.milestone"
     ],
     "coverage": "limited",
-    "detail": "ESTABLISHED requires expectedUpdatedAt, newType MOTHER or PROPAGATION and valid chronology. Preserves the accession code, stamps both establishment dates and disables propagation adjustments. No establishment note.",
-    "authority": "Gardener, site or collection grants and explicit reportedByUser",
+    "detail": "Reported first milestone on an eligible active accession with exact version and optional notes. Seed germination follows sowing. Establishment of a transitional type requires the applicable new type.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/botanical-lifecycle.ts",
       "lib/integrations/botanical-contracts.ts",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-01"
@@ -304,16 +329,21 @@
       "app/care/page.tsx",
       "app/actions.ts#markPropagationEstablished"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "PROPAGATION and ACQUIRED_PROPAGATION have a separate day-14 action setting propagationEstablishedAt and disabling checks without retyping. The milestone contract accepts neither starting type.",
-    "authority": "Native care action only",
+    "operations": [
+      "lifecycle.establish.preview",
+      "lifecycle.establish.commit"
+    ],
+    "coverage": "limited",
+    "detail": "For propagation accessions at least 14 local calendar days old, attest establishment through the queue service. Stop checks and clear snoozes without changing type.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/botanical-lifecycle.ts",
       "lib/integrations/botanical-contracts.ts",
       "scripts/check-integrations-botanical.ts",
-      "lib/care-queue-mutations.ts#establish"
+      "lib/care-queue-mutations.ts#establish",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-01"
@@ -327,16 +357,22 @@
       "app/instances/[id]/edit/page.tsx",
       "app/actions.ts#updatePlantInstance"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Editing accession dates differs from appending a first milestone. No correction contract retains the previous germination, sowing or deflasking date with its reason.",
-    "authority": "Native accession editor",
+    "operations": [
+      "lifecycle.milestones.correct.preview",
+      "lifecycle.milestones.correct.commit",
+      "lifecycle.milestones.history"
+    ],
+    "coverage": "limited",
+    "detail": "Replace existing dates only with a reported reason, version check and chronological validation. Paired establishment dates must agree. Read retained before and after values in pages.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/botanical-lifecycle.ts",
       "lib/integrations/botanical-contracts.ts",
       "scripts/check-integrations-botanical.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-01"
@@ -352,16 +388,19 @@
     ],
     "operations": [
       "botany.blooms.read",
-      "media.timeline.read"
+      "media.timeline.read",
+      "lifecycle.blooms.read"
     ],
     "coverage": "limited",
-    "detail": "Supports event ID, OPEN or CLOSED, start date range, newest first, 20 by default and 50 maximum, offset through 10,000. Start, peak, close, flowerCount, firstBloom and updatedAt. Notes absent. Approved photos are separate.",
-    "authority": "Gardener, site or collection grants plus media dependencies for images",
+    "detail": "Read notes and dates in ID cursor pages of 25. Existing date and stage filters remain on botany.blooms.read.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/integrations/botanical-contracts.ts",
       "lib/botanical-lifecycle.ts",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-02"
@@ -376,17 +415,20 @@
       "app/blooms/page.tsx"
     ],
     "operations": [
-      "botany.blooms.start"
+      "botany.blooms.start",
+      "lifecycle.blooms.read"
     ],
     "coverage": "limited",
-    "detail": "Report occurredAt, firstBloom defaults to false, optional zero to 100,000 flowers. Distinct overlapping events are allowed. Native notes and follower messaging are absent.",
-    "authority": "Gardener, site or collection grants and explicit reportedByUser externally, Logger natively",
+    "detail": "Report start, then ordered peak or closure on the versioned open event. Optional count includes zero. Notes append on update. Retain first-bloom status. No historical replacement.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/integrations/botanical-contracts.ts",
       "lib/botanical-lifecycle.ts",
       "scripts/check-integrations-botanical.ts",
-      "app/actions.ts#openBloomEvent"
+      "app/actions.ts#openBloomEvent",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-02"
@@ -401,17 +443,20 @@
       "app/blooms/page.tsx"
     ],
     "operations": [
-      "botany.blooms.update"
+      "botany.blooms.update",
+      "lifecycle.blooms.read"
     ],
     "coverage": "limited",
-    "detail": "PEAK requires exact open event and expectedUpdatedAt with ordered dates. Requires no existing peak. Omitted count preserves it, zero is valid, null cannot clear it. Notes omitted. The native follower notification is not established for this adapter.",
-    "authority": "Gardener, site or collection grants and explicit reportedByUser",
+    "detail": "Report start, then ordered peak or closure on the versioned open event. Optional count includes zero. Notes append on update. Retain first-bloom status. No historical replacement.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/integrations/botanical-contracts.ts",
       "lib/botanical-lifecycle.ts",
       "scripts/check-integrations-botanical.ts",
-      "app/actions.ts"
+      "app/actions.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-02"
@@ -426,17 +471,20 @@
       "app/blooms/page.tsx"
     ],
     "operations": [
-      "botany.blooms.update"
+      "botany.blooms.update",
+      "lifecycle.blooms.read"
     ],
     "coverage": "limited",
-    "detail": "CLOSE requires exact open event and expectedUpdatedAt with ordered dates. No reopening. Omitted count preserves it, zero is valid, null cannot clear it. Notes omitted. The native follower notification is not established for this adapter.",
-    "authority": "Gardener, site or collection grants and explicit reportedByUser",
+    "detail": "Report start, then ordered peak or closure on the versioned open event. Optional count includes zero. Notes append on update. Retain first-bloom status. No historical replacement.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/integrations/botanical-contracts.ts",
       "lib/botanical-lifecycle.ts",
       "scripts/check-integrations-botanical.ts",
-      "app/actions.ts"
+      "app/actions.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-02"
@@ -450,8 +498,8 @@
       "app/actions.ts#updateBloomEvent"
     ],
     "operations": [],
-    "coverage": "unverified",
-    "detail": "updateBloomEvent can replace dates, count and notes. No corresponding external historical correction. Current page wiring for the general edit action was not established. Includes firstBloom. The adjacent deleteBloomEvent action has unverified page wiring. Keep destructive removal restricted.",
+    "coverage": "excluded",
+    "detail": "General updateBloomEvent is exported without an active UI caller. Do not expose arbitrary historical replacement without a reconciliation and audit path.",
     "authority": "Native Gardener action only",
     "evidence": [
       "lib/integrations/botanical.ts",
@@ -498,16 +546,19 @@
       "app/instances/[id]/page.tsx"
     ],
     "operations": [
-      "botany.sports.read"
+      "botany.sports.read",
+      "lifecycle.sports.read"
     ],
-    "coverage": "partial",
-    "detail": "Candidate flag, status and paged event IDs, generation, binary result and creation time. Neither the original description nor evidence notes return.",
-    "authority": "Gardener, site or collection grants",
+    "coverage": "limited",
+    "detail": "Read description and paginated observations with notes. Explicit clonal observation records generation and result, never automatic promotion. Older read projection omits notes.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/botanical-lifecycle.ts",
       "lib/integrations/botanical-contracts.ts",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-02"
@@ -522,16 +573,19 @@
       "app/instances/[id]/page.tsx"
     ],
     "operations": [
-      "botany.sports.observe"
+      "botany.sports.observe",
+      "lifecycle.sports.read"
     ],
     "coverage": "limited",
-    "detail": "Require eligible clonal source event with offspring, generation 1–1,000 and explicit propagatedTrue including false. No notes or automatic change of status.",
-    "authority": "Gardener, site or collection grants and explicit reportedByUser externally, Logger natively",
+    "detail": "Read description and paginated observations with notes. Explicit clonal observation records generation and result, never automatic promotion. Older read projection omits notes.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/botanical-lifecycle.ts",
       "lib/integrations/botanical-contracts.ts",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-02"
@@ -545,16 +599,22 @@
       "app/sports/page.tsx",
       "app/instances/[id]/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native command records REVERTED and an observation. A negative propagation observation alone cannot express that human decision.",
-    "authority": "Native Logger action",
+    "operations": [
+      "lifecycle.sports.read",
+      "lifecycle.revert.preview",
+      "lifecycle.revert.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Review observed reversion for a current candidate, retain stability records and prior description in audit history. No automatic reversion from a negative observation.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/botanical-lifecycle.ts",
       "lib/integrations/botanical-contracts.ts",
       "scripts/check-integrations-botanical.ts",
-      "app/actions.ts#markSportReverted"
+      "app/actions.ts#markSportReverted",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-02"
@@ -570,16 +630,21 @@
     ],
     "operations": [
       "botany.cultivars.preview",
-      "botany.cultivars.commit"
+      "botany.cultivars.commit",
+      "lifecycle.sports.read",
+      "lifecycle.promote.preview",
+      "lifecycle.promote.commit"
     ],
-    "coverage": "full",
-    "detail": "At most 100 qualifying observations. A positive generation of at least three or three distinct positive clonal events opens review. Same-genus duplicate check and explicit human assessment remain required.",
-    "authority": "Gardener, site or collection grants and browser approval",
+    "coverage": "limited",
+    "detail": "Explicit assessment and versioned candidate. Check up to 100 observations, reject divergent evidence, changed parentage, failed events or duplicate local epithets. Optional authority, local reference, description and registration number. No external verification.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/cultivar-service.ts",
       "app/account/integrations/review/[id]/page.tsx",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": []
   },
@@ -593,16 +658,21 @@
     ],
     "operations": [
       "botany.cultivars.preview",
-      "botany.cultivars.commit"
+      "botany.cultivars.commit",
+      "lifecycle.sports.read",
+      "lifecycle.promote.preview",
+      "lifecycle.promote.commit"
     ],
     "coverage": "limited",
-    "detail": "Only cultivarName is supplied. Native authority, description, taxonomicAuthorityId and registration number options are absent. One accession changes definition. Review inherited care afterwards.",
-    "authority": "Gardener, site or collection grants and browser approval",
+    "detail": "Explicit assessment and versioned candidate. Check up to 100 observations, reject divergent evidence, changed parentage, failed events or duplicate local epithets. Optional authority, local reference, description and registration number. No external verification.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/cultivar-service.ts",
       "app/account/integrations/review/[id]/page.tsx",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-02"
@@ -616,15 +686,21 @@
       "app/sports/[id]/cultivar/page.tsx",
       "app/actions.ts#createCultivarFromSport"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "The native promotion accepts a recorded registration number. External promotion omits it. No registration authority transaction is implied.",
-    "authority": "Native Gardener only",
+    "operations": [
+      "lifecycle.sports.read",
+      "lifecycle.promote.preview",
+      "lifecycle.promote.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Explicit assessment and versioned candidate. Check up to 100 observations, reject divergent evidence, changed parentage, failed events or duplicate local epithets. Optional authority, local reference, description and registration number. No external verification.",
+    "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/cultivar-service.ts",
       "app/account/integrations/review/[id]/page.tsx",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/review-lifecycle.ts",
+      "scripts/check-integrations-lifecycle.ts"
     ],
     "backlog": [
       "B-LIF-02"

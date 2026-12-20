@@ -60,11 +60,15 @@ The outcome covers the entire requested journey, including the last verification
 
 ## K · Acclimatization
 
-**Additional native intervention.** `protocols.templates.read` → `protocols.enroll.*` → `protocols.progress.read` → `care.record.*` for eligible inspections → `protocols.evaluate.*` → `substrates.list` → `care.repot.*` → `protocols.history.read`. Require a suitable published revision. Configure branches and temporary settings natively first. Wait for gates and check linked evidence before progressing. A repot is a separate factual act. Protocol clocks and repot fixtures tested separately. B-WFL-01, B-WFL-03.
+**Release 5.** Use `workflows.drafts.list`, `workflows.drafts.read` and `workflows.references.read` before `workflows.drafts.create.*` or `workflows.drafts.save.*`. Project the draft with `workflows.simulate`. Publish separately with `protocols.publish.*`. Use `workflows.campaigns.enroll.*` and inspect `workflows.obligations.read`. Confirm only eligible manual steps with `workflows.advance.*`. Link an observed evaluation to a current note or active quarantine with `workflows.context.*`.
+
+**Earlier assessment.** **Additional native intervention.** `protocols.templates.read` → `protocols.enroll.*` → `protocols.progress.read` → `care.record.*` for eligible inspections → `protocols.evaluate.*` → `substrates.list` → `care.repot.*` → `protocols.history.read`. Require a suitable published revision. Configure branches and temporary settings natively first. Wait for gates and check linked evidence before progressing. A repot is a separate factual act. Protocol clocks and repot fixtures tested separately. B-WFL-01, B-WFL-03.
 
 ## L · Concurrent protocols
 
-**Additional native intervention.** After `protocols.enroll.*` and `care.plans.*` inspect `protocols.progress.read` and `care.tasks.read`. Check exact plant, temporary contributions and current safety limits. Do not overwrite permanent settings to suppress a conflict. A manager must review disputed settings natively. Native concurrency and authority tests, B-WFL-03.
+**Release 5.** Compare `workflows.campaigns.read` and `workflows.campaigns.members` with `workflows.obligations.read` and `workflows.evidence.read`. Review explicit targets with `workflows.campaigns.pause.*`. Managers use `workflows.members.read` before `workflows.campaigns.assign.*` or review cancellation separately with `workflows.campaigns.cancel.*`.
+
+**Earlier assessment.** **Additional native intervention.** After `protocols.enroll.*` and `care.plans.*` inspect `protocols.progress.read` and `care.tasks.read`. Check exact plant, temporary contributions and current safety limits. Do not overwrite permanent settings to suppress a conflict. A manager must review disputed settings natively. Native concurrency and authority tests, B-WFL-03.
 
 ## M · Repotting
 
@@ -74,11 +78,15 @@ The outcome covers the entire requested journey, including the last verification
 
 ## N · Propagation and lineage
 
-**Documented limitations.** `botany.propagations.*` → `botany.lineage.read` → `botany.propagations.outcome` or `botany.accessions.milestone` for the actual applicable fact → `botany.parentage.*` and inspect the graph again. Respect parent roles. Missing pollen is not a known parent. Single replacement cannot remove arbitrary links. Botanical tests, B-LIF-01.
+**Release 5.** After `lifecycle.propagate.*` follow the child IDs with `lifecycle.lineage.read`. For a correction use `lifecycle.propagation.correct.*` and `lifecycle.corrections.read` or `lifecycle.milestones.correct.*` and `lifecycle.milestones.history`. Use `lifecycle.establish.*` for an established propagation from day 14.
+
+**Earlier assessment.** **Documented limitations.** `botany.propagations.*` → `botany.lineage.read` → `botany.propagations.outcome` or `botany.accessions.milestone` for the actual applicable fact → `botany.parentage.*` and inspect the graph again. Respect parent roles. Missing pollen is not a known parent. Single replacement cannot remove arbitrary links. Botanical tests, B-LIF-01.
 
 ## O · Bloom and cultivar
 
-**Documented limitations.** `botany.blooms.start` → `botany.blooms.update` → `botany.blooms.read` → `botany.sports.report` → `botany.sports.observe` → `botany.cultivars.*` when ready. Local promotion does not establish registration. Read recorded metadata via `botany.definitions.registration`. Browser review for authoritative submissions. Botanical fixture, B-LIF-02.
+**Release 5.** Use `workflows.inspections.*` only for actual protocol checks. Read recorded events and notes with `lifecycle.blooms.read` and `lifecycle.sports.read`. Reversion (`lifecycle.revert.*`) and assessed promotion (`lifecycle.promote.*`) are distinct decisions.
+
+**Earlier assessment.** **Documented limitations.** `botany.blooms.start` → `botany.blooms.update` → `botany.blooms.read` → `botany.sports.report` → `botany.sports.observe` → `botany.cultivars.*` when ready. Local promotion does not establish registration. Read recorded metadata via `botany.definitions.registration`. Browser review for authoritative submissions. Botanical fixture, B-LIF-02.
 
 ## P · Formulation lifecycle
 

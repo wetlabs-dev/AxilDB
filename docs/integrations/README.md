@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VI-B release 5](coverage/phase-vi-b-05.md) covers botanical records, lineage, Workflow authoring, campaigns and progression. Existing protocol editors need the new draft and reference read permissions.
+
 [Phase VI-B release 4](coverage/phase-vi-b-04.md) covers care scheduling, inspection evidence, plant health and treatments. Each new permission starts disabled.
 
 [Phase VI-B release 3](coverage/phase-vi-b-03.md) covers collection administration, merges and identity-only transfers. Enable each required permission explicitly.

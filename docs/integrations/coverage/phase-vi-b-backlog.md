@@ -6,6 +6,8 @@ The [first release](phase-vi-b-01.md) addresses steps 0 and 1. Retain the origin
 
 [Release 4](phase-vi-b-04.md) covers B-CAR-01 through B-CAR-11 and B-HLT-01 through B-HLT-04, B-HLT-06 and B-HLT-07. See the updated capability rows for retained limits. Timing adjudication, device credentials, historical reconstruction and unsupplied measurements stay outside integration writes.
 
+[Release 5](phase-vi-b-05.md) covers B-LIF-01, B-LIF-02 and B-WFL-01 through B-WFL-03. Historical bloom replacement, deletion and disputed evidence decisions remain outside the integration.
+
 ## Implementation order
 
 | Order | Workstream | Completion test |
