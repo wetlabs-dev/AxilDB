@@ -65,14 +65,17 @@
       "app/collection-settings/page.tsx"
     ],
     "operations": [
-      "collections.read"
+      "collections.read",
+      "collection.profile.read"
     ],
-    "coverage": "partial",
-    "detail": "Basic collection projection excludes sharing policies, briefing setup, public wishlist settings and acquisition visibility.",
-    "authority": "Site or selected collection. Private settings need a separate manager projection.",
+    "coverage": "limited",
+    "detail": "Managers can also read the version, description and wishlist introduction. Sharing settings remain separate.",
+    "authority": "Manager for the administration operations. Active membership, MFA and collection scope for the operation and its dependencies. Changes require both grants and signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
-      "scripts/check-integrations-db.ts"
+      "scripts/check-integrations-db.ts",
+      "lib/integrations/collection-admin.ts",
+      "scripts/check-integrations-administration.ts"
     ],
     "backlog": [
       "B-CORE-01"
@@ -152,13 +155,18 @@
     "native": [
       "app/collection-settings/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No change to name, slug, description or wishlist introduction. Renaming a slug can affect navigation.",
-    "authority": "Collection manager with uniqueness checks and event attribution.",
+    "operations": [
+      "collection.profile.edit.preview",
+      "collection.profile.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Review display text including prior public wording. Slugs, visibility, invitations and publication remain native.",
+    "authority": "Manager for the administration operations. Active membership, MFA and collection scope for the operation and its dependencies. Changes require both grants and signed-in approval.",
     "evidence": [
       "app/collection-actions.ts",
-      "lib/integrations/contracts.ts"
+      "lib/integrations/contracts.ts",
+      "lib/integrations/collection-admin.ts",
+      "scripts/check-integrations-administration.ts"
     ],
     "backlog": [
       "B-CORE-01"

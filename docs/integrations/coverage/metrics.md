@@ -6,9 +6,9 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 499 | 417 | 48 | 158 | 65 | 144 | 2 | 75 | 7 | 11.5% | 49.4% | 15.6% | 34.5% | 0.5% |
-| [Core Access](capabilities/core.json) | 48 | 16 | 1 | 4 | 4 | 7 | 0 | 29 | 3 | 6.3% | 31.3% | 25.0% | 43.8% | 0.0% |
-| [Collection Management](capabilities/collection.json) | 64 | 59 | 0 | 18 | 13 | 28 | 0 | 5 | 0 | 0.0% | 30.5% | 22.0% | 47.5% | 0.0% |
+| All | 499 | 417 | 48 | 191 | 61 | 115 | 2 | 75 | 7 | 11.5% | 57.3% | 14.6% | 27.6% | 0.5% |
+| [Core Access](capabilities/core.json) | 48 | 16 | 1 | 6 | 3 | 6 | 0 | 29 | 3 | 6.3% | 43.8% | 18.8% | 37.5% | 0.0% |
+| [Collection Management](capabilities/collection.json) | 64 | 59 | 0 | 49 | 10 | 0 | 0 | 5 | 0 | 0.0% | 83.1% | 16.9% | 0.0% | 0.0% |
 | [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 21 | 14 | 23 | 0 | 1 | 1 | 7.9% | 41.3% | 22.2% | 36.5% | 0.0% |
 | [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 23 | 10 | 28 | 0 | 2 | 0 | 14.1% | 46.5% | 14.1% | 39.4% | 0.0% |
 | [Botanical Lifecycle](capabilities/lifecycle.json) | 27 | 25 | 5 | 13 | 1 | 5 | 1 | 1 | 1 | 20.0% | 72.0% | 4.0% | 20.0% | 4.0% |
@@ -22,7 +22,7 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | Group | REST | MCP | Read | Write |
 |---|---:|---:|---:|---:|
 | Core Access | 5 | 5 | 5 | 0 |
-| Collection Management | 44 | 44 | 15 | 29 |
+| Collection Management | 109 | 109 | 26 | 83 |
 | Care & Husbandry | 28 | 28 | 7 | 21 |
 | Health & Treatments | 25 | 25 | 8 | 17 |
 | Botanical Lifecycle | 17 | 17 | 5 | 12 |
@@ -30,7 +30,7 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | Intelligence & Research | 17 | 17 | 11 | 6 |
 | Media & Documentation | 23 | 23 | 14 | 9 |
 | Workflows & Automation | 23 | 23 | 5 | 18 |
-| All | 208 | 208 | 81 | 127 |
+| All | 273 | 273 | 92 | 181 |
 
 ## By domain
 
@@ -38,17 +38,17 @@ Each line belongs to the group in its first column.
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Core Access · Collection settings | 5 | 5 | 0 | 0 | 2 | 3 | 0 | 0 | 0 | 0.0% | 0.0% | 40.0% | 60.0% | 0.0% |
-| Core Access · Discovery | 7 | 7 | 1 | 4 | 2 | 0 | 0 | 0 | 0 | 14.3% | 71.4% | 28.6% | 0.0% | 0.0% |
+| Core Access · Collection settings | 5 | 5 | 0 | 1 | 2 | 2 | 0 | 0 | 0 | 0.0% | 20.0% | 40.0% | 40.0% | 0.0% |
+| Core Access · Discovery | 7 | 7 | 1 | 5 | 1 | 0 | 0 | 0 | 0 | 14.3% | 85.7% | 14.3% | 0.0% | 0.0% |
 | Core Access · Presentation | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | — | — | — | — | — |
 | Core Access · Shared services | 6 | 4 | 0 | 0 | 0 | 4 | 0 | 2 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
 | Core Access · Trusted boundaries | 27 | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | — | — | — | — | — |
-| Collection Management · Accessions | 14 | 13 | 0 | 6 | 2 | 5 | 0 | 1 | 0 | 0.0% | 46.2% | 15.4% | 38.5% | 0.0% |
+| Collection Management · Accessions | 14 | 13 | 0 | 11 | 2 | 0 | 0 | 1 | 0 | 0.0% | 84.6% | 15.4% | 0.0% | 0.0% |
 | Collection Management · Acquisition provenance | 2 | 1 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 0.0% | 0.0% | 100.0% | 0.0% | 0.0% |
-| Collection Management · Acquisitions | 12 | 12 | 0 | 2 | 5 | 5 | 0 | 0 | 0 | 0.0% | 16.7% | 41.7% | 41.7% | 0.0% |
-| Collection Management · Locations | 14 | 14 | 0 | 5 | 2 | 7 | 0 | 0 | 0 | 0.0% | 35.7% | 14.3% | 50.0% | 0.0% |
-| Collection Management · Taxonomy | 18 | 16 | 0 | 5 | 3 | 8 | 0 | 2 | 0 | 0.0% | 31.3% | 18.8% | 50.0% | 0.0% |
-| Collection Management · Transfers | 4 | 3 | 0 | 0 | 0 | 3 | 0 | 1 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
+| Collection Management · Acquisitions | 12 | 12 | 0 | 9 | 3 | 0 | 0 | 0 | 0 | 0.0% | 75.0% | 25.0% | 0.0% | 0.0% |
+| Collection Management · Locations | 14 | 14 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Collection Management · Taxonomy | 18 | 16 | 0 | 12 | 4 | 0 | 0 | 2 | 0 | 0.0% | 75.0% | 25.0% | 0.0% | 0.0% |
+| Collection Management · Transfers | 4 | 3 | 0 | 3 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Care & Husbandry · Calendar policy | 5 | 5 | 0 | 0 | 1 | 4 | 0 | 0 | 0 | 0.0% | 0.0% | 20.0% | 80.0% | 0.0% |
 | Care & Husbandry · Care queue | 8 | 7 | 1 | 2 | 1 | 3 | 0 | 0 | 1 | 14.3% | 42.9% | 14.3% | 42.9% | 0.0% |
 | Care & Husbandry · Effective care | 14 | 14 | 0 | 8 | 3 | 3 | 0 | 0 | 0 | 0.0% | 57.1% | 21.4% | 21.4% | 0.0% |

@@ -2,6 +2,8 @@
 
 The [first release](phase-vi-b-01.md) addresses steps 0 and 1. Retain the original findings below for traceability. The [second release](phase-vi-b-02.md) delivers the reviewed portion of step 2. Keep merges, transfers, location administration, private notes, broader taxonomy, substrate versions and remaining workflow gaps open. No grants are added by the first release.
 
+[Release 2](phase-vi-b-02.md) and [release 3](phase-vi-b-03.md) cover the collection portion of step 2. See the capability records for remaining limits, including registration evidence, complex consolidation and transfers involving files.
+
 ## Implementation order
 
 | Order | Workstream | Completion test |

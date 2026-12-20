@@ -10,11 +10,11 @@ The outcome covers the entire requested journey, including the last verification
 
 ## B · Correct identification
 
-**Available with review for eligible local plants.** `plants.metadata.read` → `plants.taxonomy.read` → `plants.identity.*`. Compare inherited defaults before approval. Use `plants.code.*` separately only if a new code is wanted. Linked lineage, merges and workflow dependencies require separate review. See B-COL-03.
+**Available with review for eligible local plants.** `plants.metadata.read` → `plants.taxonomy.read` → `plants.identity.*`. Compare inherited defaults before approval. Use `plants.code.*` separately only if a new code is wanted. Review eligible duplicate definitions through `collection.definitions.merge.*`. Only use `collection.accessions.merge.*` for a confirmed physical combination. Resolve conflicting lineage, defaults or workflows first. See B-COL-03.
 
 ## C · Organize locations
 
-**Ordinary human approval for creation and movement, additional native intervention for general edits.** `locations.types.list` → `locations.create.*` → `intelligence.environment.read` → `plants.instances.search` → `plants.instances.move.*`. Read both locations. Resolve exact IDs across pages, inspect suitability warnings and authorize destination independently. Native controls still cover arbitrary hierarchy edits and hypothetical comparisons. Relational tests exercised changed dependencies and stale movement. B-COL-10, B-COL-11.
+**Available with review.** Read `collection.locations.read` for current types, parents and versions. Use `locations.create.*` for a new location or `collection.locations.edit.*` for a reviewed change. Compare suitability through `collection.locations.compare` before requesting `plants.instances.move.*`. Check both endpoints and verify `collection.movement.history`. Use `collection.movement.unassign.*` for confirmed removal. Reparenting that changes descendant grants requires a separate permissions decision. B-COL-10, B-COL-11, B-COL-12.
 
 ## D · Change watering for one plant
 

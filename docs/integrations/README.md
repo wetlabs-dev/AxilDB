@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VI-B release 3](coverage/phase-vi-b-03.md) covers collection administration, merges and identity-only transfers. Enable each required permission explicitly.
+
 [Phase VI-B release 2](coverage/phase-vi-b-02.md) covers reviewed identity, purchases, provenance and product management. Existing connections keep their previous grants.
 
 AxilDB is its own OAuth authorization server. External applications use existing AxilDB accounts and explicit permissions; no Auth0 tenant, external identity account, OpenAI API key, or account-linking client is required. OAuth grants do not replace ordinary AxilDB sessions or OpenAI credentials.

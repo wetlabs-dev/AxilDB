@@ -1,6 +1,8 @@
 # AxilDB integration coverage
 
-**Current reference for source revision `8351457`.** There are 208 registered operations across REST and MCP. We assessed 499 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+**Current reference for source revision `b370863`.** There are 273 registered operations across REST and MCP. We assessed 499 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+
+**[Phase VI-B release 3](phase-vi-b-03.md)** adds reviewed merges, limited transfers and collection administration. Its 65 additional permissions start disabled.
 
 **[Phase VI-B release 2](phase-vi-b-02.md)** adds collection identity, confirmed purchases, provenance and product management. All 25 new permissions start disabled.
 

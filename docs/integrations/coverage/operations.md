@@ -16,6 +16,71 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 
 | Operation | REST | MCP | Related capabilities |
 |---|---|---|---|
+| collection.profile.read | POST /api/v1/collection/profile/read | collection_profile_read | [core.read](capabilities/core.json) |
+| collection.profile.edit.preview | POST /api/v1/collection/profile/edit/preview | collection_profile_edit_preview | [core.settings](capabilities/core.json) |
+| collection.profile.edit.commit | POST /api/v1/collection/profile/edit/commit | collection_profile_edit_commit | [core.settings](capabilities/core.json) |
+| collection.notes.read | POST /api/v1/collection/notes/read | collection_notes_read | [collection.accession.note](capabilities/collection.json) |
+| collection.notes.add.preview | POST /api/v1/collection/notes/add/preview | collection_notes_add_preview | [collection.accession.note](capabilities/collection.json) |
+| collection.notes.add.commit | POST /api/v1/collection/notes/add/commit | collection_notes_add_commit | [collection.accession.note](capabilities/collection.json) |
+| collection.notes.retract.preview | POST /api/v1/collection/notes/retract/preview | collection_notes_retract_preview | [collection.accession.note-delete](capabilities/collection.json) |
+| collection.notes.retract.commit | POST /api/v1/collection/notes/retract/commit | collection_notes_retract_commit | [collection.accession.note-delete](capabilities/collection.json) |
+| collection.archive.read | POST /api/v1/collection/archive/read | collection_archive_read | [collection.accession.archive-edit](capabilities/collection.json), [collection.accession.restore](capabilities/collection.json) |
+| collection.archive.edit.preview | POST /api/v1/collection/archive/edit/preview | collection_archive_edit_preview | [collection.accession.archive-edit](capabilities/collection.json) |
+| collection.archive.edit.commit | POST /api/v1/collection/archive/edit/commit | collection_archive_edit_commit | [collection.accession.archive-edit](capabilities/collection.json) |
+| collection.archive.restore.preview | POST /api/v1/collection/archive/restore/preview | collection_archive_restore_preview | [collection.accession.restore](capabilities/collection.json) |
+| collection.archive.restore.commit | POST /api/v1/collection/archive/restore/commit | collection_archive_restore_commit | [collection.accession.restore](capabilities/collection.json) |
+| collection.accessions.merge.preview | POST /api/v1/collection/accessions/merge/preview | collection_accessions_merge_preview | [collection.accession.merge](capabilities/collection.json) |
+| collection.accessions.merge.commit | POST /api/v1/collection/accessions/merge/commit | collection_accessions_merge_commit | [collection.accession.merge](capabilities/collection.json) |
+| collection.definitions.merge.preview | POST /api/v1/collection/definitions/merge/preview | collection_definitions_merge_preview | [collection.definition.merge](capabilities/collection.json) |
+| collection.definitions.merge.commit | POST /api/v1/collection/definitions/merge/commit | collection_definitions_merge_commit | [collection.definition.merge](capabilities/collection.json) |
+| collection.transfer.history | POST /api/v1/collection/transfer/history | collection_transfer_history | [collection.transfer.history](capabilities/collection.json) |
+| collection.transfer.offer.preview | POST /api/v1/collection/transfer/offer/preview | collection_transfer_offer_preview | [collection.transfer.request](capabilities/collection.json) |
+| collection.transfer.offer.commit | POST /api/v1/collection/transfer/offer/commit | collection_transfer_offer_commit | [collection.transfer.request](capabilities/collection.json) |
+| collection.transfer.withdraw.preview | POST /api/v1/collection/transfer/withdraw/preview | collection_transfer_withdraw_preview | [collection.transfer.request](capabilities/collection.json) |
+| collection.transfer.withdraw.commit | POST /api/v1/collection/transfer/withdraw/commit | collection_transfer_withdraw_commit | [collection.transfer.request](capabilities/collection.json) |
+| collection.transfer.respond.preview | POST /api/v1/collection/transfer/respond/preview | collection_transfer_respond_preview | [collection.transfer.respond](capabilities/collection.json) |
+| collection.transfer.respond.commit | POST /api/v1/collection/transfer/respond/commit | collection_transfer_respond_commit | [collection.transfer.respond](capabilities/collection.json) |
+| collection.locations.read | POST /api/v1/collection/locations/read | collection_locations_read | [collection.location.find](capabilities/collection.json), [collection.location.types](capabilities/collection.json) |
+| collection.locations.edit.preview | POST /api/v1/collection/locations/edit/preview | collection_locations_edit_preview | [collection.location.edit](capabilities/collection.json), [collection.location.reparent](capabilities/collection.json), [collection.location.archive](capabilities/collection.json), [collection.location.restore](capabilities/collection.json) |
+| collection.locations.edit.commit | POST /api/v1/collection/locations/edit/commit | collection_locations_edit_commit | [collection.location.edit](capabilities/collection.json), [collection.location.reparent](capabilities/collection.json), [collection.location.archive](capabilities/collection.json), [collection.location.restore](capabilities/collection.json) |
+| collection.locations.types.preview | POST /api/v1/collection/locations/types/preview | collection_locations_types_preview | [collection.location.type-edit](capabilities/collection.json) |
+| collection.locations.types.commit | POST /api/v1/collection/locations/types/commit | collection_locations_types_commit | [collection.location.type-edit](capabilities/collection.json) |
+| collection.locations.climate.preview | POST /api/v1/collection/locations/climate/preview | collection_locations_climate_preview | [collection.location.environment](capabilities/collection.json) |
+| collection.locations.climate.commit | POST /api/v1/collection/locations/climate/commit | collection_locations_climate_commit | [collection.location.environment](capabilities/collection.json) |
+| collection.locations.compare | POST /api/v1/collection/locations/compare | collection_locations_compare | [collection.location.suitability](capabilities/collection.json) |
+| collection.movement.history | POST /api/v1/collection/movement/history | collection_movement_history | [collection.movement.history](capabilities/collection.json) |
+| collection.movement.unassign.preview | POST /api/v1/collection/movement/unassign/preview | collection_movement_unassign_preview | [collection.movement.unassign](capabilities/collection.json) |
+| collection.movement.unassign.commit | POST /api/v1/collection/movement/unassign/commit | collection_movement_unassign_commit | [collection.movement.unassign](capabilities/collection.json) |
+| collection.tags.read | POST /api/v1/collection/tags/read | collection_tags_read | [collection.tags.manage](capabilities/collection.json), [collection.tags.assign](capabilities/collection.json) |
+| collection.tags.edit.preview | POST /api/v1/collection/tags/edit/preview | collection_tags_edit_preview | [collection.tags.manage](capabilities/collection.json) |
+| collection.tags.edit.commit | POST /api/v1/collection/tags/edit/commit | collection_tags_edit_commit | [collection.tags.manage](capabilities/collection.json) |
+| collection.tags.assign.preview | POST /api/v1/collection/tags/assign/preview | collection_tags_assign_preview | [collection.tags.assign](capabilities/collection.json) |
+| collection.tags.assign.commit | POST /api/v1/collection/tags/assign/commit | collection_tags_assign_commit | [collection.tags.assign](capabilities/collection.json) |
+| collection.tags.merge.preview | POST /api/v1/collection/tags/merge/preview | collection_tags_merge_preview | [collection.tags.manage](capabilities/collection.json) |
+| collection.tags.merge.commit | POST /api/v1/collection/tags/merge/commit | collection_tags_merge_commit | [collection.tags.manage](capabilities/collection.json) |
+| collection.directory.edit.preview | POST /api/v1/collection/directory/edit/preview | collection_directory_edit_preview | [collection.provenance.directory](capabilities/collection.json) |
+| collection.directory.edit.commit | POST /api/v1/collection/directory/edit/commit | collection_directory_edit_commit | [collection.provenance.directory](capabilities/collection.json) |
+| collection.directory.status.preview | POST /api/v1/collection/directory/status/preview | collection_directory_status_preview | [collection.provenance.archive](capabilities/collection.json) |
+| collection.directory.status.commit | POST /api/v1/collection/directory/status/commit | collection_directory_status_commit | [collection.provenance.archive](capabilities/collection.json) |
+| collection.directory.merge.preview | POST /api/v1/collection/directory/merge/preview | collection_directory_merge_preview | [collection.provenance.merge](capabilities/collection.json) |
+| collection.directory.merge.commit | POST /api/v1/collection/directory/merge/commit | collection_directory_merge_commit | [collection.provenance.merge](capabilities/collection.json) |
+| collection.wishlist.read | POST /api/v1/collection/wishlist/read | collection_wishlist_read | [collection.wishlist.list](capabilities/collection.json), [collection.wishlist.status](capabilities/collection.json), [collection.wishlist.details](capabilities/collection.json) |
+| collection.wishlist.edit.preview | POST /api/v1/collection/wishlist/edit/preview | collection_wishlist_edit_preview | [collection.wishlist.status](capabilities/collection.json), [collection.wishlist.details](capabilities/collection.json) |
+| collection.wishlist.edit.commit | POST /api/v1/collection/wishlist/edit/commit | collection_wishlist_edit_commit | [collection.wishlist.status](capabilities/collection.json), [collection.wishlist.details](capabilities/collection.json) |
+| collection.wishlist.research.preview | POST /api/v1/collection/wishlist/research/preview | collection_wishlist_research_preview | [collection.wishlist.research](capabilities/collection.json) |
+| collection.wishlist.research.commit | POST /api/v1/collection/wishlist/research/commit | collection_wishlist_research_commit | [collection.wishlist.research](capabilities/collection.json) |
+| collection.wishlist.fulfill.preview | POST /api/v1/collection/wishlist/fulfill/preview | collection_wishlist_fulfill_preview | [collection.wishlist.fulfill](capabilities/collection.json) |
+| collection.wishlist.fulfill.commit | POST /api/v1/collection/wishlist/fulfill/commit | collection_wishlist_fulfill_commit | [collection.wishlist.fulfill](capabilities/collection.json) |
+| collection.definitions.copy.preview | POST /api/v1/collection/definitions/copy/preview | collection_definitions_copy_preview | [collection.definition.copy](capabilities/collection.json) |
+| collection.definitions.copy.commit | POST /api/v1/collection/definitions/copy/commit | collection_definitions_copy_commit | [collection.definition.copy](capabilities/collection.json) |
+| collection.definitions.readiness | POST /api/v1/collection/definitions/readiness | collection_definitions_readiness | [collection.definition.completeness](capabilities/collection.json) |
+| collection.authorities.read | POST /api/v1/collection/authorities/read | collection_authorities_read | [collection.definition.registration](capabilities/collection.json), [collection.definition.authorities](capabilities/collection.json) |
+| collection.authorities.edit.preview | POST /api/v1/collection/authorities/edit/preview | collection_authorities_edit_preview | [collection.definition.authorities](capabilities/collection.json) |
+| collection.authorities.edit.commit | POST /api/v1/collection/authorities/edit/commit | collection_authorities_edit_commit | [collection.definition.authorities](capabilities/collection.json) |
+| collection.authorities.match.preview | POST /api/v1/collection/authorities/match/preview | collection_authorities_match_preview | [collection.definition.registration-edit](capabilities/collection.json), [collection.definition.authorities](capabilities/collection.json) |
+| collection.authorities.match.commit | POST /api/v1/collection/authorities/match/commit | collection_authorities_match_commit | [collection.definition.registration-edit](capabilities/collection.json), [collection.definition.authorities](capabilities/collection.json) |
+| collection.definitions.submit.preview | POST /api/v1/collection/definitions/submit/preview | collection_definitions_submit_preview | [collection.definition.nominate](capabilities/collection.json) |
+| collection.definitions.submit.commit | POST /api/v1/collection/definitions/submit/commit | collection_definitions_submit_commit | [collection.definition.nominate](capabilities/collection.json) |
 | plants.metadata.read | POST /api/v1/plants/metadata/read | plants_metadata_read | [collection.accession.search](capabilities/collection.json), [collection.accession.read](capabilities/collection.json) |
 | plants.metadata.edit.preview | POST /api/v1/plants/metadata/edit/preview | plants_metadata_edit_preview | [collection.accession.edit](capabilities/collection.json) |
 | plants.metadata.edit.commit | POST /api/v1/plants/metadata/edit/commit | plants_metadata_edit_commit | [collection.accession.edit](capabilities/collection.json) |

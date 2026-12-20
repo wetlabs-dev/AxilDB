@@ -1,5 +1,7 @@
 # Connecting ChatGPT to collection management
 
+[Collection administration guide](coverage/phase-vi-b-03.md) · Check the role and data requirements before merging records, exchanging plants, editing locations or managing the wishlist. Each side of a transfer reviews the offer separately.
+
 [Identity and purchase guide](coverage/phase-vi-b-02.md) · Read the local record and its version before preparing a change. Review every affected accession. Approve purchase facts separately in AxilDB.
 
 This guide covers movement and fertilizer lifecycle operations. See the [coverage assessment](coverage/README.md), [operational guide](operations.md) and [capability records](coverage/capabilities/collection.json) for acquisition, taxonomy and other collection work.
