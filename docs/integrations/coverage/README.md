@@ -254,3 +254,7 @@ Bloom and propagation confirmation from a Workflow stage uses the server’s pen
 ### Workflow review and effective care
 
 The existing resume operation now includes automatic transitions, temporary settings, work opening on entry or exit, and any immediate conflict in its reviewed state. A changed projection requires fresh approval. The same check applies to REST, MCP and the web form. Routine schedule projections recheck initiating authority before using temporary care. A plan awaiting correction continues to reserve its products. These changes add no operation or permission. Linked applications cannot be used to authorize a quarantine move.
+
+## Server storage
+
+Host inventory and deployment retention are intentionally limited to the signed-in server administrator interface. Neither storage reviews nor destructive approvals are exposed to REST integrations or MCP. The existing application update route retains origin checks and the authenticated host channel. There are no new external permissions.

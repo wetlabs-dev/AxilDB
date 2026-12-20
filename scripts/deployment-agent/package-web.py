@@ -6,7 +6,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[2]
 files=['scripts/deployment-agent/'+name for name in (
-    'agent.py','core.py','web_bridge.py','web_release.py','workflow_release.py','cadence-reader.sql','host_evidence.py','phase2.py',
+    'agent.py','retention.py','core.py','web_bridge.py','web_release.py','workflow_release.py','cadence-reader.sql','host_evidence.py','phase2.py',
     'maintenance.py','storage_stage.py','host_transition.py','host_scope.py','assurance.py',
     'routine_release.py','install-web.sh','axildb-phase2-update.socket',
     'axildb-phase2-update@.service','phase2-web.conf')]

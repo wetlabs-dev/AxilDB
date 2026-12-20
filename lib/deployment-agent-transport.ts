@@ -8,6 +8,8 @@ export type DeploymentOperation =
   | 'STATUS'
   | 'CHECK_UPDATES'
   | 'CLEAN_BUILD_CACHE'
+  | 'STORAGE_REVIEW'
+  | 'STORAGE_APPLY'
   | 'PREFLIGHT'
   | 'START_UPGRADE'
   | 'JOB'
@@ -34,8 +36,8 @@ export type DeploymentJob = {
   started: string | null
   finished: string | null
   data: {
-    kind?: 'BUILD_CACHE_CLEANUP'
-    cacheCleanup?: { beforeAvailableBytes: number; afterAvailableBytes: number; availableDeltaBytes: number; checkedAt: string; policy: string }
+    kind?: 'BUILD_CACHE_CLEANUP' | 'STORAGE_RETENTION'
+    cacheCleanup?: { beforeAvailableBytes: number; afterAvailableBytes: number; availableDeltaBytes: number; checkedAt: string; policy: string; removed?: number; days?: number }
     backup?: string
     migrationStatus?: string
     hasMigrations?: boolean
@@ -169,7 +171,7 @@ export async function callDeploymentAgent<T>(
     req.setTimeout(
       operation === 'PREFLIGHT'
         ? 300_000
-        : operation === 'CHECK_UPDATES'
+        : operation === 'CHECK_UPDATES' || operation === 'STORAGE_REVIEW'
           ? 180_000
           : 45_000,
       () =>
@@ -188,4 +190,24 @@ export async function callDeploymentAgent<T>(
     )
     req.end(body)
   })
+}
+
+export type StorageReview = {
+  state: { available: number; total: number }
+  docker: { available: number; total: number }
+  sameDevice: boolean
+  floor: number
+  deployments: number
+  completed: number
+  scannerBytes: number
+  legacyImages: number
+  eligible: number
+  targets: string[]
+  selectedBytes: number | null
+  rows: Array<Record<'Type' | 'Size' | 'TotalCount' | 'Active' | 'Reclaimable', string>>
+  approval: string
+  revision: string
+  policy: 'build' | 'images' | 'scanner'
+  days: number
+  expires: number
 }

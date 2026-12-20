@@ -34,10 +34,16 @@ def request(payload, report=None):
 
 
 class WebAgent(Agent):
+    def public_job(self,job):
+        result=super().public_job(job)
+        if result['data'].get('kind')=='STORAGE_RETENTION':
+            result['data'].pop('migrationApproval',None)
+        return result
+
     def status(self):
         self.guard()
         result = super().status()
-        result.update(capabilities=['migration-sql-review-v1','phase-two-web-v1'],
+        result.update(capabilities=['migration-sql-review-v1','phase-two-web-v1','build-cache-cleanup-v1','storage-retention-v1'],
                       checked=self.store.meta('phase2.checked'))
         return result
 
@@ -53,13 +59,30 @@ class WebAgent(Agent):
         op=req.get('operation')
         if op in ('NOTIFICATIONS','JOB','EVENTS','STATUS'):
             return super().dispatch(req)
-        fields={'CHECK_UPDATES':set(),'RECOVERY_OPTIONS':{'jobId'},'RECONCILE':{'jobId','confirmed'},'PREFLIGHT':{'revision'},
+        fields={'STORAGE_REVIEW':{'policy','days'},'STORAGE_APPLY':{'confirmed','requestId','approval'},
+                'CLEAN_BUILD_CACHE':{'confirmed','requestId'},'CHECK_UPDATES':set(),'RECOVERY_OPTIONS':{'jobId'},'RECONCILE':{'jobId','confirmed'},'PREFLIGHT':{'revision'},
                 'START_UPGRADE':{'revision','requestId','migrationApproval'}}
         actor=req.get('actor')
         if (op not in fields or set(req)-{'protocol','operation','actor'}-fields[op]
                 or not isinstance(actor,str) or not re.fullmatch('[A-Za-z0-9_-]{1,100}',actor)):
             raise ValueError('Unsupported Phase II request')
         self.store.rate_limit(actor,op)
+        if op=='STORAGE_REVIEW':
+            import retention
+            retention.validate(req.get('policy'),req.get('days'))
+            if self.store.active():
+                raise RuntimeError('Resolve active maintenance first.')
+            return request(dict(action='storage',actor=actor,policy=req['policy'],days=req['days']))
+        if op in ('CLEAN_BUILD_CACHE','STORAGE_APPLY'):
+            approval=req.get('approval')
+            if op=='STORAGE_APPLY' and (not isinstance(approval,str) or not re.fullmatch('[a-f0-9]{64}',approval)):
+                raise ValueError('Review storage first')
+            key=req.get('requestId')
+            if req.get('confirmed') is not True or not isinstance(key,str) or not re.fullmatch(
+                    r'[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}',key):
+                raise ValueError('Explicit confirmation and a valid request identifier required')
+            ident=self.store.claim('0'*40,actor,key,approval,kind='STORAGE_RETENTION' if approval else 'BUILD_CACHE_CLEANUP')
+            return self.public_job(self.store.job(ident))
         if op in ('RECOVERY_OPTIONS','RECONCILE'):
             ident=req.get('jobId')
             if not isinstance(ident,str) or not re.fullmatch('[0-9a-f]{32}',ident):
@@ -108,11 +131,38 @@ class WebAgent(Agent):
                         approval=result['migrationReview']['digest']))
         return result
 
+    def cleanup(self,job):
+        ident=job['id']
+        self.store.update(ident,status='RUNNING',stage='CACHE_CLEANUP',started=now())
+        try:
+            # Invalidate every administrator's prior review, including on failure.
+            with self.store.connect() as db:
+                db.execute("DELETE FROM metadata WHERE key GLOB 'phase2.review.*'")
+            self.store.event(ident,'CACHE_CLEANUP','Verifying the storage policy and recovery safeguards.')
+            payload=dict(action='cleanup',job=ident,actor=job['actor'],confirmed=True)
+            if job['data']['kind']=='STORAGE_RETENTION':
+                payload.update(action='retain',approval=job['data']['migrationApproval'])
+            result=request(payload,
+                           lambda stage,message:self.store.event(ident,stage,message))
+        except Exception as exc:
+            message=str(exc) if type(exc) is RuntimeError else 'Cleanup interrupted. Review the host journal.'
+            if job['data']['kind']=='STORAGE_RETENTION':
+                message+=' Some removals may have completed. Review storage again before retrying.'
+            self.store.update(ident,status='CLEANUP_FAILED',finished=now(),data={**job['data'],'error':message})
+            self.store.event(ident,'CACHE_CLEANUP',message,'ERROR')
+            return
+        self.store.update(ident,status='CLEANED',finished=now(),data={**job['data'],'cacheCleanup':result})
+        self.store.event(ident,'CACHE_CLEANUP','Cleanup finished. Rerun preflight before upgrading.')
+
     def worker_once(self):
         self.guard()
         with self.operation_lock:
             job=self.store.active()
-            if not job or job['status']!='QUEUED' or job['data'].get('kind')!='PHASE_TWO':
+            if not job or job['status']!='QUEUED':
+                return
+            if job['data'].get('kind') in ('BUILD_CACHE_CLEANUP','STORAGE_RETENTION'):
+                return self.cleanup(job)
+            if job['data'].get('kind')!='PHASE_TWO':
                 return
             ident=job['id']
             data=job['data']

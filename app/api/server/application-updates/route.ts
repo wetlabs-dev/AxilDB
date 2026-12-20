@@ -161,6 +161,8 @@ export async function POST(req: NextRequest) {
     const input = JSON.parse(raw)
     const allowed: Record<string, string[]> = {
       CHECK_UPDATES: [],
+      STORAGE_REVIEW: ['policy', 'days'],
+      STORAGE_APPLY: ['requestId', 'approval', 'confirmed'],
       CLEAN_BUILD_CACHE: ['requestId', 'confirmed'],
       PREFLIGHT: ['revision'],
       START_UPGRADE: [
@@ -194,12 +196,12 @@ export async function POST(req: NextRequest) {
     )
       return json({ error: 'Invalid deployment job.' }, 400)
     if (
-      ['START_UPGRADE', 'ROLLBACK', 'RECONCILE', 'CLEAN_BUILD_CACHE'].includes(input.operation) &&
+      ['START_UPGRADE', 'ROLLBACK', 'RECONCILE', 'CLEAN_BUILD_CACHE', 'STORAGE_APPLY'].includes(input.operation) &&
       input.confirmed !== true
     )
       return json({ error: 'Explicit confirmation is required.' }, 400)
     if (
-      ['START_UPGRADE', 'CLEAN_BUILD_CACHE'].includes(input.operation) &&
+      ['START_UPGRADE', 'CLEAN_BUILD_CACHE', 'STORAGE_APPLY'].includes(input.operation) &&
       !/^[a-f0-9-]{32,36}$/.test(input.requestId || '')
     )
       return json({ error: 'Invalid request identifier.' }, 400)
@@ -209,6 +211,12 @@ export async function POST(req: NextRequest) {
         !/^[a-f0-9]{64}$/.test(input.migrationApproval))
     )
       return json({ error: 'Invalid migration approval.' }, 400)
+    if (input.operation === 'STORAGE_REVIEW' &&
+      (!['build', 'scanner', 'images'].includes(input.policy) || ![7, 30, 90].includes(input.days)))
+      return json({ error: 'Invalid retention policy.' }, 400)
+    if (input.operation === 'STORAGE_APPLY' &&
+      (typeof input.requestId !== 'string' || typeof input.approval !== 'string' || !/^[a-f0-9]{64}$/.test(input.approval)))
+      return json({ error: 'Review storage before cleanup.' }, 400)
     const { operation, ...fields } = input
     if (operation === 'START_UPGRADE') delete fields.confirmed
     await audit(
@@ -218,6 +226,8 @@ export async function POST(req: NextRequest) {
       fields.jobId || null,
       `Requested ${operation}`,
       {
+        policy: fields.policy,
+        days: fields.days,
         revision: fields.revision,
         requestId: fields.requestId,
         migrationApproval: fields.migrationApproval,

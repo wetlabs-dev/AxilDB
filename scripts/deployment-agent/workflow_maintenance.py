@@ -64,16 +64,36 @@ def merge(old, new):
     return result
 
 
+# The storage package is a separate controller generation. Reuse the atomic
+# exchange and recovery checks, including the original security controller pins.
+STORAGE = False
+
+
+def storage_mode():
+    global STORAGE, SAVED, OLD, MERGED, BASELINE
+    STORAGE = True
+    SAVED = Path('/opt/axildb-web-storage-exchange')
+    OLD = {RELEASE: MERGED, LIB+'web_bridge.py': BRIDGE, LIB+'retention.py': None}
+    MERGED = None
+    BASELINE = 'POST-WORKFLOW'
+
+
 def package(name):
     root = Path(__file__).resolve().parents[2]
     def committed(key):
-        return subprocess.check_output(['git','show','HEAD:'+key],cwd=root)
+        revision='HEAD' if STORAGE else '37cf493dc049ce3a4f2888a68276d922fb1329e8'
+        return subprocess.check_output(['git','show',revision+':'+key],cwd=root)
     files = {key:committed(key) for key in OLD}
     fixed = {key:digest(committed(key)) for key in COMMON}
-    fixed[LIB+'web_bridge.py'] = BRIDGE
+    if STORAGE:
+        fixed[LIB+'assurance.py'] = '13460f5a5857d29f8c83f711a24d91b539e9400ebee81c96c74b0101c347563c'
+    else:
+        fixed[LIB+'web_bridge.py'] = BRIDGE
     units = {key:digest(committed(LIB+source)) for key,source in UNITS.items()}
     files['manifest.json'] = json.dumps(dict(fixed=fixed,units=units),sort_keys=True).encode()
     files['__main__.py'] = committed(LIB+'workflow_maintenance.py')
+    if STORAGE:
+        files['storage-mode'] = b'1'
     with ZipFile(name,'x') as archive:
         for key,data in sorted(files.items()):
             archive.writestr(ZipInfo(key),data)
@@ -121,9 +141,12 @@ sys.path.insert(0,sys.argv[1])
 import web_release as web, web_bridge
 web.migration()
 web.workflow.migration()
+if sys.argv[2] == 'storage':
+    import retention
+    retention.validate('images', 30)
 if not callable(web.cleanup) or not callable(web_bridge.WebAgent.cleanup):
     raise RuntimeError('Cache extension missing')
-""",str(root/LIB),"workflow" if workflows else "original")
+""",str(root/LIB),"storage" if workflows and STORAGE else "original")
 
 
 def stage(root,saved,files,expected):
@@ -164,7 +187,7 @@ def system(*args):
 
 def idle():
     plan=json.loads((STATE/'state.json').read_text())
-    require(plan['step']=='live' and plan['revision']==BASELINE and plan['folder']==PROJECT,
+    require(plan['step']=='live' and (STORAGE or plan['revision']==BASELINE) and plan['folder']==PROJECT,
             'Unexpected live release')
     require(not any((STATE/PROJECT/'hold').iterdir()),'Migration hold present')
     for name in ('web-release.json','routine.json'):
@@ -174,6 +197,23 @@ def idle():
     with sqlite3.connect('file:/var/lib/axildb-deploy/jobs.sqlite3?mode=ro',uri=True) as db:
         require(not db.execute("SELECT 1 FROM jobs WHERE status IN ('QUEUED','RUNNING','RECOVERY_REQUIRED')").fetchone(),
                 'Unresolved update job')
+    if STORAGE:
+        # Both sides support the same reviewed 163-table schema. Never load host
+        # Python from a possibly interrupted exchange during rollback.
+        revision=plan['revision']
+        require(len(revision)==40 and all(ch in '0123456789abcdef' for ch in revision) and
+                execute('/usr/bin/docker','exec',PROJECT+'-app-1','cat','/app/REVISION')==revision,
+                'Unexpected running revision')
+        sql="""SELECT count(*)=163 AND bool_and(tableowner='axil_migrate')
+            AND to_regclass('public."Protocol"') IS NOT NULL
+            AND EXISTS (SELECT FROM public."_prisma_migrations" WHERE rolled_back_at IS NULL
+                AND finished_at IS NOT NULL AND migration_name='20261217200000_longitudinal_protocols')
+            AND NOT EXISTS (SELECT FROM public."_prisma_migrations"
+                WHERE rolled_back_at IS NULL AND finished_at IS NULL)
+            FROM pg_catalog.pg_tables WHERE schemaname='public'"""
+        require(execute('/usr/bin/docker','exec',PROJECT+'-db-1','psql','-XAtq','-v','ON_ERROR_STOP=1',
+                        '-U','plants','-d','axildb','-c',sql)=='t', 'Review Workflow schema')
+        return
     # Never remove support after the additive schema has been installed.
     sql="""SELECT count(*)=153 AND bool_and(tableowner='axil_migrate')
             AND to_regclass('public."Protocol"') IS NULL
@@ -252,6 +292,7 @@ def switch(before,after):
 
 
 def maintain(action):
+    global MERGED
     require(os.geteuid()==0 and sys.flags.isolated and sys.dont_write_bytecode and
             os.uname().nodename.split('.')[0]=='web-axildb','Wrong host, user or Python mode')
     require(action in ('review','install','rollback'),'Unexpected operation')
@@ -273,11 +314,13 @@ def maintain(action):
         protected(unit)
         require(digest(unit.read_bytes())==sha,'Unit drift')
     require(system('show','-p','User','--value',HANDLER.replace('@.', '@review.')) in ('','root'),'Controller user drift')
+    if STORAGE:
+        MERGED=digest(files[RELEASE])
     before={**manifest['fixed'],**OLD}
     after={**manifest['fixed'],**{k:digest(data) for k,data in files.items()},RELEASE:MERGED}
     rollback=action=='rollback'
     if action!='review':
-        phrase=action.upper()+' SECURITY CONTROLLER '+BASELINE[:12]
+        phrase=action.upper()+(' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
         require(input('Confirm fresh protected recovery and owner approval. Type '+phrase+' > ')==phrase,
                 'No confirmation')
     with (STATE/'lock').open('rb') as lock:
@@ -289,7 +332,8 @@ def maintain(action):
             return
         check_tree(ACTIVE,before)
         probe()
-        files[RELEASE]=merge((ACTIVE/RELEASE).read_bytes(),files[RELEASE])
+        if not STORAGE:
+            files[RELEASE]=merge((ACTIVE/RELEASE).read_bytes(),files[RELEASE])
         for key,data in files.items():
             if key.endswith('.py'):
                 compile(data,key,'exec')
@@ -303,9 +347,15 @@ def maintain(action):
 
 
 if __name__=='__main__':
-    if len(sys.argv)==3 and sys.argv[1]=='package':
+    if len(sys.argv)==3 and sys.argv[1]=='package-storage':
+        storage_mode()
+        package(sys.argv[2])
+    elif len(sys.argv)==3 and sys.argv[1]=='package':
         package(sys.argv[2])
     elif len(sys.argv)==2 and sys.argv[1] in ('review','install','rollback'):
+        with ZipFile(sys.argv[0]) as archive:
+            if 'storage-mode' in archive.namelist():
+                storage_mode()
         maintain(sys.argv[1])
     else:
         sys.exit('Expected package OUTPUT, review, install or rollback.')

@@ -289,8 +289,8 @@ export default async function ServerDashboard({
   const storageSegments = [
     ['Uploaded photos', latest.disk.uploadBytes, 'bg-[#8fa58f]'],
     ['Database', latest.disk.databaseBytes, 'bg-[#c47a5a]'],
-    ['Code/app image', latest.disk.codeBytes, 'bg-[#6d7f6d]'],
-    ['Other server usage', latest.disk.otherBytes, 'bg-stone-400'],
+    ['Application files', latest.disk.codeBytes, 'bg-[#6d7f6d]'],
+    ['Other usage and reserved space', latest.disk.otherBytes, 'bg-stone-400'],
   ] as const
   const markersFor = (metricType: string) => metricIncidentMarkers
     .filter((incident) => incident.metricType === metricType)
@@ -565,6 +565,10 @@ export default async function ServerDashboard({
         <p className="mt-1 text-sm text-stone-600">
           Historical estimates (sampled up to five minutes apart) use the uploads mount. For current backup filesystem usage, use Backup storage below. These mounts may differ. Database size is logical PostgreSQL database size.
         </p>
+        <p className="my-2 text-sm">
+          {formatBytes(latest.disk.freeBytes)} available on the uploads filesystem. The remaining category can include Docker images, build cache, deployment files, backups and reserved space. Percentages show shares of used space.
+        </p>
+        <LinkButton href="/server/application-updates#storage">Review server storage</LinkButton>
         <div className="mt-4 overflow-hidden rounded-full border border-stone-200 bg-white/60">
           <div className="flex h-5 w-full">
             {storageSegments.map(([label, bytes, color]) => (

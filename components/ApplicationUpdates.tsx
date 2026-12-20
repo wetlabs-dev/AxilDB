@@ -1,4 +1,5 @@
 'use client'
+import { StorageRetention } from '@/components/StorageRetention'
 import { DeploymentProgress } from '@/components/DeploymentProgress'
 import { requiresMigrationConsent, terminalDeployment } from '@/lib/deployment-progress'
 import { Terminal } from 'lucide-react'
@@ -7,6 +8,7 @@ import type {
   DeploymentEvent,
   DeploymentJob,
   DeploymentStatus,
+  StorageReview,
   Preflight,
   RecoveryOptions,
   UpdateCheck,
@@ -23,6 +25,7 @@ async function responseJson(response: Response) {
 }
 export function ApplicationUpdates({ configured, initialJobId = '' }: { configured: boolean; initialJobId?: string }) {
   const [status, setStatus] = useState<DeploymentStatus | null>(null)
+  const [storage, setStorage] = useState<StorageReview | null>(null)
   const [update, setUpdate] = useState<UpdateCheck | null>(null)
   const [migrationConsent, setMigrationConsent] = useState(false)
   const [typedRevision, setTypedRevision] = useState('')
@@ -211,6 +214,7 @@ export function ApplicationUpdates({ configured, initialJobId = '' }: { configur
     fields: Record<string, unknown> = {}
   ) {
     setBusy(true)
+    setStorage(null)
     setMessage('')
     try {
       const result = await responseJson(
@@ -232,12 +236,13 @@ export function ApplicationUpdates({ configured, initialJobId = '' }: { configur
         setMigrationConsent(false)
         setTypedRevision('')
       }
-      if (operation === 'CLEAN_BUILD_CACHE') {
+      if (operation === 'STORAGE_REVIEW') setStorage(result)
+      if (operation === 'STORAGE_APPLY' || operation === 'CLEAN_BUILD_CACHE') {
         setJobId(result.id)
         localStorage.setItem('axildb-deployment-job', result.id)
-        localStorage.removeItem('axildb-cache-cleanup-request')
+        if (operation === 'CLEAN_BUILD_CACHE') localStorage.removeItem('axildb-cache-cleanup-request')
         setPreflight(null)
-        setMessage('Build-cache cleanup queued. The host agent continues independently; rerun preflight after completion.')
+        setMessage('Cleanup queued. The host agent continues independently. Rerun preflight after completion.')
       }
       if (operation === 'START_UPGRADE') {
         setJobId(result.id)
@@ -340,8 +345,11 @@ export function ApplicationUpdates({ configured, initialJobId = '' }: { configur
     )
   return (
     <div className="space-y-5 [&_button]:rounded-md [&_button]:border [&_button]:border-stone-300 [&_button]:px-3 [&_button]:py-2 [&_button]:font-semibold [&_button:disabled]:opacity-50">
+      {status?.capabilities?.includes('storage-retention-v1') ? (
+        <StorageRetention busy={busy || !!status.activeJob} review={storage?.revision === status.revision ? storage : null} clear={() => setStorage(null)} operate={operate} />
+      ) : status && <p id="storage">Detailed storage review requires the storage retention controller. Existing update controls remain available.</p>}
       <section className="space-y-2 rounded-lg border p-4">
-        <h2 className="text-xl font-bold">Docker build-cache cleanup</h2>
+        <h2 className="text-xl font-bold">Limited build-cache cleanup</h2>
         <p>Remove unused dangling build cache older than 48 hours. Running containers, tagged application and rollback images, volumes and backups are preserved. Future builds may take longer. Do not run a separate manual build during cleanup.</p>
         <button disabled={busy || !status?.capabilities?.includes('build-cache-cleanup-v1') || Boolean(status?.activeJob)} onClick={() => setConfirmation({ operation: 'CLEAN_BUILD_CACHE' })}>Review build-cache cleanup</button>
         {status && !status.capabilities?.includes('build-cache-cleanup-v1') && <p>A one-time host-agent update is required to enable cleanup. See docs/APPLICATION_UPDATES.md. Web deployment alone does not update the agent.</p>}
@@ -527,10 +535,10 @@ export function ApplicationUpdates({ configured, initialJobId = '' }: { configur
       )}
       {job && (
         <section className="space-y-3 rounded-lg border p-4">
-          {job.data.kind === 'BUILD_CACHE_CLEANUP' ? <div className="space-y-2" role="status">
-            <h2 className="text-xl font-bold">Build-cache cleanup · {job.status.replaceAll('_', ' ')}</h2>
-            <p>{job.status === 'QUEUED' ? 'Waiting for the independent host worker.' : job.status === 'RUNNING' ? 'Removing older unused build cache…' : job.data.error || 'Cleanup finished. Rerun preflight before upgrading.'}</p>
-            {job.data.cacheCleanup && <p>Docker filesystem available: {(job.data.cacheCleanup.beforeAvailableBytes / 1024 ** 3).toFixed(2)} GiB before → {(job.data.cacheCleanup.afterAvailableBytes / 1024 ** 3).toFixed(2)} GiB after. Observed change: {(job.data.cacheCleanup.availableDeltaBytes / 1024 ** 3).toFixed(2)} GiB. Concurrent writes can affect this measurement.</p>}
+          {(job.data.kind === 'BUILD_CACHE_CLEANUP' || job.data.kind === 'STORAGE_RETENTION') ? <div className="space-y-2" role="status">
+            <h2 className="text-xl font-bold">{job.data.kind === 'STORAGE_RETENTION' ? 'Storage cleanup' : 'Build-cache cleanup'} · {job.status.replaceAll('_', ' ')}</h2>
+            <p>{job.status === 'QUEUED' ? 'Waiting for the independent host worker.' : job.status === 'RUNNING' ? 'Applying the reviewed cleanup…' : job.data.error || 'Cleanup finished. Rerun preflight before upgrading.'}</p>
+            {job.data.cacheCleanup && <p>{job.data.kind === 'STORAGE_RETENTION' ? `${job.data.cacheCleanup.policy} · ${job.data.cacheCleanup.policy === 'build' ? 'All unused build cache' : `${job.data.cacheCleanup.removed} removed · ${job.data.cacheCleanup.days} days retained`} · Available space` : 'Docker filesystem available:'} {(job.data.cacheCleanup.beforeAvailableBytes / 1024 ** 3).toFixed(2)} GiB before → {(job.data.cacheCleanup.afterAvailableBytes / 1024 ** 3).toFixed(2)} GiB after. Observed change: {(job.data.cacheCleanup.availableDeltaBytes / 1024 ** 3).toFixed(2)} GiB. Concurrent writes can affect this measurement.</p>}
           </div> : <DeploymentProgress key={job.id} job={job} events={events} reconnecting={reconnecting} connectionLost={connectionLost} />}
           {job.data.recoveryResult && <p>{job.data.recoveryResult}</p>}
           {job.status === 'RECOVERY_REQUIRED' && (
@@ -651,7 +659,7 @@ export function ApplicationUpdates({ configured, initialJobId = '' }: { configur
                   <td className="p-2">
                     {new Date(item.created).toLocaleString()}
                   </td>
-                  <td className="p-2 font-mono">{item.data.kind === 'BUILD_CACHE_CLEANUP' ? 'Build-cache cleanup' : short(item.revision)}</td>
+                  <td className="p-2 font-mono">{item.data.kind === 'STORAGE_RETENTION' ? 'Storage cleanup' : item.data.kind === 'BUILD_CACHE_CLEANUP' ? 'Build-cache cleanup' : short(item.revision)}</td>
                   <td className="p-2">{item.actor}</td>
                   <td className="p-2">{item.status.replaceAll('_', ' ')}</td>
                   <td className="p-2">

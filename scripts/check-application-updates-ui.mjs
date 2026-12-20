@@ -431,6 +431,49 @@ try {
   await page.reload()
   await expect(cleanup).toBeDisabled()
   await expect(page.getByText(/one-time host-agent update is required/)).toBeVisible()
+  for (const payload of [
+    { operation: 'STORAGE_REVIEW', policy: 'scanner', days: 0 },
+    { operation: 'STORAGE_REVIEW', policy: 'images', days: 30, path: '/' },
+    { operation: 'STORAGE_APPLY', approval: 'a'.repeat(64), requestId: 'a'.repeat(32) }
+  ]) {
+    assert.equal((await context.request.post(endpoint, { headers: { origin: base }, data: payload })).status(), 400)
+    assert.equal((await loggerContext.request.post(endpoint, { headers: { origin: base }, data: payload })).status(), 403)
+  }
+  await page.unroute('**/api/server/application-updates*')
+  let applied = 0
+  await page.route('**/api/server/application-updates*', async route => {
+    if (route.request().method() === 'GET') {
+      if (new URL(route.request().url()).searchParams.has('mode')) return route.continue()
+      return route.fulfill({ json: { ...cleanedState, capabilities: ['storage-retention-v1'] } })
+    }
+    const data = route.request().postDataJSON()
+    if (data.operation === 'STORAGE_REVIEW') return route.fulfill({ json: {
+      policy: data.policy, days: data.days, revision: cleanedState.revision, approval: 'f'.repeat(64),
+      state: { total: 300 * 2 ** 30, available: 14 * 2 ** 30 }, sameDevice: true,
+      rows: [], floor: 3, completed: 4, deployments: 5, scannerBytes: 2 ** 30, legacyImages: 87,
+      targets: ['web-' + 'a'.repeat(32)], selectedBytes: 2 ** 30, eligible: 1,
+    } })
+    assert.equal(data.operation, 'STORAGE_APPLY')
+    assert.equal(data.confirmed, true)
+    assert.equal(data.approval, 'f'.repeat(64))
+    applied++
+    return route.fulfill({ json: cleanedState.history[0] })
+  })
+  await page.reload()
+  const storage = page.locator('#storage')
+  await storage.getByLabel('Cleanup scope').selectOption('scanner')
+  await storage.getByText('Review storage', { exact: true }).click()
+  await expect(storage.getByText(/Low space/)).toBeVisible()
+  const apply = storage.getByText('Run reviewed cleanup')
+  await expect(apply).toBeDisabled()
+  await storage.getByRole('checkbox').check()
+  await storage.getByLabel('Keep at least').selectOption('90')
+  await expect(apply).toHaveCount(0)
+  await storage.getByText('Review storage', { exact: true }).click()
+  await expect(apply).toBeDisabled()
+  await storage.getByRole('checkbox').check()
+  await apply.click()
+  await expect.poll(() => applied).toBe(1)
   assert.deepEqual(errors, [])
   console.log(
     'Application Updates browser checks passed: verified admin access, unauthorized/CSRF/injection rejection, real authenticated Unix transport, update review, preflight, confirmation/cancel, duplicate requests, restart reconnect, durable event replay/history, secret boundary and mobile layout. Docker operations in this browser fixture are simulated; the separate Docker test exercises actual orchestration.'

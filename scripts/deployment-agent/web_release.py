@@ -10,6 +10,9 @@ import secrets
 import shutil
 import sys
 import time
+import subprocess
+import tempfile
+import datetime
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from assurance import backup_test, live, inspect, STATE, PROJECT, DB, REV
@@ -411,9 +414,32 @@ def rollback(record):
     write(LOG,record)
 
 
+def cleanup(revision,progress):
+    # main() holds the same host lock as release, recovery and maintenance.
+    plan=live(revision=revision)
+    check_images(plan)
+    require(not any((ACTIVE/'hold').iterdir()),'Resolve migration hold before cleanup')
+    docker=('docker','--host','unix:///var/run/docker.sock')
+    directory=Path(run(*docker,'info','--format','{{.DockerRootDir}}',timeout=15))
+    require(directory.is_absolute() and directory.is_dir(),'Invalid Docker storage path')
+    before=shutil.disk_usage(directory).free
+    progress('CACHE_CLEANUP','Removing unused dangling build cache older than 48 hours.')
+    with tempfile.TemporaryDirectory(prefix='axildb-clean-') as tmp:
+        # Isolate Buildx activity files from the read-only host home.
+        run(*docker,'builder','prune','--filter','until=48h','--force',
+            env=dict(PATH=os.environ['PATH'],HOME=tmp,BUILDX_CONFIG=tmp),timeout=1800,
+            stdout_file=subprocess.DEVNULL)
+    after=shutil.disk_usage(directory).free
+    check_images(plan)
+    return dict(beforeAvailableBytes=before,afterAvailableBytes=after,availableDeltaBytes=after-before,
+                checkedAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                policy='Unused dangling build cache older than 48 hours')
+
+
 def handle(req,progress):
     action=req.get('action')
-    fields={'check':set(),'reconcile':{'target','job'},'review':{'actor','target'},'apply':{'actor','target','approval','job'}}
+    fields={'storage':{'actor','policy','days'},'retain':{'actor','job','approval','confirmed'},
+            'cleanup':{'actor','job','confirmed'},'check':set(),'reconcile':{'target','job'},'review':{'actor','target'},'apply':{'actor','target','approval','job'}}
     require(action in fields and set(req)==fields[action]|{'action'},'Invalid operation')
     for key,pattern in [('actor','[a-zA-Z0-9_-]{1,100}'),('target','[a-f0-9]{40}'),
                         ('job','[a-f0-9]{32}'),('approval','[a-f0-9]{64}')]:
@@ -436,6 +462,12 @@ def handle(req,progress):
     if JOURNAL.exists():
         require(json.loads(JOURNAL.read_text())['step'] in ('restored','live'),'Resolve routine maintenance first')
     revision=json.loads(PLAN.read_text())['revision']
+    if action in ('storage','retain'):
+        import retention
+        return retention.handle(sys.modules[__name__], req, progress, revision)
+    if action=='cleanup':
+        require(req['confirmed'] is True,'Administrator confirmation required')
+        return cleanup(revision,progress)
     checked=discover(revision)
     if action=='check':
         return checked
