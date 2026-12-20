@@ -104,8 +104,13 @@ def git(*args):
 
 SECURITY_BASE = 'a06d2c1bb892ec3596aca3c267992ff26d0c073b'
 SECURITY_RELEASE = 'd016eb6f68e46af4f5ff321d137a32b95e570923'
+# The reviewed register and CI profile move together, once. Keep the
+# original build inputs pinned independently of the documentation change.
+STORAGE_CLOSEOUT = 'c629060b77199c0ae0b6a1d778815ce9c9fc3292'
+ARCHIVE = 'docs/security/closeout/superseded-20261219.json'
+REVIEW_FILES = ('.github/workflows/security.yml', 'docs/security/exceptions.json',
+                'docs/security/closeout/README.md', ARCHIVE)
 SECURITY_PATHS = (
-    '.github/workflows/security.yml',
     'Dockerfile',
     'docker/security/Caddy.Dockerfile',
     'docker/security/Docs.Dockerfile',
@@ -136,10 +141,20 @@ def check_security_transition(old, target):
     # second infrastructure change through this one-time baseline transition.
     require(SHA.fullmatch(old) and SHA.fullmatch(target), 'Invalid security revisions')
     git('merge-base','--is-ancestor',SECURITY_RELEASE,target)
+    updated = bool(git('ls-tree',target,'--',ARCHIVE))
+    if updated:
+        git('merge-base','--is-ancestor',STORAGE_CLOSEOUT,target)
+    git('diff','--exit-code','--no-ext-diff',STORAGE_CLOSEOUT if updated else SECURITY_RELEASE,
+        target,'--',*REVIEW_FILES)
     git('diff','--exit-code','--no-ext-diff',SECURITY_RELEASE,target,'--',*SECURITY_PATHS)
     if old != SECURITY_BASE:
         git('merge-base','--is-ancestor',SECURITY_RELEASE,old)
+        archived = bool(git('ls-tree',old,'--',ARCHIVE))
+        require(not archived or updated, 'Cannot revert the security register')
+        git('diff','--exit-code','--no-ext-diff',STORAGE_CLOSEOUT if archived else SECURITY_RELEASE,
+            old,'--',*REVIEW_FILES)
         git('diff','--exit-code','--no-ext-diff',SECURITY_RELEASE,old,'--',*SECURITY_PATHS)
+    return updated
 
 
 def prepare_inputs(source,revision,role):
@@ -176,7 +191,9 @@ def discover(old):
         paths=git('diff','--name-only','--no-renames',base,target,'--').splitlines()
         runtime=[p for p in paths if not p.startswith(('scripts/deployment-agent/','scripts/check-'))
                  and p not in ('AGENTS.md','docs/security/web-updater.md')]
-        check_security_transition(old,target)
+        reviewed=check_security_transition(old,target)
+        if reviewed:
+            runtime=[p for p in runtime if p not in REVIEW_FILES]
         if old==SECURITY_BASE:
             runtime=[p for p in runtime if p not in SECURITY_PATHS]
         if any(path in workflow.BLOBS for path in runtime):

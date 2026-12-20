@@ -291,11 +291,28 @@ def switch(before,after):
         raise
 
 
+def verify_storage():
+    # Probe the installed socket only after releasing the maintenance lock.
+    # No approval token, environment or filesystem path leaves the helper.
+    report = execute('/usr/bin/python3','-IB','-c',"""
+import sys
+sys.path.insert(0,sys.argv[1])
+from web_bridge import request
+for policy in ('build','images','scanner'):
+    result=request(dict(action='storage',actor='controller-review',policy=policy,days=30))
+    if result['policy']!=policy or not result['rows'] or result['revision']!=sys.argv[2]:
+        raise RuntimeError('Storage review mismatch')
+    print(policy,'review OK',result['revision'][:12],result['deployments'],'workspaces',
+          result['state']['available']//2**30,'GiB available')
+""",str(ACTIVE/LIB),json.loads((STATE/'state.json').read_text())['revision'])
+    print(report)
+
+
 def maintain(action):
     global MERGED
     require(os.geteuid()==0 and sys.flags.isolated and sys.dont_write_bytecode and
             os.uname().nodename.split('.')[0]=='web-axildb','Wrong host, user or Python mode')
-    require(action in ('review','install','rollback'),'Unexpected operation')
+    require(action in ('review','install','rollback') or (STORAGE and action=='verify'),'Unexpected operation')
     os.umask(0o022)
     protected(ACTIVE.parent)
     package_path=Path(sys.argv[0]).absolute()
@@ -319,13 +336,18 @@ def maintain(action):
     before={**manifest['fixed'],**OLD}
     after={**manifest['fixed'],**{k:digest(data) for k,data in files.items()},RELEASE:MERGED}
     rollback=action=='rollback'
-    if action!='review':
+    if action not in ('review','verify'):
         phrase=action.upper()+(' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
         require(input('Confirm fresh protected recovery and owner approval. Type '+phrase+' > ')==phrase,
                 'No confirmation')
     with (STATE/'lock').open('rb') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         idle()
+        if action=='verify':
+            check_tree(ACTIVE,after)
+            check_tree(SAVED,before)
+            probe()
+            return
         if rollback:
             rollback_controller(before,after)
             print('Original controller restored. No application or database changes made.')
@@ -352,10 +374,12 @@ if __name__=='__main__':
         package(sys.argv[2])
     elif len(sys.argv)==3 and sys.argv[1]=='package':
         package(sys.argv[2])
-    elif len(sys.argv)==2 and sys.argv[1] in ('review','install','rollback'):
+    elif len(sys.argv)==2 and sys.argv[1] in ('review','install','rollback','verify'):
         with ZipFile(sys.argv[0]) as archive:
             if 'storage-mode' in archive.namelist():
                 storage_mode()
         maintain(sys.argv[1])
+        if STORAGE and sys.argv[1]=='verify':
+            verify_storage()
     else:
         sys.exit('Expected package OUTPUT, review, install or rollback.')

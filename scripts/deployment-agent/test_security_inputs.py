@@ -77,3 +77,23 @@ class SecurityInputs(TestCase):
         (self.repo/'Dockerfile').write_bytes((w.ROOT/'Dockerfile').read_bytes())
         with self.assertRaises(RuntimeError):
             w.check_security_transition(altered,self.commit())
+
+    def test_security_profile_is_exact_and_one_way(self):
+        for name in w.REVIEW_FILES:
+            dest=self.repo/name
+            dest.parent.mkdir(exist_ok=True, parents=True)
+            dest.write_text('reviewed')
+        approved=self.commit()
+        with patch.object(w,'STORAGE_CLOSEOUT',approved):
+            self.assertTrue(w.check_security_transition(self.pin,approved))
+            (self.repo/'app.js').write_text('next')
+            self.assertTrue(w.check_security_transition(approved,self.commit()))
+            for name in w.REVIEW_FILES:
+                (self.repo/name).write_text('unreviewed')
+                with self.assertRaises(RuntimeError):
+                    w.check_security_transition(approved,self.commit())
+                (self.repo/name).write_text('reviewed')
+            for name in w.REVIEW_FILES:
+                (self.repo/name).unlink()
+            with self.assertRaisesRegex(RuntimeError,'Cannot revert'):
+                w.check_security_transition(approved,self.commit())
