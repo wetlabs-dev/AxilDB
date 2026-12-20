@@ -3,12 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { StorageReview } from '@/lib/deployment-agent'
 
-const policies = {
-  build: 'All unused Docker build cache',
-  scanner: 'Old scanner database copies',
-  images: 'Retired deployment image tags',
-}
-const gib = (bytes: number) => `${(bytes / 2 ** 30).toFixed(2)} GiB`
+import { cleanupPreview, policies, storageAmount } from '@/lib/cleanup-amounts'
 
 export function StorageRetention({
   review,
@@ -24,6 +19,7 @@ export function StorageRetention({
   const [policy, setPolicy] = useState<keyof typeof policies>('build')
   const [days, setDays] = useState(30)
   const [confirmed, setConfirmed] = useState(false)
+  const preview = review && cleanupPreview(review)
   const [expired, setExpired] = useState(false)
   useEffect(() => {
     setConfirmed(false)
@@ -103,13 +99,26 @@ export function StorageRetention({
       {expired && review && (
         <p role="alert">Review expired. Review storage again before approving removal.</p>
       )}
-      {review && !expired && review.policy === policy && review.days === days && (
+      {review && preview && !expired && review.policy === policy && review.days === days && (
         <div className="space-y-3">
+          <div className="up-notice" data-tone={preview.empty ? 'neutral' : 'info'} role="status">
+            <div>
+              <h3>{preview.amount}</h3>
+              <p>{preview.detail}</p>
+              {policy === 'build' && (
+                <p>
+                  To check for removable image tags, choose “Retired deployment image tags” and
+                  review again.
+                </p>
+              )}
+            </div>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-md border p-3">
               <h3 className="font-bold">Deployment filesystem</h3>
               <p>
-                {gib(review.state.available)} available of {gib(review.state.total)}
+                {storageAmount(review.state.available)} available of{' '}
+                {storageAmount(review.state.total)}
               </p>
               <p
                 role="status"
@@ -123,7 +132,9 @@ export function StorageRetention({
               <p>
                 {review.sameDevice
                   ? 'Docker reports the same filesystem.'
-                  : `Docker directory has ${gib(review.docker.available)} available separately.`}
+                  : `Docker directory has ${storageAmount(
+                      review.docker.available
+                    )} available separately.`}
               </p>
             </div>
             <div className="rounded-md border p-3">
@@ -131,48 +142,46 @@ export function StorageRetention({
               <p>
                 {review.completed} successful records across {review.deployments} workspaces
               </p>
-              <p>{gib(review.scannerBytes)} in scanner database copies</p>
+              <p>{storageAmount(review.scannerBytes)} in scanner database copies</p>
               <p>{review.legacyImages} distinct legacy images preserved</p>
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <caption className="text-left font-semibold">Docker storage estimates</caption>
-              <thead>
-                <tr>
-                  {['Category', 'Active / total', 'Size', 'Reclaimable'].map((h) => (
-                    <th key={h} className="p-2">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {review.rows.map((row) => (
-                  <tr key={row.Type} className="border-t">
-                    <th className="p-2">{row.Type}</th>
-                    <td data-label="Active / total">
-                      {row.Active} / {row.TotalCount}
-                    </td>
-                    <td data-label="Size">{row.Size}</td>
-                    <td data-label="Reclaimable">{row.Reclaimable}</td>
+          <details>
+            <summary>Docker inventory · all categories</summary>
+            <p className="text-sm">
+              Docker’s reclaimable estimates cover the entire host. They include protected images
+              and shared layers. Totals can overlap. Use the selection above to review this cleanup.
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <caption className="text-left font-semibold">Docker storage estimates</caption>
+                <thead>
+                  <tr>
+                    {['Category', 'Active / total', 'Size', 'Docker reclaimable'].map((h) => (
+                      <th key={h} className="p-2">
+                        {h}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="text-sm">
-            Docker counts shared layers. Totals can overlap, and reclaimable space includes
-            protected images. Actual free space is measured after cleanup.
-          </p>
+                </thead>
+                <tbody>
+                  {review.rows.map((row) => (
+                    <tr key={row.Type} className="border-t">
+                      <th className="p-2">{row.Type}</th>
+                      <td data-label="Active / total">
+                        {row.Active} / {row.TotalCount}
+                      </td>
+                      <td data-label="Size">{row.Size}</td>
+                      <td data-label="Docker reclaimable">{row.Reclaimable}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
           <div className="space-y-3 rounded-lg border p-3">
             <h3 className="font-bold">{policies[policy]}</h3>
-            {policy === 'build' ? (
-              <p>
-                Docker will remove all build cache unused at execution time, including recent
-                entries. Future builds may take longer.
-              </p>
-            ) : (
+            {policy !== 'build' && (
               <>
                 <p>
                   Keep the latest {review.floor} successful deployments, deployments from the last{' '}
@@ -181,10 +190,8 @@ export function StorageRetention({
                 </p>
                 <p>
                   {review.targets.length} selected of {review.eligible} eligible
-                  {review.selectedBytes !== null
-                    ? ` · ${gib(review.selectedBytes)} allocated`
-                    : ' · Retired tags may require a rebuild to restore'}
-                  . Each review covers up to 60 items.
+                  {policy === 'images' && ' · Retired tags may require a rebuild to restore'}. Each
+                  review covers up to 60 items.
                 </p>
                 {review.targets.length > 0 && (
                   <details>
@@ -202,7 +209,7 @@ export function StorageRetention({
               Backups, volumes, containers, scan reports, software inventories and deployment
               manifests stay in place.
             </p>
-            {(policy === 'build' || review.targets.length > 0) && (
+            {!preview.empty && (
               <>
                 <label className="flex items-start gap-2">
                   <input

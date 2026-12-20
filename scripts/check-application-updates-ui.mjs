@@ -478,6 +478,7 @@ try {
   await storage.getByLabel('Cleanup scope').selectOption('scanner')
   await storage.getByText('Review storage', { exact: true }).click()
   await expect(storage.getByText(/Low space/)).toBeVisible()
+  await expect(storage.getByText('1.00 GiB allocated to selected copies')).toBeVisible()
   const apply = storage.getByText('Run reviewed cleanup')
   await expect(apply).toBeDisabled()
   await storage.getByRole('checkbox').check()

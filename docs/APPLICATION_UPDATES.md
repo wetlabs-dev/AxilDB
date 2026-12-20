@@ -250,6 +250,14 @@ On Server Management, the uploads filesystem chart shows the shares of estimated
 5. Confirm the selection and run it within ten minutes. Changing the policy or requesting a new review supersedes the prior selection in the interface. The host checks the actor, revision, journal, migration hold, image identities and selection again under the update lock. Each batch covers up to 60 named items. No custom path, tag, command or filter is accepted.
 6. Inspect the durable job events and measured change. Concurrent writes or storage on another device can affect this number. A failure may leave a partially completed cleanup. Refresh storage before retrying. Rerun upgrade preflight even after a zero-byte result. A removed tag may need a rebuild. A scanner database is downloaded fresh on the next scan.
 
+### Reading a cleanup estimate
+
+**Review storage** shows the selected scope first. Expand **Docker inventory · all categories** to compare the host totals. For example, if Docker reports 123.5 GB reclaimable under Images and zero build cache entries, the build cache review shows 0 B and offers no removal. To see which image tags qualify, review **Retired deployment image tags** separately. AxilDB can remove only the listed tags. Storage shared with other images may remain allocated.
+
+The build estimate is Docker’s current estimate for the Build Cache row. It may change before execution. For scanner copies, the preview shows the allocation of the selected files. For images, it shows a tag count because Docker does not report exclusive bytes for this selection.
+
+**Last completed cleanup** shows the net change in available space recorded by the controller. **View cleanup result → Exact measurements** gives the before, after and difference in bytes. Scanner cleanup measures the deployment filesystem. Build and image cleanups measure the Docker directory’s filesystem. A successful operation can show zero or less free space, for instance if other processes write data at the same time.
+
 ### Controller prerequisite and rollback
 
 Web releases cannot grant themselves new host privileges. Older controllers retain their limited cleanup capability. The reviewed storage extension requires the post-Workflow, 163-table installation with the pinned security controller and existing cache extension. It uses the same private socket, service identity, job store and host lock. No schema, grant, container or systemd change is part of this exchange.

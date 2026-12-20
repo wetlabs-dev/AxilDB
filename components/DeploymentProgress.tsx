@@ -8,6 +8,7 @@ import {
   when,
 } from './UpdatePresentation'
 import { maintenance } from '@/lib/deployment-progress'
+import { cleanupResult, storageAmount } from '@/lib/cleanup-amounts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Circle, LoaderCircle, Minus, TriangleAlert } from 'lucide-react'
 import type { DeploymentEvent, DeploymentJob } from '@/lib/deployment-agent'
@@ -82,7 +83,7 @@ export function DeploymentProgress({
       : null
   const failed = progress.rows.find((row) => row.status === 'failed')
   const result = job.data.cacheCleanup
-  const gib = (value: number) => (value / 2 ** 30).toFixed(2) + ' GiB'
+  const measured = result && cleanupResult(result)
   return (
     <div
       className="deployment-progress up-monitor"
@@ -130,22 +131,38 @@ export function DeploymentProgress({
             {job.status === 'CLEANED' && (
               <Notice tone="good">Cleanup finished. Rerun preflight before upgrading.</Notice>
             )}
-            {result && (
-              <p className="mt-2">
-                {result.policy && (
-                  <>
-                    {result.policy} ·{' '}
-                    {result.policy === 'build'
-                      ? 'All unused build cache'
-                      : result.removed + ' removed · ' + result.days + ' days retained'}{' '}
-                    ·{' '}
-                  </>
-                )}
-                Docker filesystem available: {gib(result.beforeAvailableBytes)} →{' '}
-                {gib(result.afterAvailableBytes)}. Observed change:{' '}
-                {gib(result.availableDeltaBytes)}. Concurrent writes can affect this measurement.
-              </p>
-            )}
+            {job.status === 'CLEANED' &&
+              (result && measured ? (
+                <div className="mt-3 space-y-2">
+                  <p className="up-muted">{measured.label}</p>
+                  <h3>{measured.change}</h3>
+                  <p>
+                    {measured.filesystem} filesystem available:{' '}
+                    {storageAmount(result.beforeAvailableBytes)} →{' '}
+                    {storageAmount(result.afterAvailableBytes)}
+                  </p>
+                  {(result.policy === 'images' || result.policy === 'scanner') &&
+                    result.removed != null && (
+                      <p>
+                        {result.policy === 'images' ? 'Image tags' : 'Scanner copies'} removed ·{' '}
+                        {result.removed}
+                        {result.days != null && ' · ' + result.days + ' days retained'}
+                      </p>
+                    )}
+                  <p className="up-muted">
+                    This measures the net change during cleanup. Concurrent writes and storage on
+                    other filesystems can affect the result.
+                  </p>
+                  <details>
+                    <summary>Exact measurements</summary>
+                    <p>Before · {result.beforeAvailableBytes} B</p>
+                    <p>After · {result.afterAvailableBytes} B</p>
+                    <p>Net change · {result.availableDeltaBytes} B</p>
+                  </details>
+                </div>
+              ) : (
+                <p>No free space measurement was recorded.</p>
+              ))}
           </>
         ) : (
           <>

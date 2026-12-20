@@ -76,6 +76,8 @@ export async function checkDashboard(context, base, state) {
     lastSuccessfulUpgrade: job,
     checked: null,
   }
+  let hasCache = false
+  let tagEligible = false
   let eligible = false,
     blocked = true,
     starts = 0
@@ -166,16 +168,32 @@ export async function checkDashboard(context, base, state) {
           state: { available: 86 * 2 ** 30, total: 300 * 2 ** 30 },
           sameDevice: true,
           rows: [
-            { Type: 'Images', Active: '10', TotalCount: '50', Size: '44 GB', Reclaimable: '12 GB' },
+            {
+              Type: 'Images',
+              Active: '10',
+              TotalCount: '186',
+              Size: '140GB',
+              Reclaimable: '123.5GB (88%)',
+            },
+            {
+              Type: 'Build Cache',
+              Active: '0',
+              TotalCount: hasCache ? '15' : '0',
+              Size: hasCache ? '12GB' : '0B',
+              Reclaimable: hasCache ? '7.2GB' : '0B',
+            },
           ],
           legacyImages: 6,
           floor: 3,
           completed: 12,
           deployments: 16,
           scannerBytes: 2 ** 30,
-          targets: [],
+          targets:
+            data.policy === 'images' && tagEligible
+              ? ['axildb-phase2-worker:incoming-web-' + 'a'.repeat(32)]
+              : [],
           selectedBytes: null,
-          eligible: 0,
+          eligible: data.policy === 'images' && tagEligible ? 1 : 0,
         })
       default:
         throw new Error('Unexpected operation ' + data.operation)
@@ -309,14 +327,80 @@ export async function checkDashboard(context, base, state) {
   await expect(page.locator('#deployment-logs')).toHaveAttribute('open', '')
   await capture('failed', '#monitor')
   await resize(360)
+  const storage = page.locator('#storage')
+  await button('Review storage').click()
+  await expect(storage.getByText('0 B of build cache')).toBeVisible()
+  await expect(button('Run reviewed cleanup')).toHaveCount(0)
+  await expect(storage.getByText('123.5GB (88%)')).toBeHidden()
+  await storage.getByText('Docker inventory · all categories').tap()
+  await expect(storage.getByText('123.5GB (88%)')).toBeVisible()
+  await resize(360)
+  await capture('empty-build-mobile', '#storage .up-notice >> nth=0')
+  await resize(1440)
+  await capture('empty-build-cache', '#storage')
+  await resize(360)
+  hasCache = true
+  await button('Review storage').click()
+  await expect(storage.getByText('Build cache estimate · 7.2GB')).toBeVisible()
+  await expect(button('Run reviewed cleanup')).toBeDisabled()
   await page.getByLabel('Cleanup scope').selectOption('images')
   await button('Review storage').click()
   await expect(page.getByText(/0 selected of 0/)).toBeVisible()
+  await expect(storage.getByText(/No image tags qualify/)).toBeVisible()
   await expect(button('Run reviewed cleanup')).toHaveCount(0)
   await resize(360)
   await capture('mobile-storage', '#storage')
   await resize(1440)
   await capture('storage', '#storage')
+  tagEligible = true
+  await button('Review storage').click()
+  await expect(storage.getByText('1 image tag selected')).toBeVisible()
+  await expect(storage.getByText(/space gain is unknown/)).toBeVisible()
+  await expect(button('Run reviewed cleanup')).toBeDisabled()
+  const cleanup = history[1]
+  cleanup.status = 'CLEANED'
+  cleanup.stage = 'CACHE_CLEANUP'
+  cleanup.data = {
+    kind: 'STORAGE_RETENTION',
+    cacheCleanup: {
+      policy: 'scanner',
+      days: 30,
+      removed: 1,
+      beforeAvailableBytes: 2 ** 30,
+      afterAvailableBytes: 2 ** 30 + 4096,
+      availableDeltaBytes: 4096,
+    },
+  }
+  await page.reload()
+  await expect(storage.getByText('4.00 KiB more free space')).toBeVisible()
+  await button('View cleanup result').click()
+  const monitor = page.locator('#monitor')
+  await expect(monitor.getByText(/Deployment filesystem available/)).toBeVisible()
+  await expect(monitor.getByText(/Scanner copies removed · 1/)).toBeVisible()
+  await monitor.getByText('Exact measurements').click()
+  await expect(monitor.getByText('Net change · 4096 B')).toBeVisible()
+  cleanup.data.cacheCleanup = {
+    policy: 'build',
+    beforeAvailableBytes: 2 ** 30,
+    afterAvailableBytes: 2 ** 30,
+    availableDeltaBytes: 0,
+  }
+  await page.reload()
+  await expect(monitor.getByText('No net change in free space (0 B)')).toBeVisible()
+  await button('Review storage').click()
+  await expect(storage.getByText('Build cache estimate · 7.2GB')).toBeVisible()
+  await capture('cleanup-result', '#storage')
+  cleanup.data.cacheCleanup = {
+    policy: 'images',
+    days: 30,
+    removed: 1,
+    beforeAvailableBytes: 2 ** 30,
+    afterAvailableBytes: 2 ** 30 - 1,
+    availableDeltaBytes: -1,
+  }
+  await page.reload()
+  await expect(monitor.getByText('1 B less free space')).toBeVisible()
+  await expect(monitor.getByText(/Image tags removed · 1/)).toBeVisible()
   assert.deepEqual(errors, [])
   console.log('Dashboard scenarios passed. Desktop ratio', ratio)
   await touch.close()

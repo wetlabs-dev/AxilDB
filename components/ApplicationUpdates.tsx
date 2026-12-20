@@ -1,4 +1,5 @@
 'use client'
+import { cleanupResult } from '@/lib/cleanup-amounts'
 import { StorageRetention } from '@/components/StorageRetention'
 import { DeploymentProgress } from '@/components/DeploymentProgress'
 import {
@@ -334,6 +335,9 @@ export function ApplicationUpdates({
       setBusy(false)
     }
   }
+  const lastCleanup = status?.history.find((item) => maintenance(item) && item.status === 'CLEANED')
+  const lastMeasurement = lastCleanup?.data.cacheCleanup
+  const lastResult = lastMeasurement && cleanupResult(lastMeasurement)
   const latest = status?.activeJob || status?.history[0]
   const historical = !!job && job.id !== latest?.id
   const locked = busy || !!status?.activeJob || !status || reconnecting
@@ -916,8 +920,20 @@ export function ApplicationUpdates({
           <HardDrive size={19} aria-hidden />
           Storage and maintenance
         </h2>
+        {lastCleanup && lastResult && (
+          <div className="up-row up-last-cleanup">
+            <div>
+              <p className="up-muted">
+                Last completed cleanup · {when(lastCleanup.finished)} · {lastResult.label}
+              </p>
+              <strong>{lastResult.change}</strong> on the{' '}
+              {lastResult.filesystem === 'Docker' ? 'Docker' : 'deployment'} filesystem
+            </div>
+            <button onClick={() => select(lastCleanup.id)}>View cleanup result</button>
+          </div>
+        )}
         {storageAction && feedback}
-        {storageAction && submitted && (
+        {storageAction && submitted && submitted !== lastCleanup?.id && (
           <Notice tone={queued ? 'queued' : 'info'}>
             {queued ? 'Cleanup request recorded. Checking status…' : 'Cleanup request recorded.'}{' '}
             <a className="underline" href="#monitor">
@@ -949,9 +965,10 @@ export function ApplicationUpdates({
         <section className="space-y-2 up-limited">
           <h3>Limited build-cache cleanup</h3>
           <p>
-            Remove unused dangling build cache older than 48 hours. Running containers, tagged
-            application and rollback images, volumes and backups are preserved. Future builds may
-            take longer. Do not run a separate manual build during cleanup.
+            Remove unused dangling build cache older than 48 hours. Docker provides no separate
+            estimate for this subset. Running containers, tagged application and rollback images,
+            volumes and backups are preserved. Future builds may take longer. Do not run a separate
+            manual build during cleanup.
           </p>
           <button
             disabled={

@@ -576,3 +576,15 @@
     color: var(--ax-muted);
   }
 }
+.updates .up-last-cleanup {
+  grid-column: 1/-1;
+  padding: .85rem;
+  background: var(--ax-bg-soft);
+  border-radius: .6rem;
+  font-variant-numeric: tabular-nums;
+}
+.updates .up-storage .up-notice h3 {
+  font-family: inherit;
+  margin-bottom: .35rem;
+  font-variant-numeric: tabular-nums;
+}
