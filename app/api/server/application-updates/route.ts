@@ -187,7 +187,7 @@ export async function POST(req: NextRequest) {
     const allowed: Record<string, string[]> = {
       CHECK_UPDATES: [],
       STORAGE_REVIEW: ['policy', 'days'],
-      STORAGE_APPLY: ['requestId', 'approval', 'confirmed'],
+      STORAGE_APPLY: ['requestId', 'approval', 'confirmed', 'retirement', 'recoveryVerified'],
       CLEAN_BUILD_CACHE: ['requestId', 'confirmed'],
       PREFLIGHT: ['revision'],
       START_UPGRADE: [
@@ -237,11 +237,15 @@ export async function POST(req: NextRequest) {
     )
       return json({ error: 'Invalid migration approval.' }, 400)
     if (input.operation === 'STORAGE_REVIEW' &&
-      (!['build', 'scanner', 'images', 'legacy'].includes(input.policy) || ![7, 30, 90].includes(input.days)))
+      (!['build', 'scanner', 'images', 'legacy', 'phase1', 'containers'].includes(input.policy) || ![7, 30, 90].includes(input.days)))
       return json({ error: 'Invalid retention policy.' }, 400)
     if (input.operation === 'STORAGE_APPLY' &&
       (typeof input.requestId !== 'string' || typeof input.approval !== 'string' || !/^[a-f0-9]{64}$/.test(input.approval)))
       return json({ error: 'Review storage before cleanup.' }, 400)
+    if (input.operation === 'STORAGE_APPLY' &&
+      ('retirement' in input || 'recoveryVerified' in input) &&
+      (input.recoveryVerified !== true || !['RETIRE PHASE I CONTAINERS', 'RETIRE PHASE I IMAGES'].includes(input.retirement)))
+      return json({ error: 'Confirm the retirement scope and a verified recovery copy.' }, 400)
     const { operation, ...fields } = input
     if (operation === 'START_UPGRADE') delete fields.confirmed
     await audit(
@@ -252,6 +256,8 @@ export async function POST(req: NextRequest) {
       `Requested ${operation}`,
       {
         policy: fields.policy,
+        retirement: fields.retirement,
+        recoveryVerified: fields.recoveryVerified,
         days: fields.days,
         revision: fields.revision,
         requestId: fields.requestId,

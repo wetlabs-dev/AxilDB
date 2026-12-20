@@ -39,6 +39,10 @@ The host permits the pinned additive inspection migration and subsequent compati
 
 ## Recovery
 
+**Phase II is the only supported application recovery architecture for the upgraded host.** This supersedes the initial cutover runbook and all earlier instructions to use Phase I fallback. Never invoke an archived cutover script or start the old Compose project. Keep the original configuration directory because the proxy still uses its overlay. The historical source container IDs are evidence only. Preserve current storage, credentials, agent state, the active deployment and its verified rollback manifest and images, and at least three complete Phase II deployment sets. For resource retirement see the [two separate approvals](../APPLICATION_UPDATES.md#phase-i-application-retirement).
+
+If a database, volume or credential failure prevents image recovery, stop writes under a separately approved outage. Validate a consistent recent Phase II backup on an isolated machine, reconcile newer records, and obtain explicit authorization before restoring data. A whole-VM restore also rewinds local grants and revocations. Recheck them before reopening access.
+
 A failed cutover attempts to reactivate the prior manifest and images without reverting the database. A committed additive migration is retained. The rehearsed previous app must start on the upgraded copy before the live migration. Never automatically restore a snapshot over subsequent writes.
 
 After interruption, verify the job and host state. The following journal is for local owner review. Do not publish host logs or private files.

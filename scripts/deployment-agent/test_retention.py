@@ -284,3 +284,147 @@ class Storage(unittest.TestCase):
             result=agent.store.job(job['id'])
             self.assertEqual(result['status'],'CLEANED',result['data'].get('error'))
             self.assertEqual(result['data']['cacheCleanup']['removed'],36)
+
+    def phase_one_fixture(self):
+        import phase1_retirement as retire
+        self.legacy()
+        live = web.live.return_value
+        first=self.root/'first'
+        first.mkdir()
+        old={s:'sha256:'+format(2000+int(s!='app'),'064x') for s in r.APPS}
+        before={s:'sha256:'+format(2002+int(s!='app'),'064x') for s in r.APPS}
+        evidence=dict(before=before,after=old)
+        (first/'plan.json').write_text(json.dumps(evidence))
+        source=dict(images=old,containers={})
+        live.update(source=source,revision='a'*40,step='live',folder=web.PROJECT)
+        self.phase_tags=retire.original_images(evidence,source)
+        self.tags.update(self.phase_tags)
+        self.rows={}
+        for i,service in enumerate(r.APPS):
+            name=f'axildb-{service}-1'
+            cid=source['containers'][name]=format(i+100,'064x')
+            ref=retire.tag(service,r.PHASE1)
+            self.rows[name]=dict(id=cid,image=old[service],ref=ref,labels={
+                'org.opencontainers.image.revision':r.PHASE1,'com.docker.compose.project':'axildb',
+                'com.docker.compose.service':service},status='exited',running=False,privileged=False,links=[])
+        self.used.update(old.values())
+        log=json.loads(web.LOG.read_text())
+        services = {}
+        actual = {}
+        infra=self.root/'infra-e584e88'/'a'
+        infra.mkdir(parents=True)
+        for name in retire.INFRA:
+            ident='sha256:'+format(3000+len(services),'064x')
+            services[name]=dict(old='old-'+name,id=ident,ref='infra:'+name,after='known')
+            actual[web.DB if name=='db' else 'axildb-'+name+'-1']=dict(
+                Image=ident, Id='database' if name=='db' else name, State=dict(Status='running',OOMKilled=False))
+        self.infra=infra/'record.json'
+        self.infra.write_text(json.dumps(dict(step='live',services=services,done=sorted(retire.INFRA))))
+        old['db']=services['db']['id']
+        active=self.root/'compose.json'
+        prior=self.root/log['folder']/'prior.json'
+        for path, release in ((active,live),(prior,log['previous'])):
+            cfg={s:dict(image=release['tags']['runner' if s=='app' else 'backup' if s=='backups' else 'worker']) for s in r.APPS}
+            path.write_text(json.dumps(dict(services=dict(cfg,db=dict(image='infra:db')))))
+        log.update(database='database',manifest=retire.digest(prior))
+        web.LOG.write_text(json.dumps(log))
+        self.removed=[]
+        def run(*args):
+            if args[:2]==('container','rm'):
+                self.assertEqual(len(args),3)
+                name=next(k for k,v in self.rows.items() if v['id']==args[-1])
+                self.removed.append(name)
+                self.rows.pop(name)
+                return
+            if args[:2]==('image','inspect') and args[-1]=='infra:db':
+                return old['db']
+            raise AssertionError(args)
+        original=retire.digest
+        for ctx in (patch.multiple(retire,FIRST=first,containers=Mock(return_value=self.rows),
+                        docker=Mock(side_effect=run),digest=lambda path:original(path) if path==prior else 'known'),
+                    patch.multiple(web,FILE=active,schema=Mock(return_value=163),check_app=Mock(),
+                                   inspect=Mock(side_effect=actual.__getitem__))):
+            ctx.start()
+            self.addCleanup(ctx.stop)
+        return retire
+
+    def test_separate_retirement_confirmation_and_immutable_ids(self):
+        self.phase_one_fixture()
+        review=self.preview('phase1')
+        self.assertTrue(all(self.phase_tags[t] not in self.used for t in review['targets']))
+        self.assertTrue(any('container' in reason for reason in review['protections']))
+        approved=self.preview('containers')
+        self.assertEqual(len(approved['targets']),7)
+        for params in [{},dict(retirement=r.RETIRE['containers'],recoveryVerified=False),
+                       dict(retirement=r.RETIRE['phase1'],recoveryVerified=True)]:
+            with self.assertRaises(RuntimeError):
+                self.apply(approved,**params)
+        self.assertFalse(self.removed)
+        self.apply(approved,retirement=r.RETIRE['containers'],recoveryVerified=True)
+        self.assertEqual(self.removed,approved['targets'])
+        self.assertTrue(set(self.phase_tags)<=set(self.tags))
+        self.used.clear()
+        review=self.preview('phase1')
+        self.assertEqual(review['legacyIds'],self.phase_tags)
+        self.tags['unknown:alias']=next(iter(self.phase_tags.values()))
+        with self.assertRaisesRegex(RuntimeError,'selection changed'):
+            self.apply(review,retirement=r.RETIRE['phase1'],recoveryVerified=True)
+        del self.tags['unknown:alias']
+        review=self.preview('phase1')
+        self.apply(review,job='b'*32,retirement=r.RETIRE['phase1'],recoveryVerified=True)
+        self.assertFalse(set(self.tags)&set(self.phase_tags))
+        self.assertEqual(len(list(self.root.glob('phase1-retirement-*.json'))),2)
+        self.assertFalse(self.preview('phase1')['targets'])
+
+    def test_retirement_fails_closed_on_live_or_recovery_drift(self):
+        self.phase_one_fixture()
+        for attr,value in [('status','running'),('id','e'*64),('privileged',True),('labels',{}),('image','other')]:
+            with patch.dict(self.rows['axildb-app-1'],{attr:value}),self.assertRaises(RuntimeError):
+                self.preview('containers')
+        with patch.dict(self.rows['axildb-events-1'],links=['container:axildb-app-1']),self.assertRaises(RuntimeError):
+            self.preview('containers')
+        web.schema.return_value=153
+        with self.assertRaises(RuntimeError):
+            self.preview('phase1')
+        web.schema.return_value=163
+        record=json.loads(self.infra.read_text())
+        self.infra.write_text(json.dumps(dict(record,step='recovering')))
+        with self.assertRaises(RuntimeError):
+            self.preview('containers')
+        self.infra.write_text(json.dumps(record))
+        with patch.dict(self.tags,{k:'changed' for k in self.tags if k.startswith('axildb-phase2-worker:') and int(k[-32:],16)<4}):
+            with self.assertRaisesRegex(RuntimeError,'Too few'):
+                self.preview('containers')
+        log=json.loads(web.LOG.read_text())
+        (self.root/log['folder']/'prior.json').write_text('{}')
+        with self.assertRaisesRegex(RuntimeError,'manifest'):
+            self.preview('phase1')
+        self.assertFalse(self.removed)
+
+    def test_queued_container_retirement_requires_review_and_rechecks_stopped(self):
+        self.phase_one_fixture()
+        agent=bridge.WebAgent.__new__(bridge.WebAgent)
+        agent.store=core.Store(r.HISTORY.parent)
+        agent.operation_lock=threading.RLock()
+        def send(operation, **fields):
+            return agent.dispatch(dict(operation=operation,actor='owner',protocol=1,**fields))
+        with patch.object(bridge,'request',side_effect=lambda payload,report=None:web.handle(payload,report)):
+            review=send('STORAGE_REVIEW',policy='containers',days=30)
+            fields=dict(confirmed=True,requestId=str(uuid.uuid4()),approval=review['approval'],
+                        retirement=r.RETIRE['containers'])
+            with self.assertRaises(ValueError):
+                send('STORAGE_APPLY',**fields)
+            job=send('STORAGE_APPLY',**fields,recoveryVerified=True)
+            self.assertNotIn('migrationApproval',job['data'])
+            self.rows['axildb-app-1']['running']=True
+            agent.worker_once()
+            self.assertEqual(agent.store.job(job['id'])['status'],'CLEANUP_FAILED')
+            self.assertFalse(self.removed)
+            self.rows['axildb-app-1']['running']=False
+            review=send('STORAGE_REVIEW',policy='containers',days=30)
+            fields.update(approval=review['approval'],requestId=str(uuid.uuid4()))
+            job=send('STORAGE_APPLY',**fields,recoveryVerified=True)
+            agent.worker_once()
+            result=agent.store.job(job['id'])
+            self.assertEqual(result['status'],'CLEANED',result['data'].get('error'))
+            self.assertEqual(result['data']['cacheCleanup']['removed'],7)

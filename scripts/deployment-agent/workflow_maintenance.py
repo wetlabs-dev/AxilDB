@@ -76,7 +76,7 @@ def legacy_mode():
     storage_mode()
     LEGACY = True
     SAVED = Path('/opt/axildb-web-legacy-exchange')
-    OLD = {RELEASE: 'debc4d4e099dd11d52c37b2c9474e6219a960538f21068dd4529007136383099',
+    OLD = {LIB+'phase1_retirement.py': None, RELEASE: 'debc4d4e099dd11d52c37b2c9474e6219a960538f21068dd4529007136383099',
            LIB+'web_bridge.py': '6bcc305971fc3e3b5f2595bc90f0fe001630252b11895e4b08168deb5b70e528',
            LIB+'retention.py': '827054f0f099668ab4aeed0b1250f14b9c88fa447961ea4ee730ef4a63e63ccd'}
 
@@ -157,7 +157,10 @@ if sys.argv[2] in ('storage','legacy'):
     import retention
     retention.validate('images', 30)
     if sys.argv[2] == 'legacy':
+        import phase1_retirement
         retention.validate('legacy', 30)
+        retention.validate('phase1', 30)
+        retention.validate('containers', 30)
 if not callable(web.cleanup) or not callable(web_bridge.WebAgent.cleanup):
     raise RuntimeError('Cache extension missing')
 """,str(root/LIB),("legacy" if LEGACY else "storage") if workflows and STORAGE else "original")
@@ -327,11 +330,13 @@ for policy in sys.argv[3:]:
         raise RuntimeError('Storage review mismatch')
     print(policy,'review OK',result['revision'][:12],result['deployments'],'workspaces',
           result['state']['available']//2**30,'GiB available')
+    if policy in ('phase1','containers'):
+        print(result['eligible'],'eligible',policy,'resources. Nothing removed.')
     if policy == 'legacy':
         print(result['legacyImages'],'legacy images,',result['eligible'],'eligible tags at 30 days,',
               len(set(result['legacyIds'].values())),'images selected for review')
 """,str(ACTIVE/LIB),json.loads((STATE/'state.json').read_text())['revision'],
-        'build','images','scanner',*(['legacy'] if LEGACY else []))
+        'build','images','scanner',*(['legacy','containers','phase1'] if LEGACY else []))
     print(report)
 
 

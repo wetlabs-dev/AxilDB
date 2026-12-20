@@ -458,6 +458,8 @@ def handle(req,progress):
     action=req.get('action')
     fields={'storage':{'actor','policy','days'},'retain':{'actor','job','approval','confirmed'},
             'cleanup':{'actor','job','confirmed'},'check':set(),'reconcile':{'target','job'},'review':{'actor','target'},'apply':{'actor','target','approval','job'}}
+    if action=='retain' and 'retirement' in req:
+        fields['retain'].update(('retirement','recoveryVerified'))
     require(action in fields and set(req)==fields[action]|{'action'},'Invalid operation')
     for key,pattern in [('actor','[a-zA-Z0-9_-]{1,100}'),('target','[a-f0-9]{40}'),
                         ('job','[a-f0-9]{32}'),('approval','[a-f0-9]{64}')]:

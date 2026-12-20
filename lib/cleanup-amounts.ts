@@ -3,8 +3,10 @@ import type { DeploymentJob, StorageReview } from '@/lib/deployment-agent'
 export const policies = {
   build: 'All unused Docker build cache',
   scanner: 'Old scanner database copies',
-  images: 'Retired deployment image tags',
-  legacy: 'Legacy Docker images',
+  images: 'Phase II · retired deployment image tags',
+  legacy: 'Pre‑Phase I legacy images',
+  containers: 'Phase I · stopped app and worker containers',
+  phase1: 'Phase I · app and worker images',
 }
 
 // Keep Docker's decimal estimates distinct from host byte counts.
@@ -32,6 +34,24 @@ export function cleanupPreview(review: StorageReview) {
     }
   }
   const count = review.targets.length
+  if (review.policy === 'containers') {
+    return {
+      empty: count === 0,
+      amount: count
+        ? count + (count === 1 ? ' stopped container selected' : ' stopped containers selected')
+        : '0 B selected',
+      detail: count
+        ? 'Only the listed stopped containers and their writable layers will be removed. Images require a separate review. The space gain is unknown until cleanup.'
+        : 'No eligible stopped Phase I application containers remain.',
+    }
+  }
+  if (review.policy === 'phase1' && !count) {
+    return {
+      empty: true,
+      amount: '0 B selected',
+      detail: 'No Phase I image tags qualify. Check protected resources for remaining references.',
+    }
+  }
   const scanner = review.policy === 'scanner'
   if (!count) {
     return {
@@ -66,7 +86,12 @@ type Measurement = NonNullable<DeploymentJob['data']['cacheCleanup']>
 export function cleanupResult(result: Measurement) {
   const { policy, availableDeltaBytes: delta } = result
   const label =
-    policy === 'legacy' || policy === 'images' || policy === 'scanner' || policy === 'build'
+    policy === 'phase1' ||
+    policy === 'containers' ||
+    policy === 'legacy' ||
+    policy === 'images' ||
+    policy === 'scanner' ||
+    policy === 'build'
       ? policies[policy]
       : policy || 'Build-cache cleanup'
   return {

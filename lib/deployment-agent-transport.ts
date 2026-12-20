@@ -208,7 +208,10 @@ export type StorageReview = {
   rows: Array<Record<'Type' | 'Size' | 'TotalCount' | 'Active' | 'Reclaimable', string>>
   approval: string
   revision: string
-  policy: 'build' | 'images' | 'scanner' | 'legacy'
+  policy: 'build' | 'images' | 'scanner' | 'legacy' | 'phase1' | 'containers'
+  phase1Images?: number
+  phase2Images?: number
+  protections?: Record<string, { count: number; examples: string[] }>
   legacyIds?: Record<string, string>
   days: number
   expires: number

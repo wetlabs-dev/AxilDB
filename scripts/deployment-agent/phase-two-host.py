@@ -297,6 +297,8 @@ def fallback_model(config, plan, prefix='axildb-phase2-fallback'):
 
 
 def publish(plan, fallback=False):
+    require(not (STATE/'web-release.json').exists() and not any(STATE.glob('phase1-retirement-*.json')),
+            'Phase I fallback retired. Use the Phase II web recovery journal.')
     folder=STATE/plan['folder']
     require(plan['step'] in (POST_RELEASE if fallback else ('verified','publishing','repairing','fallback')),
             'Incompatible maintenance state')

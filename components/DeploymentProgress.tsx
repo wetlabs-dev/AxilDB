@@ -141,13 +141,19 @@ export function DeploymentProgress({
                     {storageAmount(result.beforeAvailableBytes)} →{' '}
                     {storageAmount(result.afterAvailableBytes)}
                   </p>
-                  {(result.policy === 'images' ||
+                  {(result.policy === 'phase1' ||
+                    result.policy === 'containers' ||
+                    result.policy === 'images' ||
                     result.policy === 'legacy' ||
                     result.policy === 'scanner') &&
                     result.removed != null && (
                       <p>
-                        {result.policy === 'scanner' ? 'Scanner copies' : 'Image tags'} removed ·{' '}
-                        {result.removed}
+                        {result.policy === 'containers'
+                          ? 'Containers'
+                          : result.policy === 'scanner'
+                          ? 'Scanner copies'
+                          : 'Image tags'}{' '}
+                        removed · {result.removed}
                         {result.days != null && ' · ' + result.days + ' days retained'}
                       </p>
                     )}

@@ -943,7 +943,8 @@ export function ApplicationUpdates({
         )}
         {status?.capabilities?.includes('storage-retention-v1') ? (
           <StorageRetention
-            key={status.capabilities.includes('storage-legacy-v1') ? 'legacy' : 'basic'}
+            key={status.capabilities.join(',')}
+            retirementEnabled={status.capabilities.includes('phase1-retirement-v1')}
             legacyEnabled={status.capabilities.includes('storage-legacy-v1')}
             busy={locked}
             review={storage?.revision === status.revision ? storage : null}

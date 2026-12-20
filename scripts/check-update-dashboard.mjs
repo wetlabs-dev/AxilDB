@@ -184,6 +184,11 @@ export async function checkDashboard(context, base, state) {
             },
           ],
           legacyImages: 6,
+          phase1Images: 4,
+          phase2Images: 23,
+          protections: {
+            'Infrastructure and recovery': { count: 1, examples: ['axildb-caddy-1'] },
+          },
           ...(data.policy === 'legacy' && {
             legacyIds: {
               ['axildb-known-good:' + 'b'.repeat(32) + '-app']: 'sha256:' + 'c'.repeat(64),
@@ -201,6 +206,16 @@ export async function checkDashboard(context, base, state) {
               : [],
           selectedBytes: null,
           eligible: data.policy === 'legacy' || (data.policy === 'images' && tagEligible) ? 1 : 0,
+          ...(data.policy === 'containers' && {
+            eligible: 1,
+            targets: ['axildb-app-1'],
+            legacyIds: { 'axildb-app-1': 'e'.repeat(64) },
+          }),
+          ...(data.policy === 'phase1' && {
+            eligible: 1,
+            targets: ['axildb-phase1-rollback:app'],
+            legacyIds: { 'axildb-phase1-rollback:app': 'sha256:' + 'd'.repeat(64) },
+          }),
         })
       default:
         throw new Error('Unexpected operation ' + data.operation)
@@ -366,7 +381,7 @@ export async function checkDashboard(context, base, state) {
   await expect(button('Run reviewed cleanup')).toBeDisabled()
   await expect(storage.locator('option[value="legacy"]')).toHaveCount(0)
   await expect(storage.getByText(/requires the legacy image controller/)).toBeVisible()
-  snapshot.capabilities.push('storage-legacy-v1')
+  snapshot.capabilities.push('storage-legacy-v1', 'phase1-retirement-v1')
   const cleanup = history[1]
   cleanup.status = 'CLEANED'
   cleanup.stage = 'CACHE_CLEANUP'
@@ -426,6 +441,26 @@ export async function checkDashboard(context, base, state) {
   await expect(button('Run reviewed cleanup')).toHaveCount(0)
   await button('Review storage').click()
   await expect(button('Run reviewed cleanup')).toBeDisabled()
+  for (const [scope, resource] of [
+    ['containers', 'containers'],
+    ['phase1', 'images'],
+  ]) {
+    await page.getByLabel('Cleanup scope').selectOption(scope)
+    await button('Review storage').click()
+    await expect(storage.getByText('axildb-caddy-1')).toBeVisible()
+    const action = button('Retire reviewed ' + resource)
+    await storage.getByLabel(/I approve permanent removal/).check()
+    await expect(action).toBeDisabled()
+    const field = storage.getByLabel(/Type RETIRE/)
+    await field.fill('RETIRE PHASE I ' + resource.toUpperCase())
+    await expect(action).toBeDisabled()
+    await storage.getByLabel(/I verified a current recovery/).check()
+    await expect(action).toBeEnabled()
+    await resize(360)
+    await capture('review-' + scope, '#storage')
+    await field.fill('RETIRE PHASE I')
+    await expect(action).toBeDisabled()
+  }
   assert.deepEqual(errors, [])
   console.log('Dashboard scenarios passed. Desktop ratio', ratio)
   await touch.close()

@@ -257,7 +257,7 @@ The existing resume operation now includes automatic transitions, temporary sett
 
 ## Server storage
 
-Host inventory and deployment retention are intentionally limited to the signed-in server administrator interface. Inventory, legacy Docker image IDs, cleanup reviews and destructive approvals stay outside REST integrations and MCP. Only the host controller selects tags from deployment history. The existing application update route retains origin checks and the authenticated host channel. There are no new external permissions.
+Host inventory and deployment retention are intentionally limited to the signed-in server administrator interface. Inventory, legacy Docker image IDs, stopped container IDs, Phase I retirement decisions, cleanup reviews and destructive approvals stay outside REST integrations and MCP. Only the host controller selects tags from deployment history. The existing application update route retains origin checks and the authenticated host channel. There are no new external permissions.
 
 ### Application Updates
 

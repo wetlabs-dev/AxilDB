@@ -9,12 +9,14 @@ export function StorageRetention({
   review,
   busy,
   legacyEnabled,
+  retirementEnabled,
   operate,
   clear,
 }: {
   review: StorageReview | null
   busy: boolean
   legacyEnabled: boolean
+  retirementEnabled: boolean
   operate: (op: string, fields: Record<string, unknown>) => Promise<void>
   clear: () => void
 }) {
@@ -23,10 +25,20 @@ export function StorageRetention({
   const [confirmed, setConfirmed] = useState(false)
   const preview = review && cleanupPreview(review)
   const legacy = policy === 'legacy'
+  const containers = policy === 'containers'
+  const phrase = containers
+    ? 'RETIRE PHASE I CONTAINERS'
+    : policy === 'phase1'
+    ? 'RETIRE PHASE I IMAGES'
+    : ''
+  const [typed, setTyped] = useState('')
+  const [verified, setVerified] = useState(false)
   const legacyImages = new Set(Object.values(review?.legacyIds ?? {})).size
   const [expired, setExpired] = useState(false)
   useEffect(() => {
     setConfirmed(false)
+    setVerified(false)
+    setTyped('')
     setExpired(false)
     if (!review?.expires) return
     const timer = setTimeout(
@@ -38,6 +50,8 @@ export function StorageRetention({
   function reset() {
     clear()
     setConfirmed(false)
+    setVerified(false)
+    setTyped('')
   }
   return (
     <section className="space-y-3">
@@ -58,7 +72,11 @@ export function StorageRetention({
             }}
           >
             {Object.entries(policies)
-              .filter(([key]) => key !== 'legacy' || legacyEnabled)
+              .filter(([key]) =>
+                key === 'legacy'
+                  ? legacyEnabled
+                  : !['phase1', 'containers'].includes(key) || retirementEnabled
+              )
               .map(([key, label]) => (
                 <option key={key} value={key}>
                   {label}
@@ -66,7 +84,7 @@ export function StorageRetention({
               ))}
           </select>
         </label>
-        {policy !== 'build' && (
+        {policy !== 'build' && !phrase && (
           <label>
             Keep at least
             <select
@@ -98,6 +116,10 @@ export function StorageRetention({
       <p className="up-muted">
         {policy === 'build'
           ? 'Includes recent unused layers. The next build may take longer.'
+          : containers
+          ? 'Retire only stopped Phase I application and worker containers. Review images separately afterward. Phase II remains the supported recovery target.'
+          : policy === 'phase1'
+          ? 'Review Phase I application and worker tags and the original rollback aliases. For images still in use, review stopped Phase I containers first.'
           : legacy
           ? 'Review images saved by the original updater. Removing their tags permanently retires those local copies. Check that you have a current, verified recovery copy first.'
           : policy === 'images'
@@ -118,17 +140,15 @@ export function StorageRetention({
         !expired &&
         review.policy === policy &&
         review.days === days &&
-        (!legacy || legacyEnabled) && (
+        (!legacy || legacyEnabled) &&
+        (!phrase || retirementEnabled) && (
           <div className="space-y-3">
             <div className="up-notice" data-tone={preview.empty ? 'neutral' : 'info'} role="status">
               <div>
                 <h3>{preview.amount}</h3>
                 <p>{preview.detail}</p>
                 {policy === 'build' && (
-                  <p>
-                    To check for removable image tags, choose “Retired deployment image tags” and
-                    review again.
-                  </p>
+                  <p>Review each image generation separately to see which tags can be removed.</p>
                 )}
               </div>
             </div>
@@ -163,12 +183,23 @@ export function StorageRetention({
                 </p>
                 <p>{storageAmount(review.scannerBytes)} in scanner database copies</p>
                 <p>
-                  {review.legacyImages} distinct legacy images {legacy ? 'found' : 'preserved'}
+                  {review.phase1Images == null ? (
+                    <>{review.legacyImages} legacy images preserved</>
+                  ) : (
+                    <>
+                      Legacy · {review.legacyImages} images
+                      <br />
+                      Phase I · {review.phase1Images} images
+                      <br />
+                      Phase II · {review.phase2Images} images
+                    </>
+                  )}
                 </p>
-                {legacy && (
+                {(legacy || policy === 'phase1') && (
                   <p>
-                    {legacyImages} selected · {review.legacyImages - legacyImages} kept in this
-                    batch
+                    {legacyImages} selected ·{' '}
+                    {(legacy ? review.legacyImages : review.phase1Images ?? 0) - legacyImages} kept
+                    in this batch
                   </p>
                 )}
               </div>
@@ -211,12 +242,17 @@ export function StorageRetention({
               <h3 className="font-bold">{policies[policy]}</h3>
               {policy !== 'build' && (
                 <>
-                  {legacy ? (
+                  {phrase ? (
+                    <p>
+                      Only records verified against the original cutover qualify. Keep the active
+                      Phase II deployment, its rollback images and at least {review.floor} complete
+                      Phase II release sets. Database and infrastructure resources stay protected.
+                    </p>
+                  ) : legacy ? (
                     <p>
                       Keep at least {review.floor} complete legacy recovery sets, the last {days}{' '}
-                      days of deployments, Phase I fallback images and all container references,
-                      including stopped containers. Images with unknown tags or insufficient history
-                      stay in place.
+                      days of deployments and all container references, including stopped
+                      containers. Images with unknown tags or insufficient history stay in place.
                     </p>
                   ) : (
                     <p>
@@ -227,20 +263,43 @@ export function StorageRetention({
                   )}
                   <p>
                     {review.targets.length} selected of {review.eligible} eligible
-                    {(policy === 'images' || legacy) &&
+                    {(policy === 'images' || legacy || policy === 'phase1') &&
                       ' · Retired tags may require a rebuild to restore'}
                     . Each review covers up to 60 items.
                   </p>
+                  {review.protections && Object.keys(review.protections).length > 0 && (
+                    <details open={!!phrase}>
+                      <summary>Protected resources</summary>
+                      {Object.entries(review.protections).map(([reason, group]) => (
+                        <div key={reason} className="my-2">
+                          <p>
+                            {reason} · {group.count}
+                          </p>
+                          <ul className="break-all font-mono text-xs">
+                            {group.examples.map((name) => (
+                              <li key={name}>{name}</li>
+                            ))}
+                          </ul>
+                          {group.count > group.examples.length && (
+                            <p>
+                              Showing {group.examples.length} of {group.count}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </details>
+                  )}
                   {review.targets.length > 0 && (
-                    <details>
+                    <details open={!!phrase}>
                       <summary>Review exact selection</summary>
-                      {legacy && (
+                      {containers && <p>Each name appears below its immutable container ID.</p>}
+                      {(legacy || policy === 'phase1') && (
                         <p className="text-sm">Tags are grouped by their full Docker image ID.</p>
                       )}
                       <ul className="max-h-60 overflow-auto break-all font-mono text-xs">
                         {review.targets.map((item, index) => (
                           <li key={item}>
-                            {legacy &&
+                            {(legacy || phrase) &&
                               (index === 0 ||
                                 review.legacyIds?.[item] !==
                                   review.legacyIds?.[review.targets[index - 1]]) && (
@@ -255,11 +314,36 @@ export function StorageRetention({
                 </>
               )}
               <p>
-                Backups, volumes, containers, scan reports, software inventories and deployment
-                manifests stay in place.
+                Backups, volumes, media, credentials, scan reports and deployment manifests stay in
+                place.
+                {!containers && ' Containers are preserved.'}
               </p>
               {!preview.empty && (
                 <>
+                  {phrase && (
+                    <div className="space-y-2">
+                      <label className="flex items-start gap-2">
+                        <input
+                          type="checkbox"
+                          checked={verified}
+                          disabled={busy}
+                          onChange={(e) => setVerified(e.target.checked)}
+                        />
+                        I verified a current recovery copy covering the Phase II database, media,
+                        volumes, credentials and host configuration.
+                      </label>
+                      <label className="block">
+                        Type <code>{phrase}</code> to authorize this retirement.
+                        <input
+                          className="mt-1 block w-full"
+                          autoComplete="off"
+                          disabled={busy}
+                          value={typed}
+                          onChange={(e) => setTyped(e.target.value)}
+                        />
+                      </label>
+                    </div>
+                  )}
                   <label className="flex items-start gap-2">
                     <input
                       type="checkbox"
@@ -276,17 +360,24 @@ export function StorageRetention({
                   </label>
                   <button
                     className="up-danger"
-                    disabled={!confirmed || busy || expired}
+                    disabled={
+                      !confirmed || busy || expired || (!!phrase && (!verified || typed !== phrase))
+                    }
                     onClick={() => {
                       reset()
                       void operate('STORAGE_APPLY', {
                         approval: review.approval,
                         requestId: crypto.randomUUID(),
                         confirmed: true,
+                        ...(phrase ? { retirement: typed, recoveryVerified: verified } : {}),
                       })
                     }}
                   >
-                    Run reviewed cleanup
+                    {containers
+                      ? 'Retire reviewed containers'
+                      : phrase
+                      ? 'Retire reviewed images'
+                      : 'Run reviewed cleanup'}
                   </button>{' '}
                   <button disabled={busy} onClick={reset}>
                     Cancel

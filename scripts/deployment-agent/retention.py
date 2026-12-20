@@ -17,7 +17,8 @@ from datetime import datetime, timezone
 from host_transition import APPS, require, run, write
 
 DOCKER = ('docker', '--host', 'unix:///var/run/docker.sock')
-POLICIES = ('build', 'scanner', 'images', 'legacy')
+RETIRE = {'phase1':'RETIRE PHASE I IMAGES', 'containers':'RETIRE PHASE I CONTAINERS'}
+POLICIES = ('build', 'scanner', 'images', 'legacy', *RETIRE)
 WINDOWS = (7, 30, 90)
 JOB = re.compile('web-[a-f0-9]{32}')
 IMAGE = re.compile('sha256:[a-f0-9]{64}')
@@ -52,7 +53,7 @@ def references():
     for line in docker('image', 'ls', '--no-trunc', '--format', '{{.Repository}}:{{.Tag}} {{.ID}}').splitlines():
         tag, image = line.split()
         require(IMAGE.fullmatch(image), 'Invalid Docker image identity')
-        if tag.startswith(LEGACY):
+        if tag.startswith((*LEGACY,'axildb-phase1-rollback:','axildb-phase2-')):
             require(tag not in tags or tags[tag] == image, 'Ambiguous legacy tag')
         tags[tag] = image
     ids = docker('ps', '--all', '--quiet', '--no-trunc').splitlines()
@@ -113,7 +114,10 @@ def retention_floor():
 
 # The Phase I exchange preserved the preceding installation under separate
 # rollback aliases. Protect both generations even without any containers.
-FALLBACK = {'d8cb65126411d822b4d94f5368493b3579285169', '14f6de68a9cec3ad0b870351dc1ae443a9830080'}
+PREVIOUS = 'd8cb65126411d822b4d94f5368493b3579285169'
+PHASE1 = '14f6de68a9cec3ad0b870351dc1ae443a9830080'
+# Only the separate Phase I review can retire this pair.
+FALLBACK = {PREVIOUS, PHASE1}
 HISTORY = Path('/var/lib/axildb-deploy/jobs.sqlite3')
 REVISION = re.compile('[a-f0-9]{40}')
 LEGACY = ('axildb-known-good:', 'axildb-deployment-app:', 'axildb-deployment-worker:')
@@ -155,7 +159,7 @@ def legacy_history(active):
         return sorted(history, reverse=True)
 
 
-def legacy_candidates(tags, protected, cutoff, floor, active):
+def legacy_candidates(tags, protected, cutoff, floor, active, reasons=None):
     # previousImages captures the revision BEFORE the job, never its target.
     # A tag name alone is not evidence. Require a successful snapshot and
     # account for every alias on an image before selecting any of them.
@@ -180,6 +184,16 @@ def legacy_candidates(tags, protected, cutoff, floor, active):
                 if name in tags and tags[name] != image:
                     protected.update((image, tags[name]))
                 proven[name] = image
+    if reasons is not None:
+        for name,image in tags.items():
+            if not legacy_tag(name):
+                continue
+            if len(recent)<floor:
+                reasons[name]='Too few complete original recovery sets'
+            elif name in protected or image in protected:
+                reasons.setdefault(name,'Recent, incomplete or required for recovery')
+            elif proven.get(name)!=image:
+                reasons[name]='Missing or mismatched deployment history'
     if len(recent) < floor:
         return []
     for stamp, job, target, previous, images in records:
@@ -203,6 +217,26 @@ def check_legacy_item(name, image, remaining):
     expected = {tag for tag, identity in remaining if identity == image}
     require(tags.get(name) == image and {tag for tag, value in tags.items() if value == image} == expected
             and not used.intersection(expected | {image}), 'Legacy image references changed. Review again.')
+
+
+def phase1_tag(name):
+    return (name in {'axildb-phase1-rollback:'+service for service in APPS}
+            or name.startswith(LEGACY[1:]) and name.split(':',1)[1] in FALLBACK)
+
+
+def legacy_tag(name):
+    return name.startswith(LEGACY) and not phase1_tag(name)
+
+
+def protection_summary(reasons):
+    # Bound the socket response even when the host has years of tags.
+    result = {}
+    for name,reason in sorted(reasons.items()):
+        entry = result.setdefault(reason,dict(count=0,examples=[]))
+        entry['count'] += 1
+        if len(entry['examples'])<10:
+            entry['examples'].append(name[:140])
+    return result
 
 
 def candidates(root, policy, days, live, journal, tags, used, now, floor=3, active=None):
@@ -234,9 +268,28 @@ def candidates(root, policy, days, live, journal, tags, used, now, floor=3, acti
         if data and folder.name in keep:
             for key in ('next', 'previous'):
                 protected.update(data[key]['ids'].values())
+    reasons = {}
+    for tag,image in tags.items():
+        if (policy=='images' and tag.startswith('axildb-phase2-')) or (policy=='legacy' and legacy_tag(tag)):
+            if image in used or tag in used:
+                reasons[tag]='In use by running or stopped containers'
+            elif image in protected or tag in protected:
+                reasons[tag]='Active deployment or retained recovery set'
     cutoff = now - days * 86400
     selected = []
     scanner = 0
+    if policy=='images':
+        complete = 0
+        for _,folder_name in sorted(releases, reverse=True):
+            data=json.loads((root/folder_name/'result.json').read_text())
+            # Preserve enough intact pairs even if some newer records have lost tags.
+            for key in ('next','previous'):
+                protected.update(data[key]['ids'].values())
+            if all(tags.get(f'axildb-phase2-{kind}:{role}-{folder_name}')==data[key]['ids'][kind]
+                   for role,key in [('incoming','next'),('recovery','previous')] for kind in KINDS):
+                complete += 1
+            if complete >= floor:
+                break
     for folder, data, info in folders:
         db = folder/'assessment/cache/db/trivy.db'
         size = artifact(root, db)
@@ -247,17 +300,32 @@ def candidates(root, policy, days, live, journal, tags, used, now, floor=3, acti
         if policy == 'scanner' and size and size.st_mtime <= cutoff and artifact(root, folder/'assessment/inventory.json'):
             selected.append([folder.name, size.st_ino, size.st_mtime_ns, size.st_blocks * 512])
         if policy == 'images':
+            # Early web upgrades reused a prior tag instead of building a
+            # dedicated recovery image. Never treat such a record as a pair.
+            if any(data['previous']['tags'].get(kind) != f'axildb-phase2-{kind}:recovery-{folder.name}'
+                   for kind in KINDS):
+                continue
             selected.extend(image_candidates(folder.name, data, tags, protected))
     # A bounded batch fits a single authenticated response and limits partial work.
     eligible = len(selected)
     if policy == 'legacy':
-        groups = legacy_candidates(tags, protected, cutoff, floor, active)
+        groups = legacy_candidates(tags, protected, cutoff, floor, active, reasons)
         eligible = sum(map(len, groups))
         for group in groups:
             if len(selected) + len(group) <= 60:
                 selected.extend(group)
-    return selected[:60], dict(floor=floor, deployments=len(folders), completed=len(releases), scannerBytes=scanner,
-        legacyImages=len({v for k,v in tags.items() if k.startswith(LEGACY)}),
+    allowed = {t for group in groups for t,_ in group} if policy=='legacy' else {i[0] for i in selected}
+    for name in tags:
+        if name in allowed:
+            continue
+        if policy=='legacy' and legacy_tag(name):
+            reasons.setdefault(name,'Shared or unverified aliases')
+        if policy=='images' and name.startswith('axildb-phase2-'):
+            reasons.setdefault(name,'Recent, incomplete or outside a verified release')
+    return selected[:60], dict(protections=protection_summary(reasons), floor=floor, deployments=len(folders), completed=len(releases), scannerBytes=scanner,
+        legacyImages=len({v for k,v in tags.items() if legacy_tag(k)}),
+        phase1Images=len({v for k,v in tags.items() if phase1_tag(k)}),
+        phase2Images=len({v for k,v in tags.items() if k.startswith('axildb-phase2-')}),
         eligible=eligible)
 
 
@@ -267,23 +335,28 @@ def prune_build():
             env=dict(PATH=os.environ['PATH'], HOME=tmp, BUILDX_CONFIG=tmp), stdout_file=subprocess.DEVNULL)
 
 
-def execute(root, policy, items, progress):
+def execute(root, policy, items, progress, source=None, guard=None):
     if policy == 'build':
         progress('CACHE_CLEANUP', 'Removing all unused Docker build cache.')
         prune_build()
         return
     require(items, 'No eligible artifacts')
     for index, item in enumerate(items):
+        if guard:
+            guard()
         name = item[0]
-        if policy == 'scanner':
+        if policy == 'containers':
+            from phase1_retirement import remove_container
+            remove_container(name,item[1],source)
+        elif policy == 'scanner':
             path = root/name/'assessment/cache/db/trivy.db'
             info = trusted(root, path)
             require([name, info.st_ino, info.st_mtime_ns, info.st_blocks * 512] == item, 'Scanner cache changed')
             path.unlink()
         else:
-            require(policy in ('legacy', 'images'), 'Unexpected retention operation')
+            require(policy in ('legacy', 'images', 'phase1'), 'Unexpected retention operation')
             image = item[1]
-            if policy == 'legacy':
+            if policy in ('legacy','phase1'):
                 check_legacy_item(name, image, items[index:])
             require(docker('image', 'inspect', '--format', '{{.Id}}', name) == image, 'Image changed')
             docker('image', 'rm', '--no-prune', name)
@@ -311,6 +384,11 @@ def handle(web, req, progress, revision):
     web.check_images(journal['previous'])
     tags, used = references()
     items, stats = candidates(root, policy, days, live, journal, tags, used, time.time(), retention_floor(), req.get('job'))
+    if policy in RETIRE:
+        from phase1_retirement import selection
+        items,reasons=selection(web,live,journal,tags,used,stats['floor'],policy,req.get('job'))
+        stats.update(eligible=len(items),protections=protection_summary(
+            {name:reason for reason,names in reasons.items() for name in names}))
     directory = Path(docker('info', '--format', '{{.DockerRootDir}}'))
     require(directory.is_absolute() and directory.is_dir(), 'Docker filesystem unavailable')
     target = directory if policy != 'scanner' else root
@@ -325,21 +403,38 @@ def handle(web, req, progress, revision):
                     state=filesystem(root), docker=filesystem(directory), rows=rows,
                     sameDevice=root.stat().st_dev == directory.stat().st_dev,
                     targets=[item[0] for item in items],
-                    **({'legacyIds': dict(items)} if policy == 'legacy' else {}),
+                    **({'legacyIds': dict(items)} if policy in ('legacy','phase1','containers') else {}),
                     selectedBytes=sum(item[3] for item in items) if policy == 'scanner' else None)
     require(all(prior[k] == v for k,v in snapshot.items()) and prior['expires'] > time.time(),
             'Storage selection changed. Review again.')
     require(not any((web.ACTIVE/'hold').iterdir()), 'Migration hold present')
+    if policy in RETIRE:
+        require(items and req.get('retirement')==RETIRE[policy] and req.get('recoveryVerified') is True,
+                'Confirm verified recovery and the specific retirement operation')
+        # Durable record of the recovery decision, even on an interrupted batch.
+        # No automatic retry and no alteration of the original cutover evidence.
+        write(root/('phase1-retirement-'+req['job']+'.json'),
+              dict(snapshot, actor=actor, approvedAt=time.time(), verifiedRecovery=True))
+        progress('CACHE_CLEANUP','Verified recovery confirmed. Phase II is the supported recovery target.')
+    else:
+        require('retirement' not in req and 'recoveryVerified' not in req, 'Retirement scope changed')
     ticket.unlink()
     progress('CACHE_CLEANUP', 'Approved scope '+policy+(' (all unused)' if policy == 'build' else
-             f' ({len(items)} selected, {days} days, at least {stats["floor"]} successes retained)'))
+             f' ({len(items)} selected)' if policy in RETIRE else f' ({len(items)} selected, {days} days, at least {stats["floor"]} successes retained)'))
+    def guard():
+        require(not any((web.ACTIVE/'hold').iterdir()) and json.loads(web.LOG.read_text())==journal
+                and json.loads(web.PLAN.read_text())['revision']==revision,
+                'Deployment changed during cleanup')
     before = filesystem(target)['available']
     try:
-        execute(root, policy, items, progress)
+        execute(root, policy, items, progress, live.get('source'), guard)
     finally:
         web.check_images(live)
         web.check_images(journal['previous'])
+        if policy in RETIRE:
+            web.live(revision=revision)
+            web.check_app(web.ACTIVE)
     after = filesystem(target)['available']
     return dict(beforeAvailableBytes=before, afterAvailableBytes=after, availableDeltaBytes=after-before,
                 checkedAt=datetime.now(timezone.utc).isoformat(), policy=policy,
-                removed=len(items), days=days)
+                removed=len(items), days=None if policy in RETIRE else days)

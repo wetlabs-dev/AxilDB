@@ -43,7 +43,7 @@ class WebAgent(Agent):
     def status(self):
         self.guard()
         result = super().status()
-        result.update(capabilities=['migration-sql-review-v1','phase-two-web-v1','build-cache-cleanup-v1','storage-retention-v1','storage-legacy-v1'],
+        result.update(capabilities=['migration-sql-review-v1','phase-two-web-v1','build-cache-cleanup-v1','storage-retention-v1','storage-legacy-v1','phase1-retirement-v1'],
                       checked=self.store.meta('phase2.checked'))
         return result
 
@@ -66,7 +66,7 @@ class WebAgent(Agent):
         op=req.get('operation')
         if op in ('NOTIFICATIONS','JOB','EVENTS','STATUS'):
             return super().dispatch(req)
-        fields={'STORAGE_REVIEW':{'policy','days'},'STORAGE_APPLY':{'confirmed','requestId','approval'},
+        fields={'STORAGE_REVIEW':{'policy','days'},'STORAGE_APPLY':{'confirmed','requestId','approval','retirement','recoveryVerified'},
                 'CLEAN_BUILD_CACHE':{'confirmed','requestId'},'CHECK_UPDATES':set(),'RECOVERY_OPTIONS':{'jobId'},'RECONCILE':{'jobId','confirmed'},'PREFLIGHT':{'revision'},
                 'START_UPGRADE':{'revision','requestId','migrationApproval'}}
         actor=req.get('actor')
@@ -84,6 +84,11 @@ class WebAgent(Agent):
             approval=req.get('approval')
             if op=='STORAGE_APPLY' and (not isinstance(approval,str) or not re.fullmatch('[a-f0-9]{64}',approval)):
                 raise ValueError('Review storage first')
+            if 'retirement' in req or 'recoveryVerified' in req:
+                import retention
+                if req.get('retirement') not in retention.RETIRE.values() or req.get('recoveryVerified') is not True:
+                    raise ValueError('Confirm retirement and verified recovery first')
+                approval=dict(approval=approval,retirement=req['retirement'],recoveryVerified=True)
             key=req.get('requestId')
             if req.get('confirmed') is not True or not isinstance(key,str) or not re.fullmatch(
                     r'[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}',key):
@@ -148,7 +153,13 @@ class WebAgent(Agent):
             self.store.event(ident,'CACHE_CLEANUP','Verifying the storage policy and recovery safeguards.')
             payload=dict(action='cleanup',job=ident,actor=job['actor'],confirmed=True)
             if job['data']['kind']=='STORAGE_RETENTION':
-                payload.update(action='retain',approval=job['data']['migrationApproval'])
+                approval=job['data']['migrationApproval']
+                payload['action']='retain'
+                if isinstance(approval,dict):
+                    payload.update(approval=approval['approval'],retirement=approval['retirement'],
+                                   recoveryVerified=approval['recoveryVerified'])
+                else:
+                    payload['approval']=approval
             result=self.storage_request(payload,
                            lambda stage,message:self.store.event(ident,stage,message))
         except Exception as exc:

@@ -106,10 +106,4 @@ sudo python3 -IB /root/axildb-review-b55ae65/scripts/deployment-agent/connector.
 
 Verify both public endpoints and authenticated access again. If configuration drift is reported, preserve the files and review the private state. Do not force a generic Compose operation.
 
-Only for an **application failure on the original Phase II release**, before any subsequent routine patch, the current-storage fallback remains available under the prior owner procedure. Confirm `FALLBACK 77b05ef618c1` only after approval. It restores the previous binaries against current storage and credentials. It does not correct a database or media failure.
-
-```bash
-sudo python3 -IB /root/axildb-release-77b05ef/scripts/deployment-agent/phase-two-host.py fallback
-```
-
-After an image-only release use [routine image recovery](maintenance.md) instead. Never run the pre-publication rollback after live traffic.
+The original cutover window has ended. Phase I application fallback is retired. Use the [Phase II web recovery journal](../web-updater.md#recovery) with the current database and credentials. Preserve infrastructure configuration and use only a separately authorized, service-specific recovery procedure for the proxy, database or tunnel. Never restart the retired project.
