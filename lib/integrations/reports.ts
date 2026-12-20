@@ -1,3 +1,4 @@
+import { visibleApplications } from '@/lib/protocols/plan-scope'
 import { photoDetails } from './photo-details'
 import { projectCareOccurrences } from '../care-calendar'
 import {
@@ -307,7 +308,7 @@ export async function documentReport(
               e.status
           )
         for (const e of await db.treatmentApplication.findMany({
-          where: { voidedAt: null, ...filter, appliedAt: range },
+          where: { voidedAt: null, ...filter, ...visibleApplications(ctx.user.id), appliedAt: range },
           orderBy: [{ appliedAt: 'desc' }, { id: 'desc' }],
           take: q.historyLimit,
         }))

@@ -3,6 +3,7 @@ import { authorize, reviewDigest } from '../protocols/store'
 import { reviewWatering, correctWatering } from './watering-correction'
 import { reminderDeliveryState } from "../reminder-state"
 import {
+  applicationAttestation,
   reviewPreparation,
   commitPreparation,
   readPreparation,
@@ -165,7 +166,8 @@ async function inspect(
     warnings.push(...plan.warnings)
   } else if ('preparedAndApplied' in p) {
     const review = await reviewPreparation(db, ctx, p)
-    state.push(review.state)
+    const attestation = applicationAttestation(p)
+    state.push(review.state, attestation, review.summary)
     summary.splice(0, summary.length, ...review.summary)
     warnings.splice(0, warnings.length, ...review.warnings)
   } else if ('children' in p) {
@@ -413,8 +415,14 @@ export async function loadChange(
       opFor('intelligence.recommendations.read'),
       row.collectionId
     )
-  if (verify && (await inspect(db, ctx, op, p)).hash !== row.stateHash)
-    return fail(409, 'preview_stale')
+  if (verify) {
+    const current = await inspect(db, ctx, op, p)
+    if (current.hash !== row.stateHash) return fail(409, 'preview_stale')
+    if ('preparedAndApplied' in p && requestHash(row.review) !== requestHash({
+      purpose: 'CONFIGURATION', summary: current.summary, warnings: current.warnings,
+      attestation: applicationAttestation(p),
+    })) return fail(409, 'preview_stale')
+  }
   return { row, p }
 }
 async function apply(
@@ -560,12 +568,12 @@ export async function configuration(
     return op.outputSchema.parse(await protocolRead(db,{collectionId:c,userId:ctx.user.id},op.id,input))
   if (op.handler === 'preparationRead')
     return op.outputSchema.parse(
-      await readPreparation(db, c, String(input.preparationId))
+      await readPreparation(db, c, String(input.preparationId), ctx.user.id)
     )
   if (op.handler === 'tasks')
     return op.outputSchema.parse(await tasks(db, ctx, s.taskPage.parse(input)))
   if (op.handler === 'planQuery')
-    return op.outputSchema.parse(await readPlan(db, c, String(input.planId)))
+    return op.outputSchema.parse(await readPlan(db, c, String(input.planId), ctx.user.id))
   if (op.handler === 'substrateHistory')
     return op.outputSchema.parse(
       await substrateState(db, s.substrateHistory.parse(input))
@@ -591,7 +599,7 @@ export async function configuration(
   }
   return withReceipt(db, ctx, op, input, async () => {
     if (op.id.endsWith('.preview')) {
-      const { hash, summary, warnings } = await inspect(db, ctx, op, input)
+      const { hash, summary, warnings, p } = await inspect(db, ctx, op, input)
       const row = await db.integrationMutationPreview.create({
         data: {
           authorizationId: ctx.authorizationId,
@@ -600,7 +608,9 @@ export async function configuration(
           collectionId: c,
           parameters: JSON.parse(JSON.stringify(input)),
           stateHash: hash,
-          review: { purpose: 'CONFIGURATION', summary, warnings },
+          review: { purpose: 'CONFIGURATION', summary, warnings,
+            ...('preparedAndApplied' in p ? {attestation: applicationAttestation(p)} : {}),
+          },
           expiresAt: new Date(Date.now() + 900000),
         },
       })

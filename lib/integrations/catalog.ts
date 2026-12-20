@@ -22,7 +22,7 @@ export async function readRecipe(db: Prisma.TransactionClient, collectionId: str
   }
   const row = await db.treatmentDefinition.findFirst({ where: { id,collectionId }, include: { products: { include:{product:true},orderBy:{sortOrder:'asc'} } } })
   if (!row || row.products.some(p=>p.product.collectionId!==collectionId)) return fail(404,'resource_not_found')
-  return {id:row.id,collectionId,kind,name:row.name,description:row.description,...recipeAvailability(row),archivedAt:row.archivedAt?.toISOString()??null,supersededById:null,updatedAt:row.updatedAt.toISOString(),referenceWater:row.defaultWaterVolumeMl&&row.defaultWaterVolumeMl>0?{amount:row.defaultWaterVolumeMl,unit:'ML' as const}:null,ingredients:row.products.map(p=>({productId:p.treatmentProductId,name:p.product.name,amount:p.amount,unit:p.unit,active:p.product.active})),instructions:row.instructions,safetyNotes:row.safetyNotes,labelVerified:false as const}
+  return {id:row.id,collectionId,kind,name:row.name,description:row.description,...recipeAvailability(row),archivedAt:row.archivedAt?.toISOString()??null,supersededById:null,updatedAt:row.updatedAt.toISOString(),referenceWater:row.defaultWaterVolumeMl&&row.defaultWaterVolumeMl>0?{amount:row.defaultWaterVolumeMl,unit:'ML' as const}:null,ingredients:row.products.map(p=>({productId:p.treatmentProductId,name:p.product.name,amount:p.amount,unit:p.unit,active:p.product.active,role:p.role,notes:p.notes})),category:row.category,sourceUrls:Array.isArray(row.sourceUrlsJson)?row.sourceUrlsJson.filter((v):v is string=>typeof v==='string'):[],instructions:row.instructions,safetyNotes:row.safetyNotes,labelVerified:false as const}
 }
 export function validateRecipe(recipe: Awaited<ReturnType<typeof readRecipe>>, options: { ignoreLifecycle?: boolean } = {}) {
   const issues: string[] = []
@@ -70,17 +70,24 @@ export async function executeCatalog(db: Prisma.TransactionClient, context: Inte
     const update=op.handler==='recipeUpdate'?schemas.recipeUpdate.parse(input):null
     const data=update??schemas.recipeCreate.parse(input),actor=await collectionContext(db,context,data.collectionId,'GARDENER')
     if(new Set(data.ingredients.map(p=>p.productId)).size!==data.ingredients.length)return fail(400,'duplicate_ingredient')
-    if(data.kind==='FERTILIZER'&&data.sourceUrls.length)return fail(422,'recipe_source_urls_unsupported_use_product_provenance')
+    if(data.kind==='FERTILIZER'&&data.sourceUrls?.length)return fail(422,'recipe_source_urls_unsupported_use_product_provenance')
     const method=data.applicationMethod||(data.kind==='FERTILIZER'?'ROOT_DRENCH':'OTHER')
     if (!(data.kind==='FERTILIZER'?['ROOT_DRENCH','FOLIAR','TOP_DRESS','SLOW_RELEASE','RESERVOIR','OTHER']:treatmentApplicationMethods as readonly string[]).includes(method))return fail(400,'invalid_application_method')
     await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${data.collectionId + ':catalog'}, 0))`
-    const existing=update?(data.kind==='FERTILIZER'?await db.fertilizerRecipe.findFirst({where:{id:update.id,collectionId:data.collectionId}}):await db.treatmentDefinition.findFirst({where:{id:update.id,collectionId:data.collectionId},include:{conditionTypes:true,cautionTags:true}})):null
+    const existing=update?(data.kind==='FERTILIZER'?await db.fertilizerRecipe.findFirst({where:{id:update.id,collectionId:data.collectionId}}):await db.treatmentDefinition.findFirst({where:{id:update.id,collectionId:data.collectionId},include:{products:true}})):null
     if(update&&(!existing||existing.updatedAt.toISOString()!==update.expectedUpdatedAt))return fail(409,'version_conflict')
     const ids=data.ingredients.map(p=>p.productId)
     const count=data.kind==='FERTILIZER'?await db.fertilizerProduct.count({where:{id:{in:ids},collectionId:data.collectionId,active:true}}):await db.treatmentProduct.count({where:{id:{in:ids},collectionId:data.collectionId,active:true}})
     if(count!==ids.length)return fail(404,'ingredient_unavailable')
     const duplicate=data.kind==='FERTILIZER'?await db.fertilizerRecipe.findFirst({where:{collectionId:data.collectionId,name:{equals:data.name,mode:'insensitive'}}}):await db.treatmentDefinition.findFirst({where:{collectionId:data.collectionId,slug:treatmentSlug(data.name)}})
     if(duplicate&&duplicate.id!==update?.id)return fail(409,'duplicate_candidate')
+    const treatment=existing && 'sourceUrlsJson' in existing ? existing : null
+    const clear=treatment && data.sourceUrls?.length===0
+    if(update?.confirmClearSources && !clear)return fail(400,'invalid_source_confirmation')
+    if(clear && Array.isArray(treatment.sourceUrlsJson) && treatment.sourceUrlsJson.length){
+      if(!update?.confirmClearSources)return fail(409,'confirm_source_removal')
+      if(actor.role!=='MANAGER')return fail(403,'manager_required')
+    }
     const fd=form({...existing,...(update?{id:update.id,fertilizerRecipeId:update.id}:{}),name:data.name,description:data.description,category:data.category,applicationMethod:method,instructions:data.instructions,dilutionInstructions:data.instructions,safetyNotes:data.safetyNotes,waterVolume:data.referenceWater.amount,waterVolumeUnit:data.referenceWater.unit,defaultWaterVolumeMl:waterMl(data.referenceWater).toString(),minimumIntervalDays:data.minimumIntervalDays,maximumApplications:data.maximumApplications})
     if(existing) {
       // Formulation edits must not erase existing label directions or interval limits by omission.
@@ -92,18 +99,14 @@ export async function executeCatalog(db: Prisma.TransactionClient, context: Inte
       }
       if(!Object.hasOwn(input as object,'instructions') && 'dilutionInstructions' in existing && existing.dilutionInstructions)fd.set('dilutionInstructions',existing.dilutionInstructions)
     }
-    if(existing && 'conditionTypes' in existing) {
-      for(const condition of existing.conditionTypes)fd.append('conditionTypes',condition.conditionType)
-      for(const caution of existing.cautionTags)fd.append('cautionTagIds',caution.plantTagId)
-      for(const ppe of Array.isArray(existing.ppeRequirementsJson)?existing.ppeRequirementsJson:[])if(typeof ppe==='string')fd.append('ppeRequirements',ppe)
-    }
-    const sourceUrls=update && !Object.hasOwn(input as object,'sourceUrls') && existing && 'sourceUrlsJson' in existing && Array.isArray(existing.sourceUrlsJson) ? existing.sourceUrlsJson.filter((url):url is string=>typeof url==='string') : data.sourceUrls
-    for(const url of sourceUrls)fd.append('sourceUrls',url)
+    for(const url of data.sourceUrls??[])fd.append('sourceUrls',url)
     for(const item of data.ingredients) {
       fd.append('recipeProductId',item.productId);fd.append('recipeProductAmount',String(item.amount));fd.append('recipeProductUnit',item.unit);fd.append('recipeProductNotes',item.notes||'')
-      fd.append('productIds',item.productId);fd.set(`productAmount:${item.productId}`,String(item.amount));fd.set(`productUnit:${item.productId}`,item.unit);fd.set(`productNotes:${item.productId}`,item.notes||'')
+      fd.append('productIds',item.productId);fd.set(`productAmount:${item.productId}`,String(item.amount));fd.set(`productUnit:${item.productId}`,item.unit);const prior=treatment?.products.find(p=>p.treatmentProductId===item.productId)
+      fd.set(`productNotes:${item.productId}`,item.notes??prior?.notes??'')
+      if(prior?.role)fd.set(`productRole:${item.productId}`,prior.role)
     }
-    const row=data.kind==='FERTILIZER'?(update?await updateFertilizerRecipeService(db,actor,fd):await createFertilizerRecipeService(db,actor,fd)):await saveTreatmentDefinitionService(db,actor,fd,Boolean(update))
+    const row=data.kind==='FERTILIZER'?(update?await updateFertilizerRecipeService(db,actor,fd):await createFertilizerRecipeService(db,actor,fd)):await saveTreatmentDefinitionService(db,actor,fd,update??undefined)
     return {status:'completed',id:row.id,collectionId:data.collectionId,kind:data.kind}
   }
   if (['recipe','recipeScale','recipeValidate'].includes(op.handler)) {

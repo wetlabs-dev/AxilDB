@@ -1,3 +1,4 @@
+import { visibleApplications } from '@/lib/protocols/plan-scope'
 import { filterAuthorizedCare } from '@/lib/protocols/authority'
 import { activeProtocolCare } from '@/lib/inspections'
 import {
@@ -114,7 +115,7 @@ export async function summary(db: DB, collectionId: string) {
     'Accession counts do not establish survival rates.'
   )
 }
-export async function history(db: DB, collectionId: string) {
+export async function history(db: DB, collectionId: string, userId: string) {
   const where = { collectionId }
   const plant = { collectionId }
   const blooms = await db.bloomEvent.count({
@@ -134,15 +135,17 @@ export async function history(db: DB, collectionId: string) {
     orderBy: [{ category: 'asc' }, { status: 'asc' }],
     take: 100,
   })
+  const outcomeScope = {collectionId, application: {collectionId, voidedAt:null,
+    plantInstance:{collectionId}, ...visibleApplications(userId)}}
   const treatments = await db.treatmentApplicationOutcome.groupBy({
     by: ['effectiveness'],
-    where,
+    where: outcomeScope,
     _count: true,
     orderBy: { effectiveness: 'asc' },
     take: 50,
   })
   const issueCount = await db.plantIssue.count({ where: { plant } })
-  const treatmentCount = await db.treatmentApplicationOutcome.count({ where })
+  const treatmentCount = await db.treatmentApplicationOutcome.count({ where: outcomeScope })
   const propagationCount = await db.propagationEvent.count({ where })
   return report(
     [
@@ -260,6 +263,7 @@ export async function workload(
     userId,
     timezone,
     persistQuietPlan: false,
+    scopedWorkflowReads: true,
     now,
   })
   const today = dateInputValue(now, timezone)
@@ -805,7 +809,7 @@ export async function intelligence(
     case 'intelAttention':
       return attention(db, c)
     case 'intelHistory':
-      return history(db, c)
+      return history(db, c, ctx.user.id)
     case 'intelEnvironment':
       return environment(db, c)
     case 'intelAcquisitions':

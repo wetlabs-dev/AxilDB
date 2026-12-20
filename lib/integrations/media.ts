@@ -79,7 +79,7 @@ export async function media(
   if (op.startsWith('documents.artifacts.'))
     return artifacts(db, ctx, op, input)
   if (op.startsWith('documents.share.')) return exhibit(db, ctx, op, input)
-  if (op === 'documents.templates.read') return { items: labelFormatOptions }
+  if (op === 'documents.templates.read') return { items: labelFormatOptions.map(({value:format,label})=>({format,label})) }
   if (op.startsWith('documents.'))
     return documentReport(db, ctx, collection, op, input)
   const records = await photoDetails(db, collectionId)
@@ -105,7 +105,7 @@ export async function media(
       return fail(404, 'photo_unavailable')
     const details = records.get(q.photoId) ?? {}
     if (details.event)
-      await eventTarget(db, collectionId, q.plantInstanceId, details.event)
+      await eventTarget(db, collectionId, q.plantInstanceId, details.event, ctx.user.id)
     const result = s.detailOutput.shape.analysis
       .unwrap()
       .strip()
@@ -125,7 +125,8 @@ export async function media(
         db,
         collectionId,
         gallery.plantInstanceId,
-        gallery.event
+        gallery.event,
+        ctx.user.id
       )
     const q = gallery
       ? s.discovery.parse({

@@ -2,6 +2,7 @@ import { hasTreatmentConflict } from '../protocols/treatment-conflict'
 import { treatmentSnapshot } from '../treatments'
 import { authorizedRegimens } from '../protocols/authority'
 import { applicationDelay } from '../protocols/treatment-timing'
+import { visibleApplications } from '../protocols/plan-scope'
 import { checkVolumes, measuredVolume } from '../protocols/volumes'
 import type { Prisma } from '@prisma/client'
 import { recordBatchTreatmentApplicationsService } from '../catalog-service'
@@ -17,6 +18,22 @@ import { fail } from './contracts'
 
 type DB = Prisma.TransactionClient
 type Input = ReturnType<typeof preparation.parse> | ReturnType<typeof regimenPreparation.parse>
+
+// Version the statement together with the locked target and measurement list.
+// A change to these semantics must invalidate outstanding approvals.
+export function applicationAttestation(p: Input) {
+  const total = p.plantInstanceIds.length
+  const measured = 'applications' in p
+    ? p.applications.filter(item => item.individualVolumeMl !== undefined).length : 0
+  const unknown = total - measured
+  const text = [
+    'I confirm this solution was prepared once and applied to every listed plant.',
+    measured === 0 ? 'All individual volumes are unknown.'
+      : unknown === 0 ? 'I confirm every listed volume was measured as shown.'
+      : 'I confirm the measured volumes as shown. All other individual volumes are unknown.',
+  ].join(' ')
+  return {version: 2, measured, unknown, text}
+}
 
 function quantities(mix:Input['mix']){
   const doseUnit=applicationUnit(mix.productUnit)
@@ -248,10 +265,13 @@ export async function commitPreparation(
 export async function readPreparation(
   db: DB,
   collectionId: string,
-  preparationId: string
+  preparationId: string,
+  userId: string
 ) {
   const batch = await db.treatmentApplicationBatch.findFirst({
-    where: { id: preparationId, collectionId },
+    where: { id: preparationId, collectionId,
+      items: { every: { collectionId, application: { is: {collectionId, ...visibleApplications(userId)} } } },
+    },
     include: {
       items: {
         take: 101,

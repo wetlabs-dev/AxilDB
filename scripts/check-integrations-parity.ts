@@ -10,6 +10,7 @@ import { grouping, validateGroups } from '../lib/integrations/permission-groups'
 import { operations } from '../lib/integrations/registry'
 import { restRequest } from '../lib/integrations/rest'
 import { mcpRequest } from '../lib/integrations/mcp'
+import { recipeOutput } from '../lib/integrations/workflow-contracts'
 import { labelFormatOptions } from '../lib/plant-labels'
 
 const url = new URL(process.env.DATABASE_URL || '')
@@ -153,24 +154,13 @@ async function assess() {
       operation.path.slice('/api/v1/'.length).split('/')
     )
     const result = await sdk.callTool({ name: operation.mcp.toolName, arguments: input })
-    console.log(
-      'Template list',
-      res.status,
-      'MCP error',
-      Boolean(result.isError),
-      'option shape matches',
-      operation.outputSchema.safeParse({ items: labelFormatOptions }).success
-    )
-    if (res.ok) {
-      assert.equal(Boolean(result.isError), false)
-      assert.deepEqual(result.structuredContent, await res.json())
-    } else {
-      // Explicit known finding. Keep discovery failure visible until VI-B closes it.
-      assert.equal(res.status, 500)
-      assert.equal(result.isError, true)
-      assert.equal(operation.outputSchema.safeParse({ items: labelFormatOptions }).success, false)
-      findings.push(operation.id)
-    }
+    assert.equal(res.status,200)
+    assert.equal(Boolean(result.isError),false)
+    const options={items:labelFormatOptions.map(({value:format,label})=>({format,label}))}
+    assert.deepEqual(await res.json(),options)
+    assert.deepEqual(result.structuredContent,options)
+    assert.deepEqual(operations.find(o=>o.id==='recipes.search')?.dependencies,['products.read'])
+    console.log('REST and MCP label formats match all native options')
     const create = {
       collectionId: coll.id,
       kind: 'TREATMENT',
@@ -186,6 +176,20 @@ async function assess() {
       const json = await reply.json()
       assert.equal(reply.status, 200, JSON.stringify(json))
       return json
+    }
+    const feed={...create,kind:'FERTILIZER',name:'Synthetic fertilizer',
+      fields:{productType:'LIQUID',nitrogen:0},idempotencyKey:randomUUID()}
+    const fertilizer=await sdk.callTool({name:'products_create',arguments:feed})
+    assert.deepEqual(fertilizer.structuredContent,await post('products',feed))
+    const feedId=(fertilizer.structuredContent as {id:string}).id
+    const readFeed=()=>prisma.fertilizerProduct.findUniqueOrThrow({where:{id:feedId}})
+    const patch={collectionId:coll.id,kind:feed.kind,id:feedId,fields:{brand:'New brand'},
+      expectedUpdatedAt:(await readFeed()).updatedAt.toISOString(),idempotencyKey:randomUUID()}
+    assert(!(await sdk.callTool({name:'products_update',arguments:patch})).isError)
+    assert.equal((await readFeed()).productType,'LIQUID')
+    for(const invalid of [{...create,fields:feed.fields},{...feed,fields:create.fields},
+      {...create,unexpected:true},{...create,name:undefined}]){
+      assert((await sdk.callTool({name:'products_create',arguments:{...invalid,idempotencyKey:randomUUID()}})).isError)
     }
     const made = await post('products', create)
     const replay = await sdk.callTool({ name: 'products_create', arguments: create })
@@ -222,29 +226,61 @@ async function assess() {
         where: { id: recipeId },
         select: { updatedAt: true, category: true, sourceUrlsJson: true },
       })
-    const before = await read()
-    assert.equal(before.category, 'MECHANICAL')
-    assert.deepEqual(before.sourceUrlsJson, ['https://example.test/source'])
-    await post('recipes/' + recipeId + '/update', {
-      ...recipe,
-      name: 'Updated recipe',
-      expectedUpdatedAt: before.updatedAt.toISOString(),
-      idempotencyKey: randomUUID(),
+    const second=await post('products',{...create,name:'Second ingredient',idempotencyKey:randomUUID()})
+    const existing=await prisma.treatmentDefinition.update({
+      where:{id:recipeId},data:{avoidHeat:true,safetyNotes:'Retain',minimumIntervalDays:4,
+        products:{updateMany:{where:{treatmentProductId:made.id},data:{role:'Primary',notes:'Native notes'}}}},
     })
-    const after = await read()
-    console.log(
-      'Omitted category and sources',
-      before.category,
-      before.sourceUrlsJson,
-      '→',
-      after.category,
-      after.sourceUrlsJson
-    )
-    if (
-      before.category !== after.category ||
-      JSON.stringify(before.sourceUrlsJson) !== JSON.stringify(after.sourceUrlsJson)
-    )
-      findings.push('recipes.update')
+    const before=await read()
+    assert.equal(before.category,'MECHANICAL')
+    assert.deepEqual(before.sourceUrlsJson,['https://example.test/source'])
+    const path='recipes/'+recipeId+'/update'
+    const editRecipe={...recipe,ingredients:[{productId:second.id,unit:'ML',amount:1},...recipe.ingredients],
+      name:'Updated recipe',expectedUpdatedAt:existing.updatedAt.toISOString(),idempotencyKey:randomUUID()}
+    const recorded=await post(path,editRecipe)
+    assert.deepEqual((await sdk.callTool({name:'recipes_update',arguments:{...editRecipe,id:recipeId}})).structuredContent,recorded)
+    const after=await read()
+    assert.equal(after.category,before.category)
+    assert.deepEqual(after.sourceUrlsJson,before.sourceUrlsJson)
+    const args={kind:'TREATMENT',collectionId:coll.id,id:recipeId}
+    const lookup=async()=>recipeOutput.parse((await sdk.callTool({name:'recipes_read',arguments:args})).structuredContent)
+    assert.deepEqual((await lookup())?.sourceUrls,before.sourceUrlsJson)
+    assert.equal((await lookup())?.category,'MECHANICAL')
+    const links=()=>prisma.treatmentDefinitionProduct.findMany({where:{treatmentDefinitionId:recipeId},
+      orderBy:{sortOrder:'asc'},select:{treatmentProductId:true,role:true,notes:true}})
+    assert.deepEqual(await links(),[
+      {treatmentProductId:second.id,role:null,notes:null},
+      {treatmentProductId:made.id,role:'Primary',notes:'Native notes'},
+    ])
+    const changed={...editRecipe,ingredients:[...editRecipe.ingredients].reverse(),
+      expectedUpdatedAt:after.updatedAt.toISOString(),category:'OTHER',sourceUrls:['https://example.test/revised'],idempotencyKey:randomUUID()}
+    const revised=await sdk.callTool({name:'recipes_update',arguments:{...changed,id:recipeId}})
+    assert(!revised.isError,JSON.stringify(revised))
+    assert.equal((await lookup())?.category,'OTHER')
+    assert.deepEqual((await lookup())?.sourceUrls,changed.sourceUrls)
+    assert.equal((await links())[0].role,'Primary')
+    const clear={...recipe,ingredients:[{...recipe.ingredients[0],notes:''}],sourceUrls:[],
+      expectedUpdatedAt:(await read()).updatedAt.toISOString(),idempotencyKey:randomUUID()}
+    assert((await sdk.callTool({name:'recipes_update',arguments:{...clear,id:recipeId}})).isError)
+    assert.deepEqual((await read()).sourceUrlsJson,changed.sourceUrls)
+    const role=async(role:string)=>prisma.collectionMembership.updateMany({where:{collectionId:coll.id,userId:user.id},data:{role}})
+    await role('GARDENER')
+    assert((await sdk.callTool({name:'recipes_update',arguments:{...clear,id:recipeId,confirmClearSources:true,idempotencyKey:randomUUID()}})).isError)
+    assert.deepEqual((await read()).sourceUrlsJson,changed.sourceUrls)
+    await role('MANAGER')
+    await post(path,{...clear,confirmClearSources:true,idempotencyKey:randomUUID()})
+    assert.deepEqual((await read()).sourceUrlsJson,[])
+    assert.deepEqual(await links(),[{treatmentProductId:made.id,role:'Primary',notes:null}])
+    const native=await prisma.treatmentDefinition.findUniqueOrThrow({where:{id:recipeId}})
+    assert(native.avoidHeat && native.minimumIntervalDays===4 && native.safetyNotes==='Retain')
+    const denied={...grants}
+    delete denied['products.read']
+    await prisma.integrationAuthorization.update({where:{id:auth.id},data:{grantsJson:JSON.stringify(denied)}})
+    for(const [name,input] of [['recipes_search',{collectionId:coll.id,kind:'TREATMENT'}],['recipes_read',args],['recipes_scale',{...args,targetWater:recipe.referenceWater}]] as const){
+      const result=await sdk.callTool({name,arguments:input})
+      assert(result.isError&&!JSON.stringify(result).includes('Synthetic product'))
+    }
+    console.log('Omission, explicit changes, clearing, recipe readback, ingredient order and same-key replay passed')
     console.log('Open differences', findings.sort())
     assert.deepEqual(findings, [])
   } finally {

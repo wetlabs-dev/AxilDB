@@ -149,7 +149,7 @@ export default async function Intelligence({
   ] = await Promise.all([
     dashboard ? summary(prisma, id) : null,
     dashboard ? bounded(attention(prisma, id)) : null,
-    view === 'history' ? history(prisma, id) : null,
+    view === 'history' ? history(prisma, id, user.id) : null,
     dashboard ? bounded(environment(prisma, id)) : null,
     dashboard ? bounded(acquisitions(prisma, id)) : null,
     reviewing ? curator(prisma, id) : null,

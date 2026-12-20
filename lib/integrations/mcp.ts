@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { operations } from './registry'
+import { z } from 'zod'
+import { productCreate, productUpdate, kind } from './workflow-contracts'
 import { plantQuery } from './audit-contracts'
 import { permissionScopes, type IntegrationContext } from './authorization'
 import { executeOperation } from './service'
@@ -16,6 +18,15 @@ import { fail, IntegrationError } from './contracts'
 const mcpPlantQuery = plantQuery.extend({
   genus: plantQuery.shape.genus.meta({ pattern: undefined }),
 })
+
+// The SDK only discovers top-level properties on object roots. Use the
+// canonical branch shapes without introducing defaults before kind is known.
+// executeOperation still validates the complete discriminated union.
+const [fertilizer, treatment] = productUpdate.options
+const productFields = z.union([fertilizer.shape.fields, treatment.shape.fields])
+  .describe('Use only the fields for the selected product kind.')
+const mcpCreate = productCreate.options[0].extend({kind, fields:productFields})
+const mcpUpdate = fertilizer.extend({kind, fields:productFields})
 
 export async function mcpRequest(request: Request) {
   const requestId = randomUUID(), start = Date.now()
@@ -43,7 +54,10 @@ export async function mcpRequest(request: Request) {
     for (const op of operations) {
       if (!op.mcp.enabled || op.lifecycle !== 'active') continue
       try { permissionScopes(context, op) } catch { continue }
-      const inputSchema = op.inputSchema === plantQuery ? mcpPlantQuery : op.inputSchema
+      const inputSchema = op.inputSchema === plantQuery ? mcpPlantQuery
+        : op.inputSchema === productCreate ? mcpCreate
+        : op.inputSchema === productUpdate ? mcpUpdate
+        : op.inputSchema
       server.registerTool(op.mcp.toolName, { title: op.displayName, description: op.description, inputSchema, outputSchema: op.outputSchema, annotations: op.mcp.annotations }, async input => {
         operation = op.id
         try {

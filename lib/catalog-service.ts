@@ -221,7 +221,7 @@ export async function updateFertilizerRecipeService(db: Prisma.TransactionClient
   return updated
 }
 
-export async function saveTreatmentDefinitionService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData, preserveApplicability = false) {
+export async function saveTreatmentDefinitionService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData, patch?: Record<string, unknown>) {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collection.id + ':catalog'}, 0))`
   const id = value(fd, 'id') || null
   const name = value(fd, 'name').slice(0, 160)
@@ -255,17 +255,25 @@ export async function saveTreatmentDefinitionService(db: Prisma.TransactionClien
     incompatibilities: optional(fd, 'incompatibilities'), precautions: optional(fd, 'precautions'), disposalNotes: optional(fd, 'disposalNotes'),
     sourceUrlsJson: json(selected(fd, 'sourceUrls').slice(0, 10)),
   }
+  // Integration writes replace the formulation, never unrelated native safety fields.
+  const changes = patch ? {
+    name, slug, defaultWaterVolumeMl:data.defaultWaterVolumeMl,
+    ...Object.fromEntries((['category','description','instructions','safetyNotes','applicationMethod',
+      'minimumIntervalDays','maximumApplications'] as const).filter(key=>Object.hasOwn(patch,key))
+      .map(key=>[key,data[key]])),
+    ...(Object.hasOwn(patch,'sourceUrls')?{sourceUrlsJson:data.sourceUrlsJson}:{}),
+  } : data
   const saved = await withinTransaction(db, async (tx) => {
     const treatment = id
-      ? await tx.treatmentDefinition.update({ where: { id, collectionId: collection.id }, data })
+      ? await tx.treatmentDefinition.update({ where: { id, collectionId: collection.id }, data: changes })
       : await tx.treatmentDefinition.create({ data: { collectionId: collection.id, createdByUserId: user.id, ...data } })
-    if (!preserveApplicability) await tx.treatmentConditionType.deleteMany({ where: { treatmentDefinitionId: treatment.id } })
+    if (!patch) await tx.treatmentConditionType.deleteMany({ where: { treatmentDefinitionId: treatment.id } })
     await tx.treatmentDefinitionProduct.deleteMany({ where: { treatmentDefinitionId: treatment.id } })
-    if (!preserveApplicability) await tx.treatmentTagCaution.deleteMany({ where: { treatmentDefinitionId: treatment.id } })
+    if (!patch) await tx.treatmentTagCaution.deleteMany({ where: { treatmentDefinitionId: treatment.id } })
     const suitability = allowed(value(fd, 'conditionSuitability'), treatmentSuitability) || 'POSSIBLE'
-    if (!preserveApplicability && conditionTypes.length) await tx.treatmentConditionType.createMany({ data: conditionTypes.map((conditionType) => ({ collectionId: collection.id, treatmentDefinitionId: treatment.id, conditionType, suitability })) })
-    if (validProducts.length) await tx.treatmentDefinitionProduct.createMany({ data: validProducts.map((product, sortOrder) => ({ collectionId: collection.id, treatmentDefinitionId: treatment.id, treatmentProductId: product.id, sortOrder, amount: number(fd, `productAmount:${product.id}`), unit: optional(fd, `productUnit:${product.id}`, 40), role: optional(fd, `productRole:${product.id}`, 120), notes: optional(fd, `productNotes:${product.id}`) })) })
-    if (!preserveApplicability && validTags.length) await tx.treatmentTagCaution.createMany({ data: validTags.map((tag) => ({ collectionId: collection.id, treatmentDefinitionId: treatment.id, plantTagId: tag.id, warningText: `Use extra caution for plants tagged ${tag.name}.` })) })
+    if (!patch && conditionTypes.length) await tx.treatmentConditionType.createMany({ data: conditionTypes.map((conditionType) => ({ collectionId: collection.id, treatmentDefinitionId: treatment.id, conditionType, suitability })) })
+    if (validProducts.length) await tx.treatmentDefinitionProduct.createMany({ data: productIds.map((productId, sortOrder) => ({ collectionId: collection.id, treatmentDefinitionId: treatment.id, treatmentProductId: productId, sortOrder, amount: number(fd, `productAmount:${productId}`), unit: optional(fd, `productUnit:${productId}`, 40), role: optional(fd, `productRole:${productId}`, 120), notes: optional(fd, `productNotes:${productId}`) })) })
+    if (!patch && validTags.length) await tx.treatmentTagCaution.createMany({ data: validTags.map((tag) => ({ collectionId: collection.id, treatmentDefinitionId: treatment.id, plantTagId: tag.id, warningText: `Use extra caution for plants tagged ${tag.name}.` })) })
     await emitDomainEvent(tx, { eventType: id ? 'treatment.definition_updated' : 'treatment.definition_created', collectionId: collection.id, aggregateId: treatment.id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-definition:${treatment.id}:${treatment.updatedAt.toISOString()}`, payload: { subjectId: treatment.id, displayName: treatment.name, category: treatment.category } })
     return treatment
   })

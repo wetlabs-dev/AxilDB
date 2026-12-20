@@ -14,7 +14,7 @@ import { compareRecipes } from '@/lib/recipe-comparison'
 import { resourceWhere, type IntegrationContext } from './authorization'
 import { collectionContext, requestHash, requireCollectionScope } from './mutations'
 import { operations, type Operation } from './registry'
-import { fail } from './contracts'
+import { fail, IntegrationError } from './contracts'
 import { publicBaseUrl } from './config'
 import { readRecipe, validateRecipe } from './catalog'
 import { commitInput } from './workflow-contracts'
@@ -146,7 +146,26 @@ export async function executeRelational(db:Prisma.TransactionClient,context:Inte
     if(!row)return fail(404,'preview_not_found')
     const target=operation(row.operation)
     let invalid=false
-    if(target.introduced==='v4'){
+    if(target.id==='media.metadata.commit' || target.id==='documents.share.commit'){
+      // Recheck access even for terminal previews. Only an open review needs
+      // the original snapshot, which may have changed through the commit.
+      const open=!row.consumedAt&&!row.deniedAt&&row.expiresAt>new Date()
+      let verify:()=>Promise<unknown>
+      if(target.id==='media.metadata.commit'){
+        const {photoReviewAccess,reviewPhotos}=await import('./photo-review')
+        const {collection}=await photoReviewAccess(db,context,row.parameters)
+        if(collection.id!==row.collectionId)return fail(404,'preview_not_found')
+        verify=()=>reviewPhotos(db,context,row.id)
+      }else{
+        const {exhibitReviewAccess,checkExhibit}=await import('./exhibit')
+        await exhibitReviewAccess(db,context,row.collectionId)
+        verify=()=>checkExhibit(db,row.id,context)
+      }
+      if(open)try{await verify()}catch(error){
+        if(!(error instanceof IntegrationError) || error.status!==409)throw error
+        invalid=true
+      }
+    }else if(target.introduced==='v4'){
       const {loadChange}=await import('./configuration')
       await loadChange(db,context,target,row.id,false)
       if(!row.consumedAt&&!row.deniedAt&&row.expiresAt>new Date())try{await loadChange(db,context,target,row.id,true)}catch{invalid=true}

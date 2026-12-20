@@ -1,3 +1,4 @@
+import { visibleApplications } from '@/lib/protocols/plan-scope'
 import type { Prisma } from '@prisma/client'
 import { details } from './media-contracts'
 import { fail } from './contracts'
@@ -19,7 +20,8 @@ export async function eventTarget(
   db: DB,
   collectionId: string,
   plantInstanceId: string,
-  event: NonNullable<ReturnType<typeof details.parse>['event']>
+  event: NonNullable<ReturnType<typeof details.parse>['event']>,
+  userId: string
 ) {
   const { id, kind } = event
   const where = { id, collectionId, plantInstanceId }
@@ -31,7 +33,7 @@ export async function eventTarget(
       : kind === 'care'
       ? await db.plantCareEvent.count({ where })
       : kind === 'treatment'
-      ? await db.treatmentApplication.count({ where })
+      ? await db.treatmentApplication.count({ where:{...where,...visibleApplications(userId)} })
       : await db.propagationEvent.count({
           where: {
             id,

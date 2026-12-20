@@ -1,3 +1,4 @@
+import { visibleApplications } from '@/lib/protocols/plan-scope'
 import { documentedInterval } from '../protocols/treatment-timing'
 import { legacyOutputIds } from '@/lib/protocols/legacy-outputs'
 import type { Prisma } from '@prisma/client'
@@ -46,7 +47,7 @@ export async function queue(db: Prisma.TransactionClient, context: IntegrationCo
   if (await db.plantInstance.count({where:{collectionId,status:'ACTIVE'}})>5000) return fail(422,'collection_too_large_for_queue')
   const collection=await db.collection.findUniqueOrThrow({where:{id:collectionId}})
   const timezone=timeZoneForPreference(await db.emailPreference.findUnique({where:{userId:context.user.id}}))
-  const items=await getCareQueue(db,{collectionId,collectionSlug:collection.slug,userId:context.user.id,timezone,persistQuietPlan:false})
+  const items=await getCareQueue(db,{collectionId,collectionSlug:collection.slug,userId:context.user.id,timezone,persistQuietPlan:false,scopedWorkflowReads:true})
   return {items,timezone}
 }
 export async function previewState(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, data: Care|Treatment, linkedRegimen?:ReadonlyMap<string,string|null>) {
@@ -188,7 +189,7 @@ export async function executeHistory(db: Prisma.TransactionClient, context: Inte
     const items=visible.map(r=>({...r,performedAt:r.performedAt.toISOString(),notes:internal.has(r.id)?null:r.notes}))
     return {items,offset:data.offset,limit:data.limit,hasMore:records.length>data.limit}
   }
-  const items=(await db.treatmentApplication.findMany({where:{...relation,voidedAt:null},orderBy:[{appliedAt:'desc'},{id:'asc'}],...page,select:{id:true,plantInstanceId:true,appliedAt:true,treatmentNameSnapshot:true,productNameSnapshot:true,doseAmount:true,doseUnit:true,waterVolumeMl:true,notes:true}})).map(r=>({id:r.id,plantInstanceId:r.plantInstanceId,appliedAt:r.appliedAt.toISOString(),treatmentName:r.treatmentNameSnapshot,productName:r.productNameSnapshot,doseAmount:r.doseAmount,doseUnit:r.doseUnit,waterVolumeMl:r.waterVolumeMl,notes:r.notes}))
+  const items=(await db.treatmentApplication.findMany({where:{...relation,...visibleApplications(context.user.id),voidedAt:null},orderBy:[{appliedAt:'desc'},{id:'asc'}],...page,select:{id:true,plantInstanceId:true,appliedAt:true,treatmentNameSnapshot:true,productNameSnapshot:true,doseAmount:true,doseUnit:true,waterVolumeMl:true,notes:true}})).map(r=>({id:r.id,plantInstanceId:r.plantInstanceId,appliedAt:r.appliedAt.toISOString(),treatmentName:r.treatmentNameSnapshot,productName:r.productNameSnapshot,doseAmount:r.doseAmount,doseUnit:r.doseUnit,waterVolumeMl:r.waterVolumeMl,notes:r.notes}))
   return {items:items.slice(0,data.limit),offset:data.offset,limit:data.limit,hasMore:items.length>data.limit}
 }
 

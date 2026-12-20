@@ -18,7 +18,7 @@ export const productCreate = z.discriminatedUnion('kind', [z.object({ collection
 export const recipeCreate = z.object({ collectionId: id, kind, name: z.string().trim().min(1).max(160), description: prose.optional(), ingredients: z.array(ingredient).min(1).max(20), referenceWater: water, instructions: prose.optional(), safetyNotes: prose.optional(), sourceUrls: z.array(z.url().max(1000).regex(/^https?:\/\//)).max(10).default([]), category: z.enum(treatmentCategories).default('OTHER'), applicationMethod: z.string().max(80).optional(), minimumIntervalDays: z.number().int().min(1).max(365).optional(), maximumApplications: z.number().int().min(1).max(10000).optional(), ...writeIdentity }).strict()
 export const recipeScale = catalogId.extend({ targetWater: water })
 export const productOutput = z.object({ id, collectionId: id, kind, name: z.string(), manufacturer: z.string().nullable(), active: z.boolean(), updatedAt: z.string(), fields: z.record(z.string(), z.union([z.string(),z.number(),z.boolean(),z.null()])) }).strict()
-export const recipeOutput = z.object({ id, collectionId: id, kind, name: z.string(), description: z.string().nullable(), active: z.boolean(), draft: z.boolean(), lifecycleStatus: z.enum(recipeLifecycleStates), archivedAt: z.string().nullable(), supersededById: id.nullable(), updatedAt: z.string(), referenceWater: water.nullable(), ingredients: z.array(z.object({ productId: id, name: z.string(), amount: z.number().nullable(), unit: z.string().nullable(), active: z.boolean() }).strict()), instructions: z.string().nullable(), safetyNotes: z.string().nullable(), labelVerified: z.literal(false) }).strict()
+export const recipeOutput = z.object({ id, collectionId: id, kind, name: z.string(), description: z.string().nullable(), active: z.boolean(), draft: z.boolean(), lifecycleStatus: z.enum(recipeLifecycleStates), archivedAt: z.string().nullable(), supersededById: id.nullable(), updatedAt: z.string(), referenceWater: water.nullable(), ingredients: z.array(z.object({ productId: id, name: z.string(), amount: z.number().nullable(), unit: z.string().nullable(), active: z.boolean(), notes:z.string().nullable().optional(), role:z.string().nullable().optional() }).strict()), instructions: z.string().nullable(), safetyNotes: z.string().nullable(), category:z.string().optional(), sourceUrls:z.array(z.string()).optional(), labelVerified: z.literal(false) }).strict()
 export const catalogProducts = paged(productOutput)
 export const catalogRecipes = paged(recipeOutput)
 export const mutationOutput = z.object({ status: z.literal('completed'), id, collectionId: id, kind }).strict()
@@ -35,7 +35,13 @@ export const careHistoryOutput = paged(z.object({ id, plantInstanceId: id, event
 export const treatmentHistoryOutput = paged(z.object({ id, plantInstanceId: id, appliedAt: z.string(), treatmentName: z.string(), productName: z.string().nullable(), doseAmount: z.number().nullable(), doseUnit: z.string().nullable(), waterVolumeMl: z.number().nullable(), notes: z.string().nullable() }).strict())
 export const careQueueOutput = z.object({ items: z.array(z.object({ key: z.string(), occurrence: z.string(), plantInstanceId: id, taskType: careTask, dueAt: z.string(), scheduledDate: z.string().nullable(), actionableToday:z.boolean(), schedulingConflict:z.boolean(), reason: z.string().nullable() }).strict()), timezone: z.string(), limitedToSupportedPlantTasks: z.literal(true) }).strict()
 export const productUpdate = z.discriminatedUnion('kind', [
-  z.object({ collectionId:id,kind:z.literal('FERTILIZER'),id,expectedUpdatedAt:z.iso.datetime(),name:z.string().trim().min(1).max(160).optional(),fields:fertilizerFields.partial(),...writeIdentity }).strict(),
+  z.object({ collectionId:id,kind:z.literal('FERTILIZER'),id,expectedUpdatedAt:z.iso.datetime(),name:z.string().trim().min(1).max(160).optional(),fields:fertilizerFields.partial().extend({productType:fertilizerFields.shape.productType.removeDefault().optional()}),...writeIdentity }).strict(),
   z.object({ collectionId:id,kind:z.literal('TREATMENT'),id,expectedUpdatedAt:z.iso.datetime(),name:z.string().trim().min(1).max(160).optional(),fields:treatmentFields.partial(),...writeIdentity }).strict(),
 ])
-export const recipeUpdate = recipeCreate.extend({id,expectedUpdatedAt:z.iso.datetime()})
+// A default inside optional() is still applied by Zod. Updates must retain absence.
+export const recipeUpdate = recipeCreate.extend({
+  id, expectedUpdatedAt:z.iso.datetime(),
+  category:recipeCreate.shape.category.removeDefault().optional(),
+  sourceUrls:recipeCreate.shape.sourceUrls.removeDefault().optional(),
+  confirmClearSources:z.literal(true).optional().describe('Manager confirmation to clear all treatment sources with an explicit empty list.'),
+})

@@ -2236,7 +2236,6 @@
         "recipes.read",
         "products.read",
         "protocols.templates.read",
-        "treatments.history.read",
         "protocols.progress.read",
         "treatments.history.read"
       ],
@@ -22609,7 +22608,6 @@
                     "maxLength": 160
                   },
                   "productType": {
-                    "default": "OTHER",
                     "type": "string",
                     "enum": [
                       "LIQUID",
@@ -23098,7 +23096,9 @@
         }
       },
       "handler": "recipes",
-      "dependencies": [],
+      "dependencies": [
+        "products.read"
+      ],
       "presentation": {
         "group": "recipes",
         "capability": "recipes-and-scaling"
@@ -23271,6 +23271,18 @@
                       },
                       "active": {
                         "type": "boolean"
+                      },
+                      "notes": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "role": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -23294,6 +23306,15 @@
                     "string",
                     "null"
                   ]
+                },
+                "category": {
+                  "type": "string"
+                },
+                "sourceUrls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 },
                 "labelVerified": {
                   "type": "boolean",
@@ -23532,6 +23553,18 @@
                 },
                 "active": {
                   "type": "boolean"
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -23555,6 +23588,15 @@
               "string",
               "null"
             ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "sourceUrls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "labelVerified": {
             "type": "boolean",
@@ -23586,7 +23628,7 @@
       "id": "recipes.update",
       "permission": "recipes.update",
       "displayName": "Update a recipe",
-      "description": "Replace the structured recipe formulation with an expected version. Preserves recorded application snapshots. Requires Gardener role and related read access.",
+      "description": "Replace the structured formulation with an expected version. Omit unchanged treatment category and sources. Clearing all sources requires Manager access and confirmClearSources. Preserves recorded application snapshots. Requires Gardener role and related read access.",
       "category": "Recipes",
       "method": "POST",
       "path": "/api/v1/recipes/{id}/update",
@@ -23720,7 +23762,6 @@
             "maxLength": 4000
           },
           "sourceUrls": {
-            "default": [],
             "maxItems": 10,
             "type": "array",
             "items": {
@@ -23730,7 +23771,6 @@
             }
           },
           "category": {
-            "default": "OTHER",
             "type": "string",
             "enum": [
               "CHEMICAL",
@@ -23776,6 +23816,11 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "confirmClearSources": {
+            "description": "Manager confirmation to clear all treatment sources with an explicit empty list.",
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [

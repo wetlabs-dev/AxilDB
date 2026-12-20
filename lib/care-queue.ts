@@ -238,6 +238,7 @@ export async function getCareQueue(
     now = new Date(),
     includeCompleted = false,
     internalWorkflows = false,
+    scopedWorkflowReads = false,
     workflowSessionVerified = false,
     digestOnly = false,
     timezone,
@@ -251,6 +252,7 @@ export async function getCareQueue(
     now?: Date
     includeCompleted?: boolean
     internalWorkflows?: boolean
+    scopedWorkflowReads?: boolean
     workflowSessionVerified?: boolean
     digestOnly?: boolean
     timezone?: string
@@ -263,7 +265,7 @@ export async function getCareQueue(
   // exclusive form of this collection lock. Read config, care state and persist
   // decisions in one transaction so a stale reader cannot overwrite a new calendar.
   if ('$transaction' in prisma) {
-    return prisma.$transaction(tx => getCareQueue(tx, { collectionId, collectionSlug, userId, now, includeCompleted, internalWorkflows, workflowSessionVerified, digestOnly, timezone, quietDayOverride, quietRuleOverride, persistQuietPlan }), { maxWait: 15000, timeout: 30000 })
+    return prisma.$transaction(tx => getCareQueue(tx, { collectionId, collectionSlug, userId, now, includeCompleted, internalWorkflows, scopedWorkflowReads, workflowSessionVerified, digestOnly, timezone, quietDayOverride, quietRuleOverride, persistQuietPlan }), { maxWait: 15000, timeout: 30000 })
   }
   await prisma.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${`care-calendar:${collectionId}`}, 0))`
   timezone = normalizeTimeZone(timezone)
@@ -300,7 +302,12 @@ export async function getCareQueue(
     }})).map(row=>({...row,currentSubstrate:null,plantDefinition:{...row.plantDefinition,substrateRecommendations:[]}}))
     : await prisma.plantInstance.findMany({where:{collectionId,status:'ACTIVE'},include:instanceInclude})
   const activePlantInstanceIds = instances.map((instance) => instance.id)
-  const settings = internalWorkflows && !staff ? null : await queueCareSettings(prisma,collectionId,now)
+  // Integrations retain ordinary task projections. A scope alone cannot
+  // reveal linked plans or temporary settings to a nonmember.
+  const hideLinked = internalWorkflows ? !staff : scopedWorkflowReads && (!userId ||
+    !await prisma.collectionMembership.findFirst({
+      where:{collectionId,...workflowMembership(userId,true)},select:{id:true}}))
+  const settings = hideLinked ? null : await queueCareSettings(prisma,collectionId,now)
   const [careEvents, conditions, adjustments, photos, openBlooms, activeQuarantines, reminders, quietDays, quietRules, treatmentSteps, locations] = await Promise.all([
     latestCareEvents(prisma, collectionId, activePlantInstanceIds),
     prisma.plantCondition.findMany({
@@ -336,7 +343,7 @@ export async function getCareQueue(
     }),
     prisma.collectionQuietDayShiftRule.findMany({ where: { collectionId, active: true } }),
     prisma.treatmentPlanStep.findMany({
-      where: { collectionId, status: 'PENDING', plan: { status: 'ACTIVE', plantInstance: { status: 'ACTIVE' }, ...(internalWorkflows&&!staff?{protocolEnrollment:null}:{}) } },
+      where: { collectionId, status: 'PENDING', plan: { status: 'ACTIVE', plantInstance: { status: 'ACTIVE' }, ...(hideLinked?{protocolEnrollment:null}:{}) } },
       include: { treatment: !digestOnly, plan: { include: { plantInstance: { include: { plantDefinition: true, currentLocation: { include: { locationType: !digestOnly } } } }, protocolEnrollment:{select:{id:true,context:true}}, steps: { select: { status: true } } } } },
       orderBy: [{ scheduledAt: 'asc' }, { sortOrder: 'asc' }],
     }),

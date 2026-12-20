@@ -85,19 +85,7 @@ export async function checkExhibit(
     disabledOperations: [],
     maxPermissions: [],
   })
-  const op = operations.find((o) => o.id === operation)!
-  for (const key of [operation, ...op.dependencies!])
-    await requireCollectionScope(
-      db,
-      context,
-      operations.find((o) => o.id === key)!,
-      row.collectionId
-    )
-  if (
-    (await collectionContext(db, context, row.collectionId, 'GARDENER'))
-      .role !== 'MANAGER'
-  )
-    return fail(403, 'manager_required')
+  await exhibitReviewAccess(db, context, row.collectionId)
   const q = parameters.parse(row.parameters)
   const data = await snapshot(db, q)
   // Legacy shares signed the redacted lines before PDFs were persisted.
@@ -192,4 +180,20 @@ export async function exhibit(
     })
   }
   return { id }
+}
+
+export async function exhibitReviewAccess(db: DB, context: IntegrationContext, collectionId: string) {
+  const op = operations.find((o) => o.id === operation)!
+  for (const key of [operation, ...op.dependencies!])
+    await requireCollectionScope(
+      db,
+      context,
+      operations.find((o) => o.id === key)!,
+      collectionId
+    )
+  if (
+    (await collectionContext(db, context, collectionId, 'GARDENER'))
+      .role !== 'MANAGER'
+  )
+    return fail(403, 'manager_required')
 }

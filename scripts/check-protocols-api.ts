@@ -720,7 +720,45 @@ async function main() {
     const confirm={collectionId,previewId:rxPreview,idempotencyKey:randomUUID()}
     const applyPath='treatments/regimen/commit'
     await check(applyPath,confirm,409)
-    await prisma.integrationMutationPreview.update({where:{id:rxPreview},data:{approvedAt:new Date()}})
+    if(process.env.VIB_BROWSER==='1'){
+      const {chromium,expect}=await import('@playwright/test')
+      const secret=randomUUID()
+      await prisma.session.create({data:{userId:user.id,tokenHash:hashToken(secret),
+        expiresAt:new Date(Date.now()+3600000),twoFactorVerifiedAt:new Date()}})
+      const browser=await chromium.launch({channel:'chrome',headless:true})
+      try{
+        const context=await browser.newContext()
+        const origin='http://localhost:3105'
+        await context.addCookies([{name:'axildb_session',value:secret,url:origin}])
+        const page=await context.newPage()
+        for(const measured of [0,2,1]){
+          const id=measured===1?rxPreview:(await check(path,{...payload,idempotencyKey:randomUUID(),
+            applications:applications.map(a=>({...a,individualVolumeMl:measured?100:undefined}))})).previewId
+          await page.goto(origin+'/account/integrations/review/'+id)
+          await expect(page.locator('legend')).toContainText(measured+' measured · '+(2-measured)+' unknown')
+          const attestation=page.getByRole('checkbox',{name:/I confirm this solution/})
+          await expect(attestation).toHaveAccessibleName([/All individual volumes are unknown/,/All other individual volumes are unknown/,/every listed volume was measured/][measured])
+          if(measured===1)await expect(page.getByText(/125\.5\s+mL applied/).first()).toBeVisible()
+          await page.check('[name=completed]')
+          await page.check('[name=warnings]')
+          const approve=page.getByRole('button',{name:'Approve changes'})
+          await approve.click()
+          assert(await attestation.evaluate(el=>el.matches(':invalid')))
+          assert.equal((await prisma.integrationMutationPreview.findUniqueOrThrow({where:{id}})).approvedAt,null)
+          await attestation.check()
+          await approve.click()
+          await page.waitForURL(/approved=1/)
+          assert((await prisma.integrationMutationPreview.findUniqueOrThrow({where:{id}})).approvedAt)
+        }
+        console.log('Browser confirmed unknown, measured and mixed applications with separate required attestation')
+      }finally{await browser.close()}
+    }else await prisma.integrationMutationPreview.update({where:{id:rxPreview},data:{approvedAt:new Date()}})
+    const originalReview=await prisma.integrationMutationPreview.findUniqueOrThrow({where:{id:rxPreview}})
+    const altered=JSON.parse(JSON.stringify(originalReview.parameters))
+    altered.applications[0].individualVolumeMl=126
+    await prisma.integrationMutationPreview.update({where:{id:rxPreview},data:{parameters:altered}})
+    await check(applyPath,{...confirm,idempotencyKey:randomUUID()},409)
+    await prisma.integrationMutationPreview.update({where:{id:rxPreview},data:{parameters:originalReview.parameters!}})
     await rejectBoth(applyPath,{...confirm,plantInstanceIds:[]})
     await rejectBoth(applyPath,{...confirm,applications:[],plantInstanceIds:[links[2].plantInstanceId]})
     assert.equal(await prisma.treatmentApplication.count({where:{collectionId}}),0)
@@ -773,6 +811,9 @@ async function main() {
     for(const row of volumes.applications)
       assert.equal(row.individualVolumeMl,row.plantInstanceId===applications[0].plantInstanceId?125.5:null)
     assert.equal(volumes.remainingVolume,null)
+    await prisma.treatmentApplicationOutcome.createMany({data:applied.map((a,i)=>({
+      collectionId,treatmentApplicationId:a.id,effectiveness:i?'HELPFUL':'INEFFECTIVE'
+    }))})
     const mistaken=applied[0]
     const enrolled=await prisma.protocolEnrollment.findFirstOrThrow({where:{collectionId,treatmentPlanId:mistaken.treatmentPlanId}})
     await transaction(prisma,db=>voidRegimenApplication(db,actor,'void-external-regimen',{applicationId:mistaken.id,
@@ -789,6 +830,55 @@ async function main() {
     assert.equal(read.applications[0].applicationId,applied[1].id)
     assert.equal(read.applications[0].individualVolumeMl,applied[1].plantInstanceId===applications[0].plantInstanceId?125.5:null)
     assert.deepEqual(read.mix,mix)
+    const outcomes='intelligence/history/read?collectionId='+collectionId
+    const treatmentMetrics=(report:{metrics:{measure:string,count:number,sample:number}[]})=>
+      report.metrics.filter(m=>m.measure.startsWith('Treatment · ')).map(m=>[m.measure,m.count,m.sample])
+    assert.deepEqual(treatmentMetrics(await check(outcomes,undefined)),[['Treatment · HELPFUL',1,1]])
+    const reader=await prisma.user.create({data:{email:'reader-'+suffix+'@example.test',passwordHash:'disabled',
+      twoFactor:{create:{secretCiphertext:'fixture',enabledAt:new Date()}}}})
+    const readerToken='axil_'+randomUUID()
+    await prisma.integrationAuthorization.create({data:{userId:reader.id,clientId:client.id,
+      tokenHash:hashToken(readerToken),grantsJson:JSON.stringify(grants),expiresAt:new Date(Date.now()+86400000)}})
+    const planInput={collectionId,planId:applied[1].treatmentPlanId}
+    const prepInput={collectionId,preparationId:result.id}
+    const historyPath='treatments/history?collectionId='+collectionId
+    const independent=await prisma.treatmentApplication.create({data:{collectionId,
+      plantInstanceId:mistaken.plantInstanceId,treatmentNameSnapshot:'Independent care'}})
+    await setGrants({...grants,'treatments.history.read':[{type:'resource',ids:[mistaken.plantInstanceId]}]})
+    const narrowed=await check(historyPath,undefined)
+    assert.deepEqual(narrowed.items.map((item:{id:string})=>item.id),[independent.id])
+    await setGrants(grants)
+    const isolated=async(ordinaryAccess=true)=>{
+      for(const [route,body] of [['care/plans/read',planInput],['treatments/preparation/read',prepInput],
+        [historyPath,undefined],[outcomes,undefined],['care/tasks/read',{collectionId}]] as const){
+        const response=await call(route,body,readerToken)
+        if([401,403,404].includes(response.status))continue
+        assert.equal(response.status,200,route)
+        if(route===historyPath){
+          assert.deepEqual(response.data.items.map((item:{id:string})=>item.id),ordinaryAccess?[independent.id]:[])
+          assert.equal(response.data.hasMore,false)
+        }
+        else if(route==='care/tasks/read'){
+          for(const key of treatmentKeys)assert(!JSON.stringify(response.data).includes(key))
+        }
+        else if(route===outcomes)assert.deepEqual(treatmentMetrics(response.data),[])
+        else assert.fail('Exposed linked record on '+route)
+      }
+    }
+    await prisma.collection.update({where:{id:collectionId},data:{visibility:'PUBLIC'}})
+    await isolated()
+    await prisma.collection.update({where:{id:collectionId},data:{visibility:'PRIVATE'}})
+    await prisma.user.update({where:{id:reader.id},data:{role:'SERVER_ADMIN'}})
+    await isolated()
+    await prisma.user.update({where:{id:reader.id},data:{role:'USER'}})
+    const readerMember=await prisma.collectionMembership.create({data:{collectionId,userId:reader.id,role:'GARDENER',status:'ACTIVE'}})
+    assert.equal((await call('care/plans/read',planInput,readerToken)).status,200)
+    assert.equal((await call('treatments/preparation/read',prepInput,readerToken)).status,200)
+    await prisma.userTwoFactor.update({where:{userId:reader.id},data:{enabledAt:null}})
+    await isolated()
+    await prisma.collectionMembership.update({where:{id:readerMember.id},data:{status:'REVOKED'}})
+    await isolated(false)
+    console.log('Linked regimen visibility and voided outcome exclusion passed')
     // The previously omitted accession remains eligible until the recorded product expiry changes.
     const omitted=links[2]
     const omittedStep=omitted.treatmentPlan!.steps[0].id

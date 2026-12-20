@@ -1,3 +1,4 @@
+import { visiblePlans } from '../protocols/plan-scope'
 import type { Prisma } from '@prisma/client'
 import { activate, previewEnrollment, resolve, selectionSchema } from '../protocols/enrollment'
 import { authorize, digest, reviewDigest } from '../protocols/store'
@@ -59,9 +60,9 @@ export async function tasks(
     })),
   }
 }
-export async function readPlan(db: DB, collectionId: string, id: string) {
+export async function readPlan(db: DB, collectionId: string, id: string, userId: string) {
   const plan = await db.treatmentPlan.findFirst({
-    where: { collectionId, id, plantInstance: { collectionId } },
+    where: { collectionId, id, plantInstance: { collectionId }, ...visiblePlans(userId) },
     include: {
       steps: {
         where: { collectionId },

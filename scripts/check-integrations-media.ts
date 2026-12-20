@@ -155,6 +155,13 @@ async function main() {
 
     const collectionId = collection.id
 
+    async function status(id:string,expected:string){
+      const info=await check('mutations/previews/'+id,undefined)
+      assert.equal(info.status,expected)
+      const reply=await sdk.callTool({name:'mutations_preview_read',arguments:{id}})
+      assert.deepEqual(reply.structuredContent,info)
+      assert.deepEqual(Object.keys(info).sort(),['approvalUrl','expiresAt','operation','previewId','status'])
+    }
     const target = { collectionId, plantInstanceId: plants[0].id }
     const filename = randomUUID() + '.jpg'
     await mkdir('public/uploads', { recursive: true })
@@ -211,6 +218,7 @@ async function main() {
         ],
       }
       const pending = await check('media/metadata/preview', edits)
+      await status(pending.previewId,'pending')
       const apply = {
         collectionId,
         previewId: pending.previewId,
@@ -221,7 +229,10 @@ async function main() {
         where: { id: pending.previewId },
         data: { approvedAt: new Date() },
       })
-      await check('media/metadata/commit', apply)
+      await status(pending.previewId,'approved')
+      const completed=await check('media/metadata/commit', apply)
+      await status(pending.previewId,'committed')
+      assert.deepEqual(await check('media/metadata/commit',apply),completed)
       assert.equal(
         (await prisma.photo.findUniqueOrThrow({ where: { collectionId, id: photo.id } }))
           .isCover,
@@ -262,6 +273,7 @@ async function main() {
         },
         409
       )
+      await status(stale.previewId,'invalidated')
       const actual = await sdk.callTool({
         name: 'media_image_read',
         arguments: image,
@@ -410,6 +422,10 @@ async function main() {
         plantInstanceIds: [plants[0].id],
         hours: 1,
       })
+      await status(previewId,'pending')
+      await setGrants(withoutSharing)
+      await check('mutations/previews/'+previewId,undefined,403)
+      await setGrants(grants)
       const decision = { collectionId, previewId, idempotencyKey: randomUUID() }
       await check('documents/share/commit', decision, 409)
       let key = randomBytes(32).toString('hex')
@@ -481,7 +497,10 @@ async function main() {
         })
       }
       assert.equal((await download()).status, 404)
-      await check('documents/share/commit', decision)
+      await status(previewId,'approved')
+      const shared=await check('documents/share/commit', decision)
+      await status(previewId,'committed')
+      assert.deepEqual(await check('documents/share/commit',decision),shared)
       assert.equal((await download()).status, 200)
       if (process.env.MEDIA_BROWSER === '1') {
         const { chromium } = await import('@playwright/test')
