@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { PrismaClient } from '@prisma/client'
+import { workload } from '../lib/collection-intelligence'
 import { getCareQueue } from '../lib/care-queue'
 import { loadCareForecast } from '../lib/care-forecast-service'
 import { dateInputValue } from '../lib/time'
@@ -158,6 +159,11 @@ async function main() {
     await digest()
     assert.equal(messages[1]?.criticalWarnings, 1)
     assert.equal(messages[1]?.totalDue, 0)
+    const { metrics } = await workload(db, collectionId, userId, 10, now)
+    const count = (measure: string) => metrics.find((m) => m.measure === measure)?.count
+    assert.equal(count('Due today'), 0)
+    assert.equal(count('Upcoming'), 3)
+    assert.equal(count('Scheduling conflicts'), 1)
     await reset()
     await digest()
     assert.equal(messages.length, 2)

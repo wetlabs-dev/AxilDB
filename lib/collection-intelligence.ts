@@ -239,7 +239,8 @@ export async function workload(
   db: DB,
   collectionId: string,
   userId: string,
-  capacity: number
+  capacity: number,
+  now = new Date()
 ) {
   if (
     (await db.plantInstance.count({
@@ -253,7 +254,6 @@ export async function workload(
   const timezone = timeZoneForPreference(
     await db.emailPreference.findUnique({ where: { userId } })
   )
-  const now = new Date()
   const items = await getCareQueue(db, {
     collectionId,
     collectionSlug: collection.slug,
@@ -303,7 +303,7 @@ export async function workload(
         'Overdue tasks',
         items.filter((i) => dateInputValue(i.dueAt, timezone) < today).length,
         items.length,
-        'Review the oldest tasks first.'
+        'Includes missed care held during Quiet Days.'
       ),
       metric(
         'Due today',
@@ -313,9 +313,15 @@ export async function workload(
       ),
       metric(
         'Upcoming',
-        items.length - due.length,
+        items.filter((i) => !i.schedulingConflict && dateInputValue(i.dueAt, timezone) > today).length,
         items.length,
         'Later queue dates.'
+      ),
+      metric(
+        'Scheduling conflicts',
+        items.filter((i) => i.schedulingConflict).length,
+        items.length,
+        'These open tasks need a date review before scheduling.'
       ),
       metric(
         'Inspection sessions',
