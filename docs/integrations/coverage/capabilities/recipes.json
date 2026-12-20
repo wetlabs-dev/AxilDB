@@ -31,14 +31,15 @@
     "operations": [
       "products.read"
     ],
-    "coverage": "partial",
-    "detail": "Brand returned as manufacturer, product type, NPK as nullable strings, analysis and concentration notes, dilution, source URL and name, confidence and notes. No secondary nutrients, manufacturer feed quantities or review history.",
+    "coverage": "limited",
+    "detail": "Brand as manufacturer, type, all 15 nullable nutrient percentages and four exact label rate strings plus notes. Zero survives, null clears nutrients or the grouped rate. Edits reset review. No automatic verification.",
     "authority": "Visible collection with required catalog grants. Read only.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
       "lib/catalog-service.ts",
-      "scripts/check-integrations-parity.ts"
+      "scripts/check-integrations-parity.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-REC-02"
@@ -53,16 +54,18 @@
       "app/fertilizers/page.tsx"
     ],
     "operations": [
-      "products.create"
+      "products.create",
+      "products.read"
     ],
-    "coverage": "partial",
-    "detail": "Name and fields with optional brand, type, NPK 0–100, descriptive notes, dilution and source. USER_ENTERED. No structured manufacturer feed or secondary nutrients. MCP exposes the common fields and validates inputs by product kind.",
+    "coverage": "limited",
+    "detail": "Brand as manufacturer, type, all 15 nullable nutrient percentages and four exact label rate strings plus notes. Zero survives, null clears nutrients or the grouped rate. Edits reset review. No automatic verification.",
     "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
       "lib/catalog-service.ts",
-      "scripts/check-integrations-parity.ts"
+      "scripts/check-integrations-parity.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-REC-02",
@@ -77,16 +80,18 @@
       "app/actions.ts#updateFertilizerProduct"
     ],
     "operations": [
-      "products.update"
+      "products.update",
+      "products.read"
     ],
-    "coverage": "partial",
-    "detail": "Partial fields with expectedUpdatedAt. Zero is valid. Null nutrient removal unavailable. Existing row supplies missing values. Resets confidence and review markers. MCP exposes the common fields and validates inputs by product kind.",
+    "coverage": "limited",
+    "detail": "Brand as manufacturer, type, all 15 nullable nutrient percentages and four exact label rate strings plus notes. Zero survives, null clears nutrients or the grouped rate. Edits reset review. No automatic verification.",
     "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
       "lib/catalog-service.ts",
-      "scripts/check-integrations-parity.ts"
+      "scripts/check-integrations-parity.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-REC-02",
@@ -100,13 +105,19 @@
     "native": [
       "app/actions.ts#updateFertilizerProduct"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No structured calcium, magnesium, sulfur, iron, manganese, zinc, copper, boron, molybdenum, chlorine, nickel or silicon. Analysis prose cannot round-trip these values.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "products.read",
+      "products.create",
+      "products.update"
+    ],
+    "coverage": "limited",
+    "detail": "Brand as manufacturer, type, all 15 nullable nutrient percentages and four exact label rate strings plus notes. Zero survives, null clears nutrients or the grouped rate. Edits reset review. No automatic verification.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
     "evidence": [
       "lib/catalog-service.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/catalog.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-REC-02"
@@ -136,16 +147,19 @@
       "app/treatments/page.tsx"
     ],
     "operations": [
-      "products.read"
+      "products.read",
+      "products.inventory.read"
     ],
-    "coverage": "partial",
-    "detail": "Manufacturer, type, active ingredient, concentration, registration, label and safety data links, website and notes. Form is accepted on write but absent on read. No lot, purchase, container, storage, expiry or pet safety.",
-    "authority": "Visible collection with required catalog grants. Read only.",
+    "coverage": "limited",
+    "detail": "Ordinary product fields include form and pet safety. Private inventory is separate after creation. Store lot, storage, container and calendar dates without inferring a stock balance.",
+    "authority": "Existing product rules. For private inventory, Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
       "lib/catalog-service.ts",
-      "scripts/check-integrations-parity.ts"
+      "scripts/check-integrations-parity.ts",
+      "lib/integrations/product-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-REC-03"
@@ -160,16 +174,21 @@
       "app/treatments/page.tsx"
     ],
     "operations": [
-      "products.create"
+      "products.create",
+      "products.inventory.read",
+      "products.inventory.edit.preview",
+      "products.inventory.edit.commit"
     ],
-    "coverage": "partial",
-    "detail": "Supports name, manufacturer, formulation form, ingredient, concentration, type, registration number, URLs and label notes. No inventory metadata or pet safety. MCP exposes the common fields and validates inputs by product kind.",
-    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "coverage": "limited",
+    "detail": "Ordinary product fields include form and pet safety. Private inventory is separate after creation. Store lot, storage, container and calendar dates without inferring a stock balance.",
+    "authority": "Existing product rules. For private inventory, Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
       "lib/catalog-service.ts",
-      "scripts/check-integrations-parity.ts"
+      "scripts/check-integrations-parity.ts",
+      "lib/integrations/product-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-REC-03",
@@ -184,16 +203,21 @@
       "app/treatment-actions.ts"
     ],
     "operations": [
-      "products.update"
+      "products.update",
+      "products.inventory.read",
+      "products.inventory.edit.preview",
+      "products.inventory.edit.commit"
     ],
-    "coverage": "partial",
-    "detail": "Expected timestamp, optional name and partial fields, collision checks. Existing data feeds the form, omitted dates pass through date-only normalization. No explicit null clear or inventory patch. MCP exposes the common fields and validates inputs by product kind.",
-    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "coverage": "limited",
+    "detail": "Ordinary product fields include form and pet safety. Private inventory is separate after creation. Store lot, storage, container and calendar dates without inferring a stock balance.",
+    "authority": "Existing product rules. For private inventory, Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
       "lib/catalog-service.ts",
-      "scripts/check-integrations-parity.ts"
+      "scripts/check-integrations-parity.ts",
+      "lib/integrations/product-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-REC-03",
@@ -208,15 +232,20 @@
       "app/actions.ts#archiveFertilizerProduct",
       "app/treatment-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native active toggle for either kind. No product archive command. Recipe archive affects a different entity.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "products.lifecycle.preview",
+      "products.lifecycle.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Request an explicit active state by version. Checks dependent formulas, treatment plans and pending reviews. Restore requires eligible ingredients for definitions. Retains historical use. Fertilizer recipe activation is separate.",
+    "authority": "Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
       "lib/catalog-service.ts",
-      "scripts/check-integrations-parity.ts"
+      "scripts/check-integrations-parity.ts",
+      "lib/integrations/product-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-REC-04"
@@ -230,15 +259,20 @@
       "app/actions.ts#archiveFertilizerProduct",
       "app/treatment-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No return to active use. Updating label fields does not restore a product.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "products.lifecycle.preview",
+      "products.lifecycle.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Request an explicit active state by version. Checks dependent formulas, treatment plans and pending reviews. Restore requires eligible ingredients for definitions. Retains historical use. Fertilizer recipe activation is separate.",
+    "authority": "Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
       "lib/catalog-service.ts",
-      "scripts/check-integrations-parity.ts"
+      "scripts/check-integrations-parity.ts",
+      "lib/integrations/product-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-REC-04"
@@ -454,13 +488,18 @@
     "native": [
       "app/treatment-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native activation toggle can withdraw a treatment. recipes.archive resolves fertilizer IDs only. Keep existing applications and plan history.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "recipes.treatment.lifecycle.preview",
+      "recipes.treatment.lifecycle.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Request an explicit active state by version. Checks dependent formulas, treatment plans and pending reviews. Restore requires eligible ingredients for definitions. Retains historical use. Fertilizer recipe activation is separate.",
+    "authority": "Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/integrations/relational.ts",
-      "lib/treatments.ts"
+      "lib/treatments.ts",
+      "lib/integrations/product-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-REC-04"
@@ -473,13 +512,18 @@
     "native": [
       "app/treatment-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Neither fertilizer activation nor restoration applies to a treatment ID. Recheck active products and safety before reuse.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "recipes.treatment.lifecycle.preview",
+      "recipes.treatment.lifecycle.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Request an explicit active state by version. Checks dependent formulas, treatment plans and pending reviews. Restore requires eligible ingredients for definitions. Retains historical use. Fertilizer recipe activation is separate.",
+    "authority": "Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/integrations/relational.ts",
-      "lib/treatments.ts"
+      "lib/treatments.ts",
+      "lib/integrations/product-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-REC-04"

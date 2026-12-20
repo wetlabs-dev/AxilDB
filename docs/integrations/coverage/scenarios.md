@@ -6,11 +6,11 @@ The outcome covers the entire requested journey, including the last verification
 
 ## A · New acquisition
 
-**Additional native intervention.** Find the definition via `plants.definitions.search`, use `botany.provisional.*` only for an appropriate provisional identity, then `locations.list` → `botany.acquisition.*` → `botany.provenance.read` → `care.schedule.*` → `documents.report.preview` → `documents.report.generate`. Use scoped manager review where required. Choose a label format with `documents.templates.read`. Resolve missing authoritative identity or full purchase detail in the browser. Intelligence fixture exercised acquisition retry. See B-COL-02, B-MED-01.
+**Available with review for confirmed purchases.** Find a local definition through `plants.taxonomy.read` and the seller and sources through `botany.directory.read`. A Manager can use `botany.purchases.register.*` for a batch, then `botany.purchases.read` and `plants.metadata.read` to verify. Use `botany.purchases.correct.*` to correct a line. The earlier `botany.acquisition.*` remains available for simple entries. Use `care.schedule.*` to review care and `documents.report.preview` → `documents.report.generate` for supported reports. No implicit fulfillment or physical care. See B-COL-02 and B-MED-01.
 
 ## B · Correct identification
 
-**Partially executable.** `plants.instances.read` → `plants.definitions.search` → `botany.lineage.read` identifies the current plant and possible match. General reassignment preserving acquisition, event, image and lineage references requires native review. A promotion or an accession merge has different consequences. Source trace, B-COL-03.
+**Available with review for eligible local plants.** `plants.metadata.read` → `plants.taxonomy.read` → `plants.identity.*`. Compare inherited defaults before approval. Use `plants.code.*` separately only if a new code is wanted. Linked lineage, merges and workflow dependencies require separate review. See B-COL-03.
 
 ## C · Organize locations
 

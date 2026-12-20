@@ -16,6 +16,24 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 
 | Operation | REST | MCP | Related capabilities |
 |---|---|---|---|
+| plants.metadata.read | POST /api/v1/plants/metadata/read | plants_metadata_read | [collection.accession.search](capabilities/collection.json), [collection.accession.read](capabilities/collection.json) |
+| plants.metadata.edit.preview | POST /api/v1/plants/metadata/edit/preview | plants_metadata_edit_preview | [collection.accession.edit](capabilities/collection.json) |
+| plants.metadata.edit.commit | POST /api/v1/plants/metadata/edit/commit | plants_metadata_edit_commit | [collection.accession.edit](capabilities/collection.json) |
+| plants.code.preview | POST /api/v1/plants/code/preview | plants_code_preview | [collection.accession.code](capabilities/collection.json) |
+| plants.code.commit | POST /api/v1/plants/code/commit | plants_code_commit | [collection.accession.code](capabilities/collection.json) |
+| plants.identity.preview | POST /api/v1/plants/identity/preview | plants_identity_preview | [collection.accession.reidentify](capabilities/collection.json) |
+| plants.identity.commit | POST /api/v1/plants/identity/commit | plants_identity_commit | [collection.accession.reidentify](capabilities/collection.json) |
+| plants.taxonomy.read | POST /api/v1/plants/taxonomy/read | plants_taxonomy_read | [collection.definition.search](capabilities/collection.json), [collection.definition.read](capabilities/collection.json), [collection.definition.match](capabilities/collection.json) |
+| plants.taxonomy.edit.preview | POST /api/v1/plants/taxonomy/edit/preview | plants_taxonomy_edit_preview | [collection.definition.create](capabilities/collection.json), [collection.definition.update](capabilities/collection.json), [collection.definition.references](capabilities/collection.json) |
+| plants.taxonomy.edit.commit | POST /api/v1/plants/taxonomy/edit/commit | plants_taxonomy_edit_commit | [collection.definition.create](capabilities/collection.json), [collection.definition.update](capabilities/collection.json), [collection.definition.references](capabilities/collection.json) |
+| botany.directory.read | POST /api/v1/botany/directory/read | botany_directory_read | [collection.provenance.directory](capabilities/collection.json) |
+| botany.directory.edit.preview | POST /api/v1/botany/directory/edit/preview | botany_directory_edit_preview | [collection.provenance.directory](capabilities/collection.json) |
+| botany.directory.edit.commit | POST /api/v1/botany/directory/edit/commit | botany_directory_edit_commit | [collection.provenance.directory](capabilities/collection.json) |
+| botany.purchases.read | POST /api/v1/botany/purchases/read | botany_purchases_read | [collection.acquisition.read](capabilities/collection.json), [collection.provenance.resolve](capabilities/collection.json) |
+| botany.purchases.register.preview | POST /api/v1/botany/purchases/register/preview | botany_purchases_register_preview | [collection.accession.create](capabilities/collection.json), [collection.acquisition.register](capabilities/collection.json), [collection.acquisition.batch](capabilities/collection.json) |
+| botany.purchases.register.commit | POST /api/v1/botany/purchases/register/commit | botany_purchases_register_commit | [collection.accession.create](capabilities/collection.json), [collection.acquisition.register](capabilities/collection.json), [collection.acquisition.batch](capabilities/collection.json) |
+| botany.purchases.correct.preview | POST /api/v1/botany/purchases/correct/preview | botany_purchases_correct_preview | [collection.acquisition.correct](capabilities/collection.json), [collection.provenance.resolve](capabilities/collection.json) |
+| botany.purchases.correct.commit | POST /api/v1/botany/purchases/correct/commit | botany_purchases_correct_commit | [collection.acquisition.correct](capabilities/collection.json), [collection.provenance.resolve](capabilities/collection.json) |
 | locations.types.list | POST /api/v1/locations/types/list | locations_types_list | [collection.location.types](capabilities/collection.json) |
 | botany.wishlist.list | POST /api/v1/botany/wishlist/list | botany_wishlist_list | [collection.wishlist.list](capabilities/collection.json) |
 | locations.create.commit | POST /api/v1/locations/create/commit | locations_create_commit | [collection.location.create](capabilities/collection.json) |
@@ -132,12 +150,19 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 
 | Operation | REST | MCP | Related capabilities |
 |---|---|---|---|
+| products.inventory.read | POST /api/v1/products/inventory/read | products_inventory_read | [recipes.treatment.read](capabilities/recipes.json), [recipes.treatment.create](capabilities/recipes.json), [recipes.treatment.edit](capabilities/recipes.json) |
+| products.inventory.edit.preview | POST /api/v1/products/inventory/edit/preview | products_inventory_edit_preview | [recipes.treatment.create](capabilities/recipes.json), [recipes.treatment.edit](capabilities/recipes.json) |
+| products.inventory.edit.commit | POST /api/v1/products/inventory/edit/commit | products_inventory_edit_commit | [recipes.treatment.create](capabilities/recipes.json), [recipes.treatment.edit](capabilities/recipes.json) |
+| products.lifecycle.preview | POST /api/v1/products/lifecycle/preview | products_lifecycle_preview | [recipes.product.archive](capabilities/recipes.json), [recipes.product.restore](capabilities/recipes.json) |
+| products.lifecycle.commit | POST /api/v1/products/lifecycle/commit | products_lifecycle_commit | [recipes.product.archive](capabilities/recipes.json), [recipes.product.restore](capabilities/recipes.json) |
+| recipes.treatment.lifecycle.preview | POST /api/v1/recipes/treatment/lifecycle/preview | recipes_treatment_lifecycle_preview | [recipes.treatment.archive](capabilities/recipes.json), [recipes.treatment.restore](capabilities/recipes.json) |
+| recipes.treatment.lifecycle.commit | POST /api/v1/recipes/treatment/lifecycle/commit | recipes_treatment_lifecycle_commit | [recipes.treatment.archive](capabilities/recipes.json), [recipes.treatment.restore](capabilities/recipes.json) |
 | substrates.list | POST /api/v1/substrates/list | substrates_list | [recipes.substrate.list](capabilities/recipes.json) |
 | substrates.scale | POST /api/v1/substrates/scale | substrates_scale | [recipes.substrate.scale](capabilities/recipes.json) |
 | products.search | GET /api/v1/products | products_search | [core.search](capabilities/core.json), [recipes.product.search](capabilities/recipes.json) |
-| products.read | GET /api/v1/products/{id} | products_read | [health.recipes.select](capabilities/health.json), [recipes.fertilizer.read](capabilities/recipes.json), [recipes.treatment.read](capabilities/recipes.json) |
-| products.update | POST /api/v1/products/{id}/update | products_update | [recipes.fertilizer.edit](capabilities/recipes.json), [recipes.treatment.edit](capabilities/recipes.json) |
-| products.create | POST /api/v1/products | products_create | [recipes.fertilizer.create](capabilities/recipes.json), [recipes.treatment.create](capabilities/recipes.json) |
+| products.read | GET /api/v1/products/{id} | products_read | [health.recipes.select](capabilities/health.json), [recipes.fertilizer.read](capabilities/recipes.json), [recipes.fertilizer.create](capabilities/recipes.json), [recipes.fertilizer.edit](capabilities/recipes.json), [recipes.fertilizer.nutrients](capabilities/recipes.json), [recipes.treatment.read](capabilities/recipes.json) |
+| products.update | POST /api/v1/products/{id}/update | products_update | [recipes.fertilizer.edit](capabilities/recipes.json), [recipes.fertilizer.nutrients](capabilities/recipes.json), [recipes.treatment.edit](capabilities/recipes.json) |
+| products.create | POST /api/v1/products | products_create | [recipes.fertilizer.create](capabilities/recipes.json), [recipes.fertilizer.nutrients](capabilities/recipes.json), [recipes.treatment.create](capabilities/recipes.json) |
 | recipes.search | GET /api/v1/recipes | recipes_search | [core.search](capabilities/core.json), [health.recipes.select](capabilities/health.json), [recipes.formula.search](capabilities/recipes.json) |
 | recipes.read | GET /api/v1/recipes/{id} | recipes_read | [health.recipes.select](capabilities/health.json), [recipes.formula.read](capabilities/recipes.json), [recipes.treatment.recipe-read](capabilities/recipes.json) |
 | recipes.update | POST /api/v1/recipes/{id}/update | recipes_update | [recipes.formula.edit](capabilities/recipes.json), [recipes.treatment.recipe-edit](capabilities/recipes.json) |

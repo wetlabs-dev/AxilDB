@@ -1,5 +1,7 @@
 # Operational collection management
 
+[Collection and product operations](coverage/phase-vi-b-02.md) · Use separate keys for preview and commit. A rejected or stale change needs a fresh read and review.
+
 Use the [coverage assessment](coverage/README.md) for the baseline and validation limits. The [care](coverage/capabilities/care.json), [collection](coverage/capabilities/collection.json) and [formulation](coverage/capabilities/recipes.json) records describe field coverage and native actions that still require the application. The examples here cover selected operations only.
 
 ## Calling the operations

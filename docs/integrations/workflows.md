@@ -1,5 +1,7 @@
 # Using the writable API and MCP tools
 
+[Product and inventory guide](coverage/phase-vi-b-02.md) · Public label fields and private lot details have separate permissions. Archive through review and keep historical applications intact.
+
 This guide covers grouped care, treatment recording and longitudinal Workflows on the assessed source baseline. See [coverage and validation](coverage/README.md), [health actions](coverage/capabilities/health.json), [Workflow actions](coverage/capabilities/workflows.json) and [exact operation contracts](coverage/inventory.json). Grant each listed dependency separately. Repository support does not establish deployed availability.
 
 ## Enable access in AxilDB

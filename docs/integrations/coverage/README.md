@@ -1,6 +1,8 @@
 # AxilDB integration coverage
 
-**Current reference for source revision `c90370f`.** There are 183 registered operations across REST and MCP. We assessed 499 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+**Current reference for source revision `8351457`.** There are 208 registered operations across REST and MCP. We assessed 499 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+
+**[Phase VI-B release 2](phase-vi-b-02.md)** adds collection identity, confirmed purchases, provenance and product management. All 25 new permissions start disabled.
 
 **[Phase VI-B release 1](phase-vi-b-01.md)** covers recipe preservation, measured approvals, linked treatment visibility, valid outcome counts, media review status and tool discovery. Earlier evidence describes the pre-fix version.
 
@@ -20,11 +22,11 @@ First-party OAuth identifies the connection. The client ceiling, individual gran
 | Group | Examples available | Important limits |
 |---|---|---|
 | [Core Access](capabilities/core.json) | Identity and approval lookup | No general activity feed. Keep MFA, grants, server administration and backups in AxilDB. |
-| [Collection Management](../collection-management.md) | Search, reviewed acquisition and movement | General identity correction, purchases and hierarchy editing require native steps. |
+| [Collection Management](../collection-management.md) | Search, reviewed acquisition and movement | Local identity and purchase corrections require review. Merges and hierarchy editing stay in AxilDB. |
 | [Care & Husbandry](../operations.md) | Queue, intervals and care recording | Up to 50 targets for routine previews. No complete quiet-day configuration. |
 | [Health & Treatments](../workflows.md) | Observations and single-product shared applications | Up to 100 participants. Review individual amounts before approval. Outcome correction is incomplete. |
 | [Botanical Lifecycle](../botanical-lifecycle.md) | Propagation, parentage, blooms and sports | Registration and historical corrections are restricted or incomplete. |
-| [Products & Recipes](../workflows.md) | Search, validate, scale and compare | Send the entire formulation. Native fields exceed the external projection. |
+| [Products & Recipes](../workflows.md) | Label analysis, private inventory, reviewed retirement, scaling and comparison | Send the entire formulation. Native fields exceed the external projection. |
 | [Intelligence & Research](../collection-intelligence.md) | Bounded reports and proposed recommendations | Some aggregates lack member lists. Provider controls stay private. |
 | [Media & Documentation](../visual-records.md) | Approved photos and private reports | Upload in the browser. Select up to 20 plants per report. |
 | [Workflows & Automation](../workflows.md) | Enroll and review progression | Up to 50 in generic enrollment. Use AxilDB to author complex stages. |

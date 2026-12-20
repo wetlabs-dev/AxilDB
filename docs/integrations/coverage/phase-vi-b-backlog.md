@@ -1,6 +1,6 @@
 # Phase VI-B · Close functional gaps
 
-The [first release](phase-vi-b-01.md) addresses steps 0 and 1. Retain the original findings below for traceability. Continue with step 2, then broaden reporting and editing in the later stages. No grants are added by the first release.
+The [first release](phase-vi-b-01.md) addresses steps 0 and 1. Retain the original findings below for traceability. The [second release](phase-vi-b-02.md) delivers the reviewed portion of step 2. Keep merges, transfers, location administration, private notes, broader taxonomy, substrate versions and remaining workflow gaps open. No grants are added by the first release.
 
 ## Implementation order
 

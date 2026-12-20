@@ -8,16 +8,19 @@
       "app/instances/[id]/page.tsx"
     ],
     "operations": [
-      "plants.instances.search"
+      "plants.instances.search",
+      "plants.metadata.read"
     ],
     "coverage": "limited",
-    "detail": "Case-insensitive plantId substring plus collection, location, definition and ACTIVE or ARCHIVED filters. Name sort uses plantId. Offset ≤10,000, page ≤100. No tag or seller filter.",
-    "authority": "Visible records in granted scope. Related grants control linked IDs.",
+    "detail": "Case-insensitive plantId substring plus collection, location, definition and ACTIVE or ARCHIVED filters. Name sort uses plantId. Offset ≤10,000, page ≤100. No tag or seller filter. Separate exact code and lifecycle search for local active or archived accessions includes labels, stock numbers and local dates.",
+    "authority": "Visible records in granted scope. Related grants control linked IDs. Metadata also needs a Gardener with MFA and collection-wide provenance access.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/integrations/contracts.ts",
       "lib/integrations/authorization.ts",
-      "scripts/check-plant-instance-filters.ts"
+      "scripts/check-plant-instance-filters.ts",
+      "lib/integrations/records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-01"
@@ -33,16 +36,19 @@
     ],
     "operations": [
       "plants.instances.read",
-      "botany.accessions.read"
+      "botany.accessions.read",
+      "plants.metadata.read"
     ],
     "coverage": "limited",
-    "detail": "Type, status and acquisition date. Related IDs and URL can be null through scope. Lifecycle adds sowing, germination, propagation, deflasking, establishment, archive dates and updatedAt for local definitions. Missing links do not prove absence.",
-    "authority": "Visible plant for basic reads. Lifecycle requires gardener, MFA and collection scope.",
+    "detail": "Type, status and acquisition date. Related IDs and URL can be null through scope. Lifecycle adds sowing, germination, propagation, deflasking, establishment, archive dates and updatedAt for local definitions. Missing links do not prove absence. Separate exact code and lifecycle search for local active or archived accessions includes labels, stock numbers and local dates.",
+    "authority": "Visible plant for basic reads. Lifecycle requires gardener, MFA and collection scope. Metadata also needs a Gardener with MFA and collection-wide provenance access.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/integrations/botanical.ts",
       "scripts/check-integrations-botanical.ts",
-      "lib/plant-preview.ts"
+      "lib/plant-preview.ts",
+      "lib/integrations/records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-01"
@@ -81,15 +87,19 @@
     ],
     "operations": [
       "botany.acquisition.preview",
-      "botany.acquisition.commit"
+      "botany.acquisition.commit",
+      "botany.purchases.register.preview",
+      "botany.purchases.register.commit"
     ],
     "coverage": "partial",
-    "detail": "Use quantity 1 with a local definition, active location and nonfuture acquiredDate. MOTHER or ACQUIRED_PROPAGATION only. No initial lifecycle dates, custom substrate, validated global definition or unassigned creation.",
-    "authority": "Manager with MFA and collection-wide dependencies. Browser approval.",
+    "detail": "Confirmed acquisition with one to twelve active accessions in a batch. Line-level definition, quantity, optional location, explicit substrate, price, plant type, sizes, label and ranked sources. No wishlist fulfillment, receipt upload, order totals or repot.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. Applies to the new batch path. Confirm acquisition separately.",
     "evidence": [
       "lib/integrations/administration.ts",
       "lib/plant-instance-types.ts",
-      "lib/integrations/audit-contracts.ts"
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/purchase-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-02"
@@ -103,14 +113,19 @@
       "app/actions.ts#updatePlantInstance",
       "app/instances/[id]/edit/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No versioned patch for instanceType, lifecycle dates, stockNumber or acquisitionLabel. Milestone recording has a different factual meaning. Native general edit guards lifecycle status.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "plants.metadata.edit.preview",
+      "plants.metadata.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Versioned active local accession patch for labels, stock, type and six calendar dates. Leaves the code, purchase and care history intact. No archive, lineage or private note updates.",
+    "authority": "Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/plant-instance-types.ts",
       "lib/collections.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-01"
@@ -123,12 +138,17 @@
     "native": [
       "app/actions.ts#regeneratePlantInstanceId"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native review can change plantId while retaining the internal ID. Existing printed labels and references need review.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "plants.code.preview",
+      "plants.code.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Recalculate from current identity and origin, preview exact code and retain internal ID. Check printed labels. No arbitrary code assignment.",
+    "authority": "Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
-      "lib/plant-id.ts"
+      "lib/plant-id.ts",
+      "lib/integrations/records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-01"
@@ -142,14 +162,19 @@
       "app/actions.ts#updatePlantInstance",
       "app/instances/[id]/edit/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native edit permits a local or validated global destination. Sport promotion and parentage repair cannot substitute for a general identification correction. No external review of affected lineage, inherited care or historic provenance.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "plants.identity.preview",
+      "plants.identity.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Both local IDs and the expected timestamp are required. Review care defaults and retain the original purchase, code, events and old and new IDs in audit. Lineage, merged and enrolled plants require separate intervention.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/plant-identity.ts",
       "lib/lineage.ts",
-      "lib/integrations/botanical.ts"
+      "lib/integrations/botanical.ts",
+      "lib/integrations/records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-03"
@@ -298,15 +323,19 @@
     ],
     "operations": [
       "botany.acquisition.preview",
-      "botany.acquisition.commit"
+      "botany.acquisition.commit",
+      "botany.purchases.register.preview",
+      "botany.purchases.register.commit"
     ],
     "coverage": "partial",
-    "detail": "Creates one acquisition and 1–12 linked plants, generated codes, UNKNOWN substrate and events. Vendor populates source and distributor, label is optional. No price, seller, channel, ranked sources, fulfillment or initial mix. Approval alone cannot establish acquisition.",
-    "authority": "Manager with MFA and collection-wide dependencies. Browser approval.",
+    "detail": "Confirmed acquisition with one to twelve active accessions in a batch. Line-level definition, quantity, optional location, explicit substrate, price, plant type, sizes, label and ranked sources. No wishlist fulfillment, receipt upload, order totals or repot.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. Applies to the new batch path. Confirm acquisition separately.",
     "evidence": [
       "lib/integrations/administration.ts",
       "lib/integrations/audit-contracts.ts",
-      "lib/provenance.ts"
+      "lib/provenance.ts",
+      "lib/integrations/purchase-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-02"
@@ -320,14 +349,19 @@
       "app/acquisitions/bulk/page.tsx",
       "app/acquisition-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native lines can differ by definition, quantity and unit price. Repeating homogeneous approvals loses shared batch identity and atomicity.",
-    "authority": "Native logger or higher. No external grant.",
+    "operations": [
+      "botany.purchases.register.preview",
+      "botany.purchases.register.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Confirmed acquisition with one to twelve active accessions in a batch. Line-level definition, quantity, optional location, explicit substrate, price, plant type, sizes, label and ranked sources. No wishlist fulfillment, receipt upload, order totals or repot.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. Applies to the new batch path. Confirm acquisition separately.",
     "evidence": [
       "lib/integrations/administration.ts",
       "lib/integrations/audit-contracts.ts",
-      "lib/provenance.ts"
+      "lib/provenance.ts",
+      "lib/integrations/purchase-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-02"
@@ -343,15 +377,18 @@
     ],
     "operations": [
       "botany.provenance.read",
-      "intelligence.acquisitions.read"
+      "intelligence.acquisitions.read",
+      "botany.purchases.read"
     ],
-    "coverage": "partial",
-    "detail": "Source, stock number, label, date and up to 50 acquisition IDs with dates and definition IDs. Larger histories fail. Intelligence counts gaps and overlap. No structured seller chain, price or source roles.",
-    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "coverage": "limited",
+    "detail": "Manager purchase view includes vendor, dated price and currency, sizes, directory IDs, source order, related accession IDs, pending vendor question and batch ID. Excludes private notes and receipts.",
+    "authority": "Existing provenance rules for basic reads. Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/collection-intelligence.ts",
-      "scripts/check-integrations-botanical.ts"
+      "scripts/check-integrations-botanical.ts",
+      "lib/integrations/purchase-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-02"
@@ -365,14 +402,19 @@
       "app/instances/[id]/acquisition/page.tsx",
       "app/acquisition-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native save synchronizes commerce selections and source rows with accession fields. External registration cannot revise price, date, seller or attribution. Avoid a duplicate acquisition.",
-    "authority": "Native logger or higher. No external grant.",
+    "operations": [
+      "botany.purchases.correct.preview",
+      "botany.purchases.correct.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Review linked plant prices and sizes, source replacement and standalone date or commerce correction. Preserve original values and reason. Conflicting graphs, annotated source replacement and changes to shared batch dates or vendors are blocked.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/integrations/administration.ts",
       "lib/integrations/audit-contracts.ts",
-      "lib/provenance.ts"
+      "lib/provenance.ts",
+      "lib/integrations/purchase-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-02"
@@ -386,13 +428,19 @@
       "app/provenance/page.tsx",
       "app/provenance-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No directory for sources, distributors, outlets, sellers, storefronts or sales channel types. No create, edit or linked commerce validation.",
-    "authority": "Native gardener or manager according to action.",
+    "operations": [
+      "botany.directory.read",
+      "botany.directory.edit.preview",
+      "botany.directory.edit.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Search sources, sellers, storefronts, distributors and outlets. Create and edit active sources and sellers. Contact data, channel administration and archive remain native.",
+    "authority": "Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/provenance.ts",
-      "scripts/check-provenance.ts"
+      "scripts/check-provenance.ts",
+      "lib/integrations/purchase-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-05"
@@ -555,16 +603,19 @@
       "app/plants/[id]/edit/page.tsx"
     ],
     "operations": [
-      "plants.definitions.search"
+      "plants.definitions.search",
+      "plants.taxonomy.read"
     ],
     "coverage": "limited",
-    "detail": "Substring of genus, species or cultivar. ID or genus/species sort, ≤100 per page. No alias, registration, tag, provisional-text or confidence filter.",
-    "authority": "Visible collections or validated global records under global or site scope.",
+    "detail": "Local ID, substring or exact shared botanical predicate with aliases, provisional text, hybrid notation, confidence and four reference URLs. Does not choose an authority or certify a match.",
+    "authority": "Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/plant-identity.ts",
       "lib/integrations/service.ts",
       "lib/integrations/contracts.ts",
-      "scripts/check-plant-identity.ts"
+      "scripts/check-plant-identity.ts",
+      "lib/integrations/records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-07"
@@ -579,16 +630,19 @@
       "app/plants/[id]/edit/page.tsx"
     ],
     "operations": [
-      "plants.definitions.read"
+      "plants.definitions.read",
+      "plants.taxonomy.read"
     ],
-    "coverage": "partial",
-    "detail": "Genus, species, cultivarName, hybridNotation, authority and description. Missing provisionalTaxon, identificationStatus, confidence, aliases, placement, notes and reference URLs. Do not infer an accepted identification from normalized fields. No collectionId or isValidated in the response. Request a restricted global or local scope to avoid confusing their identities.",
-    "authority": "Visible records in granted scope. Related grants control linked IDs.",
+    "coverage": "limited",
+    "detail": "Local ID, substring or exact shared botanical predicate with aliases, provisional text, hybrid notation, confidence and four reference URLs. Does not choose an authority or certify a match.",
+    "authority": "Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/plant-identity.ts",
       "lib/integrations/service.ts",
       "lib/integrations/contracts.ts",
-      "scripts/check-plant-identity.ts"
+      "scripts/check-plant-identity.ts",
+      "lib/integrations/records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-07"
@@ -624,15 +678,20 @@
     "native": [
       "app/actions.ts#createPlantDefinition"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No general accepted genus, species, hybrid, cultivar or authority input. A provisional label or approved sport promotion is a narrower action.",
-    "authority": "Native Logger or higher for local creation. Manager for another person’s identification. No external grant.",
+    "operations": [
+      "plants.taxonomy.edit.preview",
+      "plants.taxonomy.edit.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Create or revise normalized local identities and references, add aliases, review automatic matches and up to 100 affected accessions. No validated or disputed identity administration, placement editor or alias deletion.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/plant-identity.ts",
       "lib/integrations/service.ts",
       "lib/integrations/contracts.ts",
-      "scripts/check-plant-identity.ts"
+      "scripts/check-plant-identity.ts",
+      "lib/integrations/records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-07"
@@ -646,15 +705,20 @@
       "app/actions.ts#updatePlantDefinition",
       "app/plants/[id]/edit/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No edit of genus, species, provisional state, hybridNotation, cultivarName, placement, identification confidence or authority. Preserve rank text as represented natively. Changing a definition affects all linked plants.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "plants.taxonomy.edit.preview",
+      "plants.taxonomy.edit.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Create or revise normalized local identities and references, add aliases, review automatic matches and up to 100 affected accessions. No validated or disputed identity administration, placement editor or alias deletion.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/plant-identity.ts",
       "lib/integrations/service.ts",
       "lib/integrations/contracts.ts",
-      "scripts/check-plant-identity.ts"
+      "scripts/check-plant-identity.ts",
+      "lib/integrations/records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-07"
@@ -667,15 +731,20 @@
     "native": [
       "app/actions.ts#updatePlantDefinition"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native aliases, notes and Wikipedia, iNaturalist, POWO and GBIF links lack external editing. An alias need not establish synonymy.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "plants.taxonomy.edit.preview",
+      "plants.taxonomy.edit.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Create or revise normalized local identities and references, add aliases, review automatic matches and up to 100 affected accessions. No validated or disputed identity administration, placement editor or alias deletion.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "lib/plant-identity.ts",
       "lib/integrations/service.ts",
       "lib/integrations/contracts.ts",
-      "scripts/check-plant-identity.ts"
+      "scripts/check-plant-identity.ts",
+      "lib/integrations/records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-07"
@@ -1229,14 +1298,17 @@
       "components/PlantDefinitionIdentityFields.tsx"
     ],
     "operations": [
-      "plants.definitions.search"
+      "plants.definitions.search",
+      "plants.taxonomy.read"
     ],
-    "coverage": "missing",
-    "detail": "Substring search does not reproduce the oldest exact genus, species, hybrid and cultivar match including absent values.",
-    "authority": "Limit suggestions to definitions visible to the caller.",
+    "coverage": "limited",
+    "detail": "Local ID, substring or exact shared botanical predicate with aliases, provisional text, hybrid notation, confidence and four reference URLs. Does not choose an authority or certify a match.",
+    "authority": "Active Gardener or Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "app/api/plant-definition-match/route.ts",
-      "lib/integrations/service.ts"
+      "lib/integrations/service.ts",
+      "lib/integrations/records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-07"
@@ -1249,13 +1321,19 @@
     "native": [
       "app/provenance-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No reconciliation or dismissal by specific conflict ID. Preserve acquisition facts and record the decision.",
-    "authority": "Native Gardener or higher.",
+    "operations": [
+      "botany.purchases.read",
+      "botany.purchases.correct.preview",
+      "botany.purchases.correct.commit"
+    ],
+    "coverage": "partial",
+    "detail": "Link or dismiss a pending vendor question for an eligible purchase by exact question version. Keep legacy text. Other reconciliation targets remain native.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
     "evidence": [
       "app/provenance-actions.ts",
-      "lib/integrations/registry.ts"
+      "lib/integrations/registry.ts",
+      "lib/integrations/purchase-records.ts",
+      "scripts/check-integrations-records.ts"
     ],
     "backlog": [
       "B-COL-05"

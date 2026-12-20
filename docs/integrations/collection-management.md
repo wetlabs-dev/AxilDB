@@ -1,5 +1,7 @@
 # Connecting ChatGPT to collection management
 
+[Identity and purchase guide](coverage/phase-vi-b-02.md) · Read the local record and its version before preparing a change. Review every affected accession. Approve purchase facts separately in AxilDB.
+
 This guide covers movement and fertilizer lifecycle operations. See the [coverage assessment](coverage/README.md), [operational guide](operations.md) and [capability records](coverage/capabilities/collection.json) for acquisition, taxonomy and other collection work.
 
 The existing OAuth connection and `/mcp` URL remain unchanged. These operations do not replace OpenAI credentials or AxilDB credentials. They use the AxilDB authorization already issued to the connected client.
