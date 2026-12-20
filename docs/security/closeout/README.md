@@ -50,3 +50,17 @@ Phase I refreshed the runtime, proxy and database, introduced scans and preserve
 | 33 | Reopen | Confirmed exploitable critical issue, relevant KEV, authorization failure, data loss, unusable recovery, repeated worker failures, exposure drift or inability to apply an urgent patch. |
 
 **CONDITIONALLY CLOSEOUT READY**
+
+## December 19, 2026 infrastructure exchange
+
+The table above describes an earlier installation. On web-axildb, exchange `93807e92300a53ca` reached live for PostgreSQL, Caddy and Cloudflared. The owner supplied the terminal verification for all three, including readiness and discovery. The reviewed replacement image IDs were
+
+- PostgreSQL `sha256:01c4ca50d3d2f99e32d209e11bd6692bb961d513fe54b8c78fdabdf48fe6a3f9`
+- Caddy `sha256:5b1f98ec18b9bf827c34b6863f1136ac3f52648bda80be9ee3a20af31cad1605`
+- Cloudflared 2026.12.2 `sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4`
+
+[Archived decisions](superseded-20261219.json) preserve the 42 approvals for the replaced 2026.12.0 connector and three proposals for the replaced Phase I proxy, byte-for-byte from 37cf493. Their scope ended with replacement. They do not authorize rollback or establish that any CVE was fixed upstream. Reassess before reuse.
+
+The [active register](../exceptions.json) records the operator’s seven-day acceptance of the 13 exact connector matches through 2026-12-26 22:34:11 UTC. Review one day earlier. The VM assessment found zero matches in replacement PostgreSQL and Caddy. [Run 50570822538](https://github.com/wetlabs-dev/AxilDB/actions/runs/50570822538) independently reproduced those counts and the 13 connector findings on the hardened profile. That run failed due to the overdue register. These findings remain visible and the scanner policy is unchanged.
+
+For the deployed topology, use the manual Security assessment input `web_axildb=true`. This builds and checks the hardened recipes and scans all eight profile images, source, dependencies and SBOMs. CI rebuilds are distinct from measuring the exact running VM. Scheduled, tag and default manual runs additionally assess the legacy Compose and recovery profile, which still carries high and critical findings. Inspect both reports before using that profile. Never substitute a hardened-profile pass for approval of a legacy installation.

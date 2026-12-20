@@ -1,6 +1,12 @@
 name: Security assessment
 on:
   workflow_dispatch:
+    inputs:
+      web_axildb:
+        description: Validate the installed hardened infrastructure profile only
+        required: false
+        type: boolean
+        default: false
   schedule:
     - cron: '23 9 * * 1'
   pull_request:
@@ -12,6 +18,7 @@ on:
       - '.github/**'
       - 'scripts/security/**'
       - 'docs/security/exceptions.json'
+      - 'docs/security/closeout/superseded-20261219.json'
       - 'scripts/check-ai-curator-responses.ts'
       - 'scripts/deployment-agent/**'
   push:
@@ -72,6 +79,9 @@ jobs:
       - name: Native amd64 runtime and disposable database checks
         if: github.event_name != 'pull_request'
         run: |
+          sudo -n python3 -B -m unittest discover -s scripts/deployment-agent -p test_retention.py
+          sudo -n python3 -B -m unittest discover -s scripts/deployment-agent -p test_workflow_maintenance.py
+          python3 -m unittest discover -s scripts/deployment-agent -p test_security_inputs.py
           python3 -m unittest discover -s scripts/deployment-agent -p test_phase2.py
           python3 -m unittest discover -s scripts/deployment-agent -p test_transition.py
           python3 -m unittest discover -s scripts/deployment-agent -p test_assurance.py
@@ -85,7 +95,7 @@ jobs:
       - name: Rehearse restricted roles and recovery with the replacement database
         if: github.event_name != 'pull_request'
         run: sudo -n env AXILDB_TEST_ROUTINE=1 python3 -IB scripts/security/rehearse-postgres.py
-      - name: Scan infrastructure candidates separately from the unchanged baseline
+      - name: Scan hardened web-axildb profile
         if: always() && github.event_name != 'pull_request' && !cancelled()
         run: >-
           npm run security:scan -- --output security-artifacts/candidates
@@ -97,8 +107,11 @@ jobs:
           --image axil-security-pg:review
           --image axildb-security-docs:ci
           --image cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
-      - name: Source and image assessment
+      - name: Verify the exact tunnel decision
         if: always() && github.event_name != 'pull_request' && !cancelled()
+        run: python3 -B scripts/deployment-agent/check_tunnel_decision.py security-artifacts/candidates
+      - name: Assess the legacy Compose and recovery profile
+        if: always() && github.event_name != 'pull_request' && !inputs.web_axildb && !cancelled()
         run: >-
           npm run security:scan --
           --image axildb-security-app:ci
@@ -111,7 +124,11 @@ jobs:
           --image cloudflare/cloudflared:2026.12.0@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096
       - name: Summarize changed native findings without overriding the scan
         if: always() && github.event_name != 'pull_request' && !cancelled()
-        run: python3 scripts/security/compare.py security-artifacts >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          python3 scripts/security/compare.py security-artifacts/candidates >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ inputs.web_axildb }}" != "true" ]; then
+            python3 scripts/security/compare.py security-artifacts >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
