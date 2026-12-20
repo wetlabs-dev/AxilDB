@@ -18,7 +18,10 @@ import { carePreview, treatmentPreview } from '@/lib/integrations/workflow-contr
 import { formatTypography } from '@/lib/typography'
 export const dynamic = 'force-dynamic'
 
+import {careAttestation} from '@/lib/integrations/care-review-list'
 function reportedAction(operation:string,parameters:unknown){
+  const statement=careAttestation(operation,parameters)
+  if(statement)return statement
   if(operation==='collection.accessions.merge.commit')return 'I confirm these specimens were physically combined on the stated date.'
   if(operation==='collection.movement.unassign.commit')return 'I confirm the plant was removed from this location.'
   if(operation==='collection.wishlist.research.commit'&&(parameters as {entry?:{kind?:string}})?.entry?.kind==='OBSERVATION')return 'I confirm this observation was made on the stated date.'
@@ -148,6 +151,11 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
       <dt>Performed</dt><dd>{'taskType' in data ? data.performedDate : formatDateTime(new Date(data.appliedAt),timezone)}</dd>
       {'mode' in data && <><dt>Recording</dt><dd>{data.mode==='SCHEDULED'?'Complete selected scheduled tasks':'Record proactive care'}</dd></>}
       {review.recipeName && <><dt>Recipe</dt><dd>{formatTypography(review.recipeName)}</dd></>}
+      {'fertilizer' in data && data.fertilizer && <>
+        {data.fertilizer.strength && <><dt>Reported strength</dt><dd>{formatTypography(data.fertilizer.strength)}</dd></>}
+        {data.fertilizer.dose && <><dt>Reported dose</dt><dd>{formatTypography(`${data.fertilizer.dose.amount} ${data.fertilizer.dose.unit}`)}</dd></>}
+        {data.fertilizer.waterVolume && <><dt>Reported water volume</dt><dd>{formatTypography(`${data.fertilizer.waterVolume.amount} ${data.fertilizer.waterVolume.unit}`)}</dd></>}
+      </>}
       {'doseAmount' in data && <><dt>Dose</dt><dd>{formatTypography(`${data.doseAmount} ${data.doseUnit}`)}</dd><dt>Water volume</dt><dd>{formatTypography(`${data.waterVolumeMl} mL`)}</dd><dt>Method</dt><dd>{formatTypography(data.applicationMethod.toLowerCase().replaceAll('_',' '))}</dd></>}
       <dt>Approval expires</dt><dd>{formatDateTime(preview.expiresAt,timezone)}</dd>
     </dl>

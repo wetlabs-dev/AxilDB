@@ -8,8 +8,7 @@ import { canManageCollection, collectionPath, requireCollectionManager, requireC
 import { prisma } from '@/lib/prisma'
 import { validRequestOrigin } from '@/lib/request-origin'
 import { timeZoneForPreference } from '@/lib/time'
-import { forecastConfiguration, loadCareForecast, previewQuietChange } from '@/lib/care-forecast-service'
-import { getCareQueue } from '@/lib/care-queue'
+import { saveQuietChange, loadCareForecast, previewQuietChange } from '@/lib/care-forecast-service'
 export const dynamic = 'force-dynamic'
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } })
 async function timezone(userId?: string) { return timeZoneForPreference(userId ? await prisma.emailPreference.findUnique({ where: { userId } }) : null) }
@@ -32,18 +31,7 @@ async function postForecast(req: NextRequest) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`care-calendar:${scope.collectionId}`}, 0))`
       const preview = await previewQuietChange(tx, scope, input.draft)
       if (preview.hash !== input.hash) return { stale: true, preview }
-      const existing = await forecastConfiguration(tx, scope)
-      const nextIds = preview.quietDays.map(day => day.id)
-      await tx.collectionQuietDay.deleteMany({ where: { collectionId: scope.collectionId, id: { notIn: nextIds } } })
-      for (const day of preview.quietDays) {
-        if (existing.quietDays.some(old => old.id === day.id && JSON.stringify(old) === JSON.stringify(day))) continue
-        await tx.collectionQuietDay.upsert({ where: { id: day.id }, create: { ...day, collectionId: scope.collectionId, createdByUserId: context.user.id, timezone: scope.timezone }, update: { ...day, timezone: scope.timezone } })
-      }
-      if (input.draft.kind === 'rule') {
-        const rule = preview.rules.find(rule => rule.careType === input.draft.careType)!
-        await tx.collectionQuietDayShiftRule.upsert({ where: { collectionId_careType: { collectionId: scope.collectionId, careType: rule.careType } }, create: { ...rule, collectionId: scope.collectionId }, update: rule })
-      }
-      await getCareQueue(tx, { ...scope, internalWorkflows:true, quietDayOverride: preview.quietDays, quietRuleOverride: preview.rules })
+      await saveQuietChange(tx, scope, preview)
       await tx.auditLog.create({ data: { collectionId: scope.collectionId, userId: context.user.id, userEmail: context.user.email, userRole: context.user.role, action: 'UPDATE', entityType: 'CARE_CALENDAR', summary: `Quiet Day updated: ${preview.earlier} earlier, ${preview.later} later; ${preview.todayCount} requiring attention today`, metadata: JSON.stringify({ draft: input.draft, hash: input.hash, changes: preview.changes }) } })
       return { stale: false, forecast: await loadCareForecast(tx, scope), notice: `Quiet Day updated. ${preview.changes.length} task(s) reconciled: ${preview.earlier} earlier, ${preview.later} later; ${preview.exceptions.length} scheduling conflict(s) need attention.` }
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000, maxWait: 15000 })

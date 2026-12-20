@@ -1,3 +1,4 @@
+import { openStatuses } from '@/lib/plant-issues'
 import { visibleApplications } from '@/lib/protocols/plan-scope'
 import { filterAuthorizedCare } from '@/lib/protocols/authority'
 import { activeProtocolCare } from '@/lib/inspections'
@@ -59,7 +60,7 @@ export async function attention(db: DB, collectionId: string) {
       metric(
         'Open or recurring issues',
         await count({
-          issues: { some: { status: { in: ['Open', 'Recurring'] } } },
+          issues: { some: { status: { in: openStatuses } } },
         }),
         active,
         'Review observations before considering treatment.'
@@ -978,7 +979,7 @@ export async function patterns(db: DB, collectionId: string) {
     where: {
       ...where,
       currentLocationId: { in: ids },
-      issues: { some: { status: { in: ['Open', 'Recurring'] } } },
+      issues: { some: { status: { in: openStatuses } } },
     },
     _count: true,
   })

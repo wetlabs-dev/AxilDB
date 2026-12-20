@@ -1,6 +1,6 @@
 'use server'
 
-import { configureDefinitionCadence } from '@/lib/care-cadence-service'
+import { configureDefinitionCadence, reconcileCareAdjustment } from '@/lib/care-cadence-service'
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { parseDateLocal, timeZoneForPreference } from '@/lib/time'
@@ -127,42 +127,14 @@ export async function saveCareCadences(fd: FormData) {
               },
             })
           const initialDate = get(`${activity}.initialDate`)
-          if (initialDate && !['NOT_APPLICABLE', 'DISABLED'].includes(mode)) {
-            const nextDueAt = parseDateLocal(initialDate, timezone)
-            if (!nextDueAt) throw new Error('Choose a valid initial due date.')
-            await tx.plantCareAdjustment.upsert({
-              where: {
-                collectionId_plantInstanceId_taskType: {
-                  collectionId: context.collection.id,
-                  plantInstanceId: instanceId,
-                  taskType: task,
-                },
-              },
-              create: {
-                collectionId: context.collection.id,
-                plantInstanceId: instanceId,
-                taskType: task,
-                nextDueAt,
-                userId: context.user.id,
-              },
-              update: { nextDueAt },
-            })
-          }
-          // The structured editor supersedes old sync cadence/disabled settings; retain initial dates and snoozes.
-          await tx.plantCareAdjustment.updateMany({
-            where: {
-              collectionId: context.collection.id,
-              plantInstanceId: instanceId,
-              taskType: task,
-            },
-            data: {
-              cadenceOverrideDays: null,
-              disabled: false,
-              ...(['NOT_APPLICABLE', 'DISABLED'].includes(mode)
-                ? { nextDueAt: null, snoozedUntil: null }
-                : {}),
-            },
-          })
+          const disabled = ['NOT_APPLICABLE', 'DISABLED'].includes(mode)
+          const nextDueAt = initialDate && !disabled ? parseDateLocal(initialDate, timezone) : undefined
+          if (initialDate && !disabled && !nextDueAt) throw new Error('Choose a valid initial due date.')
+          await reconcileCareAdjustment(tx, {
+            collectionId: context.collection.id,
+            plantInstanceId: instanceId,
+            taskType: task,
+          }, context.user.id, disabled, nextDueAt)
         } else {
           await configureDefinitionCadence(tx, {
             definitionId,

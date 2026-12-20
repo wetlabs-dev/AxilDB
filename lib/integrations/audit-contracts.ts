@@ -65,7 +65,7 @@ export const details = z
     ),
   })
   .strict()
-export const observations = scope.extend({ locationId: id, ...page })
+export const observations = scope.extend({ locationId: id, ...page }).omit({ fingerprint: true })
 export const observe = scope.extend({
   locationId: id,
   pest: z.string().trim().min(1).max(100),
@@ -91,7 +91,8 @@ const unit = z.enum(['DAY', 'WEEK', 'MONTH', 'YEAR'])
 const activity = z.enum(['GENERAL_INSPECTION', 'PEST_INSPECTION'])
 const shared = { ...writeIdentity, recommendationId: id.optional() }
 export const profile = scope.extend({
-  ...shared,
+  ...writeIdentity,
+  description: z.string().trim().min(1).max(500).nullable().optional(),
   profileId: id.optional(),
   name: z.string().trim().min(1).max(100),
   health: interval,
@@ -169,6 +170,7 @@ const scheduleTarget = {
 }
 export const scheduleQuery = scope.extend(scheduleTarget)
 export const scheduleChange = scheduleQuery.extend({
+  initialDate:z.iso.date().nullable().optional(),
   ...writeIdentity,
   change: z.enum(['SET', 'CLEAR', 'DISABLE', 'NOT_APPLICABLE']),
   interval: interval.optional(),
@@ -324,6 +326,7 @@ export const substrateRecord = z.object({
     z.object({
       changedAt: z.string(),
       previousVersionId: id.nullable(),
+      previousMode:id.nullable(),newMode:id,
       newVersionId: id.nullable(),
       eventId: id.nullable(),
     })

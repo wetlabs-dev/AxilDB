@@ -308,16 +308,19 @@ export async function saveTreatmentProductService(db: Prisma.TransactionClient, 
 }
 
 export async function recordBatchTreatmentApplicationsService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData, external = false,
-  reviewedSteps?:ReadonlyMap<string,string>, approval?:import('./protocols/store').Actor['approval']) {
+  reviewedSteps?:ReadonlyMap<string,string>, approval?:import('./protocols/store').Actor['approval'],
+  explicitConditions?: ReadonlyMap<string,string|null>) {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collection.id + ':catalog'}, 0))`
   const plantIds = [...new Set(selected(fd, 'plantInstanceId'))]
   if(reviewedSteps&&(!external||reviewedSteps.size!==plantIds.length||plantIds.some(id=>!reviewedSteps.get(id))))
     throw Error('The approved application list has changed.')
+  if(explicitConditions&&(!external||reviewedSteps||explicitConditions.size!==plantIds.length||plantIds.some(id=>!explicitConditions.has(id))))
+    throw Error('The reviewed condition list has changed.')
   if(plantIds.length>250) throw Error('Select at most 250 plants.')
   if (!plantIds.length) throw new Error('Select at least one plant.')
   const treatmentDefinitionId = value(fd, 'treatmentDefinitionId')
   const idempotencyKey = value(fd, 'idempotencyKey') || crypto.randomUUID()
-  const requestDigest=createHash('sha256').update(JSON.stringify([user.id,external,...(reviewedSteps?[[...reviewedSteps]]:[]),[...fd.entries()].filter(([k])=>!k.startsWith('$ACTION_')).sort(([a],[b])=>a.localeCompare(b))])).digest('hex')
+  const requestDigest=createHash('sha256').update(JSON.stringify([user.id,external,...(explicitConditions?[[...explicitConditions]]:[]),...(reviewedSteps?[[...reviewedSteps]]:[]),[...fd.entries()].filter(([k])=>!k.startsWith('$ACTION_')).sort(([a],[b])=>a.localeCompare(b))])).digest('hex')
   const prior=await db.treatmentApplicationBatch.findUnique({where:{collectionId_idempotencyKey:{collectionId:collection.id,idempotencyKey}}})
   if(prior){
     if(prior.createdByUserId!==user.id||(prior.sharedValuesJson as {requestDigest?:string})?.requestDigest!==requestDigest)
@@ -359,8 +362,8 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
     const chosen = selectedSteps.get(plant.id)
     const pendingStep = chosen ? byStep.get(chosen) : undefined
     if(chosen && pendingStep?.plan.plantInstanceId !== plant.id) throw Error('The selected treatment step is no longer eligible for this accession and time.')
-    const linked = pendingStep?.plan.plantConditionId
-    const condition = pendingStep
+    const linked = explicitConditions ? explicitConditions.get(plant.id) : pendingStep?.plan.plantConditionId
+    const condition = pendingStep || explicitConditions
       ? plant.conditions.find(item => item.collectionId === collection.id && item.id === linked)
       : plant.conditions.find(item => treatment.conditionTypes.some(type => type.conditionType === item.category))
     if(linked && !condition) throw Error('Review the linked plant condition before recording this application.')
@@ -391,7 +394,7 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
       const item = await tx.treatmentApplicationBatchItem.create({ data: { collectionId: collection.id, batchId: created.id, plantInstanceId: plant.id, plantConditionId: condition?.id || null, treatmentPlanStepId: pendingStep?.id || null, status: 'COMPLETED', warningSnapshotJson: json(warnings) } })
       const perPlantDose = doses.get(plant.id)
       const perPlantNotes = optional(fd, `notes:${plant.id}`)
-      const application = await tx.treatmentApplication.create({ data: { collectionId: collection.id, plantInstanceId: plant.id, plantConditionId: condition?.id || null, treatmentPlanId: pendingStep?.plan.id || null, treatmentPlanStepId: pendingStep?.id || null, treatmentDefinitionId, treatmentProductId: product?.id || null, treatmentApplicationBatchItemId: item.id, appliedByUserId: user.id, appliedAt, treatmentNameSnapshot: treatment.name, productNameSnapshot: product?.name || null, ...shared, waterVolumeMl: null, doseAmount: perPlantDose ?? null, notes: perPlantNotes || shared.notes, intervalOverrideNote, instructionsSnapshot: treatment.instructions, safetySnapshotJson: json({ individualVolumeMl: volumes.get(plant.id) ?? null, ...treatmentSnapshot(treatment).safety, warnings, formulation: { ...treatmentSnapshot(treatment), products: treatment.products } }) } })
+      const application = await tx.treatmentApplication.create({ data: { collectionId: collection.id, plantInstanceId: plant.id, plantConditionId: condition?.id || null, treatmentPlanId: pendingStep?.plan.id || null, treatmentPlanStepId: pendingStep?.id || null, treatmentDefinitionId, treatmentProductId: product?.id || null, treatmentApplicationBatchItemId: item.id, appliedByUserId: user.id, appliedAt, treatmentNameSnapshot: treatment.name, productNameSnapshot: product?.name || null, ...shared, waterVolumeMl: null, doseAmount: perPlantDose ?? null, notes: perPlantNotes || shared.notes, intervalOverrideNote, instructionsSnapshot: treatment.instructions, safetySnapshotJson: json({ individualVolumeMl: volumes.get(plant.id) ?? null, ...treatmentSnapshot(treatment).safety, warnings, formulation: { ...treatmentSnapshot(treatment), updatedAt: treatment.updatedAt, maximumApplications: treatment.maximumApplications, products: treatment.products } }) } })
       if (pendingStep) await tx.treatmentPlanStep.update({ where: { id: pendingStep.id, status:'PENDING' }, data: { status: 'COMPLETED', completedAt: appliedAt, completedByUserId: user.id, completionNotes: perPlantNotes || shared.notes } })
       await recordRegimenApplication(tx,application,new Date(),shared,checked(fd,'timingReviewed'),
         external?{approval}:{performedBy:user.id})

@@ -119,7 +119,7 @@ export const inspectionOutput = z
 export const profileQuery = issueQuery.omit({plantInstanceId:true})
 export const profileOutput = z.object({
   items:z.array(z.object({
-    id,name:z.string(),health:z.number(),healthUnit:z.string(),pest:z.number(),pestUnit:z.string(),
+    id,name:z.string(),description:z.string().nullable(),starter:z.string().nullable(),health:z.number(),healthUnit:z.string(),pest:z.number(),pestUnit:z.string(),
     version:z.number(),archived:z.boolean(),coordinate:z.boolean(),
   }).strict()),hasMore:z.boolean(),
 }).strict()

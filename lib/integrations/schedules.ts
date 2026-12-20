@@ -6,10 +6,13 @@ import {
   resolveInitialCareSchedule,
   validateCadenceState,
 } from '../care-cadences'
-import { configureDefinitionCadence } from '../care-cadence-service'
+import {
+  configureDefinitionCadence,
+  reconcileCareAdjustment,
+} from '../care-cadence-service'
 import { inspectionCadence } from '../inspections'
 import { effectiveFertilizerAssignment } from '../fertilizers'
-import { timeZoneForPreference, dateInputValue } from '../time'
+import { parseDateLocal, timeZoneForPreference, dateInputValue } from '../time'
 import { fail } from './contracts'
 import type { scheduleChange, scheduleQuery } from './audit-contracts'
 
@@ -64,6 +67,19 @@ export async function inspectSchedule(
     timezone = timeZoneForPreference(
       await db.emailPreference.findUnique({ where: { userId } })
     )
+  if (
+    change?.initialDate !== undefined &&
+    (byDefinition || !['CLEAR', 'SET'].includes(change.change))
+  )
+    return fail(400, 'invalid_initial_date')
+  const initial = change?.initialDate
+    ? parseDateLocal(change.initialDate, timezone)
+    : null
+  if (
+    change?.initialDate &&
+    (!initial || dateInputValue(initial, timezone) !== change.initialDate)
+  )
+    return fail(400, 'invalid_initial_date')
   const { event, task } = cadenceActivities.find(
     (a) => a.activity === activity
   )!
@@ -96,7 +112,7 @@ export async function inspectSchedule(
       ...(byDefinition ? {} : { id: targetId }),
     },
     orderBy: { id: 'asc' },
-    take: 51,
+    take: 501,
     select: {
       id: true,
       plantId: true,
@@ -107,7 +123,30 @@ export async function inspectSchedule(
       inspectionProfile: true,
       inspectionAssignedAt: true,
       inspectionWatches: { where: { endedAt: null }, orderBy: { id: 'asc' } },
-      protocolEnrollments: activeProtocolCare, careCadenceOverrides: { where: { activity } },
+      protocolEnrollments: {
+        ...activeProtocolCare,
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          visits: {
+            where: { exitedAt: null },
+            orderBy: { id: 'asc' },
+            select: {
+              contributions: {
+                where: { endsAt: null },
+                select: {
+                  id: true,
+                  dimension: true,
+                  value: true,
+                  startsAt: true,
+                },
+                orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+              },
+            },
+          },
+        },
+      },
+      careCadenceOverrides: { where: { activity } },
       careAdjustments: {
         where: { collectionId, taskType: task },
         orderBy: { id: 'asc' },
@@ -115,8 +154,29 @@ export async function inspectSchedule(
       husbandryOverride: { include: { fertilizerRecipe: true } },
     },
   })
-  await filterAuthorizedCare(db,collectionId,plants)
-  if (plants.length > 50) return fail(422, 'impact_too_large')
+  await filterAuthorizedCare(db, collectionId, plants)
+  // Resolve ties across different visits in the same order as queueCareSettings.
+  for (const plant of plants)
+    plant.protocolEnrollments.sort((a, b) => {
+      const first = (row: typeof a) =>
+        row.visits
+          .flatMap((v) => v.contributions)
+          .filter(
+            (c) =>
+              c.dimension === activity ||
+              (c.dimension === 'PROFILE' && activity.endsWith('_INSPECTION'))
+          )[0]
+      const x = first(a),
+        y = first(b)
+      return x && y
+        ? +x.startsAt - +y.startsAt || x.id.localeCompare(y.id)
+        : x
+        ? -1
+        : y
+        ? 1
+        : a.id.localeCompare(b.id)
+    })
+  if (plants.length > 500) return fail(422, 'impact_too_large')
   const history = await db.plantCareEvent.groupBy({
     by: ['plantInstanceId'],
     where: {
@@ -145,15 +205,32 @@ export async function inspectSchedule(
     activity + ' · ' + p.target + ' · ' + targetId,
     'Current default · ' + JSON.stringify(defaults),
   ]
+  if (change && !byDefinition)
+    summary.push(
+      'Reset legacy cadence and disabled flags.' +
+        (['DISABLE', 'NOT_APPLICABLE'].includes(change.change)
+          ? ' Clear pending dates and snoozes.'
+          : change.initialDate === undefined
+          ? ' Preserve pending dates and snoozes.'
+          : ' Initial due date · ' + (change.initialDate ?? 'clear'))
+    )
+  if(change&&activity==='FERTILIZING') summary.push('Fertilizer pause settings and legacy intervals stay unchanged. Review those separately.')
   const items = plants.map((plant) => {
     const adjustment = plant.careAdjustments[0]
-    const lastCompleted = proposedLastCompletion ?? history.find((h) => h.plantInstanceId === plant.id)
-      ?._max.performedAt
+    const lastCompleted =
+      proposedLastCompletion ??
+      history.find((h) => h.plantInstanceId === plant.id)?._max.performedAt
+    const assignment = effectiveFertilizerAssignment(
+      definition.husbandryGuide,
+      plant.husbandryOverride
+    )
+    if (assignment.recipe && assignment.recipe.collectionId !== collectionId)
+      return fail(404, 'recipe_unavailable')
     const hasRecipe = Boolean(
-      effectiveFertilizerAssignment(
-        definition.husbandryGuide,
-        plant.husbandryOverride
-      ).recipe?.active
+      !assignment.paused &&
+        assignment.recipe?.active &&
+        !assignment.recipe.archivedAt &&
+        !assignment.recipe.draft
     )
     const old = plant.careCadenceOverrides[0]
     const calculate = (proposed: boolean) => {
@@ -190,15 +267,22 @@ export async function inspectSchedule(
         now,
         timezone
       )
+      const reset = proposed && !byDefinition && change
+      const disabled =
+        reset && ['DISABLE', 'NOT_APPLICABLE'].includes(change.change)
       const { dueAt, basis } = resolveInitialCareSchedule({
         ...resolved,
         lastCompleted,
         lifecycleDate: plant.propagationDate || plant.acquisitionDate,
         createdAt: plant.createdAt,
         initialAnchorAt: adjustment?.initialAnchorAt,
-        nextDueAt: adjustment?.nextDueAt,
-        snoozedUntil: adjustment?.snoozedUntil,
-        disabled: adjustment?.disabled,
+        nextDueAt: disabled
+          ? null
+          : reset && change.initialDate !== undefined
+          ? initial
+          : adjustment?.nextDueAt,
+        snoozedUntil: disabled ? null : adjustment?.snoozedUntil,
+        disabled: reset ? false : adjustment?.disabled,
         hasRecipe,
         timezone,
       })
@@ -251,10 +335,13 @@ export async function inspectSchedule(
       items,
     },
     summary,
+    plants,
+    now,
+    definition,
     state: [definition, plants, history, summary, timezone],
   }
 }
-export async function applySchedule(db: DB, p: Input) {
+export async function applySchedule(db: DB, p: Input, userId: string) {
   if (p.target === 'DEFINITION') {
     await configureDefinitionCadence(db, {
       definitionId: p.targetId,
@@ -283,6 +370,26 @@ export async function applySchedule(db: DB, p: Input) {
         update: data,
       })
     }
+    const taskType = cadenceActivities.find(
+      (a) => a.activity === p.activity
+    )!.task
+    const keyAdj = {
+      collectionId: p.collectionId,
+      plantInstanceId: p.targetId,
+      taskType,
+    }
+    const timezone = timeZoneForPreference(
+      await db.emailPreference.findUnique({ where: { userId } })
+    )
+    await reconcileCareAdjustment(
+      db,
+      keyAdj,
+      userId,
+      ['DISABLE', 'NOT_APPLICABLE'].includes(p.change),
+      typeof p.initialDate === 'string'
+        ? parseDateLocal(p.initialDate, timezone)
+        : p.initialDate
+    )
   }
   return { id: p.targetId }
 }

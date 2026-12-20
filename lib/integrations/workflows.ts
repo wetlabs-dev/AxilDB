@@ -1,3 +1,5 @@
+import {findSameDayCareRecords} from '../bulk-care'
+import {measuredFields} from './fertilizer-measurements'
 import { visibleApplications } from '@/lib/protocols/plan-scope'
 import { documentedInterval } from '../protocols/treatment-timing'
 import { legacyOutputIds } from '@/lib/protocols/legacy-outputs'
@@ -50,7 +52,7 @@ export async function queue(db: Prisma.TransactionClient, context: IntegrationCo
   const items=await getCareQueue(db,{collectionId,collectionSlug:collection.slug,userId:context.user.id,timezone,persistQuietPlan:false,scopedWorkflowReads:true})
   return {items,timezone}
 }
-export async function previewState(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, data: Care|Treatment, linkedRegimen?:ReadonlyMap<string,string|null>) {
+export async function previewState(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, data: Care|Treatment, conditionLinks?:ReadonlyMap<string,string|null>, advancesRegimen=!!conditionLinks) {
   await db.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${data.collectionId + ':catalog'}, 0))`
   const {actor,plants,ids}=await workflowTargets(db,context,op,data)
   const warnings:string[]=[]
@@ -58,6 +60,7 @@ export async function previewState(db: Prisma.TransactionClient, context: Integr
   let recipeName:string|null=null
   if('taskType' in data) {
     const {items,timezone}=await queue(db,context,data.collectionId)
+    if(data.fertilizer&&(data.taskType!=='FERTILIZE'||ids.length!==1||!Object.keys(data.fertilizer).length))return fail(400,'measure_one_fertilized_plant')
     const performed=parseDateLocal(data.performedDate,timezone)
     if(!performed||dateInputValue(performed,timezone)!==data.performedDate||data.performedDate>dateInputValue(new Date(),timezone))return fail(400,'invalid_performed_date')
     if(data.mode==='PROACTIVE'&&data.occurrences.length)return fail(400,'unexpected_occurrences')
@@ -68,6 +71,13 @@ export async function previewState(db: Prisma.TransactionClient, context: Integr
       for(const entry of data.occurrences) {
         const item=selected.find(i=>i.key===entry.key&&i.plantInstanceId===entry.plantInstanceId)
         if(!item||!scheduledCareAllowed(item)||careOccurrence(item)!==entry.occurrence||item.reminderId||item.condition||item.bloomEventId)return fail(409,'occurrence_changed')
+        if(!careAvailability(item,timezone).actionableToday){
+          // Keep the existing duplicate receipt when today's care already advanced the queue.
+          // A later occurrence must never authorize a new factual record.
+          const careType=({WATER:'WATERING',FERTILIZE:'FERTILIZING',PRUNE:'PRUNING',HEALTH_CHECK:'HEALTH_CHECK',PEST_CHECK:'PEST_CHECK'} as const)[data.taskType]
+          const previous=await findSameDayCareRecords(db,{collectionId:data.collectionId,plantInstanceIds:[entry.plantInstanceId],careType,referenceDate:performed,timezone,fertilizerRecipeId:data.fertilizerRecipeId})
+          if(!previous.length)return fail(409,'occurrence_unavailable')
+        }
         if(item.fertilizerRecipeId&&item.fertilizerRecipeId!==data.fertilizerRecipeId)return fail(409,'recipe_changed')
       }
     }
@@ -77,10 +87,14 @@ export async function previewState(db: Prisma.TransactionClient, context: Integr
       await requireCollectionScope(db,context,findOp('recipes.read'),data.collectionId);await productAccess(db,context,data.collectionId)
       const resolved=await readRecipe(db,data.collectionId,'FERTILIZER',data.fertilizerRecipeId)
       recipe=resolved;recipeName=resolved.name
+      if(data.fertilizer){
+        if(resolved.lifecycleStatus!=='ACTIVE'||resolved.ingredients.some(i=>!i.active))return fail(409,'recipe_unavailable')
+        recipe=await db.fertilizerRecipe.findUniqueOrThrow({where:{collectionId:data.collectionId,id:data.fertilizerRecipeId},include:{products:{include:{product:true},orderBy:{id:'asc'}}}})
+      }
     }
     const adjustments=await db.plantCareAdjustment.findMany({where:{collectionId:data.collectionId,plantInstanceId:{in:ids}},orderBy:{id:'asc'}})
     const history=await db.plantCareEvent.groupBy({by:['plantInstanceId'],where:{collectionId:data.collectionId,plantInstanceId:{in:ids}},_count:true,_max:{performedAt:true},orderBy:{plantInstanceId:'asc'}})
-    extra={occurrences:selected.map(i=>[i.key,careOccurrence(i)]).sort(([a],[b])=>a.localeCompare(b)),adjustments,history,recipe,timezone}
+    extra={occurrences:selected.map(i=>[i.key,careOccurrence(i)]).sort(([a],[b])=>a.localeCompare(b)),adjustments,history,recipe,timezone,...(data.fertilizer?{reported:data}:{})}
     warnings.push('Record only care that was physically completed. Existing same-day records may be reported as already completed.')
   } else {
     if(new Date(data.appliedAt)>new Date())return fail(400,'future_application')
@@ -99,10 +113,10 @@ export async function previewState(db: Prisma.TransactionClient, context: Integr
         db.plantDefinition.findUnique({where:{id:plant.plantDefinitionId},select:{tags:true}}),
         db.treatmentApplication.aggregate({where:{voidedAt:null,plantInstanceId:plant.id,collectionId:data.collectionId,treatmentDefinitionId:treatment.id},_count:true,_max:{appliedAt:true,updatedAt:true}}),
       ])
-      if(linkedRegimen&&applications._count&&!documentedInterval(treatment.minimumIntervalDays))
+      if(conditionLinks&&applications._count&&!documentedInterval(treatment.minimumIntervalDays))
         return fail(422,'treatment_interval_required')
-      const linked=linkedRegimen?.get(plant.id)
-      const condition=linkedRegimen ? conditions.find(c=>c.id===linked)
+      const linked=conditionLinks?.get(plant.id)
+      const condition=conditionLinks ? conditions.find(c=>c.id===linked)
         : conditions.find(c=>treatment.conditionTypes.some(t=>t.conditionType===c.category))
       if(linked&&!condition)return fail(409,'review_linked_condition')
       const plantWarnings=treatmentSafetyWarnings({treatment,conditionCategory:condition?.category,applicableConditionTypes:treatment.conditionTypes.map(c=>c.conditionType),tagCautions:treatment.cautionTags.filter(c=>tags?.tags.some(t=>t.plantTagId===c.plantTagId)),activeBloom:!!blooms.length,activeQuarantine:!!quarantines.length,lastAppliedAt:applications._max.appliedAt??undefined,now:new Date(data.appliedAt)})
@@ -110,7 +124,7 @@ export async function previewState(db: Prisma.TransactionClient, context: Integr
       for(const warning of plantWarnings)warnings.push(`${plant.plantId}: ${warning.message}`)
       states.push({conditions,blooms,quarantines,tags,applications})
     }
-    warnings.push(linkedRegimen
+    warnings.push(advancesRegimen
       ? 'Review the product label. Only the selected treatment steps and their dependent workflow stages can advance.'
       : 'These quantities are reported facts, not verified pesticide directions. No follow-ups or treatment plan steps will be changed.')
     extra={treatment,recipe,states}
@@ -200,6 +214,7 @@ export async function applyCareRecords(db:Prisma.TransactionClient,context:Integ
     for(const id of ids) {
       const fd=new FormData();fd.set('plantInstanceId',id);fd.set('taskType',data.taskType);fd.set('performedAt',data.performedDate);fd.set('notes',data.notes);fd.set('queueCompletion','on')
       if(data.fertilizerRecipeId)fd.set('fertilizerRecipeId',data.fertilizerRecipeId)
+      measuredFields(fd,data.fertilizer)
       const result=await applyCareQueueMutation(db,actor,'complete',fd)
       if(result.skipped)alreadyCompleted++;else completed++
       if(result.eventId) {

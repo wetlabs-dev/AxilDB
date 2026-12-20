@@ -11,9 +11,9 @@ import {
 import { monitoringInput } from '@/lib/issue-contracts'
 import { starters } from '@/lib/inspections'
 import { validateCadence } from '@/lib/care-cadences'
-import { applyCareQueueMutation } from '@/lib/care-queue-mutations'
+import { recordInspection } from '@/lib/inspection-session'
 import { executeCareOperation } from '@/lib/care-queue-operations'
-import { observeIssue, startMonitoring } from '@/lib/plant-issues'
+import { startMonitoring } from '@/lib/plant-issues'
 import { issueInput } from '@/lib/issue-contracts'
 import {
   parseDateLocal,
@@ -202,23 +202,6 @@ export async function saveInspection(fd: FormData) {
               })
             )
           } else if (command === 'record') {
-            const eventIds: string[] = []
-            for (const task of ['HEALTH_CHECK', 'PEST_CHECK']) {
-              if (get(task) !== 'on') continue
-              const data = new FormData()
-              data.set('queueCompletion', 'on')
-              data.set('plantInstanceId', plantInstanceId)
-              data.set('taskType', task)
-              data.set('notes', get('careNotes').slice(0, 2000))
-              const result = await applyCareQueueMutation(
-                tx,
-                context,
-                'complete',
-                data
-              )
-              if (result.eventId) eventIds.push(result.eventId)
-            }
-            if (get('event')) eventIds.push(get('event'))
             const titles = [
               ...new Set(
                 [...fd.getAll('title').map(String), get('custom')].filter(
@@ -240,33 +223,30 @@ export async function saveInspection(fd: FormData) {
               (!titles.length && !checked)
             )
               throw new Error('Select a check or issue.')
-            for (const title of titles) {
-              await observeIssue(
-                tx,
-                userId,
-                issueInput.parse({
-                  collectionId,
-                  plantInstanceId,
-                  title,
-                  issueId: id || undefined,
-                  version: id ? version : undefined,
-                  status: get('status') || 'Open',
-                  trend: get('trend'),
-                  severity: get('severity'),
-                  certainty: get('certainty'),
-                  extent: get('extent'),
-                  structures: get('structures'),
-                  evidence: get('evidence'),
-                  notes: get('notes'),
-                }),
-                {
-                  eventIds,
-                  photoId: get('photo') || undefined,
-                  treatmentId: get('treatment') || undefined,
-                  observedAt: date('observed'),
-                }
-              )
-            }
+            await recordInspection(tx, context, {
+              plantInstanceId,
+              careNotes: get('careNotes').slice(0, 2000),
+              checks: ['HEALTH_CHECK', 'PEST_CHECK'].filter(task => get(task) === 'on'),
+              eventId: get('event') || undefined,
+              photoId: get('photo') || undefined,
+              treatmentId: get('treatment') || undefined,
+              observedAt: titles.length ? date('observed') : undefined,
+              issues: titles.map(title => issueInput.parse({
+                collectionId,
+                plantInstanceId,
+                title,
+                issueId: id || undefined,
+                version: id ? version : undefined,
+                status: get('status') || 'Open',
+                trend: get('trend'),
+                severity: get('severity'),
+                certainty: get('certainty'),
+                extent: get('extent'),
+                structures: get('structures'),
+                evidence: get('evidence'),
+                notes: get('notes'),
+              })),
+            })
           } else throw new Error('Unknown inspection action.')
         }
         return { saved: true }

@@ -1,0 +1,17 @@
+import { specs as calendar } from './review-calendar-contracts'
+import { specs as health } from './review-health-contracts'
+import { specs as therapy } from './review-therapy-contracts'
+import { specs as husbandry } from './review-husbandry-contracts'
+import type { Spec } from './care-review-spec'
+const specs = { calendar, health, therapy, husbandry }
+export const reviews = (Object.keys(specs) as (keyof typeof specs)[]).flatMap((domain) =>
+  specs[domain].map((spec) => ({ ...spec, domain }))
+)
+export const identifiers = (s: Spec) => (s.output ? [s.id] : [s.id + '.preview', s.id + '.commit'])
+export function reviewSpec(operation: string) {
+  return reviews.find((s) => identifiers(s).includes(operation))
+}
+export function careAttestation(operation: string, params: unknown) {
+  const confirm = reviewSpec(operation)?.confirm
+  return typeof confirm === 'function' ? confirm(params as Record<string, unknown>) : confirm ?? null
+}

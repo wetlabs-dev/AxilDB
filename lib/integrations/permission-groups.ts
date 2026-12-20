@@ -1,3 +1,4 @@
+import {reviews,identifiers} from './care-review-list'
 // Presentation only. Never persist a group as a grant.
 export const permissionGroups = [
   {
@@ -536,6 +537,8 @@ export const permissionGroups = [
     ],
   },
 ]
+for(const group of permissionGroups)for(const cap of group.capabilities)
+ cap.ids.push(...reviews.filter(s=>s.group===cap.id).flatMap(identifiers))
 const index = new Map<string, { group: string; capability: string }>()
 for (const group of permissionGroups)
   for (const cap of group.capabilities)

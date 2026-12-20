@@ -131,7 +131,7 @@ export function calendarSchedule(items: CareQueueItem[], config: CalendarConfig,
 
 // A missed task keeps its true due date. Forecast its next possible visit only
 // once, and never assume completion on a closed day.
-function carryDate(item: CareQueueItem, config: CalendarConfig, today: Date, end: Date) {
+export function carryDate(item: CareQueueItem, config: CalendarConfig, today: Date, end: Date) {
   if (item.dueAt >= today || item.schedulingConflict) return item.dueAt
   let date = today
   while (date < end && quietDateReasons(date, config, item.locationId).length)

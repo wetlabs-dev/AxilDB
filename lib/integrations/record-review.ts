@@ -5,7 +5,13 @@ export type Proposal = {
   state: unknown
   summary: string[]
   warnings?: string[]
-  save: (previewId: string) => Promise<{ id: string; accessions?: { id: string; plantId: string }[] }>
+  save: (
+    previewId: string
+  ) => Promise<{
+    id: string
+    results?: { key: string; status: 'completed' | 'skipped'; eventId: string | null }[]
+    accessions?: { id: string; plantId: string }[]
+  }>
 }
 export function version(row: { updatedAt: Date }, expected: string) {
   if (row.updatedAt.toISOString() !== expected) return fail(409, 'version_conflict')

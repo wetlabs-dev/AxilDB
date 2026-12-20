@@ -1,3 +1,4 @@
+import { openStatuses } from '@/lib/plant-issues'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { createHash } from 'node:crypto'
 import { dateInputValue, timeZoneForPreference, addCalendarDays } from './time'
@@ -114,7 +115,7 @@ export async function watchCycle(db: DB, now = new Date()) {
       id: true,
       currentLocationId: true,
       issues: {
-        where: { status: { in: ['Open', 'Recurring'] } },
+        where: { status: { in: openStatuses } },
         select: { id: true, status: true, updatedAt: true },
         orderBy: { id: 'asc' },
         take: 51,

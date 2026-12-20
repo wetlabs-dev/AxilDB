@@ -1,3 +1,4 @@
+import { openStatuses } from '@/lib/plant-issues'
 import type { Prisma } from '@prisma/client'
 import * as s from './audit-contracts'
 import { inspectSchedule } from './schedules'
@@ -50,7 +51,7 @@ export async function operationalRead(
       if (!(duration > 0 && duration <= 366 * 86400000))
         return fail(400, 'invalid_history_window')
     }
-    const activeIssue = { status: { in: ['Open', 'Recurring'] } }
+    const activeIssue = { status: { in: openStatuses } }
     const event = history && {
       collectionId,
       eventType: history.event,

@@ -68,6 +68,16 @@ export async function applyDeconfliction(db: PrismaClient, scope: ForecastScope 
     if(plantIds.length)await tx.$queryRaw(Prisma.sql`SELECT id FROM "PlantInstance" WHERE "collectionId"=${scope.collectionId} AND id IN (${Prisma.join([...new Set(plantIds)].sort())}) ORDER BY id FOR UPDATE NOWAIT`)
     const preview=await previewDeconfliction(tx,scope,input.selections)
     if(preview.hash!==input.hash || preview.exceptions && input.confirmExceptions !== true) return {reviewRequired:true,changed:preview.changed,applied:[],notice:'The schedule changed or manual exceptions need confirmation. Review the refreshed suggestions.'}
+    const applied=await saveResolutions(tx,scope,preview)
+    const result={reviewRequired:false,changed:preview.changed,applied,notice:`${applied.length} resolution(s) applied. ${preview.changed.length} changed task(s) need review.`}
+    await tx.careQueueOperation.deleteMany({where:{collectionId:scope.collectionId,expiresAt:{lt:new Date()}}})
+    await tx.careQueueOperation.create({data:{...receiptKey,action:'deconflict',payloadHash,result,expiresAt:new Date(input.issuedAt+7*86400000)}})
+    return result
+  },{maxWait:15000,timeout:30000})
+}
+
+// Both callers hold the calendar lock and rebuild the selected preview inside their write transaction.
+export async function saveResolutions(tx:Prisma.TransactionClient,scope:ForecastScope & {userId:string},preview:Awaited<ReturnType<typeof previewDeconfliction>>) {
     const decisions=preview.valid.map(({selection,item,date,earlyWatering})=>({collectionId:scope.collectionId,scheduleKey:selection.key,taskKey:item.key.replace(/(:projection)+$/,''),plantInstanceId:item.plantInstanceId||null,careType:item.taskType,timezone:preview.state.config.timezone,originalDueAt:item.originalDueAt||item.dueAt,adjustedDueAt:date,shiftDirection:selection.direction,ruleUsed:manualDeconflictionRule,reason:earlyWatering?'Early watering: check substrate moisture before watering.':'Manually resolved around Quiet Days.'}))
     const applied=decisions.map(row=>row.scheduleKey)
     const existing=applied.length?await tx.careQuietDayAdjustment.findMany({where:{collectionId:scope.collectionId,scheduleKey:{in:applied}},select:{scheduleKey:true}}):[]
@@ -80,10 +90,6 @@ export async function applyDeconfliction(db: PrismaClient, scope: ForecastScope 
       FROM (VALUES ${Prisma.join(updates.map(row=>Prisma.sql`(${row.scheduleKey}::text, ${row.adjustedDueAt}::timestamp, ${row.shiftDirection}::text, ${row.reason}::text)`))}) AS candidate(key,destination,direction,reason)
       WHERE current."collectionId"=${scope.collectionId} AND current."scheduleKey"=candidate.key
     `)
-    if(applied.length) await tx.auditLog.create({data:{collectionId:scope.collectionId,userId:scope.userId,action:'UPDATE',entityType:'CARE_DECONFLICTION',summary:`Resolved ${applied.length} scheduling conflict(s)`,metadata:JSON.stringify({source:manualDeconflictionRule,approvedAt:new Date(),hash:input.hash,decisions:preview.valid.map(v=>({key:v.selection.key,direction:v.selection.direction,originalDate:v.item.originalDueAt||v.item.dueAt,destination:v.date,exception:v.exception,earlyWatering:v.earlyWatering}))})}})
-    const result={reviewRequired:false,changed:preview.changed,applied,notice:`${applied.length} resolution(s) applied. ${preview.changed.length} changed task(s) need review.`}
-    await tx.careQueueOperation.deleteMany({where:{collectionId:scope.collectionId,expiresAt:{lt:new Date()}}})
-    await tx.careQueueOperation.create({data:{...receiptKey,action:'deconflict',payloadHash,result,expiresAt:new Date(input.issuedAt+7*86400000)}})
-    return result
-  },{maxWait:15000,timeout:30000})
+    if(applied.length) await tx.auditLog.create({data:{collectionId:scope.collectionId,userId:scope.userId,action:'UPDATE',entityType:'CARE_DECONFLICTION',summary:`Resolved ${applied.length} scheduling conflict(s)`,metadata:JSON.stringify({source:manualDeconflictionRule,approvedAt:new Date(),hash:preview.hash,decisions:preview.valid.map(v=>({key:v.selection.key,direction:v.selection.direction,originalDate:v.item.originalDueAt||v.item.dueAt,destination:v.date,exception:v.exception,earlyWatering:v.earlyWatering}))})}})
+    return applied
 }

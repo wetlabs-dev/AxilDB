@@ -70,7 +70,7 @@ async function executeWithinTransaction(context: IntegrationContext, op: Operati
     if(op.handler==='profiles'){
       const {offset,limit}=profileQuery.parse(input)
       const rows=await db.inspectionProfile.findMany({where:{collectionId},orderBy:{id:'asc'},skip:offset,take:limit+1,
-        select:{id:true,name:true,health:true,healthUnit:true,pest:true,pestUnit:true,coordinate:true,version:true,archived:true}})
+        select:{id:true,name:true,description:true,starter:true,health:true,healthUnit:true,pest:true,pestUnit:true,coordinate:true,version:true,archived:true}})
       return op.outputSchema.parse({items:rows.slice(0,limit),hasMore:rows.length>limit})
     }
     if(op.handler==='inspection'){

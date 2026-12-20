@@ -60,6 +60,7 @@ import { collectionRoleAtLeast, isServerAdminRole } from '@/lib/roles'
 import { assertLocationParentAllowed, descendantLocationIds, isQuarantineLocation, nextLocationCode, normalizeQuarantineRiskLevel, quarantineChecklistItems } from '@/lib/locations'
 import { evaluatePlantLocationCompatibility, getEffectiveLocationEnvironment, getEffectivePlantEnvironmentRequirements } from '@/lib/location-compatibility'
 import { emitDomainEvent } from '@/lib/events/emit'
+import { conditionTransition, quarantineTransition, ensureAvailableIsolation } from '@/lib/health-transitions'
 import { sourceRowsFromForm, validateCommerceSelection, validateSourceRows } from '@/lib/provenance'
 import { parseTagIds } from '@/lib/plant-tags'
 import { isHistoricalConstituent } from '@/lib/plant-instance-merges'
@@ -1004,13 +1005,12 @@ export async function startPlantQuarantine(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(await collectionSlug(fd))
   const plantInstanceId = val(fd, 'plantInstanceId')!
   const quarantineLocationId = clearableVal(fd, 'quarantineLocationId')
-  const [plant, location, existing] = await Promise.all([
+  const [plant, location] = await Promise.all([
     prisma.plantInstance.findFirstOrThrow({ where: { id: plantInstanceId, collectionId: collection.id, status: 'ACTIVE' } }),
     quarantineLocationId ? prisma.location.findFirstOrThrow({ where: { id: quarantineLocationId, collectionId: collection.id } }) : null,
-    prisma.plantQuarantine.findFirst({ where: { collectionId: collection.id, plantInstanceId, status: 'ACTIVE' } }),
   ])
-  if (existing) throw new Error('This plant already has an active quarantine record.')
   const quarantine = await prisma.$transaction(async (tx) => {
+    await ensureAvailableIsolation(tx, collection.id, plantInstanceId)
     const created = await tx.plantQuarantine.create({ data: {
       collectionId: collection.id,
       plantInstanceId,
@@ -1023,13 +1023,9 @@ export async function startPlantQuarantine(fd: FormData) {
       checklistJson: quarantineChecklistFromForm(fd) as any,
       createdByUserId: user.id,
     } })
-    await emitDomainEvent(tx, {
-      eventType: 'quarantine.started', collectionId: collection.id, aggregateId: created.id, occurredAt: created.startDate,
-      actor: { id: user.id, role: user.role }, idempotencyKey: `quarantine:${created.id}:started`,
-      payload: { subjectId: created.id, recordId: created.id, recordType: 'PlantQuarantine', plantInstanceId, plantId: plant.plantId, displayName: plant.plantId, riskLevel: created.riskLevel, location: location ? { id: location.id, name: location.name, code: location.code } : null, summary: created.reason },
-    })
+    await quarantineTransition(tx, user, null, created, plant.plantId, location)
     return created
-  })
+  }, { isolationLevel: 'Serializable' })
   await audit(user, 'CREATE', 'PLANT_QUARANTINE', quarantine.id, `Started quarantine for ${plant.plantId}`, undefined, collection.id)
   redirect(back(fd) || collectionPath(collection.slug, `/instances/${plantInstanceId}`))
 }
@@ -1039,18 +1035,14 @@ export async function updatePlantQuarantine(fd: FormData) {
   const id = val(fd, 'id')!
   const quarantine = await prisma.plantQuarantine.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'ACTIVE' } })
   const updated = await prisma.$transaction(async (tx) => {
-    const result = await tx.plantQuarantine.update({ where: { id }, data: {
+    const result = await tx.plantQuarantine.update({ where: { id, collectionId: collection.id, status: 'ACTIVE', updatedAt: quarantine.updatedAt }, data: {
       reason: val(fd, 'reason') || quarantine.reason,
       riskLevel: normalizeQuarantineRiskLevel(val(fd, 'riskLevel') || quarantine.riskLevel),
       targetReleaseDate: date(val(fd, 'targetReleaseDate')) || quarantine.targetReleaseDate,
       notes: clearableVal(fd, 'notes'),
       checklistJson: quarantineChecklistFromForm(fd) as any,
     } })
-    await emitDomainEvent(tx, {
-      eventType: 'quarantine.updated', collectionId: collection.id, aggregateId: id, actor: { id: user.id, role: user.role },
-      idempotencyKey: `quarantine:${id}:updated:${result.updatedAt.toISOString()}`,
-      payload: { subjectId: id, recordId: id, recordType: 'PlantQuarantine', plantInstanceId: quarantine.plantInstanceId, displayName: quarantine.plantInstanceId, riskLevel: result.riskLevel, targetReleaseDate: result.targetReleaseDate.toISOString(), summary: result.reason },
-    })
+    await quarantineTransition(tx, user, quarantine, result)
     return result
   })
   await audit(user, 'UPDATE', 'PLANT_QUARANTINE', id, `Updated quarantine target for ${quarantine.plantInstanceId}`, { targetReleaseDate: updated.targetReleaseDate }, collection.id)
@@ -1063,18 +1055,14 @@ export async function releasePlantQuarantine(fd: FormData) {
   const quarantine = await prisma.plantQuarantine.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'ACTIVE' } })
   const releasedAt = new Date()
   await prisma.$transaction(async (tx) => {
-    await tx.plantQuarantine.update({ where: { id }, data: {
+    const result = await tx.plantQuarantine.update({ where: { id, collectionId: collection.id, status: 'ACTIVE', updatedAt: quarantine.updatedAt }, data: {
       status: 'RELEASED',
       releasedAt,
       releasedByUserId: user.id,
       notes: clearableVal(fd, 'notes') || quarantine.notes,
       checklistJson: quarantineChecklistFromForm(fd) as any,
     } })
-    await emitDomainEvent(tx, {
-      eventType: 'quarantine.released', collectionId: collection.id, aggregateId: id, occurredAt: releasedAt,
-      actor: { id: user.id, role: user.role }, idempotencyKey: `quarantine:${id}:released:${releasedAt.toISOString()}`,
-      payload: { subjectId: id, recordId: id, recordType: 'PlantQuarantine', plantInstanceId: quarantine.plantInstanceId, displayName: quarantine.plantInstanceId, summary: clearableVal(fd, 'notes') || quarantine.notes || undefined },
-    })
+    await quarantineTransition(tx, user, quarantine, result)
   })
   await audit(user, 'UPDATE', 'PLANT_QUARANTINE', id, `Released quarantine for ${quarantine.plantInstanceId}`, undefined, collection.id)
   redirect(back(fd) || collectionPath(collection.slug, `/instances/${quarantine.plantInstanceId}`))
@@ -1086,18 +1074,14 @@ export async function cancelPlantQuarantine(fd: FormData) {
   const quarantine = await prisma.plantQuarantine.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'ACTIVE' } })
   const cancelledAt = new Date()
   await prisma.$transaction(async (tx) => {
-    await tx.plantQuarantine.update({ where: { id }, data: {
+    const result = await tx.plantQuarantine.update({ where: { id, collectionId: collection.id, status: 'ACTIVE', updatedAt: quarantine.updatedAt }, data: {
       status: 'CANCELLED',
       cancelledAt,
       cancelledByUserId: user.id,
       notes: clearableVal(fd, 'notes') || quarantine.notes,
       checklistJson: quarantineChecklistFromForm(fd) as any,
     } })
-    await emitDomainEvent(tx, {
-      eventType: 'quarantine.cancelled', collectionId: collection.id, aggregateId: id, occurredAt: cancelledAt,
-      actor: { id: user.id, role: user.role }, idempotencyKey: `quarantine:${id}:cancelled:${cancelledAt.toISOString()}`,
-      payload: { subjectId: id, recordId: id, recordType: 'PlantQuarantine', plantInstanceId: quarantine.plantInstanceId, displayName: quarantine.plantInstanceId, summary: clearableVal(fd, 'notes') || quarantine.notes || undefined },
-    })
+    await quarantineTransition(tx, user, quarantine, result)
   })
   await audit(user, 'UPDATE', 'PLANT_QUARANTINE', id, `Cancelled quarantine for ${quarantine.plantInstanceId}`, undefined, collection.id)
   redirect(back(fd) || collectionPath(collection.slug, `/instances/${quarantine.plantInstanceId}`))
@@ -2425,7 +2409,7 @@ export async function completeReminder(fd: FormData) {
   const nextSendAt = nextOccurrence(completedAt, reminder.rrule, timezone)
 
   await prisma.reminder.update({
-    where: { id },
+    where: { id, updatedAt: reminder.updatedAt, NOT: { category: { startsWith: 'CANCELLED_' } } },
     data: nextSendAt
       ? { dueAt: nextSendAt, nextSendAt, completedAt: null }
       : { completedAt, nextSendAt: null },
@@ -2697,11 +2681,7 @@ export async function createPlantCondition(fd: FormData) {
       followUpAt: parseDateLocal(val(fd, 'followUpAt'), timezone),
       notes: val(fd, 'notes'),
     } })
-    await emitDomainEvent(tx, {
-      eventType: 'condition.opened', collectionId: context.collection.id, aggregateId: created.id, occurredAt: created.observedAt,
-      actor: { id: context.user.id, role: context.user.role }, idempotencyKey: `condition:${created.id}:opened`,
-      payload: { subjectId: created.id, recordId: created.id, recordType: 'PlantCondition', plantInstanceId, plantId: plant.plantId, displayName: plant.plantId, category: created.category, severity: created.severity, status: created.status, summary: created.notes || undefined },
-    })
+    await conditionTransition(tx, context.user, plant.plantId, null, created)
     return created
   })
 
@@ -2723,21 +2703,14 @@ export async function updatePlantCondition(fd: FormData) {
   const status = val(fd, 'status') || 'OPEN'
   const changedAt = new Date()
   await prisma.$transaction(async (tx) => {
-    const updated = await tx.plantCondition.update({ where: { id }, data: {
+    const updated = await tx.plantCondition.update({ where: { id, collectionId: context.collection.id, updatedAt: existing.updatedAt }, data: {
       severity: val(fd, 'severity') || 'MODERATE',
       status,
       followUpAt: status === 'RESOLVED' ? null : parseDateLocal(val(fd, 'followUpAt'), timezone),
       resolvedAt: status === 'RESOLVED' ? changedAt : null,
       notes: clearableVal(fd, 'notes'),
     } })
-    const eventType = status === 'RESOLVED' && existing.status !== 'RESOLVED'
-      ? 'condition.resolved' as const
-      : existing.status === 'RESOLVED' && status !== 'RESOLVED' ? 'condition.reopened' as const : 'condition.updated' as const
-    await emitDomainEvent(tx, {
-      eventType, collectionId: context.collection.id, aggregateId: id, actor: { id: context.user.id, role: context.user.role }, occurredAt: changedAt,
-      idempotencyKey: `condition:${id}:${eventType}:${changedAt.toISOString()}`,
-      payload: { subjectId: id, recordId: id, recordType: 'PlantCondition', plantInstanceId: updated.plantInstanceId, plantId: existing.plantInstance.plantId, displayName: existing.plantInstance.plantId, category: updated.category, severity: updated.severity, status: updated.status, summary: updated.notes || undefined },
-    })
+    await conditionTransition(tx, context.user, existing.plantInstance.plantId, existing, updated)
   })
   await audit(context.user, 'UPDATE', 'PLANT_CONDITION', id, `Updated condition ${existing.category.toLowerCase().replaceAll('_', ' ')}`, undefined, context.collection.id)
   revalidateDestination(destination)
@@ -2769,7 +2742,7 @@ export async function pauseReminder(fd: FormData) {
   const { user, reminder } = await requireReminderAccess(id, await collectionSlug(fd))
 
   await prisma.reminder.update({
-    where: { id },
+    where: { id, updatedAt: reminder.updatedAt, NOT: { category: { startsWith: 'CANCELLED_' } } },
     data: reminderDeliveryState('PAUSE', reminder),
   })
 
@@ -2785,7 +2758,7 @@ export async function resumeReminder(fd: FormData) {
   if (reminder.entityType === 'PLANT_INSTANCE' && reminder.entityId && reminder.collectionId) await assertPlantInstanceAcceptsChanges(reminder.collectionId, reminder.entityId)
 
   await prisma.reminder.update({
-    where: { id },
+    where: { id, updatedAt: reminder.updatedAt, NOT: { category: { startsWith: 'CANCELLED_' } } },
     data: reminderDeliveryState('RESUME', reminder),
   })
 

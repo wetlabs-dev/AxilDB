@@ -6,7 +6,7 @@ import { careViewContinuation } from '@/lib/care-view'
 
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { Prisma } from '@prisma/client'
+import { saveScheduleSync } from '@/lib/care-sync-store'
 import { audit } from '@/lib/auth'
 import { collectionPath, requireCollectionLogger, requireCollectionManager } from '@/lib/collections'
 import { prisma } from '@/lib/prisma'
@@ -92,75 +92,11 @@ export async function applyCareScheduleSync(fd: FormData) {
     const items = await getCareQueue(tx,{...scope,workflowSessionVerified:!!context.user.twoFactorVerifiedAt,internalWorkflows:true,persistQuietPlan:false})
     if (scheduleReview({calendar,plants,items,collectionId:context.collection.id,plantIds,careTypes,targetDueAt,timezone,
       createMissing,syncCadence,cadenceDays},existingAdjustments) !== val(fd,'reviewKey')) return null
-    const createdBatch = await tx.careScheduleSyncBatch.create({
-      data: {
-        collectionId: context.collection.id,
-        createdByUserId: context.user.id,
-        locationId,
-        includeNested,
-        targetDueAt,
-        timezone,
-        selectedCareTypesJson: careTypes as unknown as Prisma.InputJsonValue,
-        mode: syncCadence ? 'ALIGN_NEXT_DUE_AND_CADENCE' : 'ALIGN_NEXT_DUE',
-        createMissing,
-        syncCadence,
-        cadenceDays: syncCadence ? cadenceDays : null,
-        notes: optional(fd, 'notes'),
-      },
+    const createdBatch=await saveScheduleSync(tx,{
+      collectionId:context.collection.id,userId:context.user.id,email:context.user.email,locationId,includeNested,targetDueAt,timezone,careTypes,
+      syncCadence,createMissing,cadenceDays,notes:optional(fd,'notes'),adjustmentByKey,
+      targets:plants.flatMap(plant=>careTypes.map(careType=>({plant,careType})))
     })
-    for (const plant of plants) {
-      for (const careType of careTypes) {
-        const existing = adjustmentByKey.get(`${plant.id}:${careType}`)
-        if (!existing && !createMissing) {
-          await tx.careScheduleSyncItem.create({
-            data: {
-              batchId: createdBatch.id,
-              collectionId: context.collection.id,
-              plantInstanceId: plant.id,
-              careType,
-              action: 'SKIPPED',
-              skipReason: 'Missing schedule and create missing schedules was disabled.',
-            },
-          })
-          continue
-        }
-        const adjustedDueAt = targetDueAt
-        await tx.plantCareAdjustment.upsert({
-          where: { collectionId_plantInstanceId_taskType: { collectionId: context.collection.id, plantInstanceId: plant.id, taskType: careType } },
-          create: {
-            collectionId: context.collection.id,
-            plantInstanceId: plant.id,
-            userId: context.user.id,
-            taskType: careType,
-            nextDueAt: adjustedDueAt,
-            cadenceOverrideDays: syncCadence ? cadenceDays : null,
-            disabled: false,
-            notes: `Care schedule synced by ${context.user.email}.`,
-          },
-          update: {
-            userId: context.user.id,
-            nextDueAt: adjustedDueAt,
-            ...(syncCadence ? { cadenceOverrideDays: cadenceDays } : {}),
-            disabled: false,
-            snoozedUntil: null,
-          },
-        })
-        await tx.careScheduleSyncItem.create({
-          data: {
-            batchId: createdBatch.id,
-            collectionId: context.collection.id,
-            plantInstanceId: plant.id,
-            careType,
-            previousDueAt: existing?.nextDueAt || null,
-            newDueAt: adjustedDueAt,
-            previousCadenceJson: existing?.cadenceOverrideDays ? { cadenceOverrideDays: existing.cadenceOverrideDays } : Prisma.JsonNull,
-            newCadenceJson: syncCadence ? { cadenceOverrideDays: cadenceDays } : Prisma.JsonNull,
-            action: existing ? 'UPDATED' : 'CREATED',
-          },
-        })
-
-      }
-    }
     return {id:createdBatch.id,plantCount:plants.length}
   }, {isolationLevel:'Serializable',timeout:30000})
   if (!batch) redirect(collectionPath(context.collection.slug, '/care/sync?error=stale'))

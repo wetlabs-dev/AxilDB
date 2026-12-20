@@ -1,3 +1,4 @@
+import { openStatuses } from '@/lib/plant-issues'
 import { filterAuthorizedCare } from '@/lib/protocols/authority'
 import { activeProtocolCare } from '@/lib/inspections'
 import type { Prisma } from '@prisma/client'
@@ -229,7 +230,7 @@ export async function drill(
         plantDefinitionId: true,
         isSportCandidate: true,
         issues: {
-          where: { status: { in: ['Open', 'Recurring'] } },
+          where: { status: { in: openStatuses } },
           select: { id: true },
           take: 1,
         },
@@ -411,7 +412,7 @@ export async function attentionFingerprint(db: DB, collectionId: string) {
       inspectionProfileId: true,
       plantDefinition: { select: { inspectionProfileId: true } },
       issues: {
-        where: { status: { in: ['Open', 'Recurring'] } },
+        where: { status: { in: openStatuses } },
         select: { id: true, updatedAt: true },
         orderBy: { id: 'asc' },
         take: 51,

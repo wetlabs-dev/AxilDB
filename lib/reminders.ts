@@ -16,7 +16,7 @@ export const reminderRecurrences = [
 ] as const
 
 export function reminderCategoryLabel(category?: string | null) {
-  return reminderCategories.find(([value]) => value === category)?.[1] || 'Reminder'
+  return reminderCategories.find(([value]) => value === category?.replace(/^CANCELLED_/, ''))?.[1] || 'Reminder'
 }
 
 export function recurrenceLabel(rrule?: string | null) {

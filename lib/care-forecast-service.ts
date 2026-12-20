@@ -104,3 +104,21 @@ async function previewQuietChangeSnapshot(db: Prisma.TransactionClient, scope: F
   const tomorrow = changes.some(change => change.to <= today && change.from === dateInputValue(tomorrowDate, config.timezone)) || Boolean(isQuietDate(tomorrowDate, quietDays, config.timezone)) && (!isQuietDate(tomorrowDate, config.quietDays, config.timezone) || changes.some(change => change.from === dateInputValue(tomorrowDate, config.timezone)))
   return { hash, draft, changes, exceptions, careRisks, days, quietDays, rules, earlier: changes.filter(change => !change.conflict && change.to < change.from).length, later: changes.filter(change => !change.conflict && change.to > change.from).length, todayCount: changes.filter(change => !change.conflict && change.to <= today).length, wateringToday: changes.filter(change => !change.conflict && change.to <= today && change.taskType === 'WATER').length, tomorrow, timezone: config.timezone }
 }
+
+// Caller holds the collection calendar lock and has verified the impact hash.
+export async function saveQuietChange(tx:Prisma.TransactionClient,scope:ForecastScope & {userId:string;timezone:string},preview:Awaited<ReturnType<typeof previewQuietChange>>){
+ const draft=preview.draft
+      const existing = await forecastConfiguration(tx, scope)
+      const nextIds = preview.quietDays.map(day => day.id)
+      await tx.collectionQuietDay.deleteMany({ where: { collectionId: scope.collectionId, id: { notIn: nextIds } } })
+      for (const day of preview.quietDays) {
+        if (existing.quietDays.some(old => old.id === day.id && JSON.stringify(old) === JSON.stringify(day))) continue
+        await tx.collectionQuietDay.upsert({ where: { id: day.id }, create: { ...day, collectionId: scope.collectionId, createdByUserId: scope.userId, timezone: scope.timezone }, update: { ...day, timezone: scope.timezone } })
+      }
+      if (draft.kind === 'rule') {
+        const rule = preview.rules.find(rule => rule.careType === draft.careType)!
+        await tx.collectionQuietDayShiftRule.upsert({ where: { collectionId_careType: { collectionId: scope.collectionId, careType: rule.careType } }, create: { ...rule, collectionId: scope.collectionId }, update: rule })
+      }
+      await getCareQueue(tx, { ...scope, internalWorkflows:true, quietDayOverride: preview.quietDays, quietRuleOverride: preview.rules, persistQuietPlan:true })
+
+}

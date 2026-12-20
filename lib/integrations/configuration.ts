@@ -1,3 +1,7 @@
+import {cadenceActivities} from '../care-cadences'
+import {reconcileCareAdjustment} from '../care-cadence-service'
+import {session} from './review-health-contracts'
+import {reviewSpec} from './care-review-list'
 import {collectionRoleAtLeast} from '../roles'
 import {prepareRecord,readRecords} from './records'
 import { protocolReviewRole, protocolRead, changes, isProtocol, inspectProtocol, applyProtocol } from './protocols'
@@ -56,13 +60,21 @@ const _contracts = [
 ] as const
 type Change = ReturnType<(typeof _contracts)[number]['parse']>
 const opFor = (id: string) => operations.find((o) => o.id === id)!
+// Optional evidence must remain authorized on preview, browser review, commit and retry.
+async function sessionAccess(db:DB,ctx:IntegrationContext,op:Operation,input:unknown) {
+  if (!op.id.startsWith('health.session.')) return
+  const {collectionId,photoId,treatmentId}=session.parse(input)
+  if (photoId) await requireCollectionScope(db,ctx,opFor('media.timeline.read'),collectionId)
+  if (treatmentId) await requireCollectionScope(db,ctx,opFor('care.plans.read'),collectionId)
+}
 async function permission(
   db: DB,
   ctx: IntegrationContext,
   op: Operation,
   c: string
 ) {
-  const note=op.id.startsWith('collection.notes.')
+  const spec=reviewSpec(op.id)
+  const note=op.id.startsWith('collection.notes.')||spec?.role==='LOGGER'
   const actor = await collectionContext(db, ctx, c, note?'LOGGER':'GARDENER')
   if (
     [
@@ -77,7 +89,7 @@ async function permission(
   )
     return fail(403, 'manager_required')
   if(op.handler==='recordChange'||op.handler==='recordRead'){
-    const manager=/^collection\.(profile\.|wishlist\.|directory\.(merge|status)|definitions\.(merge|submit)|accessions\.merge|locations\.(edit|types|climate))|^botany\.purchases\.|^plants\.identity\.|^plants\.taxonomy\.edit\./.test(op.id)
+    const manager=spec?.role==='MANAGER'||/^collection\.(profile\.|wishlist\.|directory\.(merge|status)|definitions\.(merge|submit)|accessions\.merge|locations\.(edit|types|climate))|^botany\.purchases\.|^plants\.identity\.|^plants\.taxonomy\.edit\./.test(op.id)
     if(!actor.membership || (manager&&actor.role!=='MANAGER'))return fail(403,'membership_required')
     if(note){
       if(actor.collection.status!=='ACTIVE'||!collectionRoleAtLeast(actor.membership.role,'LOGGER')||!(await db.userTwoFactor.findUnique({where:{userId:ctx.user.id}}))?.enabledAt)return fail(403,'membership_required')
@@ -278,6 +290,7 @@ async function inspect(
     state.push(old, impact)
     if (old)
       summary.push(
+        'Previous description · ' + (old.description ?? 'None'),
         'Previously ' +
           old.name +
           ' · ' +
@@ -314,6 +327,9 @@ async function inspect(
       const old = plant.careCadenceOverrides.find(
         (o) => o.activity === p.activity
       )
+      const taskType=cadenceActivities.find(a=>a.activity===p.activity)!.task
+      state.push(await db.plantCareAdjustment.findFirst({where:{collectionId:c,plantInstanceId:p.plantInstanceId,taskType}}))
+      summary.push('Reset legacy cadence and disabled flags. Keep pending dates and snoozes.')
       if (!old && p.change === 'CLEAR') return fail(409, 'override_missing')
       summary.push(
         'Previous interval · ' +
@@ -323,7 +339,7 @@ async function inspect(
       )
     }
   } else if ('dimension' in p) {
-    if (p.min > p.max || (p.dimension === 'humidity' && (p.min < 0||p.max>100))||('locationId' in p && p.dimension==='temperature' && (p.min< -60||p.max>80)))
+    if (p.min > p.max || (p.dimension === 'humidity' && (p.min < 0||p.max>100))||(p.dimension==='temperature' && (p.min< -60||p.max>80)))
       return fail(400, 'invalid_range')
     const location = 'locationId' in p
     const row = location
@@ -422,6 +438,7 @@ export async function loadChange(
   const p = opFor(op.id.replace(/commit$/, 'preview')).inputSchema.parse(
     row.parameters
   ) as Change
+  await sessionAccess(db,ctx,op,p)
   if ('recommendationId' in p && p.recommendationId)
     await requireCollectionScope(
       db,
@@ -495,12 +512,11 @@ async function apply(
           data,
         })
   }
-  if ('target' in p) return applySchedule(db, p)
+  if ('target' in p) return applySchedule(db, p,ctx.user.id)
   const collectionId = p.collectionId
   if ('health' in p) {
     const {
       profileId,
-      recommendationId: _link,
       idempotencyKey: _key,
       ...data
     } = p
@@ -521,6 +537,8 @@ async function apply(
       data: { endedAt: new Date() },
     })
   if ('activity' in p) {
+    const taskType=cadenceActivities.find(a=>a.activity===p.activity)!.task
+    await reconcileCareAdjustment(db,{collectionId,plantInstanceId:p.plantInstanceId,taskType},ctx.user.id,false)
     const key = { plantInstanceId: p.plantInstanceId, activity: p.activity }
     const where = { plantInstanceId_activity: key }
     const data = {
@@ -576,6 +594,7 @@ export async function configuration(
 ) {
   const c = String(input.collectionId)
   await permission(db, ctx, op, c)
+  if(op.id.endsWith('.preview'))await sessionAccess(db,ctx,op,input)
   if(op.handler==='recordRead')return op.outputSchema.parse(await readRecords(db,ctx,op.id,input))
   if (['locationTypes', 'wishlistList'].includes(op.handler))
     return op.outputSchema.parse(
@@ -646,11 +665,11 @@ export async function configuration(
     }
     const previewId = String(input.previewId)
     await db.$queryRaw`SELECT id FROM "IntegrationMutationPreview" WHERE id=${previewId} FOR UPDATE`
-    if (op.handler === 'preparationWrite')
+    if (op.handler === 'preparationWrite'||['treatments.batch.commit','treatments.steps.apply.commit','treatments.void.commit'].includes(op.id))
       await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${
         c + ':catalog'
       },0))`
-    if (op.handler === 'careGroup' || op.handler === 'repotChange') {
+    if (op.handler === 'careGroup' || op.handler === 'repotChange' || reviewSpec(op.id)) {
       await db.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${
         c + ':catalog'
       },0))`
@@ -685,6 +704,7 @@ export async function configuration(
     return {
       previewId,
       id: applied.id,
+      ...('results' in applied ? { results: applied.results } : {}),
       ...('children' in applied ? { children: applied.children } : {}),
       ...('accessions' in applied ? { accessions: applied.accessions } : {}),
       status: 'committed',

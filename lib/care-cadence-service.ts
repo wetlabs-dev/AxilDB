@@ -52,3 +52,30 @@ export async function configureDefinitionCadence(
   if (input.missingOnly && created.count) await tx.metricCalibrationState.updateMany({where:{plantDefinitionId:input.definitionId,metricKey:`care:${input.activity}`},data:{outcome:status==='SCHEDULED'?'LEARNING':'NOT_APPLICABLE',baseline:null,nextEligibleAt:status==='SCHEDULED'?new Date(Date.now()+policy.manualDays*86400000):null}})
   return created
 }
+
+// A structured cadence supersedes the legacy interval and disabled flag. Only an
+// explicit date change or disabling the activity can replace a pending date.
+export async function reconcileCareAdjustment(
+  tx: Prisma.TransactionClient,
+  key: { collectionId: string; plantInstanceId: string; taskType: string },
+  userId: string,
+  disabled: boolean,
+  initialDate?: Date | null
+) {
+  const data = {
+    disabled: false,
+    cadenceOverrideDays: null,
+    ...(disabled
+      ? { nextDueAt: null, snoozedUntil: null }
+      : initialDate !== undefined
+      ? { nextDueAt: initialDate }
+      : {}),
+  }
+  if (!disabled && initialDate)
+    await tx.plantCareAdjustment.upsert({
+      where: { collectionId_plantInstanceId_taskType: key },
+      create: { ...key, userId, ...data },
+      update: data,
+    })
+  else await tx.plantCareAdjustment.updateMany({ where: key, data })
+}

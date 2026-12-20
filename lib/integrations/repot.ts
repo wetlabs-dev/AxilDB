@@ -74,6 +74,7 @@ export async function substrateState(
       .map((x) => ({
         changedAt: x.changedAt.toISOString(),
         previousVersionId: x.previousRecipeVersionId,
+        previousMode:x.previousMode,newMode:x.newMode,
         newVersionId: x.newRecipeVersionId,
         eventId: x.repottingCareEventId,
       })),

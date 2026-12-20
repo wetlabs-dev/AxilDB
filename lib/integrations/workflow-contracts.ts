@@ -1,3 +1,4 @@
+import {fertilizer} from './fertilizer-measurements'
 import { recipeLifecycleStates } from '@/lib/recipe-availability'
 import { z } from 'zod'
 import { waterUnits, ingredientUnits } from '@/lib/recipe-scaling'
@@ -35,7 +36,7 @@ export const validationOutput = z.object({ structurallyValid: z.boolean(), label
 export const scalingOutput = z.object({ recipeId: id, targetWater: water, ingredients: z.array(z.object({ productId: id, amount: z.string(), unit: z.string() }).strict()), labelVerified: z.literal(false), warnings: z.array(z.string()) }).strict()
 export const activityQuery = z.object({ collectionId: id, plantInstanceId: id.optional(), offset: z.coerce.number().int().min(0).max(10000).default(0), limit: z.coerce.number().int().min(1).max(100).default(25) }).strict()
 export const careTask = z.enum(['WATER','FERTILIZE','PRUNE','PEST_CHECK','HEALTH_CHECK'])
-export const carePreview = z.object({ collectionId: id, plantInstanceIds: z.array(id).min(1).max(50), taskType: careTask, performedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), mode: z.enum(['PROACTIVE','SCHEDULED']), occurrences: z.array(z.object({ plantInstanceId: id, key: z.string().max(250), occurrence: z.string().length(64) }).strict()).max(50).default([]), fertilizerRecipeId: id.optional(), notes: prose.default(''), ...writeIdentity }).strict()
+export const carePreview = z.object({ collectionId: id, plantInstanceIds: z.array(id).min(1).max(50), taskType: careTask, performedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), mode: z.enum(['PROACTIVE','SCHEDULED']), occurrences: z.array(z.object({ plantInstanceId: id, key: z.string().max(250), occurrence: z.string().length(64) }).strict()).max(50).default([]), fertilizerRecipeId: id.optional(), fertilizer: fertilizer.optional().describe('Reported measurements for one fertilized plant. Omit unknown values.'), notes: prose.default(''), ...writeIdentity }).strict()
 export const treatmentPreview = z.object({ collectionId: id, plantInstanceIds: z.array(id).min(1).max(50), treatmentDefinitionId: id, appliedAt: z.iso.datetime(), doseAmount: quantity, doseUnit: z.enum(treatmentDoseUnits), waterVolumeMl: quantity, applicationMethod: z.enum(treatmentApplicationMethods), notes: prose.default(''), ...writeIdentity }).strict()
 export const previewOutput = z.object({ status: z.literal('confirmation_required'), previewId: id, approvalUrl: z.url(), expiresAt: z.string(), targets: z.array(z.object({ id, plantId: z.string() }).strict()), warnings: z.array(z.string()) }).strict()
 export const commitInput = z.object({ previewId: id, ...writeIdentity }).strict()

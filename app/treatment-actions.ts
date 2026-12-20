@@ -7,7 +7,7 @@ import { visiblePlans, visibleApplications } from '@/lib/protocols/plan-scope'
 import { workflowMember } from '@/lib/protocols/access'
 import { transaction } from '@/lib/protocols/store'
 import { voidRegimenApplication } from '@/lib/protocols/void-application'
-import { reviewCorrection } from '@/lib/protocols/corrections'
+import { finishTreatmentStep, saveTreatmentStep, saveApplicationOutcome, amendApplication, amendAssessment } from '@/lib/treatment-history'
 import { recordRegimenApplication } from '@/lib/protocols/applications'
 import { skippedStep } from '../lib/treatment-step'
 import { saveTreatmentDefinitionService, saveTreatmentProductService, recordBatchTreatmentApplicationsService } from '@/lib/catalog-service'
@@ -213,26 +213,7 @@ export async function completeTreatmentPlanStep(fd: FormData) {
     if (!photo) throw new Error('Upload an assessment photo before completing this step.')
   }
   const now = new Date()
-  const updated = await prisma.$transaction(async (tx) => {
-    const result = await tx.treatmentPlanStep.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'COMPLETED', completedAt: now, completedByUserId: user.id, completionNotes: optional(fd, 'notes') } })
-    if (result.count !== 1) return result
-    if (step.stepType === 'START_QUARANTINE') {
-      const active = await tx.plantQuarantine.findFirst({ where: { collectionId: collection.id, plantInstanceId: step.plan.plantInstanceId, status: 'ACTIVE' }, select: { id: true } })
-      if (!active) {
-        const quarantine = await tx.plantQuarantine.create({ data: { collectionId: collection.id, plantInstanceId: step.plan.plantInstanceId, reason: `Started by treatment plan step: ${step.title}`, riskLevel: 'UNKNOWN', startDate: now, targetReleaseDate: addTreatmentDays(now, 14, 'UTC'), notes: optional(fd, 'notes'), createdByUserId: user.id } })
-        await emitDomainEvent(tx, { eventType: 'quarantine.started', collectionId: collection.id, aggregateId: quarantine.id, actor: { id: user.id, role: user.role }, idempotencyKey: `quarantine:${quarantine.id}:started`, payload: { subjectId: quarantine.id, plantInstanceId: step.plan.plantInstanceId, plantId: step.plan.plantInstance.plantId, displayName: step.plan.plantInstance.plantId, treatmentPlanId: step.treatmentPlanId, summary: quarantine.reason } })
-      }
-    }
-    if (step.stepType === 'RELEASE_QUARANTINE') {
-      const quarantine = await tx.plantQuarantine.findFirst({ where: { collectionId: collection.id, plantInstanceId: step.plan.plantInstanceId, status: 'ACTIVE' }, orderBy: { startDate: 'desc' } })
-      if (quarantine) {
-        await tx.plantQuarantine.update({ where: { id: quarantine.id }, data: { status: 'RELEASED', releasedAt: now, releasedByUserId: user.id, notes: optional(fd, 'notes') || quarantine.notes } })
-        await emitDomainEvent(tx, { eventType: 'quarantine.released', collectionId: collection.id, aggregateId: quarantine.id, actor: { id: user.id, role: user.role }, idempotencyKey: `quarantine:${quarantine.id}:released`, payload: { subjectId: quarantine.id, plantInstanceId: step.plan.plantInstanceId, plantId: step.plan.plantInstance.plantId, displayName: step.plan.plantInstance.plantId, treatmentPlanId: step.treatmentPlanId, summary: optional(fd, 'notes') || 'Released during treatment plan.' } })
-      }
-    }
-    await emitDomainEvent(tx, { eventType: 'treatment.plan_step_completed', collectionId: collection.id, aggregateId: id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-plan-step:${id}:completed`, payload: { subjectId: id, plantInstanceId: step.plan.plantInstanceId, plantId: step.plan.plantInstance.plantId, treatmentPlanId: step.treatmentPlanId, displayName: step.title } })
-    return result
-  })
+  const updated = await prisma.$transaction(tx => finishTreatmentStep(tx,{user,collection},step,optional(fd,'notes'),now))
   if (updated.count !== 1) throw new Error('This step was already completed.')
   await audit(user, 'COMPLETE', 'TREATMENT_PLAN_STEP', id, `Completed ${step.title}`, undefined, collection.id)
   redirect(collectionPath(collection.slug, `/treatments/plans/${step.treatmentPlanId}`))
@@ -245,15 +226,10 @@ export async function recordTreatmentOutcome(fd: FormData) {
   const applicationOutcome = allowed(value(fd, 'outcome'), treatmentApplicationOutcomes) || 'UNKNOWN'
   if (!effectiveness) throw new Error('Choose an effectiveness rating.')
   const application = await prisma.treatmentApplication.findFirstOrThrow({ where: { ...visibleApplications(user.id), voidedAt: null, id: treatmentApplicationId, collectionId: collection.id }, include: { plantInstance: { select: { plantId: true } } } })
-  const outcome = await prisma.$transaction(async (tx) => {
-    const eligible=await tx.$queryRaw<{id:string}[]>`SELECT id FROM "TreatmentApplication"
-      WHERE id=${treatmentApplicationId} AND "collectionId"=${collection.id} AND "voidedAt" IS NULL FOR UPDATE`
-    if(!eligible.length) throw Error('Review the current application before recording an outcome.')
-    const created = await tx.treatmentApplicationOutcome.create({ data: { collectionId: collection.id, treatmentApplicationId, recordedByUserId: user.id, outcome: applicationOutcome, effectiveness, observedConditionSeverity: optional(fd, 'observedConditionSeverity', 40), conditionResponse: optional(fd, 'conditionResponse', 500), adverseEffects: optional(fd, 'adverseEffects', 1000), notes: optional(fd, 'notes') } })
-    if (created.adverseEffects) await tx.treatmentApplication.update({ where: { id: application.id }, data: { adverseReaction: true } })
-    await emitDomainEvent(tx, { eventType: 'treatment.application_outcome_recorded', collectionId: collection.id, aggregateId: created.id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-outcome:${created.id}`, payload: { subjectId: created.id, plantInstanceId: application.plantInstanceId, plantId: application.plantInstance.plantId, displayName: application.treatmentNameSnapshot, effectiveness, outcome: applicationOutcome } })
-    return created
-  })
+  const outcome = await prisma.$transaction(tx => saveApplicationOutcome(tx,user,application,{
+    outcome:applicationOutcome,effectiveness,observedConditionSeverity:optional(fd,'observedConditionSeverity',40),
+    conditionResponse:optional(fd,'conditionResponse',500),adverseEffects:optional(fd,'adverseEffects',1000),notes:optional(fd,'notes')
+  }))
   await audit(user, 'CREATE', 'TREATMENT_APPLICATION_OUTCOME', outcome.id, `Recorded ${effectiveness.toLowerCase()} outcome for ${application.treatmentNameSnapshot}`, undefined, collection.id)
   redirect(collectionPath(collection.slug, application.treatmentPlanId ? `/treatments/plans/${application.treatmentPlanId}` : `/instances/${application.plantInstanceId}#treatments`))
 }
@@ -278,20 +254,14 @@ export async function correctTreatmentApplication(fd: FormData) {
   const batch=!!existing.treatmentApplicationBatchItemId
   if(batch && ['doseAmount','doseUnit','waterVolumeMl','strength','applicationMethod'].some(key=>fd.has(key)))
     throw Error('Shared preparation details cannot be changed on an individual application.')
-  const saved = await prisma.$transaction(async (tx) => {
-    const updated = await tx.treatmentApplication.update({ where: { id, collectionId:collection.id, voidedAt:null,updatedAt:existing.updatedAt }, data: {
-      ...(!batch ? {
-        doseAmount: number(fd, 'doseAmount'), doseUnit: allowed(value(fd, 'doseUnit'), treatmentDoseUnits),
-        waterVolumeMl: number(fd, 'waterVolumeMl'), strength: optional(fd, 'strength', 160),
-        applicationMethod: allowed(value(fd, 'applicationMethod'), treatmentApplicationMethods),
-      } : {}),
-      notes: optional(fd, 'notes'),
-      adverseReaction: checked(fd, 'adverseReaction'), adverseReactionNotes: optional(fd, 'adverseReactionNotes'), correctedAt: new Date(), correctedByUserId: user.id, correctionReason,
-    } })
-    await reviewCorrection(tx,collection.id,user.id,'TreatmentApplication',id,correctionReason,new Date())
-    await emitDomainEvent(tx, { eventType: 'treatment.application_corrected', collectionId: collection.id, aggregateId: id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-application-corrected:${id}:${updated.updatedAt.toISOString()}`, payload: { subjectId: id, plantInstanceId: existing.plantInstanceId, plantId: existing.plantInstance.plantId, displayName: existing.treatmentNameSnapshot, correctionReason } })
-    return updated
-  })
+  await prisma.$transaction(tx => amendApplication(tx,user,existing,correctionReason,{
+    ...(!batch ? {
+      doseAmount:number(fd,'doseAmount'),doseUnit:allowed(value(fd,'doseUnit'),treatmentDoseUnits),
+      waterVolumeMl:number(fd,'waterVolumeMl'),strength:optional(fd,'strength',160),
+      applicationMethod:allowed(value(fd,'applicationMethod'),treatmentApplicationMethods),
+    }:{}),
+    notes:optional(fd,'notes'),adverseReaction:checked(fd,'adverseReaction'),adverseReactionNotes:optional(fd,'adverseReactionNotes')
+  }))
   await audit(user, 'CORRECT', 'TREATMENT_APPLICATION', id, `Corrected ${existing.treatmentNameSnapshot} application`, { correctionReason }, collection.id)
   redirect(collectionPath(collection.slug, existing.treatmentPlanId ? `/treatments/plans/${existing.treatmentPlanId}` : `/instances/${existing.plantInstanceId}#treatments`))
 }
@@ -327,7 +297,7 @@ export async function updateTreatmentPlanStep(fd: FormData) {
   const step = await prisma.treatmentPlanStep.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'PENDING', plan: { status: 'ACTIVE', protocolEnrollment:null } } })
   const timezone = timeZoneForPreference(await prisma.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } }))
   const stepType = allowed(value(fd, 'stepType'), treatmentStepTypes) || step.stepType
-  const saved = await prisma.treatmentPlanStep.update({ where: { id }, data: { title: optional(fd, 'title', 200) || step.title, instructions: optional(fd, 'instructions'), stepType, scheduledAt: parseDateLocal(value(fd, 'scheduledAt'), timezone) || step.scheduledAt, required: checked(fd, 'required') } })
+  const saved = await saveTreatmentStep(prisma,collection.id,step.treatmentPlanId,step,{ title: optional(fd, 'title', 200) || step.title, instructions: optional(fd, 'instructions'), stepType, scheduledAt: parseDateLocal(value(fd, 'scheduledAt'), timezone) || step.scheduledAt, required: checked(fd, 'required') })
   await audit(user, 'UPDATE', 'TREATMENT_PLAN_STEP', id, `Updated ${saved.title}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, `/treatments/plans/${step.treatmentPlanId}`))
 }
@@ -340,7 +310,7 @@ export async function addTreatmentPlanStep(fd: FormData) {
   const stepType = allowed(value(fd, 'stepType'), treatmentStepTypes) || 'MANUAL_TASK'
   const treatmentDefinitionId = stepType === 'APPLY_TREATMENT' ? value(fd, 'treatmentDefinitionId') || null : null
   if (treatmentDefinitionId) await prisma.treatmentDefinition.findFirstOrThrow({ where: { id: treatmentDefinitionId, collectionId: collection.id } })
-  const created = await prisma.treatmentPlanStep.create({ data: { collectionId: collection.id, treatmentPlanId, treatmentDefinitionId, stepType, title: optional(fd, 'title', 200) || 'New treatment step', instructions: optional(fd, 'instructions'), scheduledAt: parseDateLocal(value(fd, 'scheduledAt'), timezone) || new Date(), sortOrder: (plan.steps[0]?.sortOrder ?? -1) + 1, required: checked(fd, 'required') } })
+  const created = await saveTreatmentStep(prisma,collection.id,treatmentPlanId,null,{ treatmentDefinitionId, stepType, title: optional(fd, 'title', 200) || 'New treatment step', instructions: optional(fd, 'instructions'), scheduledAt: parseDateLocal(value(fd, 'scheduledAt'), timezone) || new Date(), sortOrder: (plan.steps[0]?.sortOrder ?? -1) + 1, required: checked(fd, 'required') })
   await audit(user, 'CREATE', 'TREATMENT_PLAN_STEP', created.id, `Added ${created.title}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, `/treatments/plans/${treatmentPlanId}`))
 }
@@ -362,7 +332,7 @@ export async function amendTreatmentPlanOutcome(fd: FormData) {
   const plan = await prisma.treatmentPlan.findFirstOrThrow({ where: { id, collectionId: collection.id, status: 'COMPLETED', protocolEnrollment:null } })
   const finalOutcome = allowed(value(fd, 'finalOutcome'), treatmentFinalOutcomes) || plan.finalOutcome
   const finalEffectiveness = allowed(value(fd, 'finalEffectiveness'), treatmentEffectiveness) || plan.finalEffectiveness
-  await prisma.treatmentPlan.update({ where: { id }, data: { finalOutcome, finalEffectiveness, finalNotes: optional(fd, 'finalNotes') || plan.finalNotes, finalOutcomeAmendmentReason: reason, updatedByUserId: user.id } })
+  await amendAssessment(prisma,plan,user.id,reason,{finalOutcome,finalEffectiveness,finalNotes:optional(fd,'finalNotes')||plan.finalNotes})
   await audit(user, 'CORRECT', 'TREATMENT_PLAN', id, `Amended final outcome for ${plan.title}`, { reason, previousOutcome: plan.finalOutcome, finalOutcome }, collection.id)
   redirect(collectionPath(collection.slug, `/treatments/plans/${id}`))
 }

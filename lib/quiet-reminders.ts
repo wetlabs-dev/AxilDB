@@ -67,7 +67,7 @@ export async function reminderAllowed(db: DB, reminder: Reminder, timezone: stri
   const plant =
     entityId && entityType === 'PLANT_INSTANCE'
       ? await db.plantInstance.findFirst({
-          where: { collectionId, id: entityId },
+          where: { collectionId, id: entityId, status: 'ACTIVE' },
           select: { currentLocationId: true },
         })
       : entityId && entityType === 'BLOOM_EVENT'
@@ -172,6 +172,8 @@ export async function claimReminder(
     select: { id: true },
   })
   if (!current) return null
+  if (reminder.collectionId && reminder.entityType === 'PLANT_INSTANCE' && reminder.entityId &&
+    !(await db.plantInstance.findFirst({where:{collectionId:reminder.collectionId,id:reminder.entityId,status:'ACTIVE'},select:{id:true}})))return null
   const count = await db.reminderDelivery.createMany({
     skipDuplicates: true,
     data: [

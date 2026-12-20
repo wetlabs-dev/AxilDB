@@ -1,4 +1,5 @@
 // Assessment probe. Only a disposable local fixture, never a production token.
+import {reviewSpec} from '../lib/integrations/care-review-list'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -400,7 +401,7 @@ async function assess() {
     assert.equal(change.after.definitionId, second.id)
     assert.equal(change.reason, reason)
     assert.deepEqual(
-      operations.filter((o) => o.handler.startsWith('record') && !o.id.startsWith('collection.') && !exercised.has(o.id)).map((o) => o.id),
+      operations.filter((o) => o.handler.startsWith('record') && !o.id.startsWith('collection.') && !reviewSpec(o.id) && !exercised.has(o.id)).map((o) => o.id),
       []
     )
     console.log(

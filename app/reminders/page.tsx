@@ -23,9 +23,11 @@ import Link from 'next/link'
 
 function reminderStatus(reminder: {
   completedAt: Date | null
+  category: string
   pausedAt: Date | null
   nextSendAt: Date | null
 }) {
+  if (reminder.category.startsWith('CANCELLED_')) return 'Cancelled'
   if (reminder.completedAt) return 'Completed'
   if (reminder.pausedAt) return 'Paused'
   if (reminder.nextSendAt && reminder.nextSendAt <= new Date()) return 'Due'
@@ -164,7 +166,7 @@ export default async function RemindersPage() {
                     </form>
                   </>
                 )}
-                {reminder.pausedAt && !reminder.completedAt && (
+                {reminder.pausedAt && !reminder.completedAt && !reminder.category.startsWith('CANCELLED_') && (
                   <form action={resumeReminder}>
                     <input type="hidden" name="id" value={reminder.id} />
                     <input type="hidden" name="back" value={collectionPath(collection.slug, '/reminders')} />
