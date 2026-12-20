@@ -6,14 +6,14 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 499 | 416 | 46 | 291 | 36 | 42 | 1 | 76 | 7 | 11.1% | 81.0% | 8.7% | 10.1% | 0.2% |
+| All | 499 | 416 | 46 | 298 | 33 | 38 | 1 | 76 | 7 | 11.1% | 82.7% | 7.9% | 9.1% | 0.2% |
 | [Core Access](capabilities/core.json) | 48 | 16 | 1 | 6 | 3 | 6 | 0 | 29 | 3 | 6.3% | 43.8% | 18.8% | 37.5% | 0.0% |
 | [Collection Management](capabilities/collection.json) | 64 | 59 | 0 | 49 | 10 | 0 | 0 | 5 | 0 | 0.0% | 83.1% | 16.9% | 0.0% | 0.0% |
 | [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 56 | 1 | 1 | 0 | 1 | 1 | 7.9% | 96.8% | 1.6% | 1.6% | 0.0% |
 | [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 61 | 0 | 0 | 0 | 2 | 0 | 14.1% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Botanical Lifecycle](capabilities/lifecycle.json) | 27 | 24 | 3 | 21 | 0 | 0 | 0 | 2 | 1 | 12.5% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Products & Recipes](capabilities/recipes.json) | 44 | 43 | 2 | 21 | 9 | 11 | 0 | 1 | 0 | 4.7% | 53.5% | 20.9% | 25.6% | 0.0% |
-| [Intelligence & Research](capabilities/intelligence.json) | 45 | 27 | 4 | 14 | 5 | 4 | 0 | 18 | 0 | 14.8% | 66.7% | 18.5% | 14.8% | 0.0% |
+| [Intelligence & Research](capabilities/intelligence.json) | 45 | 27 | 4 | 21 | 2 | 0 | 0 | 18 | 0 | 14.8% | 92.6% | 7.4% | 0.0% | 0.0% |
 | [Media & Documentation](capabilities/media.json) | 75 | 62 | 13 | 20 | 8 | 20 | 1 | 11 | 2 | 21.0% | 53.2% | 12.9% | 32.3% | 1.6% |
 | [Workflows & Automation](capabilities/workflows.json) | 58 | 51 | 8 | 43 | 0 | 0 | 0 | 7 | 0 | 15.7% | 100.0% | 0.0% | 0.0% | 0.0% |
 
@@ -27,10 +27,10 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | Health & Treatments | 74 | 74 | 19 | 55 |
 | Botanical Lifecycle | 34 | 34 | 10 | 24 |
 | Products & Recipes | 26 | 26 | 11 | 15 |
-| Intelligence & Research | 17 | 17 | 11 | 6 |
+| Intelligence & Research | 33 | 33 | 23 | 10 |
 | Media & Documentation | 23 | 23 | 14 | 9 |
 | Workflows & Automation | 52 | 52 | 14 | 38 |
-| All | 422 | 422 | 127 | 295 |
+| All | 438 | 438 | 139 | 299 |
 
 ## By domain
 
@@ -82,10 +82,10 @@ Each line belongs to the group in its first column.
 | Products & Recipes · Substrate formulations | 12 | 12 | 0 | 2 | 1 | 9 | 0 | 0 | 0 | 0.0% | 16.7% | 8.3% | 75.0% | 0.0% |
 | Products & Recipes · Treatment recipes | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0.0% | 0.0% | 100.0% | 0.0% | 0.0% |
 | Intelligence & Research · AI assistance | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | — | — | — | — | — |
-| Intelligence & Research · Collection analysis | 13 | 13 | 1 | 11 | 1 | 0 | 0 | 0 | 0 | 7.7% | 92.3% | 7.7% | 0.0% | 0.0% |
-| Intelligence & Research · Collection watches | 5 | 5 | 1 | 1 | 0 | 3 | 0 | 0 | 0 | 20.0% | 40.0% | 0.0% | 60.0% | 0.0% |
-| Intelligence & Research · Curator research | 9 | 5 | 1 | 1 | 3 | 0 | 0 | 4 | 0 | 20.0% | 40.0% | 60.0% | 0.0% | 0.0% |
-| Intelligence & Research · Recommendation review | 9 | 4 | 1 | 1 | 1 | 1 | 0 | 5 | 0 | 25.0% | 50.0% | 25.0% | 25.0% | 0.0% |
+| Intelligence & Research · Collection analysis | 13 | 13 | 1 | 12 | 0 | 0 | 0 | 0 | 0 | 7.7% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Intelligence & Research · Collection watches | 5 | 5 | 1 | 4 | 0 | 0 | 0 | 0 | 0 | 20.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Intelligence & Research · Curator research | 9 | 5 | 1 | 3 | 1 | 0 | 0 | 4 | 0 | 20.0% | 80.0% | 20.0% | 0.0% | 0.0% |
+| Intelligence & Research · Recommendation review | 9 | 4 | 1 | 2 | 1 | 0 | 0 | 5 | 0 | 25.0% | 75.0% | 25.0% | 0.0% | 0.0% |
 | Media & Documentation · Care documents | 9 | 5 | 0 | 0 | 2 | 3 | 0 | 4 | 0 | 0.0% | 0.0% | 40.0% | 60.0% | 0.0% |
 | Media & Documentation · Collection exhibits | 8 | 6 | 0 | 0 | 0 | 6 | 0 | 2 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
 | Media & Documentation · Private reports | 19 | 18 | 4 | 6 | 1 | 7 | 0 | 0 | 1 | 22.2% | 55.6% | 5.6% | 38.9% | 0.0% |

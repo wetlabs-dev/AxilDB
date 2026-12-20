@@ -366,6 +366,22 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 
 | Operation | REST | MCP | Related capabilities |
 |---|---|---|---|
+| intelligence.summary.members | POST /api/v1/intelligence/summary/members | intelligence_summary_members | [intelligence.summary.read](capabilities/intelligence.json) |
+| intelligence.patterns.members | POST /api/v1/intelligence/patterns/members | intelligence_patterns_members | [intelligence.patterns.read](capabilities/intelligence.json) |
+| intelligence.acquisitions.members | POST /api/v1/intelligence/acquisitions/members | intelligence_acquisitions_members | [intelligence.acquisitions.read](capabilities/intelligence.json) |
+| intelligence.workload.members | POST /api/v1/intelligence/workload/members | intelligence_workload_members | [intelligence.workload.read](capabilities/intelligence.json), [intelligence.workflows.inspect](capabilities/intelligence.json) |
+| intelligence.inspections.members | POST /api/v1/intelligence/inspections/members | intelligence_inspections_members | [intelligence.workload.simulate](capabilities/intelligence.json) |
+| intelligence.history.members | POST /api/v1/intelligence/history/members | intelligence_history_members | [intelligence.history.read](capabilities/intelligence.json), [intelligence.history.treatments](capabilities/intelligence.json), [intelligence.workflows.inspect](capabilities/intelligence.json) |
+| intelligence.research.jobs.read | POST /api/v1/intelligence/research/jobs/read | intelligence_research_jobs_read | [intelligence.curator.status](capabilities/intelligence.json), [intelligence.curator.deferral](capabilities/intelligence.json) |
+| intelligence.research.results.read | POST /api/v1/intelligence/research/results/read | intelligence_research_results_read | [intelligence.research.results](capabilities/intelligence.json) |
+| intelligence.recommendations.trace | POST /api/v1/intelligence/recommendations/trace | intelligence_recommendations_trace | [intelligence.advice.read](capabilities/intelligence.json), [intelligence.advice.feedback](capabilities/intelligence.json), [intelligence.advice.implement](capabilities/intelligence.json) |
+| intelligence.recommendations.feedback.preview | POST /api/v1/intelligence/recommendations/feedback/preview | intelligence_recommendations_feedback_preview | [intelligence.advice.feedback](capabilities/intelligence.json) |
+| intelligence.recommendations.feedback.commit | POST /api/v1/intelligence/recommendations/feedback/commit | intelligence_recommendations_feedback_commit | [intelligence.advice.feedback](capabilities/intelligence.json) |
+| intelligence.monitor.read | POST /api/v1/intelligence/monitor/read | intelligence_monitor_read | [intelligence.watch.run](capabilities/intelligence.json) |
+| intelligence.schedule.read | POST /api/v1/intelligence/schedule/read | intelligence_schedule_read | [intelligence.watch.schedule](capabilities/intelligence.json), [intelligence.watch.events](capabilities/intelligence.json), [intelligence.watch.history](capabilities/intelligence.json) |
+| intelligence.schedule.history | POST /api/v1/intelligence/schedule/history | intelligence_schedule_history | [intelligence.watch.history](capabilities/intelligence.json) |
+| intelligence.schedule.configure.preview | POST /api/v1/intelligence/schedule/configure/preview | intelligence_schedule_configure_preview | [intelligence.watch.schedule](capabilities/intelligence.json), [intelligence.watch.events](capabilities/intelligence.json) |
+| intelligence.schedule.configure.commit | POST /api/v1/intelligence/schedule/configure/commit | intelligence_schedule_configure_commit | [intelligence.watch.schedule](capabilities/intelligence.json), [intelligence.watch.events](capabilities/intelligence.json) |
 | intelligence.sources.read | GET /api/v1/intelligence/sources/read | intelligence_sources_read | [intelligence.acquisitions.sources](capabilities/intelligence.json) |
 | intelligence.watches.preview | POST /api/v1/intelligence/watches/preview | intelligence_watches_preview | [health.monitoring.end](capabilities/health.json), [health.monitoring.extend](capabilities/health.json), [intelligence.advice.implement](capabilities/intelligence.json) |
 | intelligence.watches.commit | POST /api/v1/intelligence/watches/commit | intelligence_watches_commit | [health.monitoring.end](capabilities/health.json), [health.monitoring.extend](capabilities/health.json), [intelligence.advice.implement](capabilities/intelligence.json) |

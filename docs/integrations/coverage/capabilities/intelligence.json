@@ -7,14 +7,17 @@
       "app/care/intelligence/page.tsx"
     ],
     "operations": [
-      "intelligence.summary.read"
+      "intelligence.summary.read",
+      "intelligence.summary.members"
     ],
     "coverage": "full",
-    "detail": "Shared summary returns two counts against all accessions and local definitions, with sample sizes and interpretation. Neither ratio establishes survival.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. No approval.",
+    "detail": "Two counts with optional member pages for active accessions and representation among local definitions. Member pages cap the source at 5,000.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
-      "lib/integrations/intelligence-contracts.ts"
+      "lib/integrations/intelligence-contracts.ts",
+      "lib/integrations/review-reports.ts",
+      "scripts/check-integrations-reports.ts"
     ],
     "backlog": []
   },
@@ -115,14 +118,17 @@
       "app/care/intelligence/page.tsx"
     ],
     "operations": [
-      "intelligence.patterns.read"
+      "intelligence.patterns.read",
+      "intelligence.patterns.members"
     ],
     "coverage": "limited",
-    "detail": "First 100 groups by location ID, resolved locations only. Measure embeds name and ID. No continuation or machine key for the cohort. Drill through issues and compare location IDs. Current placement cannot establish origin.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. No approval.",
+    "detail": "Trace current location groups using the location ID, including unaffected plants in the sample. The aggregate displays up to 100 groups.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
-      "lib/integrations/intelligence-contracts.ts"
+      "lib/integrations/intelligence-contracts.ts",
+      "lib/integrations/review-reports.ts",
+      "scripts/check-integrations-reports.ts"
     ],
     "backlog": [
       "B-INT-02"
@@ -136,15 +142,18 @@
       "app/care/intelligence/page.tsx"
     ],
     "operations": [
-      "intelligence.workload.read"
+      "intelligence.workload.read",
+      "intelligence.workload.members"
     ],
     "coverage": "limited",
-    "detail": "Capacity 1–500, default 10. Includes upcoming, overdue and unscheduled work, routine categories and coordinated checks in the user timezone. Open queue only, up to 5,000 active plants. Follow the queue for task IDs.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. No approval.",
+    "detail": "Trace workload tasks by type, due category, sessions and capacity. Include Workflow obligations explicitly. Up to 50,000 tasks and 50 enrollment links per task. Requires Workflow and underlying care grants.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/care-queue.ts",
-      "lib/integrations/intelligence-contracts.ts"
+      "lib/integrations/intelligence-contracts.ts",
+      "lib/integrations/review-reports.ts",
+      "scripts/check-integrations-reports.ts"
     ],
     "backlog": [
       "B-INT-02"
@@ -158,15 +167,18 @@
       "app/care/intelligence/page.tsx"
     ],
     "operations": [
-      "intelligence.inspections.read"
+      "intelligence.inspections.read",
+      "intelligence.inspections.members"
     ],
     "coverage": "limited",
-    "detail": "Uses current overrides and watches with optional active profileId. First 500 active local accessions, assuming both checks today. Aggregate only, no changed-plant list or schedule mutation.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. No approval.",
+    "detail": "Compare the next inspection intervals for up to 500 plants with the same profile and timezone. Use the current or proposed scenario. No full calendar projection.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/inspections.ts",
-      "scripts/check-integrations-intelligence.ts"
+      "scripts/check-integrations-intelligence.ts",
+      "lib/integrations/review-reports.ts",
+      "scripts/check-integrations-reports.ts"
     ],
     "backlog": [
       "B-INT-02",
@@ -181,15 +193,18 @@
       "app/care/intelligence/page.tsx"
     ],
     "operations": [
-      "intelligence.acquisitions.read"
+      "intelligence.acquisitions.read",
+      "intelligence.acquisitions.members"
     ],
     "coverage": "limited",
-    "detail": "Exact local definitions with active instances and source gaps among purchases. Fingerprint covers missing source rows only. No overlap IDs, seller details or price analysis.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. No approval.",
+    "detail": "Trace wishlist overlaps and missing sources by record ID. Use the member fingerprint for stable paging. No seller or price fields.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/collection-audit.ts",
-      "lib/integrations/audit-contracts.ts"
+      "lib/integrations/audit-contracts.ts",
+      "lib/integrations/review-reports.ts",
+      "scripts/check-integrations-reports.ts"
     ],
     "backlog": [
       "B-INT-02"
@@ -225,14 +240,17 @@
       "app/care/intelligence/page.tsx"
     ],
     "operations": [
-      "intelligence.history.read"
+      "intelligence.history.read",
+      "intelligence.history.members"
     ],
     "coverage": "limited",
-    "detail": "Open blooms and up to 100 groups each for method and result or issue category and status. All time, inactive plants included. Counts describe events. No event IDs, date range or continuation.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. No approval.",
+    "detail": "Trace bloom, issue and propagation events by typed group. An event can involve multiple plants. Member sample limited to 5,000 source rows.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
-      "lib/integrations/intelligence-contracts.ts"
+      "lib/integrations/intelligence-contracts.ts",
+      "lib/integrations/review-reports.ts",
+      "scripts/check-integrations-reports.ts"
     ],
     "backlog": [
       "B-INT-02"
@@ -248,18 +266,21 @@
     ],
     "operations": [
       "intelligence.history.read",
-      "treatments.history.read"
+      "treatments.history.read",
+      "intelligence.history.members"
     ],
-    "coverage": "partial",
-    "detail": "Up to 50 effectiveness groups. Numerator and sample count outcomes of visible, nonvoid applications. Repeated observations count separately. No outcome drill-down or status filters.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. Treatment history plus all aggregate sources.",
+    "coverage": "limited",
+    "detail": "Each observation on a visible, nonvoid application counts once. Filter treatment, observation dates, plan status, final outcome and recorded outcome. Effectiveness selects the numerator. Requires treatment and Workflow grants. Unchanged correction history.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/integrations/workflows.ts",
       "lib/treatments.ts",
       "app/treatment-actions.ts#recordTreatmentOutcome",
       "lib/protocols/void-application.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-reports.ts",
+      "scripts/check-integrations-reports.ts"
     ],
     "backlog": [
       "B-INT-03"
@@ -276,14 +297,18 @@
     "operations": [
       "protocols.insights.read",
       "protocols.campaigns.read",
-      "protocols.progress.read"
+      "protocols.progress.read",
+      "intelligence.workload.members",
+      "intelligence.history.members"
     ],
     "coverage": "limited",
-    "detail": "Separate workflow reads return operational counts, campaign groups, dates and paged enrollment progress. Inspect pending obligations by enrollment. No direct enrollment IDs in collection workload metrics.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. Use independent workflow and treatment grants.",
+    "detail": "Trace enrollment references for coordinated tasks and visible treatment observations with Workflow and domain permissions. Campaigns and progression use separate Workflow reads.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
-      "lib/integrations/protocols.ts"
+      "lib/integrations/protocols.ts",
+      "lib/integrations/review-reports.ts",
+      "scripts/check-integrations-reports.ts"
     ],
     "backlog": [
       "B-INT-02"
@@ -297,15 +322,18 @@
       "app/server/ai-curator/page.tsx"
     ],
     "operations": [
-      "intelligence.curator.read"
+      "intelligence.curator.read",
+      "intelligence.research.jobs.read"
     ],
-    "coverage": "partial",
-    "detail": "Latest 20 by update, with job and definition IDs, kind, status, attempts, maximum, retryAt and pending suggestion count. No exact job lookup or earlier pages after a queued job leaves the window.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. No approval.",
+    "coverage": "limited",
+    "detail": "Look up a local job by ID or page by definition, newest first. Ambiguous legacy origins remain unknown. Worker completion and reviewer decisions are separate.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/ai-curator.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-research.ts",
+      "scripts/check-integrations-research.ts"
     ],
     "backlog": [
       "B-INT-04"
@@ -319,15 +347,18 @@
       "app/server/ai-curator/page.tsx"
     ],
     "operations": [
-      "intelligence.curator.read"
+      "intelligence.curator.read",
+      "intelligence.research.jobs.read"
     ],
     "coverage": "limited",
-    "detail": "DEFERRED only. Maps provider, participation, budget, rate, timeout, access and response reasons to safe codes with RETRY fallback. Other states have null diagnostics. Raw logs stay private.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. No approval.",
+    "detail": "Safe retry categories and timing without provider text or secrets. Historical unknown causes remain coarse.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/ai-curator.ts",
-      "lib/integrations/intelligence-contracts.ts"
+      "lib/integrations/intelligence-contracts.ts",
+      "lib/integrations/review-research.ts",
+      "scripts/check-integrations-research.ts"
     ],
     "backlog": [
       "B-INT-04"
@@ -385,16 +416,19 @@
       "app/server/ai-curator/page.tsx"
     ],
     "operations": [
-      "intelligence.curator.read"
+      "intelligence.curator.read",
+      "intelligence.research.results.read"
     ],
-    "coverage": "partial",
-    "detail": "Up to six cadence proposals per displayed job with activity, applicability, interval, unit, confidence, status, 500-character rationale and up to five filtered HTTPS references. Other pending Curator suggestions are counted without evidence or review details.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. No approval.",
+    "coverage": "limited",
+    "detail": "Read a suggestion and up to 25 proposals per page by job, including source, version and decision. Up to five untrusted HTTPS citations. No raw responses or prompts.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/ai-curator.ts",
       "lib/integrations/intelligence-contracts.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-research.ts",
+      "scripts/check-integrations-research.ts"
     ],
     "backlog": [
       "B-INT-04"
@@ -504,15 +538,18 @@
       "app/care/intelligence/page.tsx"
     ],
     "operations": [
-      "intelligence.recommendations.read"
+      "intelligence.recommendations.read",
+      "intelligence.recommendations.trace"
     ],
     "coverage": "limited",
-    "detail": "Latest updates first, 25 per page, offset ≤10,000. Includes original proposal, corroboration text, status, implementation and outcome across contributors. No stable paging anchor or direct implementation target. Snoozes project REVIEW after expiry.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. No approval.",
+    "detail": "Read one local recommendation, latest browser decision, implementation target and feedback history. Linked sources require independent grants. Older links may lack a target.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/integrations/intelligence-contracts.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-feedback.ts",
+      "scripts/check-integrations-feedback.ts"
     ],
     "backlog": [
       "B-INT-05"
@@ -615,14 +652,20 @@
     "native": [
       "app/care/intelligence/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Browser saves HELPFUL, INEFFECTIVE or UNCERTAIN as the review note for accepted entries with actor and timestamp. External clients see the latest outcome only. Feedback does not certify physical care.",
-    "authority": "Gardener in browser with exact version. No external feedback grant.",
+    "operations": [
+      "intelligence.recommendations.trace",
+      "intelligence.recommendations.feedback.preview",
+      "intelligence.recommendations.feedback.commit"
+    ],
+    "coverage": "limited",
+    "detail": "With browser approval, record HELPFUL, INEFFECTIVE or UNCERTAIN on one accepted, versioned recommendation. Feedback history remains distinct from the original decision and plant records.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/integrations/intelligence-contracts.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-feedback.ts",
+      "scripts/check-integrations-feedback.ts"
     ],
     "backlog": [
       "B-INT-05"
@@ -644,18 +687,21 @@
       "intelligence.watches.commit",
       "intelligence.cadences.preview",
       "intelligence.cadences.commit",
-      "intelligence.recommendations.read"
+      "intelligence.recommendations.read",
+      "intelligence.recommendations.trace"
     ],
     "coverage": "partial",
-    "detail": "One unused accepted recommendationId must match the definition and topic. Supports local guide ranges, inspection override, watch ending or cadence research. Topic matching does not prove the exact advised interval was used. COMMITTED records a link, even for queued work. No general botany or health implementation link.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. Advice read plus both domain operations and all dependencies. Manager for guide or research. Separate browser approval.",
+    "detail": "New reviewed changes retain the exact target for matching guide bounds, cadence override, watch end or missing-cadence job. Legacy targets may be unavailable. Other remedies remain manual.",
+    "authority": "Separate domain and implementation approvals remain required. Managers approve guide and paid research work. Tracing requires Gardener, MFA and all applicable source grants.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/integrations/intelligence-contracts.ts",
       "lib/integrations/configuration.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/integrations/registry.ts",
-      "app/account/integrations/review/[id]/page.tsx"
+      "app/account/integrations/review/[id]/page.tsx",
+      "lib/integrations/review-feedback.ts",
+      "scripts/check-integrations-feedback.ts"
     ],
     "backlog": [
       "B-INT-05"
@@ -689,15 +735,18 @@
       "app/care/intelligence/page.tsx"
     ],
     "operations": [
-      "intelligence.monitor.run"
+      "intelligence.monitor.run",
+      "intelligence.monitor.read"
     ],
     "coverage": "limited",
-    "detail": "Configured watches only. Enabled runs return current alerts even when unchanged, lastRun and a changed flag based on alerts and attention fingerprint. Disabled runs return unchanged state. No separate status-only read.",
-    "authority": "Gardener with MFA, collection or site scope and source reads. Requires attention and its sources. Direct keyed write.",
+    "detail": "Per-authorization status read returns null before configuration. Running a configured threshold check remains an explicit keyed request. No outbound delivery.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/collection-watch.ts",
-      "scripts/check-integrations-intelligence.ts"
+      "scripts/check-integrations-intelligence.ts",
+      "lib/integrations/review-monitoring.ts",
+      "scripts/check-integrations-monitoring.ts"
     ],
     "backlog": [
       "B-INT-06"
@@ -710,14 +759,20 @@
     "native": [
       "app/care/intelligence/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native DAILY, WEEKLY, MONTHLY or OFF uses the scheduling user’s timezone, active placements and open or recurring issues. On-demand configuration controls a different record.",
-    "authority": "Browser gardener for own collection watch.",
+    "operations": [
+      "intelligence.schedule.read",
+      "intelligence.schedule.configure.preview",
+      "intelligence.schedule.configure.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Read and review changes to your own dashboard schedule for placement or issue checks. OFF retains history. Daily, weekly and monthly checks follow the saved timezone. No outbound alerts.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/collection-watch.ts",
-      "scripts/check-integrations-intelligence.ts"
+      "scripts/check-integrations-intelligence.ts",
+      "lib/integrations/review-monitoring.ts",
+      "scripts/check-integrations-monitoring.ts"
     ],
     "backlog": [
       "B-INT-06"
@@ -730,14 +785,20 @@
     "native": [
       "app/care/intelligence/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "EVENT runs via worker with hourly reconciliation. No event mode or subscription in threshold configuration. Worker pauses on lost eligibility or oversized input.",
-    "authority": "Browser gardener for own watch. Worker checks live membership.",
+    "operations": [
+      "intelligence.schedule.read",
+      "intelligence.schedule.configure.preview",
+      "intelligence.schedule.configure.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Reviewed EVENT mode coalesces triggers with hourly reconciliation. Worker pauses on access loss or sample overflow.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/collection-watch.ts",
-      "scripts/check-integrations-intelligence.ts"
+      "scripts/check-integrations-intelligence.ts",
+      "lib/integrations/review-monitoring.ts",
+      "scripts/check-integrations-monitoring.ts"
     ],
     "backlog": [
       "B-INT-06"
@@ -750,14 +811,19 @@
     "native": [
       "app/care/intelligence/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Browser shows message, revision, frequency and timezone. Worker records changes. No external read of personal state, next wake or the last digest.",
-    "authority": "Browser gardener for own watch.",
+    "operations": [
+      "intelligence.schedule.history",
+      "intelligence.schedule.read"
+    ],
+    "coverage": "limited",
+    "detail": "Read your own retained changes, edits and pauses by cursor. Older entries lack some schedule metadata. Identical samples do not create new change records.",
+    "authority": "Gardener with MFA, active collection membership and each source grant.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/collection-watch.ts",
-      "scripts/check-integrations-intelligence.ts"
+      "scripts/check-integrations-intelligence.ts",
+      "lib/integrations/review-monitoring.ts",
+      "scripts/check-integrations-monitoring.ts"
     ],
     "backlog": [
       "B-INT-06"

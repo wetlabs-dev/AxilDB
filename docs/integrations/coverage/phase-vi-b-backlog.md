@@ -8,6 +8,8 @@ The [first release](phase-vi-b-01.md) addresses steps 0 and 1. Retain the origin
 
 [Release 5](phase-vi-b-05.md) covers B-LIF-01, B-LIF-02 and B-WFL-01 through B-WFL-03. Historical bloom replacement, deletion and disputed evidence decisions remain outside the integration.
 
+[Release 6](phase-vi-b-06.md) addresses B-INT-02 through B-INT-06. Paid research remains limited to the existing approved path. Legacy implementation links may lack durable targets.
+
 ## Implementation order
 
 | Order | Workstream | Completion test |

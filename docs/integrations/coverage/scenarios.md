@@ -94,7 +94,7 @@ The outcome covers the entire requested journey, including the last verification
 
 ## Q · Intelligence to resolution
 
-**Documented limitations.** `intelligence.attention.read` → `intelligence.details.read` with current fingerprint → `intelligence.recommendations.submit` → `intelligence.recommendations.read`. Human acceptance is distinct from implementing the proposed action. A compatible range can use `intelligence.guides.*` with manager approval. Verify via the source and a fresh report. Many findings lack typed remedies. Intelligence tests and source, B-INT-02, B-INT-05.
+**Documented limitations.** `intelligence.attention.read` → `intelligence.details.read` with current fingerprint → `intelligence.recommendations.submit` → `intelligence.recommendations.read`. Human acceptance is distinct from implementing the proposed action. A compatible range can use `intelligence.guides.*` with manager approval. Verify via the source and a fresh report. Many findings lack typed remedies. Intelligence tests and source, B-INT-02, B-INT-05. See [release 6](phase-vi-b-06.md) for report members, exact job results and personal monitoring. Use `intelligence.recommendations.trace` before and after reviewed feedback. Check the implementation separately from the decision and any research result.
 
 ## R · Visual evidence
 

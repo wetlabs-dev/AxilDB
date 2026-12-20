@@ -1,6 +1,8 @@
 # AxilDB integration coverage
 
-**Current reference for source revision `acd4636`.** There are 422 registered operations across REST and MCP. We assessed 499 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+**Current reference for source revision `78f38f1`.** There are 438 registered operations across REST and MCP. We assessed 499 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+
+[Phase VI-B release 6](phase-vi-b-06.md) adds report members, research tracking, recommendation feedback and personal schedules. All 16 new permissions start disabled.
 
 **[Phase VI-B release 5](phase-vi-b-05.md)** adds 46 default-denied permissions for botanical lifecycle, propagation, lineage and Workflows.
 

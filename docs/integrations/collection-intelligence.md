@@ -16,7 +16,7 @@ For a check you performed or a problem you observed, use [Inspections & plant is
 
 Enable only needed operations on the integration client and grant them for the intended collection. Existing grants stay unchanged. A gardener with two-factor authentication must authorize each operation and every dependency in the [inventory](coverage/inventory.json). Location-only or single-plant grants cannot authorize a collection aggregate. A client with recommendation read access can read other contributors’ advice for that collection. Do not submit private notes, personal data or credentials.
 
-The REST prefix is `/api/v1/intelligence/`. Replace each slash in a relative route with an underscore and prepend `intelligence_` for the MCP tool. For example, use `intelligence_attention_read` with a collection ID. Intelligence reads use GET with `collectionId`. Intelligence writes use POST with `collectionId` and a fresh `idempotencyKey`. Reuse that key only when retrying an identical request. Refresh the connected tool list after adding grants.
+The REST prefix is `/api/v1/intelligence/`. Replace each slash in a relative route with an underscore and prepend `intelligence_` for the MCP tool. For example, use `intelligence_attention_read` with a collection ID. The original report reads use GET with `collectionId`. The release 6 operations below use POST for both reads and writes. Intelligence writes use POST with `collectionId` and a fresh `idempotencyKey`. Reuse that key only when retrying an identical request. Refresh the connected tool list after adding grants.
 
 | Route | Meaning |
 | --- | --- |
@@ -28,12 +28,23 @@ The REST prefix is `/api/v1/intelligence/`. Replace each slash in a relative rou
 | acquisitions/read | Wishlist overlap and missing acquisition sources without sellers or prices |
 | workload/read | All open care queue categories, due today, overdue, upcoming and inspection session counts with optional capacity from 1 to 500 |
 | inspections/read | Compare with an optional active profileId using canonical overrides and watches |
-| curator/read | Twenty latest jobs by update, retry state and categorized deferrals. Up to six untrusted cadence proposals per job. No job lookup by ID |
+| curator/read | Twenty latest jobs by update, retry state and categorized deferrals. Up to six untrusted cadence proposals per job. Use research/jobs/read for exact lookup |
 | recommendations/read | Twenty-five external proposals at a time with offset and review outcomes |
 | recommendations/submit | Evidence-backed advice about a local definition |
 | research/request | Human review of an identity, husbandry, propagation or habitat question |
 | monitor/configure | Set enabled and a positive count threshold for this authorization and collection |
 | monitor/run | Return current threshold alerts and a changed flag. An empty alert list can signal resolution |
+
+## Follow a finding through resolution
+
+Use POST with a JSON body containing `collectionId`. Each new permission starts disabled. Enable the operation, its source permissions and the applicable collection scope, then refresh the tools. Read-only POST operations need no idempotency key.
+
+1. Copy `group` from the metric into `summary/members`, `patterns/members`, `acquisitions/members`, `workload/members`, `inspections/members` or `history/members`. Keep the same capacity and inspection profile where applicable. Supply the aggregate fingerprint as `reportFingerprint`. Acquisition summaries fingerprint missing sources only. For workload, `includeWorkflows` defaults to false. Set it to true for a separate view with coordinated obligations.
+2. Read `included` on each denominator row to identify the numerator. Follow `nextOffset` with the returned member `fingerprint` and identical filters, up to 50 rows per page. On a stale fingerprint restart with a fresh report. Check the sample definition, population and truncation before drawing conclusions. A repeated outcome can increase the sample without increasing the number of plants.
+3. To trace treatment observations use `{"kind":"treatment"}` as the group. Filter by `treatmentId`, `planStatus`, `finalOutcome`, `outcome` or observation time. `observedFrom` is inclusive and `observedBefore` exclusive. `effectiveness` selects the numerator. Plan filters exclude standalone applications.
+4. Find a job with `research/jobs/read` by `jobId` or page by `afterJobId` with an optional `definitionId`. Pass `jobId` to `research/results/read` and follow `nextAfterProposalId` with `afterProposalId`. Both default to ten rows and accept up to 25. Treat citations as untrusted. A finished job may still need review. Earlier jobs can have unknown origin.
+5. Pass the recommendation `id` to `recommendations/trace`. Check review, implementation and feedback independently. Linked guide, care, proposal and research records require their own source grants. For accepted advice only, use `recommendations/feedback/preview` with `id`, `expectedUpdatedAt` from the trace, `outcome` (HELPFUL, INEFFECTIVE or UNCERTAIN), reason and idempotency key. Follow the approval and commit steps below. No care or effectiveness is inferred.
+6. Use `monitor/read` for the current connection’s threshold state. Use `schedule/read` for your own dashboard schedule. Submit its version as `expectedVersion` to `schedule/configure/preview` with frequency (OFF, DAILY, WEEKLY, MONTHLY or EVENT), reason and key. After approval and commit, read `schedule/history` with `beforeId` from `nextBeforeId` to page older changes. Switching off keeps existing history. Check the pause reason before resuming.
 
 ## Review an inspection interval
 
@@ -78,9 +89,9 @@ For each route below, POST to its preview endpoint, show the exact returned appr
 
 ## Monitoring and limits
 
-The dashboard supports personal daily, weekly, monthly and event watches for active plants missing placements or having open or recurring issues. It uses the scheduling user’s saved timezone. Events advance the watch to the next worker cycle with hourly reconciliation. Each wake processes up to five watches. A changed membership, status or issue update changes the digest. The dashboard and audit log retain change information. External threshold watches remain explicitly invoked and scoped to each authorization and collection. Configuration requires `enabled` and `threshold` from 1 to 10,000 and resets prior alerts. Running a disabled watch returns unchanged state. No integration operation manages the dashboard schedule. No outbound alert or autonomous treatment is sent.
+The dashboard supports personal daily, weekly, monthly and event watches for active plants missing placements or having open or recurring issues. It uses the scheduling user’s saved timezone. Events advance the watch to the next worker cycle with hourly reconciliation. Each wake processes up to five watches. A changed membership, status or issue update changes the digest. The dashboard and audit log retain change information. External threshold watches remain explicitly invoked and scoped to each authorization and collection. Configuration requires `enabled` and `threshold` from 1 to 10,000 and resets prior alerts. Running a disabled watch returns unchanged state. Use schedule/read and the reviewed schedule/configure operations to manage your personal dashboard schedule. No outbound alert or autonomous treatment is sent.
 
-Accession reports support up to 5,000 active plants. Inspection simulation samples up to 500 plants and considers the next interval. Attention also stops above 50 open or recurring issues or 50 queued repots on one plant. Location comparisons consider the first 100 groups. History includes inactive plants and returns up to 100 propagation and issue groups each and 50 treatment groups. Treatment counts use outcome rows without checking the parent void marker. Check the underlying records before using those counts. Grouped history has no direct member lookup. No full recurring calendar projection, arbitrary guide editing, seller analysis or scheduled cross-collection polling is provided.
+Accession reports support up to 5,000 active plants. Inspection simulation samples up to 500 plants and considers the next interval. Attention also stops above 50 open or recurring issues or 50 queued repots on one plant. Location comparisons consider the first 100 groups. History includes inactive plants and returns up to 100 propagation and issue groups each and 50 treatment groups. Each visible observation counts once. Voided applications stay out of the sample. Use history/members to trace the denominator. No full recurring calendar projection, arbitrary guide editing, seller analysis or scheduled cross-collection polling is provided.
 
 ## Research boundaries
 
