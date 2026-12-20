@@ -1,6 +1,8 @@
 # Phase VI-A validation record
 
-Assessed at [the recorded source revision](baseline.json) with Node 22.24.0, npm 11.20.0, locked local dependencies and PostgreSQL 16 in temporary Docker fixtures. Synthetic users, private collections, scopes, records, local OAuth and restricted database roles only. No existing grant or live data was used. Tests below exercised selected flows. Most individual field and exclusion judgments in the [inventory](README.md) come from source inspection.
+> Phase VI-A baseline · `6224b9a`. See the [Phase VI-B release ledger](phase-vi-b-01.md) for subsequent fixes and outstanding limits.
+
+Assessed at source revision `6224b9a` with Node 22.24.0, npm 11.20.0, locked local dependencies and PostgreSQL 16 in temporary Docker fixtures. Synthetic users, private collections, scopes, records, local OAuth and restricted database roles only. No existing grant or live data was used. Tests below exercised selected flows. Most individual field and exclusion judgments in the [inventory](README.md) come from source inspection.
 
 ## Reproduction and observed results
 

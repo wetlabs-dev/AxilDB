@@ -2,7 +2,7 @@
 
 AxilDB is its own OAuth authorization server. External applications use existing AxilDB accounts and explicit permissions; no Auth0 tenant, external identity account, OpenAI API key, or account-linking client is required. OAuth grants do not replace ordinary AxilDB sessions or OpenAI credentials.
 
-Start with the [current coverage guide](coverage/README.md) for supported reads and writes, gaps and known defects. Avoid external treatment recipe edits and measured regimen approvals until the integrity issues there are resolved.
+Start with the [current coverage guide](coverage/README.md) for supported reads and writes, gaps and known defects. Read the [first Phase VI-B release notes](coverage/phase-vi-b-01.md) before editing recipes or approving measured treatments.
 
 ## Connect a client
 

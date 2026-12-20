@@ -1,5 +1,7 @@
 # Phase VI-A acceptance ledger
 
+> Phase VI-A baseline · `6224b9a`. See the [Phase VI-B release ledger](phase-vi-b-01.md) for subsequent fixes and outstanding limits.
+
 Source baseline [6224b9a](https://github.com/wetlabs-dev/AxilDB/commit/6224b9a770a36bbbc5637ccfdf2c20bb179556c5) · 20 December 2026. The numbers in parentheses refer to the owner’s acceptance criteria in §84. See [assessment](phase-vi-a-assessment.md) for validation evidence and boundaries.
 
 - [x] 0 · Separate local work from deployed state and establish method. Preserve concurrent changes and avoid live mutations (23).

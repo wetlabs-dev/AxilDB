@@ -20,7 +20,7 @@ For reviewed changes use `media_metadata_preview` with a default plant and up to
 
 ## Documents
 
-**Template discovery fails at this baseline.** `documents_templates_read` returns an output validation error on both transports because the service provides `value` where the contract requires `format`. Use `fixed`, `sheet` or `brother-dk-2210` directly. Location and mixed label sheets remain browser-only.
+Use `documents_templates_read` to select a plant label format. Each item has a stable `format` identifier and a display `label`. Location and mixed label sheets remain browser-only.
 
 Replace the identifiers in this `documents_report_preview` request.
 

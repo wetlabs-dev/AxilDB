@@ -1,5 +1,7 @@
 # Health, botanical lifecycle and Workflow findings
 
+> Phase VI-A baseline · `6224b9a`. See the [Phase VI-B release ledger](phase-vi-b-01.md) for subsequent fixes and outstanding limits.
+
 Use each heading ID to select the matching `backlog` entries in [health](capabilities/health.json), [lifecycle](capabilities/lifecycle.json) and [Workflows](capabilities/workflows.json). Those records supply the individual action, coverage, native entry points, current operation IDs for both transports, authority, limits and evidence for each finding. [Registry records](inventory.json) supply exact schemas and dependencies. These are proposals based on source review. The [assessment](README.md) identifies checks actually run.
 
 For every item, require default-denied grants and current role, MFA and independent resource checks for each participant, destination, evidence source and dependent action. Use a single collection unless a narrower scope is stated. Read projections need no approval. Route writes through shared domain services with separate actor and integration attribution, version checks, retained receipts and atomic commit. Reviewed actions bind the exact set, state and warnings at preview, browser approval and commit. Reject expired or changed state without widening the selection. Record facts only upon explicit report, independently of authorization. Exercise both transports against disposable fixtures with denied dependencies, stale data, cross-collection links, replay and changed-body conflicts. No proposed interface can approve its own request.

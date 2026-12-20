@@ -162,6 +162,14 @@ async function main() {
       assert.deepEqual(reply.structuredContent,info)
       assert.deepEqual(Object.keys(info).sort(),['approvalUrl','expiresAt','operation','previewId','status'])
     }
+    async function terminalStates(route:string,body:object){
+      for(const state of ['denied','expired','invalidated'] as const){
+        const {previewId}=await check(route,{...body,idempotencyKey:randomUUID()})
+        const data=state==='denied'?{deniedAt:new Date()}:state==='expired'?{expiresAt:new Date(0)}:{stateHash:'stale'}
+        await prisma.integrationMutationPreview.update({where:{id:previewId},data})
+        await status(previewId,state)
+      }
+    }
     const target = { collectionId, plantInstanceId: plants[0].id }
     const filename = randomUUID() + '.jpg'
     await mkdir('public/uploads', { recursive: true })
@@ -217,6 +225,7 @@ async function main() {
           },
         ],
       }
+      await terminalStates('media/metadata/preview',edits)
       const pending = await check('media/metadata/preview', edits)
       await status(pending.previewId,'pending')
       const apply = {
@@ -416,6 +425,7 @@ async function main() {
       await setGrants(withoutSharing)
       await check('documents/share/preview', { collectionId, idempotencyKey: randomUUID(), plantInstanceIds: [plants[0].id], hours: 1 }, 403)
       await setGrants(grants)
+      await terminalStates('documents/share/preview',{collectionId,plantInstanceIds:[plants[0].id],hours:1})
       const { previewId } = await check('documents/share/preview', {
         collectionId,
         idempotencyKey: randomUUID(),

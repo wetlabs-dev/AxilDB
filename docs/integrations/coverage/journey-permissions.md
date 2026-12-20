@@ -4,7 +4,7 @@ Exact operations named in [scenarios](scenarios.md) and their additional direct 
 
 | Journey | Explicit operations | Additional reads or paired permissions |
 |---|---|---|
-| A | plants.definitions.search, botany.provisional.preview, botany.provisional.commit, locations.list, botany.acquisition.preview, botany.acquisition.commit, botany.provenance.read, care.schedule.preview, care.schedule.commit, documents.report.preview, documents.report.generate | care.history.read, care.inspections.read, care.schedule.read, locations.read, plants.definitions.read, plants.instances.read |
+| A | plants.definitions.search, botany.provisional.preview, botany.provisional.commit, locations.list, botany.acquisition.preview, botany.acquisition.commit, botany.provenance.read, care.schedule.preview, care.schedule.commit, documents.report.preview, documents.report.generate, documents.templates.read | care.history.read, care.inspections.read, care.schedule.read, locations.read, plants.definitions.read, plants.instances.read |
 | B | plants.instances.read, plants.definitions.search, botany.lineage.read | botany.propagations.read |
 | C | locations.types.list, locations.create.preview, locations.create.commit, intelligence.environment.read, plants.instances.search, plants.instances.move.preview, plants.instances.move.commit | locations.read, plants.definitions.read, plants.instances.read |
 | D | care.schedule.read, care.schedule.preview, care.schedule.commit, care.tasks.read | botany.blooms.read, care.history.read, care.inspections.read, care.issues.read, care.plans.read, care.queue.read, care.reminders.list, plants.definitions.read, plants.instances.read, products.read, recipes.read, treatments.history.read |

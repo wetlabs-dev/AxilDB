@@ -13,6 +13,7 @@ const baseline = json('baseline')
 assert.match(baseline.source, /^[a-f0-9]{40}$/)
 assert.match(baseline.reviewDate, /^\d{4}-\d{2}-\d{2}$/)
 assert.equal(baseline.scope, 'capabilities/*.json')
+assert.match(baseline.evidence, /^[a-z0-9-]+\.md$/)
 const states = ['full', 'limited', 'partial', 'missing', 'unverified', 'excluded', 'na']
 type Row = {
   appliesTo?: 'registered-writes'
@@ -239,6 +240,7 @@ const docs = [
   dir + 'journey-permissions.md',
   dir + 'README.md',
   dir + 'phase-vi-a-assessment.md',
+  dir + baseline.evidence,
   dir + 'scenarios.md',
   dir + 'validation.md',
   dir + 'checklist.md',
@@ -289,8 +291,8 @@ for (const key of findings)
 const guide = read(dir + 'README.md')
 assert(guide.includes(baseline.source.slice(0, 7)), 'Review the source baseline')
 assert(
-  read(dir + 'phase-vi-a-assessment.md').includes('| All | ' + counts(all) + ' |'),
-  'Reconcile assessment totals with metrics.md'
+  read(dir + baseline.evidence).includes('| All | ' + counts(all) + ' |'),
+  'Reconcile current evidence totals with metrics.md'
 )
 assert(
   guide.includes(ops.length + ' registered operations') && guide.includes(all.length + ' capabilities'),

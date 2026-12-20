@@ -6,7 +6,7 @@ The outcome covers the entire requested journey, including the last verification
 
 ## A · New acquisition
 
-**Additional native intervention.** Find the definition via `plants.definitions.search`, use `botany.provisional.*` only for an appropriate provisional identity, then `locations.list` → `botany.acquisition.*` → `botany.provenance.read` → `care.schedule.*` → `documents.report.preview` → `documents.report.generate`. Use scoped manager review where required. Label kind with a known format avoids relying on broken template discovery. Resolve missing authoritative identity or full purchase detail in the browser. Intelligence fixture exercised acquisition retry. See B-COL-02, B-MED-01.
+**Additional native intervention.** Find the definition via `plants.definitions.search`, use `botany.provisional.*` only for an appropriate provisional identity, then `locations.list` → `botany.acquisition.*` → `botany.provenance.read` → `care.schedule.*` → `documents.report.preview` → `documents.report.generate`. Use scoped manager review where required. Choose a label format with `documents.templates.read`. Resolve missing authoritative identity or full purchase detail in the browser. Intelligence fixture exercised acquisition retry. See B-COL-02, B-MED-01.
 
 ## B · Correct identification
 
@@ -38,7 +38,7 @@ The outcome covers the entire requested journey, including the last verification
 
 ## I · Regimen for 68 plants
 
-**Additional native intervention for the campaign.** `recipes.read` → `protocols.templates.read` → `care.plans.*` for an individual plan. Create the exact bulk regimen in AxilDB. Generic botanical enrollment is limited to 50 and rejects this kind. `protocols.progress.read` and `care.plans.read` resolve current enrollments and pending steps. Use `treatments.regimen.*` with the exact plant, step and version for each treated participant, then `treatments.preparation.read`. Repeat with 67 selected, inspect the omitted participant separately. Do not divide one preparation across fictitious batches. **Hold measured-volume approvals** until B-HLT-05 is fixed. The 68-participant native exercise and the shared preparation and SDK component tests were separate. B-HLT-06.
+**Additional native intervention for the campaign.** `recipes.read` → `protocols.templates.read` → `care.plans.*` for an individual plan. Create the exact bulk regimen in AxilDB. Generic botanical enrollment is limited to 50 and rejects this kind. `protocols.progress.read` and `care.plans.read` resolve current enrollments and pending steps. Use `treatments.regimen.*` with the exact plant, step and version for each treated participant, then `treatments.preparation.read`. Repeat with 67 selected, inspect the omitted participant separately. Do not divide one preparation across fictitious batches. Check every measured amount and the number of unknown volumes before attesting. The 68-participant native exercise and the shared preparation and SDK component tests were separate. B-HLT-06.
 
 ## J · Outcome and correction
 
@@ -66,7 +66,7 @@ The outcome covers the entire requested journey, including the last verification
 
 ## P · Formulation lifecycle
 
-**Partially executable.** `products.search` → `recipes.create` or `recipes.update` → `recipes.validate` → `recipes.scale` → `recipes.usage.read` → `recipes.compare` → `recipes.consolidate.*` or `recipes.archive` on eligible fertilizer objects. Require `products.read` even for `recipes.search`. Inspect full graph and versions. Treatment edits can erase provenance. Do not use that branch until repaired. Relational and parity fixtures, B-REC-01, B-REC-10.
+**Partially executable.** `products.search` → `recipes.create` or `recipes.update` → `recipes.validate` → `recipes.scale` → `recipes.usage.read` → `recipes.compare` → `recipes.consolidate.*` or `recipes.archive` on eligible fertilizer objects. Require `products.read` even for `recipes.search`. Inspect full graph and versions. For treatment edits, read category, sources and retained roles back. Clearing saved sources requires explicit Manager confirmation. Relational and parity fixtures, B-REC-01, B-REC-10.
 
 ## Q · Intelligence to resolution
 
@@ -98,7 +98,7 @@ The outcome covers the entire requested journey, including the last verification
 
 ## X · Interrupted approved request
 
-**Externally executable given the original request.** Read `mutations.preview.read`, check exact status and retry the same approved commit, for example `plants.instances.move.*`, with its original key and body. The preview ID is not a replacement key. Changed payload conflicts, expired receipts must not be replayed as fresh facts. Cross-transport retry verified in protocol and relational tests. Use the signed-in review for media metadata and temporary sharing instead of relying on generic status (B-CORE-06, C-RETRY).
+**Externally executable given the original request.** Read `mutations.preview.read`, check exact status and retry the same approved commit, for example `plants.instances.move.*`, with its original key and body. The preview ID is not a replacement key. Changed payload conflicts, expired receipts must not be replayed as fresh facts. Cross-transport retry verified in protocol and relational tests. Status includes media metadata and temporary sharing under current grants (B-CORE-06, C-RETRY).
 
 ## Y · Revocation
 

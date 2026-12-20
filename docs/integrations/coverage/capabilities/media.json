@@ -614,8 +614,8 @@
     "operations": [
       "documents.templates.read"
     ],
-    "coverage": "missing",
-    "detail": "Registered but unusable. Handler returns value and label. Strict output requires format and label. Disposable test reproduced REST 500 and MCP isError. Explicit format values still work.",
+    "coverage": "full",
+    "detail": "Returns the native plant label options as format and label through REST and MCP. Location and mixed sheets remain native.",
     "authority": "Gardener with MFA, collection scope and source reads. Instance read required.",
     "evidence": [
       "lib/integrations/reports.ts",

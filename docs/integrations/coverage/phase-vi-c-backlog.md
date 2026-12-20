@@ -1,5 +1,7 @@
 # Phase VI-C · Contract consistency and usability
 
+> Phase VI-A baseline · `6224b9a`. See the [Phase VI-B release ledger](phase-vi-b-01.md) for subsequent fixes and outstanding limits.
+
 Keep stable REST paths, tool names, grant keys and receipt identities. First repair the discovery defect alongside VI-B. Apply the remaining improvements across domains before certification. Use the [operation crosswalk](operations.md) and [test evidence](validation.md) as fixtures.
 
 ### C-PRODUCT · P1 · Restore discoverable product inputs

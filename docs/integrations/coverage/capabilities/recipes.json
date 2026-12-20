@@ -56,7 +56,7 @@
       "products.create"
     ],
     "coverage": "partial",
-    "detail": "Name and fields with optional brand, type, NPK 0–100, descriptive notes, dilution and source. USER_ENTERED. No structured manufacturer feed or secondary nutrients. C-PRODUCT covers empty SDK discovery properties despite successful explicit replay.",
+    "detail": "Name and fields with optional brand, type, NPK 0–100, descriptive notes, dilution and source. USER_ENTERED. No structured manufacturer feed or secondary nutrients. MCP exposes the common fields and validates inputs by product kind.",
     "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
     "evidence": [
       "lib/integrations/catalog.ts",
@@ -80,7 +80,7 @@
       "products.update"
     ],
     "coverage": "partial",
-    "detail": "Partial fields with expectedUpdatedAt. Zero is valid. Null nutrient removal unavailable. Existing row supplies missing values. Resets confidence and review markers. SDK discovery gap C-PRODUCT also affects update.",
+    "detail": "Partial fields with expectedUpdatedAt. Zero is valid. Null nutrient removal unavailable. Existing row supplies missing values. Resets confidence and review markers. MCP exposes the common fields and validates inputs by product kind.",
     "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
     "evidence": [
       "lib/integrations/catalog.ts",
@@ -163,7 +163,7 @@
       "products.create"
     ],
     "coverage": "partial",
-    "detail": "Supports name, manufacturer, formulation form, ingredient, concentration, type, registration number, URLs and label notes. No inventory metadata or pet safety. SDK explicit replay succeeded despite C-PRODUCT.",
+    "detail": "Supports name, manufacturer, formulation form, ingredient, concentration, type, registration number, URLs and label notes. No inventory metadata or pet safety. MCP exposes the common fields and validates inputs by product kind.",
     "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
     "evidence": [
       "lib/integrations/catalog.ts",
@@ -187,7 +187,7 @@
       "products.update"
     ],
     "coverage": "partial",
-    "detail": "Expected timestamp, optional name and partial fields, collision checks. Existing data feeds the form, omitted dates pass through date-only normalization. No explicit null clear or inventory patch. See C-PRODUCT.",
+    "detail": "Expected timestamp, optional name and partial fields, collision checks. Existing data feeds the form, omitted dates pass through date-only normalization. No explicit null clear or inventory patch. MCP exposes the common fields and validates inputs by product kind.",
     "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
     "evidence": [
       "lib/integrations/catalog.ts",
@@ -256,12 +256,13 @@
       "recipes.search"
     ],
     "coverage": "limited",
-    "detail": "Name substring, ID order, ≤100 records, offset ≤10,000. Registry dependencies omit the product read required by executeCatalog. Each matching recipe triggers a separate detail lookup.",
+    "detail": "Name substring, ID order, ≤100 records, offset ≤10,000. Discovery and execution both require products.read. Each result requires a detail lookup.",
     "authority": "Collection-scoped search plus products.read enforced at runtime.",
     "evidence": [
       "lib/integrations/registry.ts",
       "lib/integrations/catalog.ts",
-      "lib/integrations/workflow-contracts.ts"
+      "lib/integrations/workflow-contracts.ts",
+      "scripts/check-integrations-parity.ts"
     ],
     "backlog": [
       "B-REC-10"
@@ -411,8 +412,8 @@
       "recipes.update"
     ],
     "coverage": "partial",
-    "detail": "Full formulation and expectedUpdatedAt. Fixture showed omitted category changing MECHANICAL to OTHER and sourceUrls clearing to []. Input defaults precede preservation checks. Applicability links are retained separately. Ingredient notes omitted during replacement are also at risk. Source trace also shows replacement links with no productRole input. The role, notes and ordering need preservation tests.",
-    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "detail": "Replace the ordered formulation with expectedUpdatedAt. Omission preserves category, sources, safety fields, applicability, retained ingredient roles and notes. Clear existing sources only with an explicit empty list, confirmClearSources and Manager authority. Ingredient roles remain read-only.",
+    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write. Manager required to clear saved sources.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/integrations/catalog.ts",

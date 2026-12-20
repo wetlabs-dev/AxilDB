@@ -6,15 +6,15 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 499 | 417 | 46 | 140 | 67 | 161 | 3 | 75 | 7 | 11.0% | 44.6% | 16.1% | 38.6% | 0.7% |
-| [Core Access](capabilities/core.json) | 48 | 16 | 1 | 3 | 5 | 7 | 0 | 29 | 3 | 6.3% | 25.0% | 31.3% | 43.8% | 0.0% |
+| All | 499 | 417 | 48 | 142 | 65 | 160 | 2 | 75 | 7 | 11.5% | 45.6% | 15.6% | 38.4% | 0.5% |
+| [Core Access](capabilities/core.json) | 48 | 16 | 1 | 4 | 4 | 7 | 0 | 29 | 3 | 6.3% | 31.3% | 25.0% | 43.8% | 0.0% |
 | [Collection Management](capabilities/collection.json) | 64 | 59 | 0 | 13 | 7 | 39 | 0 | 5 | 0 | 0.0% | 22.0% | 11.9% | 66.1% | 0.0% |
 | [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 21 | 14 | 23 | 0 | 1 | 1 | 7.9% | 41.3% | 22.2% | 36.5% | 0.0% |
-| [Health & Treatments](capabilities/health.json) | 73 | 71 | 9 | 22 | 11 | 28 | 1 | 2 | 0 | 12.7% | 43.7% | 15.5% | 39.4% | 1.4% |
+| [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 23 | 10 | 28 | 0 | 2 | 0 | 14.1% | 46.5% | 14.1% | 39.4% | 0.0% |
 | [Botanical Lifecycle](capabilities/lifecycle.json) | 27 | 25 | 5 | 13 | 1 | 5 | 1 | 1 | 1 | 20.0% | 72.0% | 4.0% | 20.0% | 4.0% |
 | [Products & Recipes](capabilities/recipes.json) | 44 | 43 | 2 | 10 | 15 | 16 | 0 | 1 | 0 | 4.7% | 27.9% | 34.9% | 37.2% | 0.0% |
 | [Intelligence & Research](capabilities/intelligence.json) | 45 | 27 | 4 | 14 | 5 | 4 | 0 | 18 | 0 | 14.8% | 66.7% | 18.5% | 14.8% | 0.0% |
-| [Media & Documentation](capabilities/media.json) | 75 | 62 | 12 | 20 | 8 | 21 | 1 | 11 | 2 | 19.4% | 51.6% | 12.9% | 33.9% | 1.6% |
+| [Media & Documentation](capabilities/media.json) | 75 | 62 | 13 | 20 | 8 | 20 | 1 | 11 | 2 | 21.0% | 53.2% | 12.9% | 32.3% | 1.6% |
 | [Workflows & Automation](capabilities/workflows.json) | 58 | 51 | 8 | 24 | 1 | 18 | 0 | 7 | 0 | 15.7% | 62.7% | 2.0% | 35.3% | 0.0% |
 
 ## Registered operations
@@ -39,7 +39,7 @@ Each line belongs to the group in its first column.
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Core Access · Collection settings | 5 | 5 | 0 | 0 | 2 | 3 | 0 | 0 | 0 | 0.0% | 0.0% | 40.0% | 60.0% | 0.0% |
-| Core Access · Discovery | 7 | 7 | 1 | 3 | 3 | 0 | 0 | 0 | 0 | 14.3% | 57.1% | 42.9% | 0.0% | 0.0% |
+| Core Access · Discovery | 7 | 7 | 1 | 4 | 2 | 0 | 0 | 0 | 0 | 14.3% | 71.4% | 28.6% | 0.0% | 0.0% |
 | Core Access · Presentation | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | — | — | — | — | — |
 | Core Access · Shared services | 6 | 4 | 0 | 0 | 0 | 4 | 0 | 2 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
 | Core Access · Trusted boundaries | 27 | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | — | — | — | — | — |
@@ -63,10 +63,10 @@ Each line belongs to the group in its first column.
 | Health & Treatments · Plant issues | 9 | 9 | 5 | 1 | 2 | 1 | 0 | 0 | 0 | 55.6% | 66.7% | 22.2% | 11.1% | 0.0% |
 | Health & Treatments · Quarantine | 5 | 5 | 0 | 0 | 0 | 5 | 0 | 0 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
 | Health & Treatments · Regimen control | 5 | 4 | 0 | 0 | 0 | 4 | 0 | 1 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
-| Health & Treatments · Shared preparations | 5 | 5 | 0 | 3 | 1 | 1 | 0 | 0 | 0 | 0.0% | 60.0% | 20.0% | 20.0% | 0.0% |
+| Health & Treatments · Shared preparations | 5 | 5 | 0 | 4 | 0 | 1 | 0 | 0 | 0 | 0.0% | 80.0% | 0.0% | 20.0% | 0.0% |
 | Health & Treatments · Temporary monitoring | 3 | 3 | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 66.7% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Health & Treatments · Treatment correction | 3 | 3 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
-| Health & Treatments · Treatment history | 3 | 3 | 0 | 0 | 1 | 1 | 1 | 0 | 0 | 0.0% | 0.0% | 33.3% | 33.3% | 33.3% |
+| Health & Treatments · Treatment history | 3 | 3 | 1 | 0 | 1 | 1 | 0 | 0 | 0 | 33.3% | 33.3% | 33.3% | 33.3% | 0.0% |
 | Health & Treatments · Treatment plans | 11 | 11 | 0 | 4 | 1 | 6 | 0 | 0 | 0 | 0.0% | 36.4% | 9.1% | 54.5% | 0.0% |
 | Health & Treatments · Treatment recording | 4 | 3 | 0 | 1 | 2 | 0 | 0 | 1 | 0 | 0.0% | 33.3% | 66.7% | 0.0% | 0.0% |
 | Health & Treatments · Treatment selection | 2 | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0.0% | 50.0% | 50.0% | 0.0% | 0.0% |
@@ -88,7 +88,7 @@ Each line belongs to the group in its first column.
 | Intelligence & Research · Recommendation review | 9 | 4 | 1 | 1 | 1 | 1 | 0 | 5 | 0 | 25.0% | 50.0% | 25.0% | 25.0% | 0.0% |
 | Media & Documentation · Care documents | 9 | 5 | 0 | 0 | 2 | 3 | 0 | 4 | 0 | 0.0% | 0.0% | 40.0% | 60.0% | 0.0% |
 | Media & Documentation · Collection exhibits | 8 | 6 | 0 | 0 | 0 | 6 | 0 | 2 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
-| Media & Documentation · Private reports | 19 | 18 | 3 | 6 | 1 | 8 | 0 | 0 | 1 | 16.7% | 50.0% | 5.6% | 44.4% | 0.0% |
+| Media & Documentation · Private reports | 19 | 18 | 4 | 6 | 1 | 7 | 0 | 0 | 1 | 22.2% | 55.6% | 5.6% | 38.9% | 0.0% |
 | Media & Documentation · Reviewed documentation | 10 | 9 | 1 | 5 | 1 | 2 | 0 | 1 | 0 | 11.1% | 66.7% | 11.1% | 22.2% | 0.0% |
 | Media & Documentation · Saved documents | 9 | 8 | 3 | 5 | 0 | 0 | 0 | 0 | 1 | 37.5% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Media & Documentation · Temporary sharing | 4 | 3 | 3 | 0 | 0 | 0 | 0 | 1 | 0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% |

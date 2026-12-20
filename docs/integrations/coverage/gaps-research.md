@@ -1,5 +1,7 @@
 # Intelligence and documentation findings
 
+> Phase VI-A baseline · `6224b9a`. See the [Phase VI-B release ledger](phase-vi-b-01.md) for subsequent fixes and outstanding limits.
+
 The [intelligence](capabilities/intelligence.json) and [media](capabilities/media.json) records are the finding index. Match each heading to the record’s `backlog` array for the exact actions, classifications, native paths, current operation IDs, authorization checks and evidence. A registered operation can fail at runtime. An empty operation list denotes no direct contract. These proposals do not change permissions.
 
 For all items, exercise REST and MCP against the same disposable records, including denied source access and expired authorization. Use existing live role and MFA checks, new grants defaulting to denied, and shared domain services. Reads require no human approval unless noted. For writes use atomic actor-attributed receipts, a new key per intent, replay tests and a conflict on changed inputs. Reviewed changes must bind exact targets and revalidate versions and permissions at commit. A decision never attests to physical care. References to test scripts identify relevant tests or extension points. See the [coverage guide](README.md) for execution evidence.

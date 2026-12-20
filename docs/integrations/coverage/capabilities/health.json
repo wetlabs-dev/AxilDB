@@ -1133,7 +1133,7 @@
     ],
     "coverage": "limited",
     "detail": "Requires a known preparationId. Returns one mix, nonvoid application IDs, plant IDs and nullable individualVolumeMl. Remaining and discarded quantities stay null. Changed links can fail the read. No batch discovery or void history.",
-    "authority": "Gardener, site or collection grants",
+    "authority": "Gardener, site or collection grants with current Workflow membership for linked records.",
     "evidence": [
       "lib/integrations/preparation.ts",
       "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
@@ -1185,8 +1185,8 @@
       "treatments.regimen.preview",
       "treatments.regimen.commit"
     ],
-    "coverage": "partial",
-    "detail": "Omission preserves unknown, explicit null and zero fail. Positive individualVolumeMl must leave capacity for unmeasured plants. No individual product dose. Browser confirmation says all individual quantities are unknown even when measurements appear in the review. Do not approve a contradictory statement.",
+    "coverage": "limited",
+    "detail": "Positive measured volumes and omission for unknown amounts. Separate browser confirmation names measured and unknown counts, bound to the exact plants and amounts. No individual product dose.",
     "authority": "Gardener member, collection or site grants and browser approval plus separate physical attestation",
     "evidence": [
       "lib/integrations/preparation.ts",
@@ -1213,7 +1213,7 @@
     ],
     "coverage": "partial",
     "detail": "Newest first, 25 by default, up to 100 per page and offset 10,000, optionally by plant. Nonvoid name snapshots, date, notes and nullable dose/water only. No method, safety snapshot, preparation ID, step, individual volume, outcomes or correction trail.",
-    "authority": "History grant, including location or resource scope",
+    "authority": "History grant, including location or resource scope with current Workflow membership for linked records.",
     "evidence": [
       "lib/integrations/workflows.ts",
       "lib/integrations/planning.ts",
@@ -1221,7 +1221,8 @@
       "lib/protocols/plan-scope.ts",
       "lib/collection-visibility.ts",
       "lib/integrations/authorization.ts",
-      "lib/integrations/mutations.ts"
+      "lib/integrations/mutations.ts",
+      "scripts/check-protocols-api.ts"
     ],
     "backlog": [
       "B-HLT-04",
@@ -1241,8 +1242,8 @@
       "care.plans.read",
       "treatments.preparation.read"
     ],
-    "coverage": "unverified",
-    "detail": "Native visiblePlans and visibleApplications distinguish actual membership from site administration and public visibility. These reads lack the same predicates. Verify the effective end-to-end boundary on disposable fixtures before relying on parity.",
+    "coverage": "full",
+    "detail": "Linked plans and applications require current Workflow membership in addition to existing authorization. Public visibility or server administration alone cannot unlock them. Preparation checks every item.",
     "authority": "Resource visibility for history, Gardener collection context for plan and preparation",
     "evidence": [
       "lib/integrations/workflows.ts",
@@ -1251,7 +1252,8 @@
       "lib/protocols/plan-scope.ts",
       "lib/collection-visibility.ts",
       "lib/integrations/authorization.ts",
-      "lib/integrations/mutations.ts"
+      "lib/integrations/mutations.ts",
+      "scripts/check-protocols-api.ts"
     ],
     "backlog": [
       "B-HLT-08"
@@ -1348,7 +1350,7 @@
     ],
     "coverage": "partial",
     "detail": "Known planId yields title, status and up to 60 steps with scheduled and completed dates and nonvoid application IDs. Queue carries overdue and step IDs, progress carries counts and pending tasks. No direct enrollment-to-plan ID, instructions, recipe snapshot or final assessment in plan detail.",
-    "authority": "Gardener, site or collection grants plus member access for progress",
+    "authority": "Gardener, site or collection grants plus member access for progress with current Workflow membership for linked records.",
     "evidence": [
       "lib/integrations/planning.ts",
       "lib/integrations/configuration.ts",

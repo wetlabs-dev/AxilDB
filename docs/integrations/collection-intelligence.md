@@ -22,7 +22,7 @@ The REST prefix is `/api/v1/intelligence/`. Replace each slash in a relative rou
 | --- | --- |
 | summary/read | Active accessions and representation among local definitions |
 | attention/read | Profile, location, issue, repotting and sport counts. Counts can overlap |
-| history/read | Recorded outcomes by propagation method, open blooms, issue categories and reported effectiveness |
+| history/read | Recorded outcomes by propagation method, open blooms, issue categories and reported effectiveness. Each outcome on a visible, nonvoid application counts once in the treatment sample, including repeated observations |
 | patterns/read | Current location groups with affected accession counts |
 | environment/read | Non-overlapping temperature and humidity ranges with inherited values |
 | acquisitions/read | Wishlist overlap and missing acquisition sources without sellers or prices |

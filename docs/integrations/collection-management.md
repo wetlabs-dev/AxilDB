@@ -79,7 +79,7 @@ Bulk movement uses the same body with 1–50 distinct plants at `/plant-instance
 
 ## Catalog cautions
 
-For `recipes.search`, also grant `products.read` on the collection. The handler enforces this even though discovery omits the dependency. The MCP SDK exposed empty input properties for `products.create` and `products.update`. Explicit calls replayed the REST receipts. Check the [formulation records](coverage/capabilities/recipes.json) and [findings](coverage/gaps-collection.md) before relying on discovery.
+For `recipes.search`, grant `products.read` on the collection. Discovery now lists this dependency and exposes the product write inputs. See [formulation records](coverage/capabilities/recipes.json) for field limits.
 
 **Avoid external treatment recipe updates that depend on preserving existing values.** In the assessment fixture, omitting category and sourceUrls during `recipes.update` reset the category to OTHER and cleared the source links. `recipes.read` omits those fields and ingredient notes. Both recipe kinds replace the ingredient list. Review existing data in the application before any formulation change.
 
@@ -136,7 +136,7 @@ The graph permits up to 20 mappings, 250 definition guides, 250 direct overrides
 
 ## Status and retention
 
-`GET /api/v1/mutations/previews/{id}` / `mutations_preview_read` returns pending, approved, denied, expired, invalidated or committed. For photo metadata and temporary sharing, use the original signed-in review link. Generic status dispatch uses the wrong parser for those previews (B-CORE-06). The status endpoint requires the same authorization/user and current underlying operation authority. It does not approve or execute work. Failed commits roll back; their preview remains available or stale rather than falsely reporting committed.
+`GET /api/v1/mutations/previews/{id}` / `mutations_preview_read` returns pending, approved, denied, expired, invalidated or committed. This includes photo metadata and temporary sharing. Open reviews are checked against their original evidence. Lost access can prevent lookup even after commit. The status endpoint requires the same authorization/user and current underlying operation authority. It does not approve or execute work. Failed commits roll back; their preview remains available or stale rather than falsely reporting committed.
 
 The existing maintenance path compacts up to 100 old receipt bodies and removes up to 100 expired previews per pass after the integration audit retention period (90 days by default). Durable receipt key/hash tombstones remain. A compacted same-key retry returns `receipt_expired` and cannot repeat an operation; a deleted preview returns `preview_not_found`. No new timer, service or environment variable is required.
 

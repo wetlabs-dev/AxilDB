@@ -54,7 +54,7 @@ Ingredient amounts must come from the user or a checked source; the server does 
 
 Scale with `POST /api/v1/recipes/<id>/scale` and body `{"collectionId":"…","kind":"FERTILIZER","targetWater":{"amount":2,"unit":"US_GAL"}}`. Water units are `ML`, `L`, `US_GAL`, `IMP_GAL`. Ingredient units are explicit and remain unchanged: no mass/volume conversion or density inference. Quantities are decimal strings rounded to eight decimal places. Ambiguous legacy units such as bare `gal` or `oz` require correction before scaling. Scaling does not create a recipe, record care or schedule work.
 
-**Avoid external treatment recipe updates.** Omitting category or source URLs can erase saved information (B-REC-01). MCP discovery also omits product creation and update inputs (C-PRODUCT). See the [reproduction](coverage/validation.md).
+**Editing treatment recipes.** Omit category or source URLs to preserve them. A supplied list replaces the sources. To remove all saved sources, a Manager must send both `sourceUrls: []` and `confirmClearSources: true`. Retained products keep their roles and omitted notes. Send an empty note to clear it. Supply all ingredients in the desired order. Product tools advertise both kinds. Use fertilizer fields such as `nitrogen` only for `FERTILIZER`, and treatment fields such as `activeIngredient` only for `TREATMENT`.
 
 Updates use `POST /api/v1/products/<id>/update` (explicit supplied fields) and `POST /api/v1/recipes/<id>/update` (replacement structured formulation). Both require `expectedUpdatedAt` from the read response and a fresh idempotency key. A stale version returns `version_conflict`; do not overwrite a concurrent edit. Product edits reset fertilizer verification status. Existing application snapshots remain unchanged.
 
@@ -86,7 +86,7 @@ Use a published compatible standard revision with `care.plans.preview` and `care
 
 For one explicitly prepared and applied solution, use the `treatments.preparation.preview` and `treatments.preparation.commit` pair. For selected pending regimen steps, use `treatments.regimen.preview` and `treatments.regimen.commit`. Both require Gardener and collection-wide authority, a single active product, 1–100 exact plants, `preparedAndApplied: true` and separate browser attestation. Regimen recording also requires current member authority, an exact plant, enrollment, version and step match per application, plus protocol, plan, recording and preparation dependencies. Review the full [grant inventory](coverage/inventory.json). Use the returned ID with `treatments.preparation.read`.
 
-**Measured-volume warning.** Regimen requests accept optional positive `individualVolumeMl`, with omission meaning unknown. The required browser attestation currently says all individual quantities are unknown. Do not confirm that statement for measured applications or omit known measurements to bypass it. Use native batch recording for those applications. See [B-HLT-05](coverage/gaps-health.md).
+**Regimen volumes.** Supply a positive `individualVolumeMl` for each measured plant and omit it for unknown amounts. The browser shows the totals for each group and the measurements by plant. Confirm physical application separately from approving the record. If anything differs, deny and request a new preview. Renew pending preparation reviews made before this update.
 
 ## Longitudinal Workflows
 

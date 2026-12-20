@@ -1,8 +1,8 @@
 # AxilDB integration coverage
 
-**Current reference for source revision `6224b9a`.** There are 183 registered operations across REST and MCP. We assessed 499 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for coverage rates, maturity and workflow limits. A connection only sees the subset its grants permit.
+**Current reference for source revision `c90370f`.** There are 183 registered operations across REST and MCP. We assessed 499 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
 
-**Two integrity warnings.** Avoid treatment recipe updates through integrations until B-REC-01 is fixed. Omitting fields can reset the category and erase sources. Avoid confirming measured regimen volumes when the approval form asserts all quantities are unknown (B-HLT-05). Template discovery fails and product write discovery omits inputs. See the [runtime evidence](validation.md).
+**[Phase VI-B release 1](phase-vi-b-01.md)** covers recipe preservation, measured approvals, linked treatment visibility, valid outcome counts, media review status and tool discovery. Earlier evidence describes the pre-fix version.
 
 | I want to… | Start here |
 |---|---|
@@ -22,9 +22,9 @@ First-party OAuth identifies the connection. The client ceiling, individual gran
 | [Core Access](capabilities/core.json) | Identity and approval lookup | No general activity feed. Keep MFA, grants, server administration and backups in AxilDB. |
 | [Collection Management](../collection-management.md) | Search, reviewed acquisition and movement | General identity correction, purchases and hierarchy editing require native steps. |
 | [Care & Husbandry](../operations.md) | Queue, intervals and care recording | Up to 50 targets for routine previews. No complete quiet-day configuration. |
-| [Health & Treatments](../workflows.md) | Observations and single-product shared applications | Up to 100 participants. See the measurement warning above. Outcome correction is incomplete. |
+| [Health & Treatments](../workflows.md) | Observations and single-product shared applications | Up to 100 participants. Review individual amounts before approval. Outcome correction is incomplete. |
 | [Botanical Lifecycle](../botanical-lifecycle.md) | Propagation, parentage, blooms and sports | Registration and historical corrections are restricted or incomplete. |
-| [Products & Recipes](../workflows.md) | Search, validate, scale and compare | See the recipe warning above. Native fields exceed the external projection. |
+| [Products & Recipes](../workflows.md) | Search, validate, scale and compare | Send the entire formulation. Native fields exceed the external projection. |
 | [Intelligence & Research](../collection-intelligence.md) | Bounded reports and proposed recommendations | Some aggregates lack member lists. Provider controls stay private. |
 | [Media & Documentation](../visual-records.md) | Approved photos and private reports | Upload in the browser. Select up to 20 plants per report. |
 | [Workflows & Automation](../workflows.md) | Enroll and review progression | Up to 50 in generic enrollment. Use AxilDB to author complex stages. |
@@ -33,7 +33,7 @@ First-party OAuth identifies the connection. The client ceiling, individual gran
 
 Each file in [capabilities](capabilities/) represents one primary permission group. Filter by `domain` or `name`. The `id` is permanent. `native` points to implementations, `detail` explains the meaningful fields, modes, limits or exclusion, `authority` records the relevant controls and `evidence` links supporting files. Paths are repository-relative and may end in a symbol after `#`. A test path identifies available evidence or a place to extend coverage. Check the validation log for what actually ran. The [baseline](baseline.json) applies to all rows.
 
-Join `operations` to [inventory.json](inventory.json) by exact registry ID for both transport names and contract metadata. A related operation can implement only part of an action, supply data or represent an alternative. Check `coverage` before attempting it. An empty list means no direct operation, including the shared retry guarantee marked `appliesTo` = `registered-writes`. `backlog` links unresolved work. [Surface links](surface-links.json) associate additional navigation or protected pages with their reviewed task. [Domains](domains.json) describe the broad registry families. A family with operations can still have missing capabilities.
+Join `operations` to [inventory.json](inventory.json) by exact registry ID for both transport names and contract metadata. A related operation can implement only part of an action, supply data or represent an alternative. Check `coverage` before attempting it. An empty list means no direct operation, including the shared retry guarantee marked `appliesTo` = `registered-writes`. `backlog` links original findings. Check the [release ledger](phase-vi-b-01.md) for completed work. [Surface links](surface-links.json) associate additional navigation or protected pages with their reviewed task. [Domains](domains.json) describe the broad registry families. A family with operations can still have missing capabilities.
 
 Use `full` for equivalent behavior, `limited` for usable with bounded differences, `partial` for missing meaningful parts, `missing` for no working equivalent, `excluded` for deliberate boundaries, `na` for actions with no separate external meaning and `unverified` when evidence cannot resolve the question. See the [assessment](phase-vi-a-assessment.md) for denominators.
 

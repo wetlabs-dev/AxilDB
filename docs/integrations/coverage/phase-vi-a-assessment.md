@@ -1,5 +1,7 @@
 # Phase VI-A · REST and MCP functional parity
 
+> Phase VI-A baseline · `6224b9a`. See the [Phase VI-B release ledger](phase-vi-b-01.md) for subsequent fixes and outstanding limits.
+
 **Disposition · Complete with documented external limitations.** This assessment identifies where an external client can finish work, where the signed-in user must intervene and where recording the wrong fact is possible. Product certification remains open.
 
 ## Owner decisions

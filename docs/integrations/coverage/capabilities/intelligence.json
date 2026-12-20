@@ -251,14 +251,15 @@
       "treatments.history.read"
     ],
     "coverage": "partial",
-    "detail": "Up to 50 effectiveness groups count reported outcomes without filtering parent applications by voidedAt. Application history excludes voids and omits outcomes. Native reports also group visible plans by treatment, status and final outcome. No reliable join from group to underlying outcome.",
+    "detail": "Up to 50 effectiveness groups. Numerator and sample count outcomes of visible, nonvoid applications. Repeated observations count separately. No outcome drill-down or status filters.",
     "authority": "Gardener with MFA, collection or site scope and source reads. Treatment history plus all aggregate sources.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/integrations/workflows.ts",
       "lib/treatments.ts",
       "app/treatment-actions.ts#recordTreatmentOutcome",
-      "lib/protocols/void-application.ts"
+      "lib/protocols/void-application.ts",
+      "scripts/check-protocols-api.ts"
     ],
     "backlog": [
       "B-INT-03"

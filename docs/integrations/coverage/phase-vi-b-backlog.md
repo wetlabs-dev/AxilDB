@@ -1,6 +1,6 @@
 # Phase VI-B · Close functional gaps
 
-Start with two integrity defects. Defer expanding the affected contracts until these tests pass. This is a work plan, with no new grants or changes to live behavior.
+The [first release](phase-vi-b-01.md) addresses steps 0 and 1. Retain the original findings below for traceability. Continue with step 2, then broaden reporting and editing in the later stages. No grants are added by the first release.
 
 ## Implementation order
 

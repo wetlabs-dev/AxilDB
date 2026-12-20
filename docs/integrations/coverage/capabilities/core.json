@@ -108,15 +108,16 @@
     "operations": [
       "mutations.preview.read"
     ],
-    "coverage": "partial",
-    "detail": "By preview ID, pending, approved, denied, invalidated, expired or committed with expiration and review URL. A stale or inaccessible target may return an error. No enumeration or general job status. Status dispatch for media.metadata.commit and documents.share.commit falls back to the treatment parser instead of the appropriate review handler. Source finding. Use the signed-in review for those two families.",
+    "coverage": "limited",
+    "detail": "Read a known preview with the same user and authorization. Media metadata and temporary sharing now check current source access and validate open snapshots. Pending, approved, denied, invalidated, expired and committed states. Lost access may return an error. No enumeration or job history.",
     "authority": "Self, same user and authorization with current target access.",
     "evidence": [
       "lib/integrations/relational.ts#executeRelational",
       "scripts/check-integrations-relational.ts",
       "lib/integrations/workflows.ts#loadPreview",
       "lib/integrations/photo-review.ts",
-      "lib/integrations/exhibit.ts"
+      "lib/integrations/exhibit.ts",
+      "scripts/check-integrations-media.ts"
     ],
     "backlog": [
       "B-CORE-06",

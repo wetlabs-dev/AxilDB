@@ -1,5 +1,7 @@
 # Collection, care and recipe findings
 
+> Phase VI-A baseline · `6224b9a`. See the [Phase VI-B release ledger](phase-vi-b-01.md) for subsequent fixes and outstanding limits.
+
 See the [assessment](README.md). These are implementation proposals. The affected IDs under each item select its current behavior, classification, native pages and actions, operation IDs, permissions, limits and evidence in [collection](capabilities/collection.json), [care](capabilities/care.json) and [recipes](capabilities/recipes.json). Priority reflects the consequence of the missing behavior. Unless a storage change is specified, use existing records and the cited services.
 
 For each item, expose the same strict contract on both transports, default-deny new grants and independently enforce every linked read and write. Require live role, scope, version and MFA checks where applicable. Reads need no approval. For new structural writes use a fixed preview, signed-in approval and atomic idempotent commit with actor and before/after audit. Require separate factual confirmation for work performed. Test both transports against disposable fixtures for denied dependencies, revoked approval, stale records, concurrent edits, replay, rollback, omitted versus cleared fields and historical preservation. The specific acceptance tests below are additional. Rehearse any migration, grants and recovery through the supported updater before release.
