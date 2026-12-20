@@ -6,11 +6,11 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 499 | 417 | 48 | 191 | 61 | 115 | 2 | 75 | 7 | 11.5% | 57.3% | 14.6% | 27.6% | 0.5% |
+| All | 499 | 417 | 48 | 264 | 38 | 65 | 2 | 75 | 7 | 11.5% | 74.8% | 9.1% | 15.6% | 0.5% |
 | [Core Access](capabilities/core.json) | 48 | 16 | 1 | 6 | 3 | 6 | 0 | 29 | 3 | 6.3% | 43.8% | 18.8% | 37.5% | 0.0% |
 | [Collection Management](capabilities/collection.json) | 64 | 59 | 0 | 49 | 10 | 0 | 0 | 5 | 0 | 0.0% | 83.1% | 16.9% | 0.0% | 0.0% |
-| [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 21 | 14 | 23 | 0 | 1 | 1 | 7.9% | 41.3% | 22.2% | 36.5% | 0.0% |
-| [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 23 | 10 | 28 | 0 | 2 | 0 | 14.1% | 46.5% | 14.1% | 39.4% | 0.0% |
+| [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 56 | 1 | 1 | 0 | 1 | 1 | 7.9% | 96.8% | 1.6% | 1.6% | 0.0% |
+| [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 61 | 0 | 0 | 0 | 2 | 0 | 14.1% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Botanical Lifecycle](capabilities/lifecycle.json) | 27 | 25 | 5 | 13 | 1 | 5 | 1 | 1 | 1 | 20.0% | 72.0% | 4.0% | 20.0% | 4.0% |
 | [Products & Recipes](capabilities/recipes.json) | 44 | 43 | 2 | 21 | 9 | 11 | 0 | 1 | 0 | 4.7% | 53.5% | 20.9% | 25.6% | 0.0% |
 | [Intelligence & Research](capabilities/intelligence.json) | 45 | 27 | 4 | 14 | 5 | 4 | 0 | 18 | 0 | 14.8% | 66.7% | 18.5% | 14.8% | 0.0% |
@@ -23,14 +23,14 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 |---|---:|---:|---:|---:|
 | Core Access | 5 | 5 | 5 | 0 |
 | Collection Management | 109 | 109 | 26 | 83 |
-| Care & Husbandry | 28 | 28 | 7 | 21 |
-| Health & Treatments | 25 | 25 | 8 | 17 |
+| Care & Husbandry | 82 | 82 | 17 | 65 |
+| Health & Treatments | 74 | 74 | 19 | 55 |
 | Botanical Lifecycle | 17 | 17 | 5 | 12 |
 | Products & Recipes | 26 | 26 | 11 | 15 |
 | Intelligence & Research | 17 | 17 | 11 | 6 |
 | Media & Documentation | 23 | 23 | 14 | 9 |
 | Workflows & Automation | 23 | 23 | 5 | 18 |
-| All | 273 | 273 | 92 | 181 |
+| All | 376 | 376 | 113 | 263 |
 
 ## By domain
 
@@ -49,27 +49,27 @@ Each line belongs to the group in its first column.
 | Collection Management · Locations | 14 | 14 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Collection Management · Taxonomy | 18 | 16 | 0 | 12 | 4 | 0 | 0 | 2 | 0 | 0.0% | 75.0% | 25.0% | 0.0% | 0.0% |
 | Collection Management · Transfers | 4 | 3 | 0 | 3 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Care & Husbandry · Calendar policy | 5 | 5 | 0 | 0 | 1 | 4 | 0 | 0 | 0 | 0.0% | 0.0% | 20.0% | 80.0% | 0.0% |
-| Care & Husbandry · Care queue | 8 | 7 | 1 | 2 | 1 | 3 | 0 | 0 | 1 | 14.3% | 42.9% | 14.3% | 42.9% | 0.0% |
-| Care & Husbandry · Effective care | 14 | 14 | 0 | 8 | 3 | 3 | 0 | 0 | 0 | 0.0% | 57.1% | 21.4% | 21.4% | 0.0% |
-| Care & Husbandry · Fertilizer defaults | 5 | 5 | 2 | 1 | 0 | 2 | 0 | 0 | 0 | 40.0% | 60.0% | 0.0% | 40.0% | 0.0% |
-| Care & Husbandry · Personal reminders | 12 | 11 | 0 | 2 | 5 | 4 | 0 | 1 | 0 | 0.0% | 18.2% | 45.5% | 36.4% | 0.0% |
-| Care & Husbandry · Recording care | 11 | 11 | 2 | 6 | 3 | 0 | 0 | 0 | 0 | 18.2% | 72.7% | 27.3% | 0.0% | 0.0% |
-| Care & Husbandry · Repotting | 10 | 10 | 0 | 2 | 1 | 7 | 0 | 0 | 0 | 0.0% | 20.0% | 10.0% | 70.0% | 0.0% |
+| Care & Husbandry · Calendar policy | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Care & Husbandry · Care queue | 8 | 7 | 1 | 6 | 0 | 0 | 0 | 0 | 1 | 14.3% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Care & Husbandry · Effective care | 14 | 14 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Care & Husbandry · Fertilizer defaults | 5 | 5 | 2 | 3 | 0 | 0 | 0 | 0 | 0 | 40.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Care & Husbandry · Personal reminders | 12 | 11 | 0 | 10 | 1 | 0 | 0 | 1 | 0 | 0.0% | 90.9% | 9.1% | 0.0% | 0.0% |
+| Care & Husbandry · Recording care | 11 | 11 | 2 | 9 | 0 | 0 | 0 | 0 | 0 | 18.2% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Care & Husbandry · Repotting | 10 | 10 | 0 | 9 | 0 | 1 | 0 | 0 | 0 | 0.0% | 90.0% | 0.0% | 10.0% | 0.0% |
 | Health & Treatments · Area pests | 2 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 50.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Health & Treatments · Inspection profiles | 11 | 11 | 1 | 7 | 1 | 2 | 0 | 0 | 0 | 9.1% | 72.7% | 9.1% | 18.2% | 0.0% |
-| Health & Treatments · Inspection sessions | 5 | 5 | 0 | 3 | 1 | 1 | 0 | 0 | 0 | 0.0% | 60.0% | 20.0% | 20.0% | 0.0% |
-| Health & Treatments · Plant conditions | 5 | 5 | 0 | 0 | 1 | 4 | 0 | 0 | 0 | 0.0% | 0.0% | 20.0% | 80.0% | 0.0% |
-| Health & Treatments · Plant issues | 9 | 9 | 5 | 1 | 2 | 1 | 0 | 0 | 0 | 55.6% | 66.7% | 22.2% | 11.1% | 0.0% |
-| Health & Treatments · Quarantine | 5 | 5 | 0 | 0 | 0 | 5 | 0 | 0 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
-| Health & Treatments · Regimen control | 5 | 4 | 0 | 0 | 0 | 4 | 0 | 1 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
-| Health & Treatments · Shared preparations | 5 | 5 | 0 | 4 | 0 | 1 | 0 | 0 | 0 | 0.0% | 80.0% | 0.0% | 20.0% | 0.0% |
+| Health & Treatments · Inspection profiles | 11 | 11 | 1 | 10 | 0 | 0 | 0 | 0 | 0 | 9.1% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Health & Treatments · Inspection sessions | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Health & Treatments · Plant conditions | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Health & Treatments · Plant issues | 9 | 9 | 5 | 4 | 0 | 0 | 0 | 0 | 0 | 55.6% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Health & Treatments · Quarantine | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Health & Treatments · Regimen control | 5 | 4 | 0 | 4 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Health & Treatments · Shared preparations | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Health & Treatments · Temporary monitoring | 3 | 3 | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 66.7% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Health & Treatments · Treatment correction | 3 | 3 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
-| Health & Treatments · Treatment history | 3 | 3 | 1 | 0 | 1 | 1 | 0 | 0 | 0 | 33.3% | 33.3% | 33.3% | 33.3% | 0.0% |
-| Health & Treatments · Treatment plans | 11 | 11 | 0 | 4 | 1 | 6 | 0 | 0 | 0 | 0.0% | 36.4% | 9.1% | 54.5% | 0.0% |
-| Health & Treatments · Treatment recording | 4 | 3 | 0 | 1 | 2 | 0 | 0 | 1 | 0 | 0.0% | 33.3% | 66.7% | 0.0% | 0.0% |
-| Health & Treatments · Treatment selection | 2 | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0.0% | 50.0% | 50.0% | 0.0% | 0.0% |
+| Health & Treatments · Treatment correction | 3 | 3 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Health & Treatments · Treatment history | 3 | 3 | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 33.3% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Health & Treatments · Treatment plans | 11 | 11 | 0 | 11 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Health & Treatments · Treatment recording | 4 | 3 | 0 | 3 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Health & Treatments · Treatment selection | 2 | 2 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Botanical Lifecycle · Cultivar identity | 3 | 3 | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 33.3% | 66.7% | 0.0% | 33.3% | 0.0% |
 | Botanical Lifecycle · Development milestones | 5 | 5 | 2 | 1 | 0 | 2 | 0 | 0 | 0 | 40.0% | 60.0% | 0.0% | 40.0% | 0.0% |
 | Botanical Lifecycle · Flowering | 5 | 5 | 0 | 4 | 0 | 0 | 1 | 0 | 0 | 0.0% | 80.0% | 0.0% | 0.0% | 20.0% |

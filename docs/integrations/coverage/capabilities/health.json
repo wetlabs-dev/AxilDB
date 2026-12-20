@@ -10,15 +10,19 @@
     "operations": [
       "care.record.preview",
       "care.record.commit",
-      "care.queue.read"
+      "care.queue.read",
+      "health.session.preview",
+      "health.session.commit"
     ],
     "coverage": "limited",
-    "detail": "HEALTH_CHECK accepts a local proactive date outside the scheduled queue, notes and 1–50 targets. Existing same-day care can be skipped. Completion alone gives no structured negative finding.",
-    "authority": "Logger, independently scoped plant targets and browser confirmation of actual work",
+    "detail": "Report checks and multiple issue observations together. Photo and treatment evidence need separate access. Missing findings remain unknown.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
       "lib/care-queue-mutations.ts",
-      "scripts/check-shared-inspections.ts"
+      "scripts/check-shared-inspections.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-01"
@@ -35,15 +39,19 @@
     "operations": [
       "care.record.preview",
       "care.record.commit",
-      "care.queue.read"
+      "care.queue.read",
+      "health.session.preview",
+      "health.session.commit"
     ],
     "coverage": "limited",
-    "detail": "PEST_CHECK accepts a local proactive date outside the scheduled queue, notes and 1–50 targets. Existing same-day care can be skipped. Completion alone gives no structured negative finding.",
-    "authority": "Logger, independently scoped plant targets and browser confirmation of actual work",
+    "detail": "Report checks and multiple issue observations together. Photo and treatment evidence need separate access. Missing findings remain unknown.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
       "lib/care-queue-mutations.ts",
-      "scripts/check-shared-inspections.ts"
+      "scripts/check-shared-inspections.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-01"
@@ -59,17 +67,21 @@
     ],
     "operations": [
       "care.group.preview",
-      "care.group.commit"
+      "care.group.commit",
+      "health.session.preview",
+      "health.session.commit"
     ],
     "coverage": "limited",
-    "detail": "Two distinct proactive children can share one plant. Each carries a date and up to 300 characters of notes. One duplicate aborts both. Issue evidence needs separate work.",
-    "authority": "Gardener, site or collection grants and browser approval plus explicit physical confirmation and child permissions",
+    "detail": "Report checks and multiple issue observations together. Photo and treatment evidence need separate access. Missing findings remain unknown.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
       "lib/care-queue-mutations.ts",
       "scripts/check-shared-inspections.ts",
       "lib/integrations/composite.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-01"
@@ -85,16 +97,19 @@
     ],
     "operations": [
       "care.history.read",
-      "care.issues.read"
+      "care.issues.read",
+      "health.observations.read"
     ],
-    "coverage": "partial",
-    "detail": "Care events expose dates and notes separately from issues. No link identifies which observation belongs to which session. An empty issue list cannot establish “no issue observed”. Neither form has a dedicated negative finding field.",
-    "authority": "Gardener, site or collection grants for issues, resource scope available for care history",
+    "coverage": "limited",
+    "detail": "Cursor-based observation history with scoped attribution, observed and recorded times, and permitted evidence links.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
       "lib/care-queue-mutations.ts",
       "scripts/check-shared-inspections.ts",
-      "lib/integrations/service.ts"
+      "lib/integrations/service.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-01"
@@ -108,15 +123,20 @@
       "app/care/inspections/page.tsx",
       "app/care/inspections/actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "The combine command changes inspectionCombined. Per-profile coordinate and a grouped recording do not update this collection setting.",
-    "authority": "Native Gardener only",
+    "operations": [
+      "health.combine.preview",
+      "health.combine.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Review the collection inspection combination preference.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
       "lib/care-queue-mutations.ts",
       "scripts/check-shared-inspections.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-02"
@@ -131,16 +151,19 @@
       "app/care/inspections/actions.ts"
     ],
     "operations": [
-      "care.profiles.read"
+      "care.profiles.read",
+      "health.profile.read"
     ],
     "coverage": "limited",
-    "detail": "Pages of 25, maximum 100, sorted by ID. Intervals, units, coordinate, version and archived are present. Description and starter origin are absent.",
-    "authority": "Gardener, site or collection grants",
+    "detail": "Read provenance and description and inspect the effect of a profile change. Description can be cleared independently.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/inspections.ts",
       "lib/integrations/audit-contracts.ts",
-      "lib/integrations/configuration.ts"
+      "lib/integrations/configuration.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-02"
@@ -154,15 +177,20 @@
       "app/care/inspections/page.tsx",
       "app/care/inspections/actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native bulk creation skips duplicates and records starter identity. Individual profile creation has no starter marker.",
-    "authority": "Native Gardener only",
+    "operations": [
+      "health.starters.preview",
+      "health.starters.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Install reviewed starter profiles without replacing custom profiles.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/inspections.ts",
       "lib/integrations/audit-contracts.ts",
-      "lib/integrations/configuration.ts"
+      "lib/integrations/configuration.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-02"
@@ -178,16 +206,19 @@
     ],
     "operations": [
       "intelligence.profiles.preview",
-      "intelligence.profiles.commit"
+      "intelligence.profiles.commit",
+      "health.profile.read"
     ],
     "coverage": "limited",
-    "detail": "Omit profileId. Supply name, both intervals and units, coordinate and archived false. No description field. The optional advice link lacks a definition target here and can fail recommendation_target_mismatch.",
-    "authority": "Gardener, site or collection grants and browser approval",
+    "detail": "Read provenance and description and inspect the effect of a profile change. Description can be cleared independently.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/inspections.ts",
       "lib/integrations/audit-contracts.ts",
-      "lib/integrations/configuration.ts"
+      "lib/integrations/configuration.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-02"
@@ -203,17 +234,20 @@
     ],
     "operations": [
       "intelligence.profiles.preview",
-      "intelligence.profiles.commit"
+      "intelligence.profiles.commit",
+      "health.profile.read"
     ],
     "coverage": "limited",
-    "detail": "Supply profileId and all settings, including explicit booleans. Impact and current row enter preview state. Existing description survives but cannot be edited. More than 100 affected targets fails.",
-    "authority": "Gardener, site or collection grants and browser approval",
+    "detail": "Read provenance and description and inspect the effect of a profile change. Description can be cleared independently.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/inspections.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/integrations/configuration.ts",
-      "lib/inspection-impact.ts"
+      "lib/inspection-impact.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-02"
@@ -229,16 +263,19 @@
     ],
     "operations": [
       "intelligence.profiles.preview",
-      "intelligence.profiles.commit"
+      "intelligence.profiles.commit",
+      "health.profile.read"
     ],
     "coverage": "limited",
-    "detail": "Resubmit the complete configuration with archived true. The service increments version. Review existing assignments before changing availability.",
-    "authority": "Gardener, site or collection grants and browser approval",
+    "detail": "Read provenance and description and inspect the effect of a profile change. Description can be cleared independently.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/inspections.ts",
       "lib/integrations/audit-contracts.ts",
-      "lib/integrations/configuration.ts"
+      "lib/integrations/configuration.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-02"
@@ -254,16 +291,19 @@
     ],
     "operations": [
       "intelligence.profiles.preview",
-      "intelligence.profiles.commit"
+      "intelligence.profiles.commit",
+      "health.profile.read"
     ],
     "coverage": "limited",
-    "detail": "Resubmit the complete configuration with archived false. The service increments version. Review existing assignments before changing availability.",
-    "authority": "Gardener, site or collection grants and browser approval",
+    "detail": "Read provenance and description and inspect the effect of a profile change. Description can be cleared independently.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/inspections.ts",
       "lib/integrations/audit-contracts.ts",
-      "lib/integrations/configuration.ts"
+      "lib/integrations/configuration.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-02"
@@ -303,15 +343,20 @@
       "app/care/inspections/page.tsx",
       "app/care/inspections/actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native assignment compares the previous profile and accepts null. Editing individual accessions does not change the inherited profile for future plants.",
-    "authority": "Native Gardener only",
+    "operations": [
+      "health.definition.preview",
+      "health.definition.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Review definition profile and affected plants with an explicit override policy.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/inspections.ts",
       "lib/integrations/audit-contracts.ts",
-      "lib/integrations/configuration.ts"
+      "lib/integrations/configuration.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-02"
@@ -327,17 +372,21 @@
     ],
     "operations": [
       "care.inspections.read",
-      "care.schedule.read"
+      "care.schedule.read",
+      "health.assignments.read",
+      "care.cadence.impact"
     ],
-    "coverage": "partial",
-    "detail": "One active plant, two sources and nullable interval/unit pairs. Watch IDs, dates and activities survive. Assignment IDs, reasons, linked issue IDs and ended history are absent. A future watch is not yet effective. Schedule reads add underlying cadence context.",
-    "authority": "Gardener, site or collection grants",
+    "coverage": "limited",
+    "detail": "Compare inheritance and effective schedules including temporary care.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/inspections.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/integrations/configuration.ts",
-      "lib/integrations/schedules.ts"
+      "lib/integrations/schedules.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-02"
@@ -455,16 +504,19 @@
     "operations": [
       "care.inspections.monitor",
       "intelligence.watches.preview",
-      "intelligence.watches.commit"
+      "intelligence.watches.commit",
+      "health.watches.read"
     ],
     "coverage": "limited",
-    "detail": "Both surfaces can start another period and end a prior one. No in-place extension command was found. Separate writes do not carry forward the previous reason or issue automatically.",
-    "authority": "Gardener, site or collection grants, end requires browser approval",
+    "detail": "Inspect prior periods. End and start periods explicitly instead of extending history in place.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/plant-issues.ts#startMonitoring",
       "lib/inspections.ts",
-      "lib/integrations/configuration.ts"
+      "lib/integrations/configuration.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-02"
@@ -480,17 +532,20 @@
     ],
     "operations": [
       "care.issues.read",
-      "care.accessions.query"
+      "care.accessions.query",
+      "health.observations.read"
     ],
-    "coverage": "partial",
-    "detail": "Active plants only, optional plant filter, 25 by default and up to 100 per page. Ten latest by recording time per issue, no older cursor, links or observer. Location openIssues counts Open and Recurring but skips Monitoring, unlike duplicate checks.",
-    "authority": "Gardener, site or collection grants",
+    "coverage": "limited",
+    "detail": "Cursor-based observation history with scoped attribution, observed and recorded times, and permitted evidence links.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/issue-contracts.ts",
       "lib/plant-issues.ts#observeIssue",
       "prisma/schema.prisma",
-      "lib/integrations/operations-care.ts"
+      "lib/integrations/operations-care.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-01"
@@ -529,16 +584,20 @@
       "app/care/inspections/actions.ts"
     ],
     "operations": [
-      "care.issues.observe"
+      "care.issues.observe",
+      "health.session.preview",
+      "health.session.commit"
     ],
-    "coverage": "partial",
-    "detail": "Require exact issueId, version and title. Optional structures, extent, text evidence and notes are appended with the actor. No observedAt, care event IDs, approved photo or visible treatment plan link. A later observation preserves the previous one.",
-    "authority": "Gardener, site or collection grants, direct write, native record permits Logger",
+    "coverage": "limited",
+    "detail": "Report checks and multiple issue observations together. Photo and treatment evidence need separate access. Missing findings remain unknown.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/issue-contracts.ts",
       "lib/plant-issues.ts#observeIssue",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-01"
@@ -662,15 +721,20 @@
       "app/care/inspections/page.tsx",
       "app/care/inspections/actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native recording accepts up to 15 distinct titles and checks in one transaction. Individual observations and grouped checks cannot share this transaction or its evidence links.",
-    "authority": "Native Logger",
+    "operations": [
+      "health.session.preview",
+      "health.session.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Report checks and multiple issue observations together. Photo and treatment evidence need separate access. Missing findings remain unknown.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/issue-contracts.ts",
       "lib/plant-issues.ts#observeIssue",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-01"
@@ -726,16 +790,20 @@
       "app/instances/[id]/page.tsx"
     ],
     "operations": [
-      "care.tasks.read"
+      "care.tasks.read",
+      "health.conditions.read",
+      "health.transitions.read"
     ],
-    "coverage": "partial",
-    "detail": "The queue can surface condition work by title and date but lacks the underlying condition record, status, severity, notes and stable condition ID. PlantIssue is separate.",
-    "authority": "Gardener, site or collection grants",
+    "coverage": "limited",
+    "detail": "Read scoped conditions and available transitions. New transitions have snapshots without historical reconstruction.",
+    "authority": "Logger for conditions and Gardener for transitions for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "app/actions.ts",
       "lib/care-queue-mutations.ts",
       "prisma/schema.prisma",
-      "lib/integrations/planning.ts"
+      "lib/integrations/planning.ts",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -748,14 +816,19 @@
     "native": [
       "app/instances/[id]/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Category, severity, observedAt, status, notes and followUpAt belong to PlantCondition. Issue observation writes do not change this record.",
-    "authority": "Native Logger, no equivalent external grant",
+    "operations": [
+      "health.condition.preview",
+      "health.condition.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Explicit condition evidence and transitions. Resolution and reopening are independent of treatment completion.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "app/actions.ts",
       "lib/care-queue-mutations.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -768,14 +841,19 @@
     "native": [
       "app/instances/[id]/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "A queue review or record edit can update status, notes, severity and follow-up. Issue observation writes do not change this record.",
-    "authority": "Native Logger, no equivalent external grant",
+    "operations": [
+      "health.condition.preview",
+      "health.condition.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Explicit condition evidence and transitions. Resolution and reopening are independent of treatment completion.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "app/actions.ts",
       "lib/care-queue-mutations.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -788,14 +866,19 @@
     "native": [
       "app/instances/[id]/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native resolution clears follow-up and records resolvedAt. Issue observation writes do not change this record.",
-    "authority": "Native Logger, no equivalent external grant",
+    "operations": [
+      "health.condition.preview",
+      "health.condition.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Explicit condition evidence and transitions. Resolution and reopening are independent of treatment completion.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "app/actions.ts",
       "lib/care-queue-mutations.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -808,14 +891,19 @@
     "native": [
       "app/instances/[id]/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Leaving RESOLVED clears resolvedAt and emits a reopening event. Issue observation writes do not change this record.",
-    "authority": "Native Logger, no equivalent external grant",
+    "operations": [
+      "health.condition.preview",
+      "health.condition.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Explicit condition evidence and transitions. Resolution and reopening are independent of treatment completion.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "app/actions.ts",
       "lib/care-queue-mutations.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -828,13 +916,18 @@
     "native": [
       "app/instances/[id]/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Treatment warnings may mention isolation but give no complete chronology.",
-    "authority": "Native Gardener only",
+    "operations": [
+      "health.quarantines.read",
+      "health.transitions.read"
+    ],
+    "coverage": "limited",
+    "detail": "Read isolation history, location links and available transition snapshots.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "app/actions.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -847,14 +940,19 @@
     "native": [
       "app/instances/[id]/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native fields include reason, risk, dates, location and notes. A move or isolation recipe cannot substitute.",
-    "authority": "Native Gardener directly. Logger through an independent plan step.",
+    "operations": [
+      "health.quarantine.preview",
+      "health.quarantine.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Record isolation, risk and explicit disposition independently of movement. A target date does not release a plant.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "app/actions.ts",
       "prisma/schema.prisma",
-      "app/treatment-actions.ts#completeTreatmentPlanStep"
+      "app/treatment-actions.ts#completeTreatmentPlanStep",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -867,13 +965,18 @@
     "native": [
       "app/instances/[id]/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Change reason, risk, target release date and notes on an active record.",
-    "authority": "Native Gardener only",
+    "operations": [
+      "health.quarantine.preview",
+      "health.quarantine.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Record isolation, risk and explicit disposition independently of movement. A target date does not release a plant.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "app/actions.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -886,14 +989,19 @@
     "native": [
       "app/instances/[id]/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Explicit transition to RELEASED. Elapsed time is insufficient.",
-    "authority": "Native Gardener directly. Logger through an independent plan step.",
+    "operations": [
+      "health.quarantine.preview",
+      "health.quarantine.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Record isolation, risk and explicit disposition independently of movement. A target date does not release a plant.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "app/actions.ts",
       "prisma/schema.prisma",
-      "app/treatment-actions.ts#completeTreatmentPlanStep"
+      "app/treatment-actions.ts#completeTreatmentPlanStep",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -906,13 +1014,18 @@
     "native": [
       "app/instances/[id]/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "CANCELLED records an administrative end distinct from release.",
-    "authority": "Native Gardener only",
+    "operations": [
+      "health.quarantine.preview",
+      "health.quarantine.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Record isolation, risk and explicit disposition independently of movement. A target date does not release a plant.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "app/actions.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-health.ts",
+      "scripts/check-integrations-health.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -930,15 +1043,18 @@
       "recipes.search",
       "recipes.read",
       "recipes.validate",
-      "products.read"
+      "products.read",
+      "treatments.safety.read"
     ],
-    "coverage": "partial",
-    "detail": "Use TREATMENT. A product is an ingredient, a recipe is the current TreatmentDefinition. updatedAt guards edits but is not a retrievable revision. Recipe reads return ingredients, reference water, safetyNotes and instructions. Limits, contraindications, PPE and tag cautions lack complete projections. labelVerified is false.",
-    "authority": "Collection or site grants, separate product and recipe reads",
+    "coverage": "limited",
+    "detail": "Read scoped recipe and product precautions before reporting. Blocking intervals require native review.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
-      "scripts/check-integrations-catalog.ts"
+      "scripts/check-integrations-catalog.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-04"
@@ -978,17 +1094,21 @@
     ],
     "operations": [
       "treatments.record.preview",
-      "treatments.record.commit"
+      "treatments.record.commit",
+      "treatments.batch.preview",
+      "treatments.batch.commit"
     ],
-    "coverage": "partial",
-    "detail": "Even one target uses batch semantics. Required doseAmount, doseUnit and waterVolumeMl describe shared quantities. No plant dose or water is copied. Product selection, strength, target area, explicit condition, follow-up, plan step and quarantine options are absent.",
-    "authority": "Logger, separately scoped targets, collection recipe/product reads and browser attestation",
+    "coverage": "limited",
+    "detail": "One shared batch for up to 50 exact plants with optional individual measurements. One product at most. Unreported quantities stay unknown.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
       "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
       "lib/protocols/volumes.ts",
       "app/account/integrations/review/[id]/page.tsx",
-      "scripts/check-integrations-workflows.ts"
+      "scripts/check-integrations-workflows.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-04"
@@ -1004,17 +1124,21 @@
     ],
     "operations": [
       "treatments.record.preview",
-      "treatments.record.commit"
+      "treatments.record.commit",
+      "treatments.batch.preview",
+      "treatments.batch.commit"
     ],
-    "coverage": "partial",
-    "detail": "1–50 distinct active plants versus 250 native. One appliedAt, method and notes. The service may link a matching open or improving condition. No per-plant doses, notes or selected steps. Receipt returns application IDs, no batch ID.",
-    "authority": "Logger, separately scoped targets, collection recipe/product reads and browser attestation",
+    "coverage": "limited",
+    "detail": "One shared batch for up to 50 exact plants with optional individual measurements. One product at most. Unreported quantities stay unknown.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
       "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
       "lib/protocols/volumes.ts",
       "app/account/integrations/review/[id]/page.tsx",
-      "scripts/check-integrations-workflows.ts"
+      "scripts/check-integrations-workflows.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-04"
@@ -1032,11 +1156,12 @@
       "treatments.record.preview",
       "treatments.record.commit",
       "treatments.regimen.preview",
-      "treatments.regimen.commit"
+      "treatments.regimen.commit",
+      "treatments.safety.read"
     ],
     "coverage": "limited",
-    "detail": "Checks active formulation, prior applications, bloom, isolation, conditions, cautions and limits. Linked regimens add pinned recipe, concentration, overlap, timing and expiration checks. Late application can carry a warning. There is no separate conflict query.",
-    "authority": "Logger, separately scoped targets, collection recipe/product reads and browser attestation for standalone, Gardener member and broader grants for regimen",
+    "detail": "Read scoped recipe and product precautions before reporting. Blocking intervals require native review.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
       "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
@@ -1044,7 +1169,9 @@
       "app/account/integrations/review/[id]/page.tsx",
       "scripts/check-integrations-workflows.ts",
       "lib/integrations/preparation.ts",
-      "lib/protocols/treatment-conflict.ts"
+      "lib/protocols/treatment-conflict.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-04"
@@ -1105,16 +1232,21 @@
       "app/treatments/batch/page.tsx",
       "app/treatment-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native batch measurements allow positive dose and solution per plant with concentration and capacity checks. The unlinked mix contract accepts only plant IDs. No division by target count.",
-    "authority": "Native Logger only",
+    "operations": [
+      "treatments.batch.preview",
+      "treatments.batch.commit"
+    ],
+    "coverage": "limited",
+    "detail": "One shared batch for up to 50 exact plants with optional individual measurements. One product at most. Unreported quantities stay unknown.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/preparation.ts",
       "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
       "lib/protocols/volumes.ts",
       "lib/integrations/audit-contracts.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-04"
@@ -1129,17 +1261,20 @@
       "app/treatment-actions.ts"
     ],
     "operations": [
-      "treatments.preparation.read"
+      "treatments.preparation.read",
+      "treatments.batches.read"
     ],
     "coverage": "limited",
-    "detail": "Requires a known preparationId. Returns one mix, nonvoid application IDs, plant IDs and nullable individualVolumeMl. Remaining and discarded quantities stay null. Changed links can fail the read. No batch discovery or void history.",
-    "authority": "Gardener, site or collection grants with current Workflow membership for linked records.",
+    "detail": "Discover batches with valid application counts and retained shared quantities.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/preparation.ts",
       "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
       "lib/protocols/volumes.ts",
       "lib/integrations/audit-contracts.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-04",
@@ -1209,11 +1344,12 @@
       "app/treatments/plans/[id]/page.tsx"
     ],
     "operations": [
-      "treatments.history.read"
+      "treatments.history.read",
+      "treatments.applications.read"
     ],
-    "coverage": "partial",
-    "detail": "Newest first, 25 by default, up to 100 per page and offset 10,000, optionally by plant. Nonvoid name snapshots, date, notes and nullable dose/water only. No method, safety snapshot, preparation ID, step, individual volume, outcomes or correction trail.",
-    "authority": "History grant, including location or resource scope with current Workflow membership for linked records.",
+    "coverage": "limited",
+    "detail": "Filter authorized applications including corrections, void status, measured allocations, snapshots and reported outcomes. No inferred values.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
       "lib/integrations/planning.ts",
@@ -1222,7 +1358,9 @@
       "lib/collection-visibility.ts",
       "lib/integrations/authorization.ts",
       "lib/integrations/mutations.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-04",
@@ -1266,10 +1404,12 @@
     "native": [
       "app/treatments/reports/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Application pages do not reproduce the summary by treatment, active plans, distinct plants and outcome statistics with treatment, status and outcome filters. CSV is assessed separately in media.exports.treatments.",
-    "authority": "Native report access only",
+    "operations": [
+      "treatments.applications.read"
+    ],
+    "coverage": "limited",
+    "detail": "Filter authorized applications including corrections, void status, measured allocations, snapshots and reported outcomes. No inferred values.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
       "lib/integrations/planning.ts",
@@ -1278,7 +1418,9 @@
       "lib/collection-visibility.ts",
       "lib/integrations/authorization.ts",
       "lib/integrations/mutations.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-04"
@@ -1294,17 +1436,21 @@
     ],
     "operations": [
       "care.plans.preview",
-      "care.plans.commit"
+      "care.plans.commit",
+      "treatments.enroll.preview",
+      "treatments.enroll.commit"
     ],
     "coverage": "limited",
-    "detail": "A published compatible revision, one active plant and recipe, startDate matching the simulated first date, 0–24 repeats plus initial application, interval and follow-up 1–365 days within recipe limits. Activation creates one linked plan through enrollment, with no actual applications. No condition, custom description or assignee.",
-    "authority": "Gardener member, collection or site grants and browser approval including protocols.enroll pair",
+    "detail": "Activate a published treatment revision for a bounded reviewed selection with explicit exclusions.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/planning.ts",
       "lib/integrations/configuration.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/protocols/enrollment.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-06"
@@ -1318,10 +1464,13 @@
       "app/treatments/plans/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native enrollment handles treatment protocols and regimen review. Generic external enrollment rejects regimens. Shared applications require existing steps and cannot create a campaign.",
-    "authority": "Native Gardener member",
+    "operations": [
+      "treatments.enroll.preview",
+      "treatments.enroll.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Activate a published treatment revision for a bounded reviewed selection with explicit exclusions.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/planning.ts",
       "lib/integrations/configuration.ts",
@@ -1329,7 +1478,9 @@
       "lib/protocols/enrollment.ts",
       "scripts/check-protocols-api.ts",
       "lib/integrations/protocols.ts",
-      "lib/protocols/regimen.ts"
+      "lib/protocols/regimen.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-06"
@@ -1346,18 +1497,21 @@
     "operations": [
       "care.plans.read",
       "care.tasks.read",
-      "protocols.progress.read"
+      "protocols.progress.read",
+      "treatments.plans.read"
     ],
-    "coverage": "partial",
-    "detail": "Known planId yields title, status and up to 60 steps with scheduled and completed dates and nonvoid application IDs. Queue carries overdue and step IDs, progress carries counts and pending tasks. No direct enrollment-to-plan ID, instructions, recipe snapshot or final assessment in plan detail.",
-    "authority": "Gardener, site or collection grants plus member access for progress with current Workflow membership for linked records.",
+    "coverage": "limited",
+    "detail": "Read scoped steps, enrollment versions, obligations and linked condition IDs. Large plans require native review.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/planning.ts",
       "lib/integrations/configuration.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/protocols/enrollment.ts",
       "scripts/check-protocols-api.ts",
-      "lib/integrations/protocols.ts"
+      "lib/integrations/protocols.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-06",
@@ -1372,17 +1526,22 @@
       "app/treatments/plans/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "A new step can carry type, recipe, required flag, instructions and date.",
-    "authority": "Native Gardener",
+    "operations": [
+      "treatments.steps.edit.preview",
+      "treatments.steps.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Add or revise supported independent manual steps. Preserve required work.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/planning.ts",
       "lib/integrations/configuration.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/protocols/enrollment.ts",
       "scripts/check-protocols-api.ts",
-      "app/treatment-actions.ts"
+      "app/treatment-actions.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-06"
@@ -1396,17 +1555,22 @@
       "app/treatments/plans/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Title, type, instructions, required flag and scheduled date can change.",
-    "authority": "Native Gardener",
+    "operations": [
+      "treatments.steps.edit.preview",
+      "treatments.steps.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Add or revise supported independent manual steps. Preserve required work.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/planning.ts",
       "lib/integrations/configuration.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/protocols/enrollment.ts",
       "scripts/check-protocols-api.ts",
-      "app/treatment-actions.ts"
+      "app/treatment-actions.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-06"
@@ -1420,17 +1584,22 @@
       "app/treatments/plans/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native completion accepts notes, requires an existing photo for PHOTO and can start or release quarantine as a side effect. APPLY_TREATMENT requires an actual application instead.",
-    "authority": "Native Logger",
+    "operations": [
+      "treatments.steps.complete.preview",
+      "treatments.steps.complete.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Report completion of one eligible manual step. Complex step effects remain native.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/planning.ts",
       "lib/integrations/configuration.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/protocols/enrollment.ts",
       "scripts/check-protocols-api.ts",
-      "app/treatment-actions.ts"
+      "app/treatment-actions.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-06"
@@ -1444,17 +1613,22 @@
       "app/treatments/plans/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Standalone recording omits step IDs. Regimen recording requires a linked enrollment.",
-    "authority": "Native Logger",
+    "operations": [
+      "treatments.steps.apply.preview",
+      "treatments.steps.apply.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Attest one due application on a versioned independent plan. Regimens use their own preparation approval.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/planning.ts",
       "lib/integrations/configuration.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/protocols/enrollment.ts",
       "scripts/check-protocols-api.ts",
-      "app/treatment-actions.ts"
+      "app/treatment-actions.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-06"
@@ -1468,17 +1642,22 @@
       "app/treatments/plans/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "A completed independent plan accepts a reason, final outcome, effectiveness and notes.",
-    "authority": "Native Gardener",
+    "operations": [
+      "treatments.plans.amend.preview",
+      "treatments.plans.amend.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Amend a terminal assessment with a reason and retain prior values.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/planning.ts",
       "lib/integrations/configuration.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/protocols/enrollment.ts",
       "scripts/check-protocols-api.ts",
-      "app/treatment-actions.ts"
+      "app/treatment-actions.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-06"
@@ -1573,15 +1752,20 @@
       "app/workflows/accessions/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Suspends the linked plan and removes temporary care. Both generic protocol decisions and standalone plan controls exclude this linked path.",
-    "authority": "Native Gardener member",
+    "operations": [
+      "treatments.pause.preview",
+      "treatments.pause.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Use the linked versioned enrollment and native plan projection. Timing disputes and evaluations requiring photos stay in the browser.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/planning.ts",
       "lib/protocols/engine.ts",
-      "lib/protocols/treatment-timing.ts"
+      "lib/protocols/treatment-timing.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-06"
@@ -1595,15 +1779,20 @@
       "app/workflows/accessions/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Revalidates projections and obligations before restart. Both generic protocol decisions and standalone plan controls exclude this linked path.",
-    "authority": "Native Gardener member",
+    "operations": [
+      "treatments.resume.preview",
+      "treatments.resume.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Use the linked versioned enrollment and native plan projection. Timing disputes and evaluations requiring photos stay in the browser.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/planning.ts",
       "lib/protocols/engine.ts",
-      "lib/protocols/treatment-timing.ts"
+      "lib/protocols/treatment-timing.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-06"
@@ -1617,15 +1806,20 @@
       "app/workflows/accessions/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Cancels pending linked steps and closes the active visit. Both generic protocol decisions and standalone plan controls exclude this linked path.",
-    "authority": "Native Manager member",
+    "operations": [
+      "treatments.cancel.preview",
+      "treatments.cancel.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Use the linked versioned enrollment and native plan projection. Timing disputes and evaluations requiring photos stay in the browser.",
+    "authority": "Manager for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/planning.ts",
       "lib/protocols/engine.ts",
-      "lib/protocols/treatment-timing.ts"
+      "lib/protocols/treatment-timing.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-06"
@@ -1639,15 +1833,20 @@
       "app/workflows/accessions/[id]/page.tsx",
       "app/workflow-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Only an observed answer should decide outcome. A due evaluation remains outstanding. Both generic protocol decisions and standalone plan controls exclude this linked path.",
-    "authority": "Native Gardener member",
+    "operations": [
+      "treatments.evaluate.preview",
+      "treatments.evaluate.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Use the linked versioned enrollment and native plan projection. Timing disputes and evaluations requiring photos stay in the browser.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/protocols.ts",
       "lib/integrations/planning.ts",
       "lib/protocols/engine.ts",
-      "lib/protocols/treatment-timing.ts"
+      "lib/protocols/treatment-timing.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-06"
@@ -1681,15 +1880,20 @@
       "app/treatments/plans/[id]/page.tsx",
       "app/treatment-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native nonvoid application outcomes capture effectiveness, response, severity, adverse effects and notes. Neither plan FINISH nor elapsed time supplies this evidence.",
-    "authority": "Native Logger",
+    "operations": [
+      "treatments.outcome.preview",
+      "treatments.outcome.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Report an observed response independently of plan completion and condition changes.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/protocols/corrections.ts",
       "lib/protocols/void-application.ts",
       "prisma/schema.prisma",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-07"
@@ -1703,15 +1907,20 @@
       "app/treatments/plans/[id]/page.tsx",
       "app/treatment-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native correction records actor, reason and time, updates notes and adverse reaction, and reviews dependent evidence. Only nonbatch applications allow dose, water, strength or method changes. The update alone is not a full before-image.",
-    "authority": "Native Gardener",
+    "operations": [
+      "treatments.correct.preview",
+      "treatments.correct.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Review supported amendments with retained history. Shared preparation corrections remain separate.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/protocols/corrections.ts",
       "lib/protocols/void-application.ts",
       "prisma/schema.prisma",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-07"
@@ -1725,15 +1934,20 @@
       "app/treatments/plans/[id]/page.tsx",
       "app/treatment-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native manager validates recordedInError, timestamp, enrollment version, step and original evidence. Retains the application, marks a batch item VOIDED and invokes evidence review. No generic reversal or automatic replay.",
-    "authority": "Native Manager member",
+    "operations": [
+      "treatments.void.preview",
+      "treatments.void.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Flag an erroneous regimen application while preserving the original evidence and shared preparation.",
+    "authority": "Manager for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/protocols/corrections.ts",
       "lib/protocols/void-application.ts",
       "prisma/schema.prisma",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/review-therapy.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-HLT-07"

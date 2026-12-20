@@ -4,6 +4,8 @@ The [first release](phase-vi-b-01.md) addresses steps 0 and 1. Retain the origin
 
 [Release 2](phase-vi-b-02.md) and [release 3](phase-vi-b-03.md) cover the collection portion of step 2. See the capability records for remaining limits, including registration evidence, complex consolidation and transfers involving files.
 
+[Release 4](phase-vi-b-04.md) covers B-CAR-01 through B-CAR-11 and B-HLT-01 through B-HLT-04, B-HLT-06 and B-HLT-07. See the updated capability rows for retained limits. Timing adjudication, device credentials, historical reconstruction and unsupplied measurements stay outside integration writes.
+
 ## Implementation order
 
 | Order | Workstream | Completion test |

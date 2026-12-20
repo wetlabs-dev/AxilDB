@@ -130,6 +130,60 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 
 | Operation | REST | MCP | Related capabilities |
 |---|---|---|---|
+| care.forecast.read | POST /api/v1/care/forecast/read | care_forecast_read | [care.queue.routine](capabilities/care.json), [care.queue.tasks](capabilities/care.json), [care.queue.forecast](capabilities/care.json) |
+| care.forecast.snooze.preview | POST /api/v1/care/forecast/snooze/preview | care_forecast_snooze_preview | [care.queue.snooze](capabilities/care.json) |
+| care.forecast.snooze.commit | POST /api/v1/care/forecast/snooze/commit | care_forecast_snooze_commit | [care.queue.snooze](capabilities/care.json) |
+| care.forecast.sync.preview | POST /api/v1/care/forecast/sync/preview | care_forecast_sync_preview | [care.queue.sync](capabilities/care.json) |
+| care.forecast.sync.commit | POST /api/v1/care/forecast/sync/commit | care_forecast_sync_commit | [care.queue.sync](capabilities/care.json) |
+| care.calendar.read | POST /api/v1/care/calendar/read | care_calendar_read | [care.quiet.read](capabilities/care.json) |
+| care.calendar.conflicts | POST /api/v1/care/calendar/conflicts | care_calendar_conflicts | [care.quiet.read](capabilities/care.json) |
+| care.calendar.change.preview | POST /api/v1/care/calendar/change/preview | care_calendar_change_preview | [care.quiet.create](capabilities/care.json), [care.quiet.remove](capabilities/care.json), [care.quiet.shift](capabilities/care.json) |
+| care.calendar.change.commit | POST /api/v1/care/calendar/change/commit | care_calendar_change_commit | [care.quiet.create](capabilities/care.json), [care.quiet.remove](capabilities/care.json), [care.quiet.shift](capabilities/care.json) |
+| care.calendar.resolve.preview | POST /api/v1/care/calendar/resolve/preview | care_calendar_resolve_preview | [care.quiet.resolve](capabilities/care.json) |
+| care.calendar.resolve.commit | POST /api/v1/care/calendar/resolve/commit | care_calendar_resolve_commit | [care.quiet.resolve](capabilities/care.json) |
+| care.visible.record.preview | POST /api/v1/care/visible/record/preview | care_visible_record_preview | [care.queue.skip](capabilities/care.json), [care.record.fertilize](capabilities/care.json), [care.record.bulk](capabilities/care.json), [care.record.visible](capabilities/care.json) |
+| care.visible.record.commit | POST /api/v1/care/visible/record/commit | care_visible_record_commit | [care.queue.skip](capabilities/care.json), [care.record.fertilize](capabilities/care.json), [care.record.bulk](capabilities/care.json), [care.record.visible](capabilities/care.json) |
+| care.events.read | POST /api/v1/care/events/read | care_events_read | [care.history.read](capabilities/care.json), [care.history.watering](capabilities/care.json) |
+| care.cadence.impact | POST /api/v1/care/cadence/impact | care_cadence_impact | [care.cadence.read](capabilities/care.json), [care.cadence.definition](capabilities/care.json), [care.cadence.remove](capabilities/care.json), [care.cadence.override](capabilities/care.json), [care.cadence.clear](capabilities/care.json), [care.cadence.disable](capabilities/care.json), [care.cadence.inapplicable](capabilities/care.json), [care.cadence.monitor](capabilities/care.json), [health.profiles.effective](capabilities/health.json) |
+| care.guidance.read | POST /api/v1/care/guidance/read | care_guidance_read | [care.guide.read](capabilities/care.json), [care.recipe.read](capabilities/care.json) |
+| care.guidance.edit.preview | POST /api/v1/care/guidance/edit/preview | care_guidance_edit_preview | [care.guide.edit](capabilities/care.json) |
+| care.guidance.edit.commit | POST /api/v1/care/guidance/edit/commit | care_guidance_edit_commit | [care.guide.edit](capabilities/care.json) |
+| care.guidance.override.preview | POST /api/v1/care/guidance/override/preview | care_guidance_override_preview | [care.guide.override](capabilities/care.json) |
+| care.guidance.override.commit | POST /api/v1/care/guidance/override/commit | care_guidance_override_commit | [care.guide.override](capabilities/care.json) |
+| care.guidance.retire.preview | POST /api/v1/care/guidance/retire/preview | care_guidance_retire_preview | [care.guide.override](capabilities/care.json) |
+| care.guidance.retire.commit | POST /api/v1/care/guidance/retire/commit | care_guidance_retire_commit | [care.guide.override](capabilities/care.json) |
+| care.guidance.link.preview | POST /api/v1/care/guidance/link/preview | care_guidance_link_preview | [care.guide.link](capabilities/care.json), [care.guide.restore](capabilities/care.json) |
+| care.guidance.link.commit | POST /api/v1/care/guidance/link/commit | care_guidance_link_commit | [care.guide.link](capabilities/care.json), [care.guide.restore](capabilities/care.json) |
+| care.guidance.fork.preview | POST /api/v1/care/guidance/fork/preview | care_guidance_fork_preview | [care.guide.link](capabilities/care.json), [care.guide.restore](capabilities/care.json) |
+| care.guidance.fork.commit | POST /api/v1/care/guidance/fork/commit | care_guidance_fork_commit | [care.guide.link](capabilities/care.json), [care.guide.restore](capabilities/care.json) |
+| care.guidance.restore.preview | POST /api/v1/care/guidance/restore/preview | care_guidance_restore_preview | [care.guide.link](capabilities/care.json), [care.guide.restore](capabilities/care.json) |
+| care.guidance.restore.commit | POST /api/v1/care/guidance/restore/commit | care_guidance_restore_commit | [care.guide.link](capabilities/care.json), [care.guide.restore](capabilities/care.json) |
+| care.fertilizer.default.preview | POST /api/v1/care/fertilizer/default/preview | care_fertilizer_default_preview | [care.recipe.default](capabilities/care.json) |
+| care.fertilizer.default.commit | POST /api/v1/care/fertilizer/default/commit | care_fertilizer_default_commit | [care.recipe.default](capabilities/care.json) |
+| care.fertilizer.shared.preview | POST /api/v1/care/fertilizer/shared/preview | care_fertilizer_shared_preview | [care.recipe.pause](capabilities/care.json) |
+| care.fertilizer.shared.commit | POST /api/v1/care/fertilizer/shared/commit | care_fertilizer_shared_commit | [care.recipe.pause](capabilities/care.json) |
+| care.fertilizer.pause.preview | POST /api/v1/care/fertilizer/pause/preview | care_fertilizer_pause_preview | [care.recipe.pause](capabilities/care.json) |
+| care.fertilizer.pause.commit | POST /api/v1/care/fertilizer/pause/commit | care_fertilizer_pause_commit | [care.recipe.pause](capabilities/care.json) |
+| care.personal.read | POST /api/v1/care/personal/read | care_personal_read | [care.reminder.list](capabilities/care.json) |
+| care.personal.history | POST /api/v1/care/personal/history | care_personal_history | [care.reminder.history](capabilities/care.json) |
+| care.personal.create.preview | POST /api/v1/care/personal/create/preview | care_personal_create_preview | [care.reminder.create](capabilities/care.json) |
+| care.personal.create.commit | POST /api/v1/care/personal/create/commit | care_personal_create_commit | [care.reminder.create](capabilities/care.json) |
+| care.personal.control.preview | POST /api/v1/care/personal/control/preview | care_personal_control_preview | [care.reminder.pause](capabilities/care.json), [care.reminder.resume](capabilities/care.json), [care.reminder.complete](capabilities/care.json), [care.reminder.cancel](capabilities/care.json) |
+| care.personal.control.commit | POST /api/v1/care/personal/control/commit | care_personal_control_commit | [care.reminder.pause](capabilities/care.json), [care.reminder.resume](capabilities/care.json), [care.reminder.complete](capabilities/care.json), [care.reminder.cancel](capabilities/care.json) |
+| care.notifications.read | POST /api/v1/care/notifications/read | care_notifications_read | [care.notification.preferences](capabilities/care.json), [care.notification.follow](capabilities/care.json), [care.notification.attention](capabilities/care.json) |
+| care.notifications.edit.preview | POST /api/v1/care/notifications/edit/preview | care_notifications_edit_preview | [care.notification.preferences](capabilities/care.json), [care.notification.attention](capabilities/care.json) |
+| care.notifications.edit.commit | POST /api/v1/care/notifications/edit/commit | care_notifications_edit_commit | [care.notification.preferences](capabilities/care.json), [care.notification.attention](capabilities/care.json) |
+| care.notifications.follow.preview | POST /api/v1/care/notifications/follow/preview | care_notifications_follow_preview | [care.notification.follow](capabilities/care.json) |
+| care.notifications.follow.commit | POST /api/v1/care/notifications/follow/commit | care_notifications_follow_commit | [care.notification.follow](capabilities/care.json) |
+| care.repot.windows | POST /api/v1/care/repot/windows | care_repot_windows | [care.repot.window](capabilities/care.json), [care.repot.plan](capabilities/care.json), [care.repot.reschedule](capabilities/care.json), [care.repot.alternate](capabilities/care.json) |
+| care.repot.defaults.preview | POST /api/v1/care/repot/defaults/preview | care_repot_defaults_preview | [care.repot.window](capabilities/care.json), [care.repot.alternate](capabilities/care.json) |
+| care.repot.defaults.commit | POST /api/v1/care/repot/defaults/commit | care_repot_defaults_commit | [care.repot.window](capabilities/care.json), [care.repot.alternate](capabilities/care.json) |
+| care.repot.queue.preview | POST /api/v1/care/repot/queue/preview | care_repot_queue_preview | [care.repot.plan](capabilities/care.json), [care.repot.reschedule](capabilities/care.json) |
+| care.repot.queue.commit | POST /api/v1/care/repot/queue/commit | care_repot_queue_commit | [care.repot.plan](capabilities/care.json), [care.repot.reschedule](capabilities/care.json) |
+| care.repot.report.preview | POST /api/v1/care/repot/report/preview | care_repot_report_preview | [care.repot.complete](capabilities/care.json), [care.repot.bulk](capabilities/care.json) |
+| care.repot.report.commit | POST /api/v1/care/repot/report/commit | care_repot_report_commit | [care.repot.complete](capabilities/care.json), [care.repot.bulk](capabilities/care.json) |
+| care.substrate.assign.preview | POST /api/v1/care/substrate/assign/preview | care_substrate_assign_preview | [care.substrate.assign](capabilities/care.json) |
+| care.substrate.assign.commit | POST /api/v1/care/substrate/assign/commit | care_substrate_assign_commit | [care.substrate.assign](capabilities/care.json) |
 | care.group.commit | POST /api/v1/care/group/commit | care_group_commit | [care.record.group](capabilities/care.json), [care.record.visible](capabilities/care.json), [health.checks.combined](capabilities/health.json), [workflows.progress.records](capabilities/workflows.json) |
 | care.group.preview | POST /api/v1/care/group/preview | care_group_preview | [care.record.group](capabilities/care.json), [care.record.visible](capabilities/care.json), [health.checks.combined](capabilities/health.json), [workflows.progress.records](capabilities/workflows.json) |
 | care.tasks.read | POST /api/v1/care/tasks/read | care_tasks_read | [care.queue.tasks](capabilities/care.json), [care.queue.due](capabilities/care.json), [care.queue.forecast](capabilities/care.json), [care.quiet.read](capabilities/care.json), [care.notification.attention](capabilities/care.json), [health.conditions.read](capabilities/health.json), [health.plans.read](capabilities/health.json) |
@@ -163,6 +217,55 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 
 | Operation | REST | MCP | Related capabilities |
 |---|---|---|---|
+| health.observations.read | POST /api/v1/health/observations/read | health_observations_read | [health.checks.history](capabilities/health.json), [health.issues.read](capabilities/health.json) |
+| health.session.preview | POST /api/v1/health/session/preview | health_session_preview | [health.checks.health](capabilities/health.json), [health.checks.pests](capabilities/health.json), [health.checks.combined](capabilities/health.json), [health.issues.observe](capabilities/health.json), [health.issues.multiple](capabilities/health.json) |
+| health.session.commit | POST /api/v1/health/session/commit | health_session_commit | [health.checks.health](capabilities/health.json), [health.checks.pests](capabilities/health.json), [health.checks.combined](capabilities/health.json), [health.issues.observe](capabilities/health.json), [health.issues.multiple](capabilities/health.json) |
+| health.assignments.read | POST /api/v1/health/assignments/read | health_assignments_read | [health.profiles.effective](capabilities/health.json) |
+| health.watches.read | POST /api/v1/health/watches/read | health_watches_read | [health.monitoring.extend](capabilities/health.json) |
+| health.profile.read | POST /api/v1/health/profile/read | health_profile_read | [health.profiles.list](capabilities/health.json), [health.profiles.create](capabilities/health.json), [health.profiles.update](capabilities/health.json), [health.profiles.archive](capabilities/health.json), [health.profiles.restore](capabilities/health.json) |
+| health.starters.preview | POST /api/v1/health/starters/preview | health_starters_preview | [health.profiles.starters](capabilities/health.json) |
+| health.starters.commit | POST /api/v1/health/starters/commit | health_starters_commit | [health.profiles.starters](capabilities/health.json) |
+| health.combine.preview | POST /api/v1/health/combine/preview | health_combine_preview | [health.checks.combination-policy](capabilities/health.json) |
+| health.combine.commit | POST /api/v1/health/combine/commit | health_combine_commit | [health.checks.combination-policy](capabilities/health.json) |
+| health.definition.preview | POST /api/v1/health/definition/preview | health_definition_preview | [health.profiles.definition](capabilities/health.json) |
+| health.definition.commit | POST /api/v1/health/definition/commit | health_definition_commit | [health.profiles.definition](capabilities/health.json) |
+| health.conditions.read | POST /api/v1/health/conditions/read | health_conditions_read | [health.conditions.read](capabilities/health.json) |
+| health.condition.preview | POST /api/v1/health/condition/preview | health_condition_preview | [health.conditions.create](capabilities/health.json), [health.conditions.update](capabilities/health.json), [health.conditions.resolve](capabilities/health.json), [health.conditions.reopen](capabilities/health.json) |
+| health.condition.commit | POST /api/v1/health/condition/commit | health_condition_commit | [health.conditions.create](capabilities/health.json), [health.conditions.update](capabilities/health.json), [health.conditions.resolve](capabilities/health.json), [health.conditions.reopen](capabilities/health.json) |
+| health.quarantines.read | POST /api/v1/health/quarantines/read | health_quarantines_read | [health.quarantine.read](capabilities/health.json) |
+| health.quarantine.preview | POST /api/v1/health/quarantine/preview | health_quarantine_preview | [health.quarantine.start](capabilities/health.json), [health.quarantine.update](capabilities/health.json), [health.quarantine.release](capabilities/health.json), [health.quarantine.cancel](capabilities/health.json) |
+| health.quarantine.commit | POST /api/v1/health/quarantine/commit | health_quarantine_commit | [health.quarantine.start](capabilities/health.json), [health.quarantine.update](capabilities/health.json), [health.quarantine.release](capabilities/health.json), [health.quarantine.cancel](capabilities/health.json) |
+| health.transitions.read | POST /api/v1/health/transitions/read | health_transitions_read | [health.conditions.read](capabilities/health.json), [health.quarantine.read](capabilities/health.json) |
+| treatments.safety.read | POST /api/v1/treatments/safety/read | treatments_safety_read | [health.recipes.select](capabilities/health.json), [health.applications.review](capabilities/health.json) |
+| treatments.batches.read | POST /api/v1/treatments/batches/read | treatments_batches_read | [health.preparations.read](capabilities/health.json) |
+| treatments.applications.read | POST /api/v1/treatments/applications/read | treatments_applications_read | [health.applications.history](capabilities/health.json), [health.applications.report](capabilities/health.json) |
+| treatments.plans.read | POST /api/v1/treatments/plans/read | treatments_plans_read | [health.plans.read](capabilities/health.json) |
+| treatments.batch.preview | POST /api/v1/treatments/batch/preview | treatments_batch_preview | [health.applications.record](capabilities/health.json), [health.applications.batch](capabilities/health.json), [health.preparations.measure](capabilities/health.json) |
+| treatments.batch.commit | POST /api/v1/treatments/batch/commit | treatments_batch_commit | [health.applications.record](capabilities/health.json), [health.applications.batch](capabilities/health.json), [health.preparations.measure](capabilities/health.json) |
+| treatments.steps.apply.preview | POST /api/v1/treatments/steps/apply/preview | treatments_steps_apply_preview | [health.plans.apply](capabilities/health.json) |
+| treatments.steps.apply.commit | POST /api/v1/treatments/steps/apply/commit | treatments_steps_apply_commit | [health.plans.apply](capabilities/health.json) |
+| treatments.outcome.preview | POST /api/v1/treatments/outcome/preview | treatments_outcome_preview | [health.outcomes.observe](capabilities/health.json) |
+| treatments.outcome.commit | POST /api/v1/treatments/outcome/commit | treatments_outcome_commit | [health.outcomes.observe](capabilities/health.json) |
+| treatments.correct.preview | POST /api/v1/treatments/correct/preview | treatments_correct_preview | [health.applications.correct](capabilities/health.json) |
+| treatments.correct.commit | POST /api/v1/treatments/correct/commit | treatments_correct_commit | [health.applications.correct](capabilities/health.json) |
+| treatments.void.preview | POST /api/v1/treatments/void/preview | treatments_void_preview | [health.applications.void](capabilities/health.json) |
+| treatments.void.commit | POST /api/v1/treatments/void/commit | treatments_void_commit | [health.applications.void](capabilities/health.json) |
+| treatments.enroll.preview | POST /api/v1/treatments/enroll/preview | treatments_enroll_preview | [health.plans.start](capabilities/health.json), [health.plans.campaign](capabilities/health.json) |
+| treatments.enroll.commit | POST /api/v1/treatments/enroll/commit | treatments_enroll_commit | [health.plans.start](capabilities/health.json), [health.plans.campaign](capabilities/health.json) |
+| treatments.pause.preview | POST /api/v1/treatments/pause/preview | treatments_pause_preview | [health.regimen.pause](capabilities/health.json) |
+| treatments.pause.commit | POST /api/v1/treatments/pause/commit | treatments_pause_commit | [health.regimen.pause](capabilities/health.json) |
+| treatments.resume.preview | POST /api/v1/treatments/resume/preview | treatments_resume_preview | [health.regimen.resume](capabilities/health.json) |
+| treatments.resume.commit | POST /api/v1/treatments/resume/commit | treatments_resume_commit | [health.regimen.resume](capabilities/health.json) |
+| treatments.cancel.preview | POST /api/v1/treatments/cancel/preview | treatments_cancel_preview | [health.regimen.cancel](capabilities/health.json) |
+| treatments.cancel.commit | POST /api/v1/treatments/cancel/commit | treatments_cancel_commit | [health.regimen.cancel](capabilities/health.json) |
+| treatments.evaluate.preview | POST /api/v1/treatments/evaluate/preview | treatments_evaluate_preview | [health.regimen.evaluate](capabilities/health.json) |
+| treatments.evaluate.commit | POST /api/v1/treatments/evaluate/commit | treatments_evaluate_commit | [health.regimen.evaluate](capabilities/health.json) |
+| treatments.steps.edit.preview | POST /api/v1/treatments/steps/edit/preview | treatments_steps_edit_preview | [health.plans.add](capabilities/health.json), [health.plans.edit](capabilities/health.json) |
+| treatments.steps.edit.commit | POST /api/v1/treatments/steps/edit/commit | treatments_steps_edit_commit | [health.plans.add](capabilities/health.json), [health.plans.edit](capabilities/health.json) |
+| treatments.steps.complete.preview | POST /api/v1/treatments/steps/complete/preview | treatments_steps_complete_preview | [health.plans.complete](capabilities/health.json) |
+| treatments.steps.complete.commit | POST /api/v1/treatments/steps/complete/commit | treatments_steps_complete_commit | [health.plans.complete](capabilities/health.json) |
+| treatments.plans.amend.preview | POST /api/v1/treatments/plans/amend/preview | treatments_plans_amend_preview | [health.plans.amend](capabilities/health.json) |
+| treatments.plans.amend.commit | POST /api/v1/treatments/plans/amend/commit | treatments_plans_amend_commit | [health.plans.amend](capabilities/health.json) |
 | treatments.regimen.preview | POST /api/v1/treatments/regimen/preview | treatments_regimen_preview | [health.applications.review](capabilities/health.json), [health.regimen.apply](capabilities/health.json), [health.regimen.volumes](capabilities/health.json), [workflows.progress.records](capabilities/workflows.json) |
 | treatments.regimen.commit | POST /api/v1/treatments/regimen/commit | treatments_regimen_commit | [health.applications.review](capabilities/health.json), [health.regimen.apply](capabilities/health.json), [health.regimen.volumes](capabilities/health.json), [workflows.progress.records](capabilities/workflows.json) |
 | treatments.preparation.commit | POST /api/v1/treatments/preparation/commit | treatments_preparation_commit | [health.preparations.record](capabilities/health.json) |
