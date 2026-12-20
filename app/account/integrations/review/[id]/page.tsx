@@ -45,6 +45,11 @@ async function approve(fd: FormData) {
     }else if(op.introduced==='v4'){
       if(!denied&&['repotChange','careGroup','preparationWrite','protocolReport'].includes(op.handler)&&fd.get('attested')!=='on')throw Error('Confirm the completed care separately.')
       const {row:current}=await loadChange(db,context,op,id,!denied)
+      if(!denied && op.handler==='recordChange'){
+        if(current.approvedAt||fd.get('reviewHash')!==current.stateHash)throw Error('This record changed. Request a new review.')
+        if(op.id==='botany.purchases.register.commit'&&fd.get('acquired')!=='on')throw Error('Confirm the acquisition separately.')
+        evidence=JSON.stringify({stateHash:current.stateHash,acquisitionConfirmed:op.id==='botany.purchases.register.commit'})
+      }
       if(!denied && op.handler==='preparationWrite'){
         if(current.approvedAt || fd.get('reviewHash')!==current.stateHash) throw Error('Request a new review before approving this preparation.')
         evidence=JSON.stringify({stateHash: current.stateHash, attestation:(current.review as {attestation:unknown}).attestation})
@@ -96,9 +101,11 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
       <h2 className="text-xl font-semibold">Proposed changes</h2><ul className="list-disc space-y-2 pl-5">{review.summary.map((line,i)=><li key={i}>
         {migration&&i===review.summary.length-1&&line.startsWith('{')?<details><summary>Exact migration details</summary>
           <pre className="whitespace-pre-wrap break-all">{line}</pre></details>:
-          migration||['EXHIBIT','PHOTOS'].includes(review.purpose)?line:formatTypography(line)}</li>)}</ul>
+          migration||operations.find(op=>op.id===preview.operation)?.handler==='recordChange'||['EXHIBIT','PHOTOS'].includes(review.purpose)?line:formatTypography(line)}</li>)}</ul>
       <h2 className="text-xl font-semibold">Warnings and retained guidance</h2><ul className="list-disc space-y-2 pl-5">{review.warnings.map((line,i)=><li key={i}>{['EXHIBIT','PHOTOS'].includes(review.purpose)?line:formatTypography(line)}</li>)}</ul>
       {preview.consumedAt?<p>Committed.</p>:preview.deniedAt?<p>Denied. Request a new preview to propose different changes.</p>:preparation&&!review.attestation?<p>This review predates the current confirmation. Request a new preview.</p>:!available?<p>Expired. Request a new preview.</p>:preview.approvedAt?<p>Approved. Return to the integration to commit before expiry.</p>:<form action={approve} className="space-y-4">
+        {operations.find(op=>op.id===preview.operation)?.handler==='recordChange'&&<input type="hidden" name="reviewHash" value={preview.stateHash}/>}
+        {preview.operation==='botany.purchases.register.commit'&&<label className="block"><input type="checkbox" required name="acquired"/> I confirm these plants were acquired on the stated date with the listed prices and sources.</label>}
         {preparation && review.attestation && <fieldset className="space-y-2">
           <legend className="font-semibold">Individual volumes · {review.attestation.measured} measured · {review.attestation.unknown} unknown</legend>
           <input type="hidden" name="reviewHash" value={preview.stateHash}/>

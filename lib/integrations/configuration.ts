@@ -1,3 +1,4 @@
+import {prepareRecord,readRecords} from './records'
 import { protocolReviewRole, protocolRead, changes, isProtocol, inspectProtocol, applyProtocol } from './protocols'
 import { authorize, reviewDigest } from '../protocols/store'
 import { reviewWatering, correctWatering } from './watering-correction'
@@ -73,6 +74,11 @@ async function permission(
     actor.role !== 'MANAGER'
   )
     return fail(403, 'manager_required')
+  if(op.handler==='recordChange'||op.handler==='recordRead'){
+    const manager=/^botany\.purchases\.|^plants\.identity\.|^plants\.taxonomy\.edit\./.test(op.id)
+    if(!actor.membership || (manager&&actor.role!=='MANAGER'))return fail(403,'membership_required')
+    await authorize(db,{userId:ctx.user.id,collectionId:c},manager?'MANAGER':'GARDENER')
+  }
   if(op.id.startsWith('protocols.')) await authorize(db,{userId:ctx.user.id,collectionId:c},
     protocolReviewRole(op.id))
   const pair = [
@@ -97,6 +103,10 @@ async function inspect(
   const recommendationId =
     'recommendationId' in p ? p.recommendationId : undefined
   await permission(db, ctx, op, c)
+  if(op.handler==='recordChange'){
+    const record=await prepareRecord(db,ctx,op.id,p)
+    return {...record,p}
+  }
   const { idempotencyKey: _key, ...fields } = p
   const summary = Object.entries(fields).map(([k, v]) => k + ' · ' + String(v))
   const warnings = [
@@ -415,9 +425,15 @@ export async function loadChange(
       opFor('intelligence.recommendations.read'),
       row.collectionId
     )
+  if(p.collectionId!==row.collectionId)return fail(409,'preview_stale')
   if (verify) {
     const current = await inspect(db, ctx, op, p)
     if (current.hash !== row.stateHash) return fail(409, 'preview_stale')
+    if ('save' in current){
+      if(requestHash(row.review)!==requestHash({purpose:'CONFIGURATION',summary:current.summary,warnings:current.warnings}))
+        return fail(409,'preview_stale')
+      return {row,p,save:current.save}
+    }
     if ('preparedAndApplied' in p && requestHash(row.review) !== requestHash({
       purpose: 'CONFIGURATION', summary: current.summary, warnings: current.warnings,
       attestation: applicationAttestation(p),
@@ -556,6 +572,7 @@ export async function configuration(
 ) {
   const c = String(input.collectionId)
   await permission(db, ctx, op, c)
+  if(op.handler==='recordRead')return op.outputSchema.parse(await readRecords(db,ctx,op.id,input))
   if (['locationTypes', 'wishlistList'].includes(op.handler))
     return op.outputSchema.parse(
       await directory(
@@ -637,7 +654,8 @@ export async function configuration(
         'care-calendar:' + c
       },0))`
     }
-    const { row, p } = await loadChange(db, ctx, op, previewId, true)
+    const change = await loadChange(db, ctx, op, previewId, true)
+    const {row,p}=change
     if (
       row.consumedAt ||
       row.deniedAt ||
@@ -645,7 +663,7 @@ export async function configuration(
       row.expiresAt <= new Date()
     )
       return fail(409, 'approval_required')
-    const applied = await apply(db, p, ctx, previewId, row.approvedAt)
+    const applied = change.save ? await change.save(previewId) : await apply(db, p, ctx, previewId, row.approvedAt)
     await db.integrationMutationPreview.update({
       where: { id: previewId },
       data: { consumedAt: new Date() },

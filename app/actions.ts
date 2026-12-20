@@ -1,4 +1,5 @@
 'use server'
+import {setProductAvailability} from '@/lib/product-availability'
 import { reviewCorrection } from '@/lib/protocols/corrections'
 import { transaction as protocolTransaction } from '@/lib/protocols/store'
 import { cleanupGenericEntity, deleteAccessionRecords } from '@/lib/accession-deletion'
@@ -1869,7 +1870,7 @@ export async function archiveFertilizerProduct(fd: FormData) {
   const id = val(fd, 'fertilizerProductId')!
   const product = await prisma.fertilizerProduct.findFirstOrThrow({ where: { id, collectionId: collection.id } })
   const active = fd.get('active') === 'on'
-  await prisma.fertilizerProduct.update({ where: { id }, data: { active } })
+  await prisma.$transaction(tx=>setProductAvailability(tx,user,collection.id,id,'FERTILIZER',active))
   await audit(user, 'UPDATE', 'FERTILIZER_PRODUCT', id, `${active ? 'Restored' : 'Archived'} fertilizer product ${product.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/fertilizers'))
   redirect(collectionPath(collection.slug, `/fertilizers?product=${active ? 'restored' : 'archived'}`))

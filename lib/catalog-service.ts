@@ -41,7 +41,7 @@ function recipeProductRows(fd: FormData) {
     .filter((row) => row.productId)
 }
 
-const fertilizerNutrientFields = [
+export const fertilizerNutrientFields = [
   'nitrogen',
   'phosphorus',
   'potassium',
@@ -120,12 +120,14 @@ export async function createFertilizerProductService(db: Prisma.TransactionClien
   return product
 }
 
-export async function updateFertilizerProductService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData) {
+export async function updateFertilizerProductService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData, publicPatch?:ReadonlySet<string>) {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collection.id + ':catalog'}, 0))`
   const id = val(fd, 'fertilizerProductId')!
   const product = await db.fertilizerProduct.findFirstOrThrow({ where: { id, collectionId: collection.id } })
   const updated = await withinTransaction(db, async (tx) => {
-    const result = await tx.fertilizerProduct.update({ where: { id }, data: fertilizerProductMutationData(fd, product.name) as any })
+    const fields = fertilizerProductMutationData(fd, product.name)
+    const data = publicPatch ? Object.fromEntries(Object.entries(fields).filter(([key]) => publicPatch.has(key))) : fields
+    const result = await tx.fertilizerProduct.update({ where: { id, collectionId: collection.id }, data })
     await emitDomainEvent(tx, {
       eventType: 'fertilizer.product_updated', collectionId: collection.id, aggregateId: id, actor: { id: user.id, role: user.role },
       idempotencyKey: `fertilizer-product:${id}:updated:${result.updatedAt.toISOString()}`, payload: { subjectId: id, recordId: id, recordType: 'FertilizerProduct', displayName: result.name, brand: result.brand, guaranteedAnalysis: { nitrogen: result.nitrogen?.toString(), phosphorus: result.phosphorus?.toString(), potassium: result.potassium?.toString() } },
@@ -280,7 +282,7 @@ export async function saveTreatmentDefinitionService(db: Prisma.TransactionClien
   return saved
 }
 
-export async function saveTreatmentProductService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData) {
+export async function saveTreatmentProductService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData, publicPatch?:ReadonlySet<string>) {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collection.id + ':catalog'}, 0))`
   const id = value(fd, 'id') || null
   const name = value(fd, 'name').slice(0, 160)
@@ -297,7 +299,7 @@ export async function saveTreatmentProductService(db: Prisma.TransactionClient, 
   }
   const saved = await withinTransaction(db, async (tx) => {
     const product = id
-      ? await tx.treatmentProduct.update({ where: { id, collectionId: collection.id }, data })
+      ? await tx.treatmentProduct.update({ where: { id, collectionId: collection.id }, data: publicPatch ? Object.fromEntries(Object.entries(data).filter(([key]) => publicPatch.has(key))) : data })
       : await tx.treatmentProduct.create({ data: { collectionId: collection.id, createdByUserId: user.id, ...data } })
     await emitDomainEvent(tx, { eventType: id ? 'treatment.product_updated' : 'treatment.product_created', collectionId: collection.id, aggregateId: product.id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-product:${product.id}:${product.updatedAt.toISOString()}`, payload: { subjectId: product.id, displayName: product.name } })
     return product

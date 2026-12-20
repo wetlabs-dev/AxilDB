@@ -1,6 +1,6 @@
 import { recipeAvailability } from '@/lib/recipe-availability'
 import type { Prisma } from '@prisma/client'
-import { createFertilizerProductService, updateFertilizerProductService, createFertilizerRecipeService, updateFertilizerRecipeService, saveTreatmentProductService, saveTreatmentDefinitionService } from '@/lib/catalog-service'
+import { fertilizerNutrientFields, createFertilizerProductService, updateFertilizerProductService, createFertilizerRecipeService, updateFertilizerRecipeService, saveTreatmentProductService, saveTreatmentDefinitionService } from '@/lib/catalog-service'
 import { scaleIngredients, waterMl } from '@/lib/recipe-scaling'
 import { treatmentApplicationMethods, treatmentSlug } from '@/lib/treatments'
 import { operations, type Operation } from './registry'
@@ -35,6 +35,19 @@ export function validateRecipe(recipe: Awaited<ReturnType<typeof readRecipe>>, o
   }
   return {structurallyValid:!issues.length,labelVerified:false as const,issues,warnings:['Structural validation does not verify label directions, compatibility, or application safety.']}
 }
+function productForm(fields:Record<string,unknown>,previous:Record<string,unknown>={}){
+  const {manufacturerRate,...rest}=fields
+  const fd=form({...previous,...rest})
+  for(const [key,value] of Object.entries(rest))if(value===null)fd.set(key,'')
+  if(manufacturerRate!==undefined){
+    const rate=manufacturerRate as {amount:string;unit:string;waterVolume:string;waterUnit:string}|null
+    fd.set('manufacturerFeedAmount',rate?.amount??'')
+    fd.set('manufacturerFeedUnit',rate?.unit??'')
+    fd.set('manufacturerFeedWaterVolume',rate?.waterVolume??'')
+    fd.set('manufacturerFeedWaterUnit',rate?.waterUnit??'')
+  }
+  return fd
+}
 function form(fields: Record<string, unknown>) { const fd = new FormData(); for (const [key,value] of Object.entries(fields)) if (value != null) fd.set(key,value instanceof Date ? (['purchaseDate','expirationDate'].includes(key)?value.toISOString().slice(0,10):value.toISOString()) : String(value)); return fd }
 export async function executeCatalog(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, input: unknown) {
   const base = input as {collectionId:string;kind:'FERTILIZER'|'TREATMENT';id:string;q?:string;offset:number;limit:number}
@@ -50,11 +63,12 @@ export async function executeCatalog(db: Prisma.TransactionClient, context: Inte
     const name=data.name??row.name
     const duplicate=data.kind==='FERTILIZER'?await db.fertilizerProduct.findFirst({where:{collectionId:data.collectionId,id:{not:data.id},name:{equals:name,mode:'insensitive'}}}):await db.treatmentProduct.findFirst({where:{collectionId:data.collectionId,id:{not:data.id},name:{equals:name,mode:'insensitive'}}})
     if(duplicate)return fail(409,'duplicate_candidate')
-    const fd=form({...row,...data.fields,name,id:row.id,fertilizerProductId:row.id,dataConfidence:'USER_ENTERED'})
+    const fd=productForm(data.fields,{...row,name,id:row.id,fertilizerProductId:row.id,dataConfidence:'USER_ENTERED'})
     if(data.kind==='FERTILIZER') {
-      await updateFertilizerProductService(db,actor,fd)
+      await updateFertilizerProductService(db,actor,fd,new Set([...Object.keys(data.fields),'dataConfidence',...(data.name?['name']:[]),
+        ...('manufacturerRate' in data.fields?['manufacturerFeedAmount','manufacturerFeedUnit','manufacturerFeedWaterVolume','manufacturerFeedWaterUnit']:[])]))
       await db.fertilizerProduct.update({where:{id:row.id},data:{dataReviewedAt:null,dataReviewedByUserId:null}})
-    } else await saveTreatmentProductService(db,actor,fd)
+    } else await saveTreatmentProductService(db,actor,fd,new Set([...Object.keys(data.fields??{}),...(data.name?['name']:[])]))
     return {status:'completed',id:row.id,collectionId:data.collectionId,kind:data.kind}
   }
   if (op.handler === 'productCreate') {
@@ -62,7 +76,7 @@ export async function executeCatalog(db: Prisma.TransactionClient, context: Inte
     await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${data.collectionId + ':catalog'}, 0))`
     const duplicate = data.kind==='FERTILIZER' ? await db.fertilizerProduct.findFirst({where:{collectionId:data.collectionId,name:{equals:data.name,mode:'insensitive'}}}) : await db.treatmentProduct.findFirst({where:{collectionId:data.collectionId,name:{equals:data.name,mode:'insensitive'}}})
     if (duplicate) return fail(409,'duplicate_candidate')
-    const fd = form({...data.fields,name:data.name,dataConfidence:'USER_ENTERED'})
+    const fd = productForm(data.fields,{name:data.name,dataConfidence:'USER_ENTERED'})
     const row = data.kind==='FERTILIZER' ? await createFertilizerProductService(db,actor,fd) : await saveTreatmentProductService(db,actor,fd)
     return {status:'completed',id:row.id,collectionId:data.collectionId,kind:data.kind}
   }
@@ -128,10 +142,13 @@ export async function executeCatalog(db: Prisma.TransactionClient, context: Inte
     items=[];for(const row of rows)items.push(await readRecipe(db,base.collectionId,base.kind,row.id))
   } else if(base.kind==='FERTILIZER') {
     const rows=await db.fertilizerProduct.findMany({where,orderBy:{id:'asc'},...paging})
-    items=rows.map(r=>({id:r.id,collectionId:r.collectionId,kind:base.kind,name:r.name,manufacturer:r.brand,active:r.active,updatedAt:r.updatedAt.toISOString(),fields:{productType:r.productType,nitrogen:r.nitrogen?.toString()??null,phosphorus:r.phosphorus?.toString()??null,potassium:r.potassium?.toString()??null,guaranteedAnalysisNotes:r.guaranteedAnalysisNotes,concentrationNotes:r.concentrationNotes,defaultDilution:r.defaultDilution,sourceUrl:r.sourceUrl,sourceName:r.sourceName,dataConfidence:r.dataConfidence,notes:r.notes}}))
+    items=rows.map(r=>({id:r.id,collectionId:r.collectionId,kind:base.kind,name:r.name,manufacturer:r.brand,active:r.active,updatedAt:r.updatedAt.toISOString(),fields:{productType:r.productType,...Object.fromEntries(fertilizerNutrientFields.map(k=>[k,r[k]?.toFixed()??null])),
+      manufacturerFeedAmount:r.manufacturerFeedAmount,manufacturerFeedUnit:r.manufacturerFeedUnit,
+      manufacturerFeedWaterVolume:r.manufacturerFeedWaterVolume,manufacturerFeedWaterUnit:r.manufacturerFeedWaterUnit,
+      manufacturerFeedNotes:r.manufacturerFeedNotes,guaranteedAnalysisNotes:r.guaranteedAnalysisNotes,concentrationNotes:r.concentrationNotes,defaultDilution:r.defaultDilution,sourceUrl:r.sourceUrl,sourceName:r.sourceName,dataConfidence:r.dataConfidence,notes:r.notes}}))
   } else {
     const rows=await db.treatmentProduct.findMany({where,orderBy:{id:'asc'},...paging})
-    items=rows.map(r=>({id:r.id,collectionId:r.collectionId,kind:base.kind,name:r.name,manufacturer:r.manufacturer,active:r.active,updatedAt:r.updatedAt.toISOString(),fields:{productType:r.productType,activeIngredient:r.activeIngredient,concentration:r.concentration,registrationNumber:r.registrationNumber,labelUrl:r.labelUrl,safetyDataSheetUrl:r.safetyDataSheetUrl,websiteUrl:r.websiteUrl,labelNotes:r.labelNotes,notes:r.notes}}))
+    items=rows.map(r=>({id:r.id,collectionId:r.collectionId,kind:base.kind,name:r.name,manufacturer:r.manufacturer,active:r.active,updatedAt:r.updatedAt.toISOString(),fields:{productType:r.productType,form:r.form,petSafety:r.petSafety,activeIngredient:r.activeIngredient,concentration:r.concentration,registrationNumber:r.registrationNumber,labelUrl:r.labelUrl,safetyDataSheetUrl:r.safetyDataSheetUrl,websiteUrl:r.websiteUrl,labelNotes:r.labelNotes,notes:r.notes}}))
   }
   if(op.handler==='product')return items[0]??fail(404,'resource_not_found')
   return {items:items.slice(0,base.limit),offset:base.offset,limit:base.limit,hasMore:items.length>base.limit}

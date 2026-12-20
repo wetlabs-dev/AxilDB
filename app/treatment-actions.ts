@@ -1,5 +1,6 @@
 'use server'
 
+import {setProductAvailability} from '@/lib/product-availability'
 import { movePlantsService } from '@/lib/plant-movement-service'
 import { isQuarantineLocation } from '@/lib/locations'
 import { visiblePlans, visibleApplications } from '@/lib/protocols/plan-scope'
@@ -70,8 +71,7 @@ export async function setTreatmentDefinitionActive(fd: FormData) {
   const id = value(fd, 'id'); const active = value(fd, 'active') === 'true'
   const activePlans = await prisma.treatmentPlan.count({ where: { collectionId: collection.id, status: 'ACTIVE', steps: { some: { treatmentDefinitionId: id } } } })
   if (!active && activePlans && !checked(fd, 'acknowledgeActivePlans')) throw new Error(`This treatment is used by ${activePlans} active plan(s). Confirm archive to continue.`)
-  const saved = await prisma.treatmentDefinition.update({ where: { id, collectionId: collection.id }, data: { active, archivedAt: active ? null : new Date() } })
-  await emitDomainEvent(prisma, { eventType: active ? 'treatment.definition_updated' : 'treatment.definition_archived', collectionId: collection.id, aggregateId: saved.id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-definition:${saved.id}:${active ? 'restored' : 'archived'}:${saved.updatedAt.toISOString()}`, payload: { subjectId: saved.id, displayName: saved.name } })
+  const saved = await prisma.$transaction(tx=>setProductAvailability(tx,user,collection.id,id,'DEFINITION',active))
   await audit(user, active ? 'RESTORE' : 'ARCHIVE', 'TREATMENT_DEFINITION', saved.id, `${active ? 'Activated' : 'Archived'} treatment ${saved.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/treatments'))
 }
@@ -87,7 +87,7 @@ export async function saveTreatmentProduct(fd: FormData) {
 export async function setTreatmentProductActive(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(value(fd, 'collectionSlug'))
   const id = value(fd, 'id'); const active = value(fd, 'active') === 'true'
-  const saved = await prisma.treatmentProduct.update({ where: { id, collectionId: collection.id }, data: { active, archivedAt: active ? null : new Date() } })
+  const saved = await prisma.$transaction(tx=>setProductAvailability(tx,user,collection.id,id,'TREATMENT',active))
   await audit(user, active ? 'RESTORE' : 'ARCHIVE', 'TREATMENT_PRODUCT', saved.id, `${active ? 'Activated' : 'Archived'} treatment product ${saved.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/treatments'))
 }

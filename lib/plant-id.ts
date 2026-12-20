@@ -98,7 +98,7 @@ export async function generatePlantId(
 }
 
 export async function expectedPlantIdForInstance(
-  client: PrismaClient,
+  client: PlantIdClient,
   options: {
     collectionId: string
     plantInstanceId: string

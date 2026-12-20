@@ -1,7 +1,7 @@
 import { recipeLifecycleStates } from '@/lib/recipe-availability'
 import { z } from 'zod'
 import { waterUnits, ingredientUnits } from '@/lib/recipe-scaling'
-import { treatmentCategories, treatmentApplicationMethods, treatmentDoseUnits } from '@/lib/treatments'
+import { treatmentPetSafety, treatmentCategories, treatmentApplicationMethods, treatmentDoseUnits } from '@/lib/treatments'
 import { paged } from './contracts'
 const id = z.string().min(1).max(100)
 const prose = z.string().trim().max(4000)
@@ -12,8 +12,17 @@ export const ingredient = z.object({ productId: id, amount: quantity.min(0.00000
 export const catalogQuery = z.object({ collectionId: id, kind, q: z.string().trim().max(200).optional(), offset: z.coerce.number().int().min(0).max(10000).default(0), limit: z.coerce.number().int().min(1).max(100).default(25) }).strict()
 export const catalogId = z.object({ collectionId: id, kind, id }).strict()
 export const writeIdentity = { idempotencyKey: z.string().min(8).max(128).regex(/^[A-Za-z0-9._:-]+$/) }
-const fertilizerFields = z.object({ brand: z.string().max(160).optional(), productType: z.enum(['LIQUID','GRANULAR','SLOW_RELEASE','ORGANIC','MICRONUTRIENT','SUPPLEMENT','OTHER']).default('OTHER'), nitrogen: z.number().min(0).max(100).optional(), phosphorus: z.number().min(0).max(100).optional(), potassium: z.number().min(0).max(100).optional(), guaranteedAnalysisNotes: prose.optional(), concentrationNotes: prose.optional(), defaultDilution: prose.optional(), sourceUrl: z.url().max(1000).regex(/^https?:\/\//).optional(), sourceName: z.string().max(160).optional(), notes: prose.optional() }).strict()
-const treatmentFields = z.object({ manufacturer: z.string().max(160).optional(), productType: z.string().max(120).optional(), activeIngredient: z.string().max(300).optional(), concentration: z.string().max(120).optional(), registrationNumber: z.string().max(120).optional(), form: z.string().max(80).optional(), labelUrl: z.url().max(1000).regex(/^https?:\/\//).optional(), safetyDataSheetUrl: z.url().max(1000).regex(/^https?:\/\//).optional(), websiteUrl: z.url().max(1000).regex(/^https?:\/\//).optional(), labelNotes: prose.optional(), notes: prose.optional() }).strict()
+const percentage=z.union([z.number().min(0).max(100),z.string().regex(/^(?:100(?:\.0{1,12})?|(?:0|[1-9]\d?)(?:\.\d{1,12})?)$/)])
+  .nullable().optional().describe('Label percentage from 0 to 100. Omit to retain, null to clear.')
+const rate=z.string().trim().min(1).max(80)
+const fertilizerFields = z.object({ brand: z.string().max(160).optional(), productType: z.enum(['LIQUID','GRANULAR','SLOW_RELEASE','ORGANIC','MICRONUTRIENT','SUPPLEMENT','OTHER']).default('OTHER'), nitrogen:percentage, phosphorus:percentage, potassium:percentage,
+  calcium:percentage, magnesium:percentage, sulfur:percentage, iron:percentage, manganese:percentage,
+  zinc:percentage, copper:percentage, boron:percentage, molybdenum:percentage, chlorine:percentage,
+  nickel:percentage, silicon:percentage,
+  manufacturerRate:z.object({amount:rate,unit:rate,waterVolume:rate,waterUnit:rate}).strict().nullable().optional()
+    .describe('Exact printed label quantities and units. Never infer a feeding rate. Null clears the four fields.'),
+  manufacturerFeedNotes:prose.nullable().optional(), guaranteedAnalysisNotes: prose.optional(), concentrationNotes: prose.optional(), defaultDilution: prose.optional(), sourceUrl: z.url().max(1000).regex(/^https?:\/\//).optional(), sourceName: z.string().max(160).optional(), notes: prose.optional() }).strict()
+const treatmentFields = z.object({ manufacturer: z.string().max(160).optional(), productType: z.string().max(120).optional(), activeIngredient: z.string().max(300).optional(), concentration: z.string().max(120).optional(), registrationNumber: z.string().max(120).optional(), form: z.string().max(80).optional(), petSafety:z.enum(treatmentPetSafety).nullable().optional(), labelUrl: z.url().max(1000).regex(/^https?:\/\//).optional(), safetyDataSheetUrl: z.url().max(1000).regex(/^https?:\/\//).optional(), websiteUrl: z.url().max(1000).regex(/^https?:\/\//).optional(), labelNotes: prose.optional(), notes: prose.optional() }).strict()
 export const productCreate = z.discriminatedUnion('kind', [z.object({ collectionId: id, kind: z.literal('FERTILIZER'), name: z.string().trim().min(1).max(160), fields: fertilizerFields, ...writeIdentity }).strict(), z.object({ collectionId: id, kind: z.literal('TREATMENT'), name: z.string().trim().min(1).max(160), fields: treatmentFields, ...writeIdentity }).strict()])
 export const recipeCreate = z.object({ collectionId: id, kind, name: z.string().trim().min(1).max(160), description: prose.optional(), ingredients: z.array(ingredient).min(1).max(20), referenceWater: water, instructions: prose.optional(), safetyNotes: prose.optional(), sourceUrls: z.array(z.url().max(1000).regex(/^https?:\/\//)).max(10).default([]), category: z.enum(treatmentCategories).default('OTHER'), applicationMethod: z.string().max(80).optional(), minimumIntervalDays: z.number().int().min(1).max(365).optional(), maximumApplications: z.number().int().min(1).max(10000).optional(), ...writeIdentity }).strict()
 export const recipeScale = catalogId.extend({ targetWater: water })
