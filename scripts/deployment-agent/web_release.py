@@ -106,10 +106,11 @@ SECURITY_BASE = 'a06d2c1bb892ec3596aca3c267992ff26d0c073b'
 SECURITY_RELEASE = 'd016eb6f68e46af4f5ff321d137a32b95e570923'
 # The reviewed register and CI profile move together, once. Keep the
 # original build inputs pinned independently of the documentation change.
-STORAGE_CLOSEOUT = 'c629060b77199c0ae0b6a1d778815ce9c9fc3292'
+STORAGE_CLOSEOUT = '73f4dc4b058139a0a6c24da409d64f5284d6cceb'
 ARCHIVE = 'docs/security/closeout/superseded-20261219.json'
 REVIEW_FILES = ('.github/workflows/security.yml', 'docs/security/exceptions.json',
-                'docs/security/closeout/README.md', ARCHIVE)
+                'docs/security/closeout/README.md', ARCHIVE,
+                '.env.example', 'docs/security/findings-2026-12-12.json')
 SECURITY_PATHS = (
     'Dockerfile',
     'docker/security/Caddy.Dockerfile',
