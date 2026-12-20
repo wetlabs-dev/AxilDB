@@ -43,7 +43,7 @@ class WebAgent(Agent):
     def status(self):
         self.guard()
         result = super().status()
-        result.update(capabilities=['migration-sql-review-v1','phase-two-web-v1','build-cache-cleanup-v1','storage-retention-v1'],
+        result.update(capabilities=['migration-sql-review-v1','phase-two-web-v1','build-cache-cleanup-v1','storage-retention-v1','storage-legacy-v1'],
                       checked=self.store.meta('phase2.checked'))
         return result
 
@@ -51,6 +51,13 @@ class WebAgent(Agent):
     def guard():
         if not PHASE_TWO_GUARD.is_file() or PHASE_TWO_GUARD.read_text().strip()!=PROJECT:
             raise RuntimeError('Phase II guard missing or changed. Updates disabled.')
+
+    def storage_request(self, payload, report=None):
+        # Keep SQLite's WAL sidecars open as the agent while the read-only
+        # systemd task verifies historical job identities. Hold no transaction.
+        with self.store.connect() as db:
+            db.execute('SELECT 1 FROM jobs LIMIT 1').fetchall()
+            return request(payload, report)
 
     def dispatch(self, req):
         self.guard()
@@ -72,7 +79,7 @@ class WebAgent(Agent):
             retention.validate(req.get('policy'),req.get('days'))
             if self.store.active():
                 raise RuntimeError('Resolve active maintenance first.')
-            return request(dict(action='storage',actor=actor,policy=req['policy'],days=req['days']))
+            return self.storage_request(dict(action='storage',actor=actor,policy=req['policy'],days=req['days']))
         if op in ('CLEAN_BUILD_CACHE','STORAGE_APPLY'):
             approval=req.get('approval')
             if op=='STORAGE_APPLY' and (not isinstance(approval,str) or not re.fullmatch('[a-f0-9]{64}',approval)):
@@ -142,7 +149,7 @@ class WebAgent(Agent):
             payload=dict(action='cleanup',job=ident,actor=job['actor'],confirmed=True)
             if job['data']['kind']=='STORAGE_RETENTION':
                 payload.update(action='retain',approval=job['data']['migrationApproval'])
-            result=request(payload,
+            result=self.storage_request(payload,
                            lambda stage,message:self.store.event(ident,stage,message))
         except Exception as exc:
             message=str(exc) if type(exc) is RuntimeError else 'Cleanup interrupted. Review the host journal.'

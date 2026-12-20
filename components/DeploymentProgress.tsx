@@ -141,10 +141,12 @@ export function DeploymentProgress({
                     {storageAmount(result.beforeAvailableBytes)} →{' '}
                     {storageAmount(result.afterAvailableBytes)}
                   </p>
-                  {(result.policy === 'images' || result.policy === 'scanner') &&
+                  {(result.policy === 'images' ||
+                    result.policy === 'legacy' ||
+                    result.policy === 'scanner') &&
                     result.removed != null && (
                       <p>
-                        {result.policy === 'images' ? 'Image tags' : 'Scanner copies'} removed ·{' '}
+                        {result.policy === 'scanner' ? 'Scanner copies' : 'Image tags'} removed ·{' '}
                         {result.removed}
                         {result.days != null && ' · ' + result.days + ' days retained'}
                       </p>

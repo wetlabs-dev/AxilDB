@@ -167,3 +167,120 @@ class Storage(unittest.TestCase):
             self.assertEqual(agent.store.job(job['id'])['status'],'CLEANED')
             self.assertEqual(send('STORAGE_APPLY',**request)['id'],job['id'])
             self.assertIsNone(agent.store.active())
+
+    def legacy(self, count=7):
+        store = core.Store(self.root/'legacy-store')
+        ctx = patch.object(r,'HISTORY',store.path)
+        ctx.start()
+        self.addCleanup(ctx.stop)
+        self.groups = []
+        self.jobs = []
+        for i in range(count):
+            job = store.claim(format(i+2, '040x'), 'owner', str(uuid.uuid4()))
+            previous = format(i+1, '040x')
+            images = {service:'sha256:'+format(100+2*i+int(service!='app'),'064x') for service in r.APPS}
+            old = r.datetime.fromtimestamp(time.time()-86400*40+i, r.timezone.utc).isoformat()
+            store.update(job, status='COMPLETED', stage='COMPLETED', previous=previous,
+                         finished=old, data=dict(previousImages=images))
+            group = {f'axildb-known-good:{job}-{s}':img for s,img in images.items()}
+            group['axildb-deployment-app:'+previous] = images['app']
+            group['axildb-deployment-worker:'+previous] = images['backups']
+            self.tags.update(group)
+            self.groups.append(group)
+            self.jobs.append(job)
+        def simulate(*args):
+            if args[0]=='info':
+                return str(self.root)
+            if args[:2]==('image','inspect'):
+                return self.tags[args[-1]]
+            self.assertEqual(args[:3],('image','rm','--no-prune'))
+            return self.tags.pop(args[-1])
+        r.docker.side_effect=simulate
+        return store
+
+    def test_legacy_complete_groups_and_floor(self):
+        self.legacy(16)
+        self.assertEqual(self.preview('legacy',90)['eligible'],0)
+        review=self.preview('legacy')
+        self.assertEqual(review['eligible'],13*9)
+        self.assertLessEqual(len(review['targets']),60)
+        self.assertEqual(set(review['targets']),set(review['legacyIds']))
+        for image in review['legacyIds'].values():
+            self.assertTrue(all(t in review['targets'] for t,i in self.tags.items() if i==image))
+        before=dict(self.tags)
+        self.assertEqual(self.apply(review)['removed'],len(review['targets']))
+        self.assertEqual(set(before)-set(self.tags),set(review['targets']))
+        self.assertTrue(all(t in self.tags for g in self.groups[-3:] for t in g))
+        with self.assertRaises(RuntimeError):
+            self.apply(review)
+        r.retention_floor.return_value=16
+        self.assertEqual(self.preview('legacy')['eligible'],0)
+
+    def test_legacy_incomplete_history_aliases_and_containers(self):
+        store=self.legacy()
+        self.tags['axildb-phase1-rollback:app']=next(iter(self.groups[0].values()))
+        self.used.add(list(self.groups[0].values())[1])
+        self.used.add(next(iter(self.groups[1])))
+        self.tags['other:unrelated']=list(self.groups[1].values())[1]
+        store.update(self.jobs[2],status='FAILED')
+        self.tags['axildb-known-good:'+'f'*32+'-app']='sha256:'+'a'*64
+        self.assertFalse(self.preview('legacy')['targets'])
+        store.update(self.jobs[2],status='RECOVERY_REQUIRED')
+        with self.assertRaisesRegex(RuntimeError,'Resolve active'):
+            self.preview('legacy')
+
+    def test_legacy_fallback_incomplete_and_recent(self):
+        store=self.legacy()
+        store.update(self.jobs[0],previous=next(iter(r.FALLBACK)))
+        store.update(self.jobs[1],finished=core.now())
+        store.update(self.jobs[2],data={})
+        # The recent record also occupies one of the three newest slots.
+        self.assertEqual(set(self.preview('legacy')['targets']),set(self.groups[4]))
+
+    def test_legacy_rechecks_each_tag_and_history(self):
+        store=self.legacy()
+        review=self.preview('legacy')
+        first=review['targets'][0]
+        self.used.add(self.tags[first])
+        with self.assertRaisesRegex(RuntimeError,'selection changed'):
+            self.apply(review)
+        self.used.clear()
+        store.update(self.jobs[0],status='RECOVERED')
+        with self.assertRaisesRegex(RuntimeError,'selection changed'):
+            self.apply(review)
+        review=self.preview('legacy')
+        original=dict(self.tags)
+        def race(stage, message):
+            if message.startswith('Removed '):
+                self.tags['other:changed']=review['legacyIds'][review['targets'][1]]
+        self.progress.side_effect=race
+        with self.assertRaisesRegex(RuntimeError,'references changed'):
+            self.apply(review)
+        self.assertEqual(set(original)-set(self.tags),{review['targets'][0]})
+        with self.assertRaisesRegex(RuntimeError,'Review storage'):
+            self.apply(review)
+
+    def test_legacy_missing_and_corrupt_history(self):
+        store=self.legacy()
+        store.update(self.jobs[0],data=dict(previousImages={'app':'invalid'}))
+        with self.assertRaisesRegex(RuntimeError,'Invalid legacy'):
+            self.preview('legacy')
+        with patch.object(r,'HISTORY',self.root/'missing'), self.assertRaises(r.sqlite3.Error):
+            self.preview('legacy')
+        self.assertFalse((self.root/'missing').exists())
+
+    def test_legacy_agent_end_to_end(self):
+        agent=bridge.WebAgent.__new__(bridge.WebAgent)
+        agent.store=self.legacy()
+        agent.operation_lock=threading.RLock()
+        def send(operation, **fields):
+            return agent.dispatch(dict(operation=operation,actor='owner',protocol=1,**fields))
+        with patch.object(bridge,'request',side_effect=lambda payload,report=None:web.handle(payload,report)):
+            with self.assertRaises(ValueError):
+                send('STORAGE_REVIEW',policy='legacy',days=30,targets=['other'])
+            review=send('STORAGE_REVIEW',policy='legacy',days=30)
+            job=send('STORAGE_APPLY',confirmed=True,requestId=str(uuid.uuid4()),approval=review['approval'])
+            agent.worker_once()
+            result=agent.store.job(job['id'])
+            self.assertEqual(result['status'],'CLEANED',result['data'].get('error'))
+            self.assertEqual(result['data']['cacheCleanup']['removed'],36)

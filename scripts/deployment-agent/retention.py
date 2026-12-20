@@ -1,4 +1,6 @@
 """Admin-reviewed storage maintenance. Called only under the controller's host lock."""
+from contextlib import closing
+import sqlite3
 import hashlib
 import json
 import os
@@ -12,10 +14,10 @@ import tempfile
 import time
 from datetime import datetime, timezone
 
-from host_transition import require, run, write
+from host_transition import APPS, require, run, write
 
 DOCKER = ('docker', '--host', 'unix:///var/run/docker.sock')
-POLICIES = ('build', 'scanner', 'images')
+POLICIES = ('build', 'scanner', 'images', 'legacy')
 WINDOWS = (7, 30, 90)
 JOB = re.compile('web-[a-f0-9]{32}')
 IMAGE = re.compile('sha256:[a-f0-9]{64}')
@@ -50,6 +52,8 @@ def references():
     for line in docker('image', 'ls', '--no-trunc', '--format', '{{.Repository}}:{{.Tag}} {{.ID}}').splitlines():
         tag, image = line.split()
         require(IMAGE.fullmatch(image), 'Invalid Docker image identity')
+        if tag.startswith(LEGACY):
+            require(tag not in tags or tags[tag] == image, 'Ambiguous legacy tag')
         tags[tag] = image
     ids = docker('ps', '--all', '--quiet', '--no-trunc').splitlines()
     require(ids and all(re.fullmatch('[0-9a-f]{64}', i) for i in ids), 'Container inventory unavailable')
@@ -107,7 +111,101 @@ def retention_floor():
     return max(count, 3)
 
 
-def candidates(root, policy, days, live, journal, tags, used, now, floor=3):
+# The Phase I exchange preserved the preceding installation under separate
+# rollback aliases. Protect both generations even without any containers.
+FALLBACK = {'d8cb65126411d822b4d94f5368493b3579285169', '14f6de68a9cec3ad0b870351dc1ae443a9830080'}
+HISTORY = Path('/var/lib/axildb-deploy/jobs.sqlite3')
+REVISION = re.compile('[a-f0-9]{40}')
+LEGACY = ('axildb-known-good:', 'axildb-deployment-app:', 'axildb-deployment-worker:')
+
+
+def legacy_history(active):
+    # Only the fixed agent store. Never read configuration or Compose files
+    # from the agent's writable workspaces as instructions to the controller.
+    with closing(sqlite3.connect(HISTORY.as_uri()+'?mode=ro', uri=True, timeout=5)) as db:
+        db.execute('PRAGMA query_only=ON')
+        db.execute('PRAGMA trusted_schema=OFF')
+        db.execute('BEGIN')
+        require(db.execute("SELECT type FROM sqlite_master WHERE name='jobs'").fetchone() == ('table',),
+                'Deployment history unavailable')
+        rows = db.execute('SELECT id,revision,previous,status,stage,finished,data FROM jobs ORDER BY id')
+        history = []
+        for job, target, previous, status, stage, finished, raw in rows:
+            data = json.loads(raw)
+            kind = data.get('kind')
+            if status in ('QUEUED', 'RUNNING', 'RECOVERY_REQUIRED'):
+                require(job == active and kind == 'STORAGE_RETENTION' and status == 'RUNNING',
+                        'Resolve active maintenance first')
+            if kind in ('BUILD_CACHE_CLEANUP', 'STORAGE_RETENTION', 'PHASE_TWO'):
+                continue
+            require(re.fullmatch('[a-f0-9]{32}', job) and REVISION.fullmatch(target),
+                    'Invalid legacy deployment history')
+            images = data.get('previousImages', {})
+            require(isinstance(images, dict) and all(IMAGE.fullmatch(i) for i in images.values()),
+                    'Invalid legacy image history')
+            complete = (kind is None and status == stage == 'COMPLETED' and previous
+                        and REVISION.fullmatch(previous) and previous != target
+                        and set(images) == set(APPS) and finished)
+            stamp = 0
+            if complete:
+                date = datetime.fromisoformat(finished.replace('Z', '+00:00'))
+                require(date.tzinfo is not None, 'Uncertain legacy deployment date')
+                stamp = date.timestamp()
+            history.append((stamp, job, target, previous, images))
+        return sorted(history, reverse=True)
+
+
+def legacy_candidates(tags, protected, cutoff, floor, active):
+    # previousImages captures the revision BEFORE the job, never its target.
+    # A tag name alone is not evidence. Require a successful snapshot and
+    # account for every alias on an image before selecting any of them.
+    records = legacy_history(active)
+    keep = set(FALLBACK)
+    recent = set()
+    proven = {}
+    for stamp, job, target, previous, images in records:
+        complete = stamp and all(
+            tags.get(f'axildb-known-good:{job}-{service}') == image
+            for service, image in images.items())
+        if complete and len(recent) < floor:
+            recent.add(previous)
+        if not stamp or stamp > cutoff or previous in recent:
+            keep.update((previous, target))
+            protected.update(images.values())
+        if not stamp:
+            continue
+        for service, image in images.items():
+            kind = 'app' if service == 'app' else 'worker'
+            for name in (f'axildb-known-good:{job}-{service}', f'axildb-deployment-{kind}:{previous}'):
+                if name in tags and tags[name] != image:
+                    protected.update((image, tags[name]))
+                proven[name] = image
+    if len(recent) < floor:
+        return []
+    for stamp, job, target, previous, images in records:
+        if previous in keep:
+            protected.update(images.values())
+    for revision in keep:
+        for kind in ('app','worker'):
+            protected.add(f'axildb-deployment-{kind}:{revision}')
+    groups = {}
+    for name, image in tags.items():
+        if name in protected or proven.get(name) != image:
+            protected.add(image)
+        else:
+            groups.setdefault(image, []).append(name)
+    return [sorted((name, image) for name in names) for image, names in sorted(groups.items())
+            if image not in protected and len(names) <= 60]
+
+
+def check_legacy_item(name, image, remaining):
+    tags, used = references()
+    expected = {tag for tag, identity in remaining if identity == image}
+    require(tags.get(name) == image and {tag for tag, value in tags.items() if value == image} == expected
+            and not used.intersection(expected | {image}), 'Legacy image references changed. Review again.')
+
+
+def candidates(root, policy, days, live, journal, tags, used, now, floor=3, active=None):
     validate(policy, days)
     protected = set(used)
     keep = {journal['folder']}
@@ -151,9 +249,16 @@ def candidates(root, policy, days, live, journal, tags, used, now, floor=3):
         if policy == 'images':
             selected.extend(image_candidates(folder.name, data, tags, protected))
     # A bounded batch fits a single authenticated response and limits partial work.
+    eligible = len(selected)
+    if policy == 'legacy':
+        groups = legacy_candidates(tags, protected, cutoff, floor, active)
+        eligible = sum(map(len, groups))
+        for group in groups:
+            if len(selected) + len(group) <= 60:
+                selected.extend(group)
     return selected[:60], dict(floor=floor, deployments=len(folders), completed=len(releases), scannerBytes=scanner,
-        legacyImages=len({v for k,v in tags.items() if k.startswith(('axildb-known-good:', 'axildb-deployment-app:', 'axildb-deployment-worker:'))}),
-        eligible=len(selected))
+        legacyImages=len({v for k,v in tags.items() if k.startswith(LEGACY)}),
+        eligible=eligible)
 
 
 def prune_build():
@@ -168,7 +273,7 @@ def execute(root, policy, items, progress):
         prune_build()
         return
     require(items, 'No eligible artifacts')
-    for item in items:
+    for index, item in enumerate(items):
         name = item[0]
         if policy == 'scanner':
             path = root/name/'assessment/cache/db/trivy.db'
@@ -176,8 +281,10 @@ def execute(root, policy, items, progress):
             require([name, info.st_ino, info.st_mtime_ns, info.st_blocks * 512] == item, 'Scanner cache changed')
             path.unlink()
         else:
-            require(policy == 'images', 'Unexpected retention operation')
+            require(policy in ('legacy', 'images'), 'Unexpected retention operation')
             image = item[1]
+            if policy == 'legacy':
+                check_legacy_item(name, image, items[index:])
             require(docker('image', 'inspect', '--format', '{{.Id}}', name) == image, 'Image changed')
             docker('image', 'rm', '--no-prune', name)
         progress('CACHE_CLEANUP', 'Removed '+name)
@@ -203,7 +310,7 @@ def handle(web, req, progress, revision):
     require(journal['step'] in ('live', 'restored') and JOB.fullmatch(journal['folder']), 'Recovery unresolved')
     web.check_images(journal['previous'])
     tags, used = references()
-    items, stats = candidates(root, policy, days, live, journal, tags, used, time.time(), retention_floor())
+    items, stats = candidates(root, policy, days, live, journal, tags, used, time.time(), retention_floor(), req.get('job'))
     directory = Path(docker('info', '--format', '{{.DockerRootDir}}'))
     require(directory.is_absolute() and directory.is_dir(), 'Docker filesystem unavailable')
     target = directory if policy != 'scanner' else root
@@ -218,6 +325,7 @@ def handle(web, req, progress, revision):
                     state=filesystem(root), docker=filesystem(directory), rows=rows,
                     sameDevice=root.stat().st_dev == directory.stat().st_dev,
                     targets=[item[0] for item in items],
+                    **({'legacyIds': dict(items)} if policy == 'legacy' else {}),
                     selectedBytes=sum(item[3] for item in items) if policy == 'scanner' else None)
     require(all(prior[k] == v for k,v in snapshot.items()) and prior['expires'] > time.time(),
             'Storage selection changed. Review again.')

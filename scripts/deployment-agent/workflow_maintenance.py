@@ -67,6 +67,18 @@ def merge(old, new):
 # The storage package is a separate controller generation. Reuse the atomic
 # exchange and recovery checks, including the original security controller pins.
 STORAGE = False
+LEGACY = False
+STORAGE_REVISION = 'b02554454cda8a2d6361f1ecf2232cc2e247dd66'
+
+
+def legacy_mode():
+    global LEGACY, SAVED, OLD
+    storage_mode()
+    LEGACY = True
+    SAVED = Path('/opt/axildb-web-legacy-exchange')
+    OLD = {RELEASE: 'debc4d4e099dd11d52c37b2c9474e6219a960538f21068dd4529007136383099',
+           LIB+'web_bridge.py': '6bcc305971fc3e3b5f2595bc90f0fe001630252b11895e4b08168deb5b70e528',
+           LIB+'retention.py': '827054f0f099668ab4aeed0b1250f14b9c88fa447961ea4ee730ef4a63e63ccd'}
 
 
 def storage_mode():
@@ -81,7 +93,7 @@ def storage_mode():
 def package(name):
     root = Path(__file__).resolve().parents[2]
     def committed(key):
-        revision='HEAD' if STORAGE else '37cf493dc049ce3a4f2888a68276d922fb1329e8'
+        revision=('HEAD' if LEGACY else STORAGE_REVISION) if STORAGE else '37cf493dc049ce3a4f2888a68276d922fb1329e8'
         return subprocess.check_output(['git','show',revision+':'+key],cwd=root)
     files = {key:committed(key) for key in OLD}
     fixed = {key:digest(committed(key)) for key in COMMON}
@@ -93,7 +105,7 @@ def package(name):
     files['manifest.json'] = json.dumps(dict(fixed=fixed,units=units),sort_keys=True).encode()
     files['__main__.py'] = committed(LIB+'workflow_maintenance.py')
     if STORAGE:
-        files['storage-mode'] = b'1'
+        files['storage-mode'] = b'2' if LEGACY else b'1'
     with ZipFile(name,'x') as archive:
         for key,data in sorted(files.items()):
             archive.writestr(ZipInfo(key),data)
@@ -141,12 +153,14 @@ sys.path.insert(0,sys.argv[1])
 import web_release as web, web_bridge
 web.migration()
 web.workflow.migration()
-if sys.argv[2] == 'storage':
+if sys.argv[2] in ('storage','legacy'):
     import retention
     retention.validate('images', 30)
+    if sys.argv[2] == 'legacy':
+        retention.validate('legacy', 30)
 if not callable(web.cleanup) or not callable(web_bridge.WebAgent.cleanup):
     raise RuntimeError('Cache extension missing')
-""",str(root/LIB),"storage" if workflows and STORAGE else "original")
+""",str(root/LIB),("legacy" if LEGACY else "storage") if workflows and STORAGE else "original")
 
 
 def stage(root,saved,files,expected):
@@ -254,7 +268,8 @@ def stop_idle():
 def rollback_controller(original,upgraded):
     # Recovery can begin while the outgoing code or the socket is unavailable.
     # Identify the installed pair from disk, never from a mid-exchange flag.
-    changed=digest((ACTIVE/RELEASE).read_bytes())==MERGED
+    marker = LIB+'retention.py' if LEGACY else RELEASE
+    changed = digest((ACTIVE/marker).read_bytes()) == upgraded[marker]
     current,saved=(upgraded,original) if changed else (original,upgraded)
     check_tree(ACTIVE,current)
     check_tree(SAVED,saved)
@@ -298,13 +313,25 @@ def verify_storage():
 import sys
 sys.path.insert(0,sys.argv[1])
 from web_bridge import request
-for policy in ('build','images','scanner'):
+if 'legacy' in sys.argv[3:]:
+    import os, pwd, sqlite3
+    account = pwd.getpwnam('axildb-deploy')
+    os.setgroups([])
+    os.setgid(account.pw_gid)
+    os.setuid(account.pw_uid)
+    db = sqlite3.connect('file:/var/lib/axildb-deploy/jobs.sqlite3?mode=ro', uri=True)
+    db.execute('SELECT 1 FROM jobs LIMIT 1').fetchall()
+for policy in sys.argv[3:]:
     result=request(dict(action='storage',actor='controller-review',policy=policy,days=30))
     if result['policy']!=policy or not result['rows'] or result['revision']!=sys.argv[2]:
         raise RuntimeError('Storage review mismatch')
     print(policy,'review OK',result['revision'][:12],result['deployments'],'workspaces',
           result['state']['available']//2**30,'GiB available')
-""",str(ACTIVE/LIB),json.loads((STATE/'state.json').read_text())['revision'])
+    if policy == 'legacy':
+        print(result['legacyImages'],'legacy images,',result['eligible'],'eligible tags at 30 days,',
+              len(set(result['legacyIds'].values())),'images selected for review')
+""",str(ACTIVE/LIB),json.loads((STATE/'state.json').read_text())['revision'],
+        'build','images','scanner',*(['legacy'] if LEGACY else []))
     print(report)
 
 
@@ -337,7 +364,7 @@ def maintain(action):
     after={**manifest['fixed'],**{k:digest(data) for k,data in files.items()},RELEASE:MERGED}
     rollback=action=='rollback'
     if action not in ('review','verify'):
-        phrase=action.upper()+(' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
+        phrase=action.upper()+(' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
         require(input('Confirm fresh protected recovery and owner approval. Type '+phrase+' > ')==phrase,
                 'No confirmation')
     with (STATE/'lock').open('rb') as lock:
@@ -369,7 +396,10 @@ def maintain(action):
 
 
 if __name__=='__main__':
-    if len(sys.argv)==3 and sys.argv[1]=='package-storage':
+    if len(sys.argv)==3 and sys.argv[1]=='package-legacy':
+        legacy_mode()
+        package(sys.argv[2])
+    elif len(sys.argv)==3 and sys.argv[1]=='package-storage':
         storage_mode()
         package(sys.argv[2])
     elif len(sys.argv)==3 and sys.argv[1]=='package':
@@ -377,7 +407,10 @@ if __name__=='__main__':
     elif len(sys.argv)==2 and sys.argv[1] in ('review','install','rollback','verify'):
         with ZipFile(sys.argv[0]) as archive:
             if 'storage-mode' in archive.namelist():
-                storage_mode()
+                if archive.read('storage-mode') == b'2':
+                    legacy_mode()
+                else:
+                    storage_mode()
         maintain(sys.argv[1])
         if STORAGE and sys.argv[1]=='verify':
             verify_storage()

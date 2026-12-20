@@ -85,3 +85,22 @@ class Controller(unittest.TestCase):
         (self.current/'link').symlink_to(self.other)
         with self.assertRaisesRegex(RuntimeError,'Review ownership'):
             w.check_tree(self.current,self.expect)
+
+    def test_legacy_rollback_distinguishes_unchanged_release_dispatcher(self):
+        marker=w.LIB+'retention.py'
+        self.next[w.RELEASE]=self.expect[w.RELEASE]
+        self.expect[marker]=w.digest(b'before')
+        self.next[marker]=w.digest(b'after')
+        (self.current/marker).write_bytes(b'after')
+        (self.other/marker).write_bytes(b'before')
+        (self.other/w.RELEASE).write_bytes(b'current')
+        def swap(a,b):
+            temp=a.with_name('temp')
+            a.rename(temp)
+            b.rename(a)
+            temp.rename(b)
+        with patch.object(w,'protected'),patch.object(w,'LEGACY',True),patch.object(w,'exchange',side_effect=swap) as exchange:
+            w.rollback_controller(self.expect,self.next)
+            w.rollback_controller(self.expect,self.next)
+            exchange.assert_called_once()
+            w.check_tree(self.current,self.expect)

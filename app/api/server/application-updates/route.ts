@@ -237,7 +237,7 @@ export async function POST(req: NextRequest) {
     )
       return json({ error: 'Invalid migration approval.' }, 400)
     if (input.operation === 'STORAGE_REVIEW' &&
-      (!['build', 'scanner', 'images'].includes(input.policy) || ![7, 30, 90].includes(input.days)))
+      (!['build', 'scanner', 'images', 'legacy'].includes(input.policy) || ![7, 30, 90].includes(input.days)))
       return json({ error: 'Invalid retention policy.' }, 400)
     if (input.operation === 'STORAGE_APPLY' &&
       (typeof input.requestId !== 'string' || typeof input.approval !== 'string' || !/^[a-f0-9]{64}$/.test(input.approval)))

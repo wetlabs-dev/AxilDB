@@ -184,16 +184,23 @@ export async function checkDashboard(context, base, state) {
             },
           ],
           legacyImages: 6,
+          ...(data.policy === 'legacy' && {
+            legacyIds: {
+              ['axildb-known-good:' + 'b'.repeat(32) + '-app']: 'sha256:' + 'c'.repeat(64),
+            },
+          }),
           floor: 3,
           completed: 12,
           deployments: 16,
           scannerBytes: 2 ** 30,
           targets:
-            data.policy === 'images' && tagEligible
+            data.policy === 'legacy'
+              ? ['axildb-known-good:' + 'b'.repeat(32) + '-app']
+              : data.policy === 'images' && tagEligible
               ? ['axildb-phase2-worker:incoming-web-' + 'a'.repeat(32)]
               : [],
           selectedBytes: null,
-          eligible: data.policy === 'images' && tagEligible ? 1 : 0,
+          eligible: data.policy === 'legacy' || (data.policy === 'images' && tagEligible) ? 1 : 0,
         })
       default:
         throw new Error('Unexpected operation ' + data.operation)
@@ -357,6 +364,9 @@ export async function checkDashboard(context, base, state) {
   await expect(storage.getByText('1 image tag selected')).toBeVisible()
   await expect(storage.getByText(/space gain is unknown/)).toBeVisible()
   await expect(button('Run reviewed cleanup')).toBeDisabled()
+  await expect(storage.locator('option[value="legacy"]')).toHaveCount(0)
+  await expect(storage.getByText(/requires the legacy image controller/)).toBeVisible()
+  snapshot.capabilities.push('storage-legacy-v1')
   const cleanup = history[1]
   cleanup.status = 'CLEANED'
   cleanup.stage = 'CACHE_CLEANUP'
@@ -401,6 +411,21 @@ export async function checkDashboard(context, base, state) {
   await page.reload()
   await expect(monitor.getByText('1 B less free space')).toBeVisible()
   await expect(monitor.getByText(/Image tags removed · 1/)).toBeVisible()
+  await page.getByLabel('Cleanup scope').selectOption('legacy')
+  await button('Review storage').click()
+  await expect(storage.getByText('1 selected · 5 kept in this batch')).toBeVisible()
+  await storage.getByText('Review exact selection').click()
+  await expect(storage.getByText('sha256:' + 'c'.repeat(64))).toBeVisible()
+  await expect(storage.getByText('axildb-known-good:' + 'b'.repeat(32) + '-app')).toBeVisible()
+  await expect(button('Run reviewed cleanup')).toBeDisabled()
+  await storage.getByLabel(/I have a verified recovery copy/).check()
+  await expect(button('Run reviewed cleanup')).toBeEnabled()
+  await resize(360)
+  await capture('legacy-selection', '#storage')
+  await page.getByLabel('Keep at least').selectOption('7')
+  await expect(button('Run reviewed cleanup')).toHaveCount(0)
+  await button('Review storage').click()
+  await expect(button('Run reviewed cleanup')).toBeDisabled()
   assert.deepEqual(errors, [])
   console.log('Dashboard scenarios passed. Desktop ratio', ratio)
   await touch.close()

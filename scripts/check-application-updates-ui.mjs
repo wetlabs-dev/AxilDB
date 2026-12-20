@@ -447,6 +447,8 @@ try {
   await expect(page.getByText(/one-time host-agent update is required/)).toBeVisible()
   for (const payload of [
     { operation: 'STORAGE_REVIEW', policy: 'scanner', days: 0 },
+    { operation: 'STORAGE_REVIEW', policy: 'legacy', days: 1 },
+    { operation: 'STORAGE_REVIEW', policy: 'legacy', days: 7, targets: ['untrusted'] },
     { operation: 'STORAGE_REVIEW', policy: 'images', days: 30, path: '/' },
     { operation: 'STORAGE_APPLY', approval: 'a'.repeat(64), requestId: 'a'.repeat(32) }
   ]) {

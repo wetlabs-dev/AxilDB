@@ -4,6 +4,7 @@ export const policies = {
   build: 'All unused Docker build cache',
   scanner: 'Old scanner database copies',
   images: 'Retired deployment image tags',
+  legacy: 'Legacy Docker images',
 }
 
 // Keep Docker's decimal estimates distinct from host byte counts.
@@ -65,7 +66,7 @@ type Measurement = NonNullable<DeploymentJob['data']['cacheCleanup']>
 export function cleanupResult(result: Measurement) {
   const { policy, availableDeltaBytes: delta } = result
   const label =
-    policy === 'images' || policy === 'scanner' || policy === 'build'
+    policy === 'legacy' || policy === 'images' || policy === 'scanner' || policy === 'build'
       ? policies[policy]
       : policy || 'Build-cache cleanup'
   return {
