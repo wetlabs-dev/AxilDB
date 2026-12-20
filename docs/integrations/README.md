@@ -87,6 +87,12 @@ Account → Integrations manages existing OAuth grants and personal tokens. User
 
 OAuth consent, authorization, issuance/error and grant-revocation events join the existing integration activity interface. Events record identifiers and outcomes where available, never raw codes, tokens, cookies, private keys, client secrets, request bodies, or result data. Protocol failures without a resolved actor remain administrator-visible only. Client metadata returned to the management UI explicitly excludes the stored OAuth metadata/secret payload. Activity retention defaults to 90 days; expired consent/rate rows and old activity are pruned opportunistically or with `npm run integrations:prune`. OAuth artifacts are pruned in bounded batches every minute. An already-running read may finish when a grant is revoked; the next request uses current state.
 
+### MCP schema compatibility
+
+Run `npm run check:integrations:db` with the disposable PostgreSQL fixture and Python 3 available. The check requests the complete authorized catalog from the MCP handler, compares names with the active registry, compiles input and output schemas with the SDK validator and checks regular expressions with JavaScript and Python. This is a portability check. Only a refresh in ChatGPT confirms that client’s acceptance.
+
+The MCP description of `care_accessions_query` requires a genus of 1–80 characters. Its Unicode letter pattern is omitted from discovery because some client validators reject Unicode property escapes. AxilDB still enforces the same letters, spaces and hyphens rule when validating requests. The REST and OpenAPI contracts retain the original pattern.
+
 ### Diagnosing an MCP refresh
 
 Open Account → Integrations → Activity, select MCP and keep both successes and failures visible. Refresh tools once in the client. Expand the entries for that time in chronological order. Times in the details use UTC. Capture the request IDs for correlation.

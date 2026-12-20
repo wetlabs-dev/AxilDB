@@ -292,6 +292,16 @@ async function main() {
       )
     )
     const q = { collectionId, locationId: source.id, genus: 'Hoya' }
+    const queryGenus = (genus: string) =>
+      sdk.callTool({ name: 'care_accessions_query', arguments: { ...q, genus } })
+    for (const genus of ['Érable', '蘭', 'A-B C', 'A'.repeat(80)]) {
+      assert(!(await queryGenus(genus)).isError)
+      await check('care/accessions/query', { ...q, genus })
+    }
+    for (const genus of ['Hoya1', 'Hoya!', ' ', 'A'.repeat(81)]) {
+      assert((await queryGenus(genus)).isError)
+      await check('care/accessions/query', { ...q, genus }, 400)
+    }
     const list = await check('care/accessions/query', q)
     assert.equal(list.total, 3)
     const history = { from: '2000-01-01T00:00:00Z', until: '2000-01-02T00:00:00Z', event: 'WATERED', match: 'ANY' }

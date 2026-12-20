@@ -1,3 +1,4 @@
+import { checkCatalog } from './check-integrations-catalog'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -91,6 +92,7 @@ async function main() {
     await maximum(inventory.map(o => o.permission))
     await update(Object.fromEntries(inventory.map(o => [o.permission, [{ type: o.supportedScopes.includes('site') ? 'site' : 'self' }]])) as Grants)
     const full = await diagnose(rpc('tools/list'))
+    checkCatalog(JSON.parse(full.body).result.tools)
     assert.equal(full.detail.count, inventory.length)
     assert.equal(full.detail.bytes, Buffer.byteLength(full.body))
     await update(grants)

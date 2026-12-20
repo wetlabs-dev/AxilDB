@@ -3,11 +3,19 @@ import { randomUUID } from 'node:crypto'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { operations } from './registry'
+import { plantQuery } from './audit-contracts'
 import { permissionScopes, type IntegrationContext } from './authorization'
 import { executeOperation } from './service'
 import { authenticate, enforceLimits, privateHeaders, problem, readBoundedJson, recordActivity } from './security'
 import { publicBaseUrl } from './config'
 import { fail, IntegrationError } from './contracts'
+
+// Some discovery clients reject the Unicode property escape in the genus
+// pattern. Override only its JSON Schema metadata. The cloned Zod field
+// still runs the original Unicode check, as does the shared service.
+const mcpPlantQuery = plantQuery.extend({
+  genus: plantQuery.shape.genus.meta({ pattern: undefined }),
+})
 
 export async function mcpRequest(request: Request) {
   const requestId = randomUUID(), start = Date.now()
@@ -35,7 +43,8 @@ export async function mcpRequest(request: Request) {
     for (const op of operations) {
       if (!op.mcp.enabled || op.lifecycle !== 'active') continue
       try { permissionScopes(context, op) } catch { continue }
-      server.registerTool(op.mcp.toolName, { title: op.displayName, description: op.description, inputSchema: op.inputSchema, outputSchema: op.outputSchema, annotations: op.mcp.annotations }, async input => {
+      const inputSchema = op.inputSchema === plantQuery ? mcpPlantQuery : op.inputSchema
+      server.registerTool(op.mcp.toolName, { title: op.displayName, description: op.description, inputSchema, outputSchema: op.outputSchema, annotations: op.mcp.annotations }, async input => {
         operation = op.id
         try {
           // Recheck live grants, membership and feature policy for every invocation.
