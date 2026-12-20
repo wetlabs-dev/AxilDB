@@ -704,6 +704,7 @@ export async function configuration(
     return {
       previewId,
       id: applied.id,
+      ...( ('version' in applied && (op.id.startsWith('workflows.drafts.') || /^protocols\.(edit|publish)\./.test(op.id))) ? { version: applied.version } : {}),
       ...('results' in applied ? { results: applied.results } : {}),
       ...('children' in applied ? { children: applied.children } : {}),
       ...('accessions' in applied ? { accessions: applied.accessions } : {}),

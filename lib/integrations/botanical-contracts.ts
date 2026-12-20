@@ -123,11 +123,13 @@ const physical = {
   occurredAt: date,
 }
 export const start = base.extend({
+  notes: z.string().trim().min(1).max(2000).optional(),
   ...physical,
   firstBloom: z.boolean().default(false),
   flowerCount: z.number().int().min(0).max(100000).optional(),
 })
 export const update = base.extend({
+  notes: z.string().trim().min(1).max(2000).optional(),
   ...physical,
   bloomId: id,
   expectedUpdatedAt: date,
@@ -183,6 +185,7 @@ export const repair = z
   })
   .strict()
 export const milestone = base.extend({
+  notes: z.string().trim().min(1).max(2000).optional(),
   ...physical,
   expectedUpdatedAt: date,
   stage: z.enum(['GERMINATED', 'ESTABLISHED']),
@@ -198,6 +201,7 @@ export const milestoneResult = z
   })
   .strict()
 export const stability = base.extend({
+  notes: z.string().trim().min(1).max(2000).optional(),
   ...writeIdentity,
   reportedByUser: z.literal(true),
   propagationEventId: id,

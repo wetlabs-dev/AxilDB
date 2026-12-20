@@ -5,7 +5,7 @@ import { transaction as protocolTransaction } from '@/lib/protocols/store'
 import { cleanupGenericEntity, deleteAccessionRecords } from '@/lib/accession-deletion'
 import { reminderDeliveryState } from '../lib/reminder-state'
 import {promoteCultivar} from '@/lib/cultivar-service'
-import {suspectSport,archiveAccession,createPropagation,startBloom,establishPlant,recordStability} from '@/lib/botanical-lifecycle'
+import {correctPropagation,revertSport,suspectSport,archiveAccession,createPropagation,startBloom,establishPlant,recordStability} from '@/lib/botanical-lifecycle'
 
 import { movePlantsService } from '@/lib/plant-movement-service'
 import { archiveRecipeService, restoreRecipeService } from '@/lib/recipe-lifecycle-service'
@@ -2806,27 +2806,7 @@ export async function markSportReverted(fd: FormData) {
   await assertPlantInstanceAcceptsChanges(collection.id, id)
   const observation = val(fd, 'observation')
 
-  await prisma.plantInstance.findFirstOrThrow({ where: { id, collectionId: collection.id }, select: { id: true } })
-  const instance = await prisma.plantInstance.update({
-    where: { id },
-    data: {
-      isSportCandidate: false,
-      sportStatus: 'REVERTED',
-      sportDescription: observation || null,
-    },
-  })
-
-  await prisma.note.create({
-    data: {
-      collectionId: collection.id,
-      entityType: 'PLANT_INSTANCE',
-      entityId: id,
-      note: observation
-        ? `Sport reverted: ${observation}`
-        : 'Sport reverted: plant appears to match the original cultivar or parent phenotype.',
-    },
-  })
-
+  const instance = await prisma.$transaction(tx => revertSport(tx, collection.id, id, observation))
   await audit(user, 'UPDATE', 'PLANT_INSTANCE', id, `Marked plant instance ${instance.plantId} as reverted`, undefined, collection.id)
   await notifyFollowers(prisma, {
     collectionId: collection.id,
@@ -3305,25 +3285,12 @@ export async function updatePropagationEvent(fd: FormData) {
   const { user, collection } = await requireCollectionAdmin(await collectionSlug(fd))
   const id = val(fd, 'id')!
   const before = await prisma.propagationEvent.findFirstOrThrow({ where: { id, collectionId: collection.id } })
-  if((before.method==='SEED')!==(val(fd,'method')==='SEED'))throw new Error('Changing the reproductive mode requires a parentage review.')
-  const event = await prisma.$transaction(async (tx) => {
-    const updated = await tx.propagationEvent.update({ where: { id }, data: {
-      method: val(fd, 'method')!,
-      date: date(val(fd, 'date'))!,
-      successStatus: val(fd, 'successStatus') || 'PENDING',
-      notes: clearableVal(fd, 'notes'),
-    } })
-    const eventType = updated.successStatus === 'FAILED' && before.successStatus !== 'FAILED'
-      ? 'propagation.failed' as const
-      : ['SUCCESS', 'SUCCEEDED'].includes(updated.successStatus) && !['SUCCESS', 'SUCCEEDED'].includes(before.successStatus)
-        ? 'propagation.succeeded' as const : 'propagation.updated' as const
-    await emitDomainEvent(tx, {
-      eventType, collectionId: collection.id, aggregateId: id, actor: { id: user.id, role: user.role },
-      idempotencyKey: `propagation:${id}:${eventType}:${updated.updatedAt.toISOString()}`,
-      payload: { subjectId: id, recordId: id, recordType: 'PropagationEvent', displayName: updated.method, method: updated.method, status: updated.successStatus, summary: updated.notes || undefined },
-    })
-    return updated
-  })
+  const event = await prisma.$transaction(tx => correctPropagation(tx, user, collection.id, before, {
+    method: val(fd, 'method')!,
+    date: date(val(fd, 'date'))!,
+    successStatus: val(fd, 'successStatus') || 'PENDING',
+    notes: clearableVal(fd, 'notes'),
+  }))
   await audit(user, 'UPDATE', 'PROPAGATION_EVENT', id, `Updated ${event.method} propagation event`, undefined, collection.id)
 
   redirect(collectionPath(collection.slug, '/propagations'))

@@ -454,6 +454,23 @@ export async function evaluationEvidence(db:DB,collectionId:string,plantInstance
   return observation?{observation,photo}:photo
 }
 
+// Browser and integration reviews must bind the same accession and observation window.
+export async function evaluationContext(db:DB,collectionId:string,plantInstanceId:string,enteredAt:Date,
+  input:{noteLink?:z.infer<typeof evaluationLink>;quarantineLink?:z.infer<typeof evaluationLink>},occurredAt:Date){
+  const {noteLink,quarantineLink}=input
+  if(!noteLink&&!quarantineLink) return
+  const note=noteLink?await db.note.findFirst({where:{collectionId,entityType:'PLANT_INSTANCE',
+    entityId:plantInstanceId,id:noteLink.id,createdAt:{gte:enteredAt,lte:occurredAt},
+    updatedAt:{equals:new Date(noteLink.updatedAt),lte:occurredAt}},select:{id:true,createdAt:true,updatedAt:true}}):null
+  const quarantine=quarantineLink?await db.plantQuarantine.findFirst({where:{collectionId,
+    plantInstanceId,id:quarantineLink.id,startDate:{lte:occurredAt},
+    updatedAt:{equals:new Date(quarantineLink.updatedAt),lte:occurredAt},status:'ACTIVE'},
+    select:{id:true,startDate:true,updatedAt:true,status:true}}):null
+  if((noteLink&&!note)||(quarantineLink&&!quarantine))
+    throw Error('Review the current accession note or quarantine before linking it.')
+  return {note,quarantine}
+}
+
 export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now:Date) {
   const p=decisionSchema.parse(raw)
   const {collectionId,userId}=actor
@@ -502,18 +519,7 @@ export async function decide(db:DB,actor:Actor,requestKey:string,raw:unknown,now
         if(t.kind!=='EVALUATE') throw Error('Invalid evaluation')
         await evaluationEvidence(db,collectionId,e.plantInstanceId,visit.enteredAt,stage,p,t.eligibleAt,now)
         occurredAt=new Date(p.observedAt)
-        if(p.noteLink||p.quarantineLink){
-          const note=p.noteLink?await db.note.findFirst({where:{collectionId,entityType:'PLANT_INSTANCE',
-            entityId:e.plantInstanceId,id:p.noteLink.id,createdAt:{gte:visit.enteredAt,lte:occurredAt},
-            updatedAt:{equals:new Date(p.noteLink.updatedAt),lte:occurredAt}},select:{id:true,createdAt:true,updatedAt:true}}):null
-          const quarantine=p.quarantineLink?await db.plantQuarantine.findFirst({where:{collectionId,
-            plantInstanceId:e.plantInstanceId,id:p.quarantineLink.id,startDate:{lte:occurredAt},
-            updatedAt:{equals:new Date(p.quarantineLink.updatedAt),lte:occurredAt},status:'ACTIVE'},
-            select:{id:true,startDate:true,updatedAt:true,status:true}}):null
-          if((p.noteLink&&!note)||(p.quarantineLink&&!quarantine))
-            throw Error('Review the current accession note or quarantine before linking it.')
-          contextRecords={note,quarantine}
-        }
+        contextRecords=await evaluationContext(db,collectionId,e.plantInstanceId,visit.enteredAt,p,occurredAt)
       } else if(p.command==='WAIVE') {
         if(!stage.actions.some(a=>a.key===t.actionKey&&a.waivable)) throw Error('This milestone cannot be waived.')
       } else if(!['ADVANCE','MANUAL'].includes(t.kind)) throw Error('A factual record or evaluation is required.')

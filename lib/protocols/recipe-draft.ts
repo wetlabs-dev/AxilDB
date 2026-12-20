@@ -4,8 +4,12 @@ import { validateDefinition } from './definition'
 
 export async function recipeDraft(db:DB,actor:Actor,key:string,recipeId:string){
   await authorize(db,actor,'MANAGER')
+  return editProtocol(db,actor,key,await recipeDraftCommand(db,actor.collectionId,recipeId))
+}
+
+export async function recipeDraftCommand(db:DB,collectionId:string,recipeId:string){
   const recipe=await db.treatmentDefinition.findFirstOrThrow({
-    where:{id:recipeId,collectionId:actor.collectionId,active:true,archivedAt:null},
+    where:{id:recipeId,collectionId,active:true,archivedAt:null},
     select:{id:true,name:true,defaultRepeatCount:true,defaultRepeatIntervalDays:true,defaultFollowUpDays:true}})
   const draft=treatmentExample()
   draft.name=(recipe.name+' treatment').slice(0,160)
@@ -18,5 +22,5 @@ export async function recipeDraft(db:DB,actor:Actor,key:string,recipeId:string){
     if(value===undefined||typeof value==='number'&&(!Number.isInteger(value)||value<(p.min??1)||value>(p.max??365))) delete p.default
     else p.default=value
   }
-  return editProtocol(db,actor,key,{operation:'CREATE',kind:draft.kind,name:draft.name,draft:validateDefinition(draft)})
+  return {operation:'CREATE' as const,kind:draft.kind,name:draft.name,draft:validateDefinition(draft)}
 }

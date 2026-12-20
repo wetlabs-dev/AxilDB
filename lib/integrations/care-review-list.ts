@@ -3,7 +3,11 @@ import { specs as health } from './review-health-contracts'
 import { specs as therapy } from './review-therapy-contracts'
 import { specs as husbandry } from './review-husbandry-contracts'
 import type { Spec } from './care-review-spec'
-const specs = { calendar, health, therapy, husbandry }
+import { specs as lifecycle } from './review-lifecycle-contracts'
+import { specs as designer } from './review-designer-contracts'
+import { specs as obligations } from './review-obligations-contracts'
+import { specs as campaigns } from './review-campaigns-contracts'
+const specs = { lifecycle, designer, obligations, campaigns, calendar, health, therapy, husbandry }
 export const reviews = (Object.keys(specs) as (keyof typeof specs)[]).flatMap((domain) =>
   specs[domain].map((spec) => ({ ...spec, domain }))
 )

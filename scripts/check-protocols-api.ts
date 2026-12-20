@@ -204,6 +204,7 @@ async function main() {
         const permissions=['plants.instances.read','plants.definitions.read','locations.read','recipes.read','products.read',
           'protocols.templates.read','protocols.progress.read','treatments.history.read',
           'protocols.'+action+'.preview','protocols.'+action+'.commit']
+        if(action==='edit'||action==='publish') permissions.push('care.profiles.read','substrates.list','workflows.drafts.list','workflows.references.read','workflows.drafts.read')
         if(action==='observation') permissions.push('care.issues.read')
         if(action==='evidence'||action==='observation') permissions.push('media.timeline.read','botany.blooms.read')
         for(const permission of permissions){

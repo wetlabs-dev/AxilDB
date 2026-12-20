@@ -1,3 +1,4 @@
+import { designerReferences } from './review-designer'
 import { campaignSummary } from '../protocols/campaign'
 import { timeZoneForPreference } from '../time'
 import { workflowInsights } from '../protocols/insights'
@@ -120,11 +121,12 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
   }
   if('protocolEdit' in p||'protocolPublish' in p){
     const edit='protocolEdit' in p?p.protocolEdit:{operation:'PUBLISH' as const,...p.protocolPublish}
-    if(edit.operation==='STARTER') return {state:starters[edit.index],summary:['Add draft · '+starters[edit.index].name],edit}
+    if(edit.operation==='STARTER') return {state:starters[edit.index],summary:['Add draft · '+starters[edit.index].name,JSON.stringify(starters[edit.index])],edit}
     const row=await db.protocol.findFirstOrThrow({where:{collectionId,id:edit.id,version:edit.version}})
     if(edit.operation==='PUBLISH'){
       const review=await reviewPublication(db,collectionId,row)
-      return {state:{row,review},edit,summary:['PUBLISH · '+row.name,JSON.stringify(review.definition),
+      const linked=await designerReferences(db,collectionId,review.definition)
+      return {state:{row,review,linked},edit,summary:['PUBLISH · '+row.name+' · revision '+((row.published??0)+1),JSON.stringify(review.definition),
         ...Object.entries(review.references).map(([key,value])=>key+' · '+JSON.stringify(value)),
         ...(review.recipe?['Treatment at review · '+JSON.stringify(review.recipe)]:[])]}
     }

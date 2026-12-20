@@ -8,6 +8,46 @@ type Candidate = {
   plantInstanceId: string
   cultivarName: string
 }
+// Review the complete bounded record. Filtering observations before the
+// decision could hide contradictory results or a changed parent.
+export const sportEvidence = {
+  take: 101,
+  orderBy: { id: 'asc' },
+  select: {
+    id: true,
+    generationNumber: true,
+    propagatedTrue: true,
+    propagationEventId: true,
+    propagationEvent: {
+      select: {
+        id: true,
+        collectionId: true,
+        method: true,
+        successStatus: true,
+        updatedAt: true,
+        parents: {
+          take: 3,
+          orderBy: { id: 'asc' },
+          select: {
+            id: true,
+            parentPlantInstanceId: true,
+            parentRole: true,
+            parentPlantInstance: { select: { collectionId: true } },
+          },
+        },
+        children: {
+          take: 51,
+          orderBy: { id: 'asc' },
+          select: {
+            childPlantInstanceId: true,
+            childPlantInstance: { select: { collectionId: true } },
+          },
+        },
+      },
+    },
+  },
+} as const
+
 export async function cultivarEvidence(db: DB, data: Candidate) {
   const { collectionId, plantInstanceId, cultivarName } = data
   const plant = await db.plantInstance.findFirstOrThrow({
@@ -35,37 +75,29 @@ export async function cultivarEvidence(db: DB, data: Candidate) {
           inspectionProfileId: true,
         },
       },
-      sportRecords: {
-        take: 101,
-        orderBy: { id: 'asc' },
-        where: {
-          propagationEvent: {
-            collectionId,
-            method: { not: 'SEED' },
-            parents: {
-              some: {
-                parentPlantInstanceId: plantInstanceId,
-                parentRole: 'SOURCE_PARENT',
-              },
-            },
-            children: {
-              some: {},
-              every: { childPlantInstance: { collectionId } },
-            },
-          },
-        },
-        select: {
-          id: true,
-          propagatedTrue: true,
-          propagationEventId: true,
-          generationNumber: true,
-        },
-      },
+      sportRecords: sportEvidence,
     },
   })
   const positive = plant.sportRecords.filter((r) => r.propagatedTrue)
   if (
     plant.sportRecords.length > 100 ||
+    plant.sportRecords.some(
+      ({ propagatedTrue, propagationEvent: e }) =>
+        !propagatedTrue ||
+        e.collectionId !== collectionId ||
+        e.successStatus === 'FAILED' ||
+        e.method === 'SEED' ||
+        e.parents.length !== 1 ||
+        e.parents[0].parentPlantInstanceId !== plantInstanceId ||
+        e.parents[0].parentRole !== 'SOURCE_PARENT' ||
+        !e.children.length ||
+        e.children.length > 50 ||
+        e.children.some(
+          (c) =>
+            c.childPlantInstance.collectionId !== collectionId ||
+            c.childPlantInstanceId === plantInstanceId
+        )
+    ) ||
     !(
       positive.some((r) => r.generationNumber >= 3) ||
       new Set(positive.map((r) => r.propagationEventId)).size >= 3

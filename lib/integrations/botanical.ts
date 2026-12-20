@@ -14,7 +14,11 @@ import { fail } from './contracts'
 import * as s from './botanical-contracts'
 import { requestHash } from './mutations'
 type DB = Prisma.TransactionClient
-type Propagation = ReturnType<typeof s.propagate.parse>
+type Propagation = ReturnType<typeof s.propagate.parse> & {
+  childInstanceType?: import('../plant-instance-types').PlantInstanceType
+  notes?: string
+  successStatus?: string
+}
 const node = { id: true, plantId: true, status: true } as const
 const bloomSelect = {
   id: true,
@@ -242,7 +246,7 @@ export async function botanical(
         plantInstanceId,
         d.newType,
         at,
-        undefined,
+        d.notes,
         d.expectedUpdatedAt
       )
     } else {
@@ -261,6 +265,15 @@ export async function botanical(
         where: scope,
         data: { germinatedAt: at },
       })
+      if (d.notes)
+        await db.note.create({
+          data: {
+            collectionId,
+            entityType: 'PLANT_INSTANCE',
+            entityId: plantInstanceId,
+            note: d.notes,
+          },
+        })
     }
     return project(
       await db.plantInstance.findUniqueOrThrow({
@@ -293,7 +306,8 @@ export async function botanical(
         plantInstanceId,
         d.propagationEventId,
         d.generationNumber,
-        d.propagatedTrue
+        d.propagatedTrue,
+        d.notes
       )
     )
   }
@@ -306,7 +320,8 @@ export async function botanical(
       plantInstanceId,
       new Date(data.occurredAt),
       data.firstBloom,
-      data.flowerCount
+      data.flowerCount,
+      data.notes
     )
     return project(
       await db.bloomEvent.findUniqueOrThrow({
@@ -338,6 +353,9 @@ export async function botanical(
       where,
       data: {
         flowerCount: d.flowerCount,
+        notes: d.notes
+          ? [previous.notes, d.notes].filter(Boolean).join('\n')
+          : undefined,
         ...(d.stage === 'PEAK' ? { peakBloomDate: at } : { bloomEndDate: at }),
       },
       select: bloomSelect,
@@ -589,9 +607,12 @@ export async function propagationState(
     warnings.push(
       'The specified definition is a user selection. Parentage does not establish hybrid or cultivar identity.'
     )
-  if (method === 'TISSUE_CULTURE')
+  if ((data.childInstanceType ?? method) === 'TISSUE_CULTURE')
     warnings.push('The reported date is recorded as the deflasking date.')
-  if (!['NONE', 'UNSTABLE', 'REVERTED'].includes(source.sportStatus))
+  if (
+    method !== 'SEED' &&
+    !['NONE', 'UNSTABLE', 'REVERTED'].includes(source.sportStatus)
+  )
     warnings.push('Each child is flagged as a sport candidate for review.')
   return {
     summary,
@@ -647,10 +668,12 @@ export async function commitPropagation(
       childCount: data.childCount,
       childDefinitionId,
       childLocationId: locationId,
-      childInstanceType: childTypeForPropagationMethod(data.method),
+      childInstanceType:
+        data.childInstanceType ?? childTypeForPropagationMethod(data.method),
       selfPollination: data.selfPollination,
       unknownPollen: data.unknownPollen,
-      successStatus: 'PENDING',
+      successStatus: data.successStatus ?? 'PENDING',
+      notes: data.notes,
     }
   )
   await db.integrationMutationPreview.update({
@@ -665,7 +688,12 @@ export async function commitPropagation(
   }
 }
 
-type Promotion = ReturnType<typeof s.promote.parse>
+type Promotion = ReturnType<typeof s.promote.parse> & {
+  authority?: string
+  description?: string
+  taxonomicAuthorityId?: string
+  cultivarRegistrationNumber?: string
+}
 export async function promotionState(
   db: DB,
   ctx: IntegrationContext,
@@ -717,7 +745,13 @@ export async function commitPromotion(
   await db.$queryRaw`SELECT id FROM "PlantDefinition" WHERE id=${plant.plantDefinitionId} AND "collectionId"=${collectionId} FOR SHARE`
   if ((await promotionState(db, ctx, data)).hash !== hash)
     return fail(409, 'preview_stale')
-  const definition = await promoteCultivar(db, ctx.user.id, data, { previewId })
+  const definition = await promoteCultivar(db, ctx.user.id, data, {
+    previewId,
+    authority: data.authority,
+    description: data.description,
+    taxonomicAuthorityId: data.taxonomicAuthorityId,
+    cultivarRegistrationNumber: data.cultivarRegistrationNumber,
+  })
   await db.integrationMutationPreview.update({
     where: { id: previewId },
     data: { consumedAt: new Date() },

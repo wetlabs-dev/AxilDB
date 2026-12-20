@@ -43,11 +43,16 @@ const repairDependencies=['plants.instances.read','botany.propagations.read','bo
 const promotionDependencies=['plants.instances.read','plants.definitions.read','botany.sports.read','botany.propagations.read']
 const retirementDependencies=['plants.instances.read','plants.definitions.read','botany.accessions.read','botany.propagations.read','botany.blooms.read','botany.sports.read','care.issues.read','care.inspections.read']
 const protocolReads=['plants.instances.read','plants.definitions.read','locations.read','recipes.read','products.read']
+const versionReceipt = audit.committed.extend({version:z.number().int().positive()})
+const groupedReceipt = audit.committed.extend({
+  results:z.array(z.strictObject({key:z.string(),status:z.enum(['completed','skipped']),eventId:z.string().nullable()}))
+})
 function protocolOps():Operation[]{
   const list:Operation[]=[]
   function add(key:string,label:string,input:z.ZodType,output:z.ZodType,write=false){
     const handler=!write?'protocolRead':key.startsWith('report.')?'protocolReport':'protocolChange'
     const dependencies=[...protocolReads]
+    if(/^(edit|publish)\./.test(key)) dependencies.push('care.profiles.read','substrates.list','workflows.drafts.list','workflows.references.read','workflows.drafts.read')
     if(key.startsWith('observation.')) dependencies.push('care.issues.read','media.timeline.read','botany.blooms.read')
     if(key.startsWith('evidence.')) dependencies.push('media.timeline.read','botany.blooms.read')
     if(!key.startsWith('templates.')) dependencies.push('protocols.templates.read')
@@ -75,7 +80,7 @@ function protocolOps():Operation[]{
     ['report','explicitly reported physical milestone',protocols.report],
   ] as const){
     add(key+'.preview','Preview '+label,input,audit.preview,true)
-    add(key+'.commit','Commit reviewed '+label,audit.commit,audit.committed,true)
+    add(key+'.commit','Commit reviewed '+label,audit.commit,key==='edit'||key==='publish'?versionReceipt:audit.committed,true)
   }
   return list
 }
@@ -84,7 +89,18 @@ export const operations: readonly Operation[] = [
    const read=!!spec.output,commit=id.endsWith('.commit')
    const title=read?spec.label:(commit?'Confirm ':'Preview ')+spec.label
    const description=spec.role+' access and linked permissions required. '+(read?'Read only.':'Request only explicit changes. Review in AxilDB before committing. Never infer physical events.')
-   return {...workflowOperation(id,title,description,id.replaceAll('.','/'),read?'recordRead':'recordChange',commit?audit.commit:spec.input,spec.output??(commit?(spec.id==='care.visible.record'?audit.committed.extend({results:z.array(z.strictObject({key:z.string(),status:z.enum(['completed','skipped']),eventId:z.string().nullable()}))}):audit.committed):audit.preview),{post:true,write:!read,bulk:!read,dependencies:spec.dependencies}),introduced:'v4',category:spec.domain==='therapy'||spec.domain==='health'?'Health and treatments':'Care and husbandry'}
+   const category = spec.domain==='lifecycle' ? 'Botanical lifecycle'
+     : ['designer','campaigns','obligations'].includes(spec.domain) ? 'Workflows'
+     : ['therapy','health'].includes(spec.domain) ? 'Health and treatments' : 'Care and husbandry'
+   const receipt = spec.domain==='designer' ? versionReceipt
+     : spec.id==='lifecycle.propagate' ? audit.acquisitionResult
+     : spec.id==='care.visible.record'||spec.id==='workflows.inspections' ? groupedReceipt : audit.committed
+   return {
+     ...workflowOperation(id,title,description,id.replaceAll('.','/'),read?'recordRead':'recordChange',
+       commit?audit.commit:spec.input,spec.output??(commit?receipt:audit.preview),
+       {post:true,write:!read,bulk:!read,dependencies:spec.dependencies}),
+     introduced:'v4',category
+   }
  })),
   {...workflowOperation('collection.profile.read','Read collection display settings','Requires current membership and scoped source access.','collection/profile/read','recordRead',admin.scope,admin.profileResult,{post:true,dependencies:["collections.read"]}),category:'Collection administration',introduced:'v4'},
   {...workflowOperation('collection.profile.edit.preview','Preview a request to change collection display text','Only for an explicit request. Review exact changes in AxilDB. Never infer facts.','collection/profile/edit/preview','recordChange',admin.profile,audit.preview,{post:true,write:true,bulk:true,dependencies:["collections.read","collection.profile.read"]}),category:'Collection administration',introduced:'v4'},

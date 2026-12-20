@@ -14,7 +14,7 @@ const request=z.discriminatedUnion('command',[
 type Request=z.infer<typeof request>
 const role=(p:Request)=>p.command==='PAUSE'?'GARDENER':'MANAGER'
 
-async function snapshot(db:DB,{collectionId}:Actor,input:Request){
+export async function snapshot(db:DB,{collectionId}:Actor,input:Request){
   const member=input.command==='ASSIGN'&&input.assigneeId?await eligibleAssignee(db,collectionId,input.assigneeId):null
   const rows=await db.protocolEnrollment.findMany({
     where:{collectionId,campaignId:input.campaignId,endedAt:null,plant:{status:'ACTIVE'},

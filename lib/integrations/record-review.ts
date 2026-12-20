@@ -9,6 +9,7 @@ export type Proposal = {
     previewId: string
   ) => Promise<{
     id: string
+    version?: number
     results?: { key: string; status: 'completed' | 'skipped'; eventId: string | null }[]
     accessions?: { id: string; plantId: string }[]
   }>

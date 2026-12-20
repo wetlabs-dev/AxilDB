@@ -40,7 +40,11 @@ import * as calendarReview from './review-calendar'
 import * as healthReview from './review-health'
 import * as therapyReview from './review-therapy'
 import * as husbandryReview from './review-husbandry'
-const careServices={calendar:calendarReview,health:healthReview,therapy:therapyReview,husbandry:husbandryReview}
+import * as lifecycleReview from './review-lifecycle'
+import * as designerReview from './review-designer'
+import * as obligationsReview from './review-obligations'
+import * as campaignsReview from './review-campaigns'
+const careServices={lifecycle:lifecycleReview,designer:designerReview,obligations:obligationsReview,campaigns:campaignsReview,calendar:calendarReview,health:healthReview,therapy:therapyReview,husbandry:husbandryReview}
 import {readAdministration,reviewAdministration} from './collection-admin'
 export async function readRecords(db: DB, ctx: Context, op: string, input: Record<string, unknown>) {
   const spec=reviewSpec(op)

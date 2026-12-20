@@ -414,7 +414,7 @@ export async function archiveAccession(
 ) {
   const collection = { id: collectionId }
   await activeParent(tx, collectionId, id)
-  await guardAccessions(tx,collectionId,[id])
+  await guardAccessions(tx, collectionId, [id])
   const updated = await tx.plantInstance.update({
     where: { id },
     data: {
@@ -468,4 +468,84 @@ export async function suspectSport(
       },
     })
   return instance
+}
+
+export async function revertSport(
+  tx: DB,
+  collectionId: string,
+  id: string,
+  observation?: string,
+  expected?: Date
+) {
+  const instance = await tx.plantInstance.update({
+    where: { id, collectionId, status: 'ACTIVE', updatedAt: expected },
+    data: {
+      isSportCandidate: false,
+      sportStatus: 'REVERTED',
+      sportDescription: observation || null,
+    },
+  })
+  await tx.note.create({
+    data: {
+      collectionId,
+      entityType: 'PLANT_INSTANCE',
+      entityId: id,
+      note: observation
+        ? `Sport reverted: ${observation}`
+        : 'Sport reverted: plant appears to match the original cultivar or parent phenotype.',
+    },
+  })
+  return instance
+}
+
+export async function correctPropagation(
+  tx: DB,
+  user: Actor,
+  collectionId: string,
+  before: {
+    id: string
+    method: string
+    successStatus: string
+    updatedAt: Date
+  },
+  data: {
+    method: string
+    date: Date
+    successStatus: string
+    notes?: string | null
+  }
+) {
+  if ((before.method === 'SEED') !== (data.method === 'SEED'))
+    throw new Error(
+      'Changing the reproductive mode requires a parentage review.'
+    )
+  const id = before.id
+  const updated = await tx.propagationEvent.update({
+    where: { id, collectionId, updatedAt: before.updatedAt },
+    data,
+  })
+  const eventType =
+    updated.successStatus === 'FAILED' && before.successStatus !== 'FAILED'
+      ? 'propagation.failed'
+      : ['SUCCESS', 'SUCCEEDED'].includes(updated.successStatus) &&
+        !['SUCCESS', 'SUCCEEDED'].includes(before.successStatus)
+      ? 'propagation.succeeded'
+      : 'propagation.updated'
+  await emitDomainEvent(tx, {
+    eventType,
+    collectionId,
+    aggregateId: id,
+    actor: { id: user.id, role: user.role },
+    idempotencyKey: `propagation:${id}:${eventType}:${updated.updatedAt.toISOString()}`,
+    payload: {
+      subjectId: id,
+      recordId: id,
+      recordType: 'PropagationEvent',
+      displayName: updated.method,
+      method: updated.method,
+      status: updated.successStatus,
+      summary: updated.notes || undefined,
+    },
+  })
+  return updated
 }
