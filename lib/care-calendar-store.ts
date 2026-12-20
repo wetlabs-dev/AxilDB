@@ -14,7 +14,7 @@ export async function resolveCalendarPlan(db: PrismaClient | Prisma.TransactionC
   const locationRevisions = new Map<string, string>()
   const revisionFor = (item: CareQueueItem) => {
     const location = item.locationId || ''
-    if (!locationRevisions.has(location)) locationRevisions.set(location, scheduleDigest([location, scheduleRevision({ ...config, quietDays: effectiveQuietRules(config.quietDays, location) })]))
+    if (!locationRevisions.has(location)) locationRevisions.set(location, scheduleDigest([location, scheduleRevision({ ...config, quietDays: effectiveQuietRules(config.quietDays, location, config.parents) })]))
     return locationRevisions.get(location)!
   }
   const revisions = new Map(items.map(item => [item.key, revisionFor(item)]))

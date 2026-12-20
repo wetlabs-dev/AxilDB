@@ -1,7 +1,8 @@
 import { documentedInterval } from '../protocols/treatment-timing'
 import { legacyOutputIds } from '@/lib/protocols/legacy-outputs'
 import type { Prisma } from '@prisma/client'
-import { getCareQueue } from '@/lib/care-queue'
+import { scheduledCareAllowed } from '../care-queue-view'
+import { getCareQueue, type CareQueueItem } from '@/lib/care-queue'
 import { careOccurrence } from '@/lib/visible-care-service'
 import { applyCareQueueMutation } from '@/lib/care-queue-mutations'
 import { recordBatchTreatmentApplicationsService } from '@/lib/catalog-service'
@@ -33,6 +34,14 @@ export async function workflowTargets(db: Prisma.TransactionClient, context: Int
   }
   return {actor,plants,ids}
 }
+export function careAvailability(item: CareQueueItem, timezone: string, now = new Date()) {
+  const date = dateInputValue(item.dueAt,timezone)
+  return {
+    scheduledDate: item.schedulingConflict ? null : date,
+    actionableToday: scheduledCareAllowed(item) && date <= dateInputValue(now,timezone),
+    schedulingConflict: Boolean(item.schedulingConflict),
+  }
+}
 export async function queue(db: Prisma.TransactionClient, context: IntegrationContext, collectionId:string) {
   if (await db.plantInstance.count({where:{collectionId,status:'ACTIVE'}})>5000) return fail(422,'collection_too_large_for_queue')
   const collection=await db.collection.findUniqueOrThrow({where:{id:collectionId}})
@@ -57,7 +66,7 @@ export async function previewState(db: Prisma.TransactionClient, context: Integr
       if(data.occurrences.length!==ids.length||new Set(data.occurrences.map(e=>e.plantInstanceId)).size!==ids.length)return fail(400,'occurrences_required')
       for(const entry of data.occurrences) {
         const item=selected.find(i=>i.key===entry.key&&i.plantInstanceId===entry.plantInstanceId)
-        if(!item||careOccurrence(item)!==entry.occurrence||item.reminderId||item.condition||item.bloomEventId)return fail(409,'occurrence_changed')
+        if(!item||!scheduledCareAllowed(item)||careOccurrence(item)!==entry.occurrence||item.reminderId||item.condition||item.bloomEventId)return fail(409,'occurrence_changed')
         if(item.fertilizerRecipeId&&item.fertilizerRecipeId!==data.fertilizerRecipeId)return fail(409,'recipe_changed')
       }
     }
@@ -168,7 +177,7 @@ export async function executeHistory(db: Prisma.TransactionClient, context: Inte
     if(plants.length>5000)return fail(422,'scope_too_large')
     if(!plants.length)return {items:[],timezone:'UTC',limitedToSupportedPlantTasks:true}
     const ids=new Set(plants.map(p=>p.id)),result=await queue(db,context,data.collectionId)
-    return {items:result.items.filter(i=>i.plantInstanceId&&ids.has(i.plantInstanceId)&&schemas.careTask.safeParse(i.taskType).success&&!i.condition&&!i.reminderId&&!i.bloomEventId).slice(data.offset,data.offset+data.limit).map(i=>({key:i.key,occurrence:careOccurrence(i),plantInstanceId:i.plantInstanceId,taskType:i.taskType,dueAt:i.dueAt.toISOString(),reason:i.reason??null})),timezone:result.timezone,limitedToSupportedPlantTasks:true}
+    return {items:result.items.filter(i=>i.plantInstanceId&&ids.has(i.plantInstanceId)&&schemas.careTask.safeParse(i.taskType).success&&!i.condition&&!i.reminderId&&!i.bloomEventId).slice(data.offset,data.offset+data.limit).map(i=>({key:i.key,occurrence:careOccurrence(i),...careAvailability(i,result.timezone),plantInstanceId:i.plantInstanceId,taskType:i.taskType,dueAt:i.dueAt.toISOString(),reason:i.reason??null})),timezone:result.timezone,limitedToSupportedPlantTasks:true}
   }
   const page={skip:data.offset,take:data.limit+1},relation={collectionId:data.collectionId,plantInstance:where}
   if(op.handler==='careHistory'){

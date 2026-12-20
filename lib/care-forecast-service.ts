@@ -1,3 +1,4 @@
+import { locationParents, quietScope } from './quiet-day-visibility'
 import { manualDeconflictionRule } from '@/lib/care-deconfliction-policy'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { isQuietDate, schedulableCareTypes } from '@/lib/care-scheduling'
@@ -8,21 +9,22 @@ import { addCalendarDays, calendarDayIndexInTimeZone, dateInputValue, normalizeT
 export type QuietDraft = { kind: 'set'; date: string; moveId?: string } | { kind: 'remove'; id: string } | { kind: 'rule'; careType: string; defaultShiftDirection: string; maxShiftDaysBefore: number; maxShiftDaysAfter: number; active: boolean } | { kind: 'weekly'; locationId?: string | null; weekdays: number[] } | { kind: 'create'; id?: string; locationId?: string | null; name: string; quietType: string; description?: string; active?: boolean; date?: string; startDate?: string; endDate?: string; dayOfWeek?: number }
 export type ForecastScope = { workflowSessionVerified?: boolean; collectionId: string; collectionSlug: string; userId?: string; timezone?: string; now?: Date }
 export async function forecastConfiguration(db: PrismaClient | Prisma.TransactionClient, scope: ForecastScope): Promise<CalendarConfig> {
-  const [quietDays, rules] = await Promise.all([
+  const [quietDays, rules, locations] = await Promise.all([
     db.collectionQuietDay.findMany({ where: { collectionId: scope.collectionId }, orderBy: { id: 'asc' } }),
     db.collectionQuietDayShiftRule.findMany({ where: { collectionId: scope.collectionId, active: true }, orderBy: { careType: 'asc' } }),
+    db.location.findMany({where:{collectionId:scope.collectionId},select:{id:true,parentLocationId:true}}),
   ])
   const timezone = normalizeTimeZone(scope.timezone)
   const today = startOfDayInTimeZone(scope.now || new Date(), timezone)
   const manual = await db.careQuietDayAdjustment.findMany({ where: { collectionId: scope.collectionId, ruleUsed: manualDeconflictionRule, originalDueAt: { gte: today, lte: addCalendarDays(today, 22, timezone) } }, take: 2001 })
   if (manual.length > 2000) throw new Error('Too many manual decisions in this forecast horizon. Narrow the scheduling workload before continuing.')
-  return { quietDays, rules, timezone, manualResolutions: new Map(manual.filter(row => row.scheduleKey).map(row => [row.scheduleKey!, row])) }
+  return { quietDays, rules, timezone, parents: locationParents(locations), manualResolutions: new Map(manual.filter(row => row.scheduleKey).map(row => [row.scheduleKey!, row])) }
 }
-export async function loadCareForecast(db: PrismaClient | Prisma.TransactionClient, scope: ForecastScope, suppliedItems?: CareQueueItem[]): Promise<{ timezone: string; days: ReturnType<typeof careForecast>; quietDays: QuietDate[]; allQuietDays: QuietDate[]; locations: { id: string; name: string }[] }> {
+export async function loadCareForecast(db: PrismaClient | Prisma.TransactionClient, scope: ForecastScope, suppliedItems?: CareQueueItem[]): Promise<{ timezone: string; days: ReturnType<typeof careForecast>; quietDays: QuietDate[]; allQuietDays: QuietDate[]; locations: { id: string; name: string; parentLocationId:string|null }[] }> {
   if ('$transaction' in db) return db.$transaction(tx => loadCareForecast(tx, scope, suppliedItems), { maxWait: 15000, timeout: 30000 })
   await db.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${`care-calendar:${scope.collectionId}`}, 0))`
   const config = await forecastConfiguration(db, scope)
-  const locations = await db.location.findMany({ where: { collectionId: scope.collectionId }, select: { id: true, name: true }, orderBy: { name: 'asc' } })
+  const locations = await db.location.findMany({ where: { collectionId: scope.collectionId }, select: { id: true, name: true, parentLocationId:true }, orderBy: { name: 'asc' } })
   const items = suppliedItems || await getCareQueue(db, { ...scope, internalWorkflows: true, timezone: config.timezone })
   return { timezone: config.timezone, days: careForecast(items, config, scope.now), quietDays: config.quietDays.filter(day => day.active), allQuietDays: config.quietDays, locations }
 }
@@ -83,22 +85,22 @@ async function previewQuietChangeSnapshot(db: Prisma.TransactionClient, scope: F
     if (!schedulableCareTypes.includes(draft.careType as any) || !['EARLIER', 'LATER', 'SMART'].includes(draft.defaultShiftDirection) || ![draft.maxShiftDaysBefore, draft.maxShiftDaysAfter].every(value => Number.isInteger(value) && value >= 0 && value <= 14) || typeof draft.active !== 'boolean') throw new Error('Invalid Quiet Day shift rule.')
     rules = [...rules.filter(rule => rule.careType !== draft.careType), { careType: draft.careType, active: draft.active, defaultShiftDirection: draft.defaultShiftDirection, maxShiftDaysBefore: draft.maxShiftDaysBefore, maxShiftDaysAfter: draft.maxShiftDaysAfter }]
   }
-  const before = await getCareQueue(db, { ...scope, timezone: config.timezone, persistQuietPlan: false })
-  const after = await getCareQueue(db, { ...scope, timezone: config.timezone, quietDayOverride: quietDays, quietRuleOverride: rules, persistQuietPlan: false })
+  const before = await getCareQueue(db, { ...scope, internalWorkflows:true, timezone: config.timezone, persistQuietPlan: false })
+  const after = await getCareQueue(db, { ...scope, internalWorkflows:true, timezone: config.timezone, quietDayOverride: quietDays, quietRuleOverride: rules, persistQuietPlan: false })
   const previous = new Map(before.map(item => [item.key, item]))
   const today = dateInputValue(now, config.timezone)
-  const changes = after.filter(item => previous.get(item.key)?.dueAt.getTime() !== item.dueAt.getTime() || Boolean(previous.get(item.key)?.schedulingConflict) !== Boolean(item.schedulingConflict)).map(item => ({ key: item.key, taskType: item.taskType, title: item.title, locationId: item.locationId, locationName: item.locationName, originalDate: dateInputValue(item.originalDueAt || previous.get(item.key)!.dueAt, config.timezone), from: dateInputValue(previous.get(item.key)!.dueAt, config.timezone), to: dateInputValue(item.dueAt, config.timezone), reason: item.quietDayReason || 'Original calendar date restored.' }))
+  const changes = after.filter(item => previous.get(item.key)?.dueAt.getTime() !== item.dueAt.getTime() || Boolean(previous.get(item.key)?.schedulingConflict) !== Boolean(item.schedulingConflict)).map(item => ({ key: item.key, taskType: item.taskType, title: item.title, locationId: item.locationId, locationName: item.locationName, conflict: Boolean(item.schedulingConflict), originalDate: dateInputValue(item.originalDueAt || (previous.get(item.key)?.dueAt || item.dueAt), config.timezone), from: dateInputValue((previous.get(item.key)?.dueAt || item.dueAt), config.timezone), to: dateInputValue(item.dueAt, config.timezone), reason: item.quietDayReason || 'Original calendar date restored.' }))
   const changedLocation = draft.kind === 'weekly' || draft.kind === 'create' ? draft.locationId : draft.kind === 'remove' ? config.quietDays.find(rule => rule.id === draft.id)?.locationId : draft.kind === 'set' && draft.moveId ? config.quietDays.find(rule => rule.id === draft.moveId)?.locationId : null
-  const inChangedScope = (item: { locationId?: string | null }) => !changedLocation || item.locationId === changedLocation
-  const exceptions = after.filter(inChangedScope).filter(item => /conflict|exception|required on quiet|overdue care/i.test(item.quietDayReason || '')).map(item => ({ key: item.key, title: item.title, taskType: item.taskType, locationName: item.locationName, date: dateInputValue(item.dueAt, config.timezone), reason: item.quietDayReason }))
+  const inChangedScope = (item: { locationId?: string | null }) => !changedLocation || quietScope(item.locationId,config.parents).has(changedLocation)
+  const exceptions = after.filter(inChangedScope).filter(item => item.schedulingConflict).map(item => ({ key: item.key, title: item.title, taskType: item.taskType, locationName: item.locationName, date: dateInputValue(item.dueAt, config.timezone), reason: item.quietDayReason }))
   // Inspect long closures even outside the seven-day display, without expanding ranges.
   const careRisks = after.filter(inChangedScope).filter(item => !item.completedAt && item.cadenceDays && quietDays.some(rule => {
-    if (!rule.active || rule.quietType !== 'DATE_RANGE' || !rule.startDate || !rule.endDate || rule.endDate < now || rule.locationId && rule.locationId !== item.locationId) return false
+    if (!rule.active || rule.quietType !== 'DATE_RANGE' || !rule.startDate || !rule.endDate || rule.endDate < now || rule.locationId && !quietScope(item.locationId,config.parents).has(rule.locationId)) return false
     return calendarDayIndexInTimeZone(rule.endDate, config.timezone) - calendarDayIndexInTimeZone(rule.startDate, config.timezone) + 1 > item.cadenceDays!
   })).map(item => ({ key: item.key, title: item.title, taskType: item.taskType, locationName: item.locationName, date: dateInputValue(item.dueAt, config.timezone), reason: 'Extended care interruption: this closure exceeds the assessment cadence. Arrange necessary care; future assessments may be required during the closure.' }))
   const days = careForecast(after, { ...config, quietDays, rules }, now)
   const hash = scheduleDigest({ config, draft, today, before: before.map(item => [item.key, item.scheduleAnchor, item.dueAt, item.manualSchedule, item.locationId]).sort(), after: after.map(item => [item.key, item.dueAt, item.locationId, item.quietDayReason]).sort(), days: days.map(day => [day.date, day.total]) })
   const tomorrowDate = addCalendarDays(now, 1, config.timezone)
   const tomorrow = changes.some(change => change.to <= today && change.from === dateInputValue(tomorrowDate, config.timezone)) || Boolean(isQuietDate(tomorrowDate, quietDays, config.timezone)) && (!isQuietDate(tomorrowDate, config.quietDays, config.timezone) || changes.some(change => change.from === dateInputValue(tomorrowDate, config.timezone)))
-  return { hash, draft, changes, exceptions, careRisks, days, quietDays, rules, earlier: changes.filter(change => change.to < change.from).length, later: changes.filter(change => change.to > change.from).length, todayCount: changes.filter(change => change.to <= today).length, wateringToday: changes.filter(change => change.to <= today && change.taskType === 'WATER').length, tomorrow, timezone: config.timezone }
+  return { hash, draft, changes, exceptions, careRisks, days, quietDays, rules, earlier: changes.filter(change => !change.conflict && change.to < change.from).length, later: changes.filter(change => !change.conflict && change.to > change.from).length, todayCount: changes.filter(change => !change.conflict && change.to <= today).length, wateringToday: changes.filter(change => !change.conflict && change.to <= today && change.taskType === 'WATER').length, tomorrow, timezone: config.timezone }
 }

@@ -5,7 +5,7 @@ import { treatmentExample } from '../protocols/starters'
 import { simulate } from '../protocols/simulate'
 import { dateInputValue, parseDateLocal, timeZoneForPreference } from '../time'
 import { emitDomainEvent } from '../events/emit'
-import { queue } from './workflows'
+import { careAvailability, queue } from './workflows'
 import type { IntegrationContext } from './authorization'
 import { skippedStep } from "../treatment-step"
 import type { planControl, planDraft, taskPage } from './audit-contracts'
@@ -48,6 +48,7 @@ export async function tasks(
       type: r.taskType,
       source: r.source,
       dueAt: r.dueAt.toISOString(),
+      ...careAvailability(r,timezone,now),
       overdue:
         dateInputValue(r.dueAt, timezone) < dateInputValue(now, timezone),
       plantInstanceId: r.plantInstanceId ?? null,

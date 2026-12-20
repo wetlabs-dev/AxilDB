@@ -1,5 +1,5 @@
 import { quietDayRuleDefaults } from '@/lib/care-scheduling'
-export const calendarPolicyVersion = 2
+export const calendarPolicyVersion = 3
 export const calendarPolicy = { shortWateringDays: 7, longWateringDays: 14, maximumShiftDays: 14, coherentGroupLimit: 40 }
 /** The same limits govern automatic planning and manual-exception labels. */
 export function calendarShiftPolicy(item: {taskType:string;cadenceDays?:number}, rules: Array<{careType:string;active:boolean;defaultShiftDirection:string;maxShiftDaysBefore:number;maxShiftDaysAfter:number}>) {

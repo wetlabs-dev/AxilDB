@@ -6,7 +6,7 @@ import {applyCareQueueMutation,type MutationContext} from '@/lib/care-queue-muta
 import {executeCareOperation,type CareOperationIdentity,CareOperationConflict} from '@/lib/care-queue-operations'
 import {visibleCareLimit,visibleCareUnavailable,type VisibleCareEntry} from '@/lib/visible-care'
 // Includes the anchor, not just a stable task key: old reviews cannot complete a new occurrence.
-export function careOccurrence(item:CareQueueItem){return createHash('sha256').update(JSON.stringify([item.key,item.scheduleAnchor,new Date(item.dueAt).toISOString(),item.locationId,item.lastCompletedCareAt,item.condition?.updatedAt,item.fertilizerRecipeId,item.recommendedSubstrateRecipeVersionId,item.recurrenceCadence,item.recurrenceRule,item.quietDayReason,item.originalDueAt,item.reason])).digest('hex')}
+export function careOccurrence(item:CareQueueItem){return createHash('sha256').update(JSON.stringify([item.key,item.scheduleAnchor,new Date(item.dueAt).toISOString(),item.locationId,item.lastCompletedCareAt,item.condition?.updatedAt,item.fertilizerRecipeId,item.recommendedSubstrateRecipeVersionId,item.recurrenceCadence,item.recurrenceRule,item.quietDayReason,item.quietToday,item.schedulingConflict,item.originalDueAt,item.reason])).digest('hex')}
 async function currentQueue(db:PrismaClient|Prisma.TransactionClient,context:MutationContext){
  const timezone=timeZoneForPreference(await db.emailPreference.findUnique({where:{userId:context.user.id}}))
  const items=await getCareQueue(db,{collectionId:context.collection.id,collectionSlug:context.collection.slug,userId:context.user.id,timezone,persistQuietPlan:false})

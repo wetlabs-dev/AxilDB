@@ -10,3 +10,20 @@ export function isUpcomingQuietDay(rule: { quietType: string; date?: Date | stri
   if (!Number.isFinite(date.getTime())) return true
   return dateInputValue(date, timezone) >= dateInputValue(now, timezone)
 }
+
+export type LocationParents = Record<string, string | null>
+export function locationParents(rows: { id: string; parentLocationId?: string | null }[]): LocationParents {
+  return Object.fromEntries(rows.map(row => [row.id, row.parentLocationId ?? null]))
+}
+
+// Only traverse the loaded collection. A broken chain cannot prove a day is open.
+export function quietScope(locationId?: string | null, parents?: LocationParents) {
+  const ids = new Set<string>()
+  let id = locationId
+  while (id) {
+    if (ids.has(id) || (parents && !Object.hasOwn(parents, id))) throw new Error('Review the location hierarchy before scheduling care.')
+    ids.add(id)
+    id = parents?.[id]
+  }
+  return ids
+}

@@ -66,7 +66,7 @@ try {
   await expect(row(c)).toBeHidden()
   await expect.poll(() => pending.length).toBe(3)
   await expect(page.locator('[data-care-summary="today"]')).toHaveText('0')
-  await expect(page.getByText('Nothing pressing here.', { exact: true })).toBeVisible()
+  await expect(page.getByText('No care due today.', { exact: true })).toBeVisible()
   await expect(page.locator('[data-care-empty-focus]')).toBeFocused()
   const find = plant => pending.find(entry => entry.input.fields.some(([key, value]) => key === 'plantInstanceId' && value === plant.id))
   const bRequest = find(b)

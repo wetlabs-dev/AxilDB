@@ -22,7 +22,7 @@ Run `npm run integrations:inventory` after reviewing a feature change, then `npm
 | Inspection schedules | List profiles, read effective schedules, start one watch, preview and commit browser-approved exact instance assignments | Profile edits, definition assignment, individual overrides, ending watches and session scheduling remain web-only or deferred |
 | Plant issues | List issues with up to ten latest observations per issue and append a version-checked observation or report one concern | Photos, care and treatment links, multi-issue capture, bulk changes and full observation pagination are excluded |
 | Routine care | Canonical queue with occurrence hashes, history, approved scheduled/proactive WATER/FERTILIZE/PRUNE/PEST_CHECK/HEALTH_CHECK | Repotting, reminders, condition/bloom tasks, full forecast/conflict endpoints and schedule mutations |
-| Calendar and quiet days | Canonical queue logic and collection calendar locking reused | No external quiet-day or manual-reschedule modification |
+| Calendar and quiet days | Canonical queue logic, inherited restrictions, conflict status and collection calendar locking reused | No external quiet-day or manual-reschedule modification |
 | Acquisitions, provenance, wishlist, transfers | Separately granted source, identifier, label and dated acquisition links | Prices, notes, ownership history, corrections and transfers |
 | Propagation and lineage | Scoped graph, event history, outcomes, reviewed creation and single-link correction | Removal, bulk corrections, pollination attempts, pollen inventories and seed lots |
 | Sports and identity | Suspected sports, observations, approved cultivar creation and registration projection | Registration verification, shared taxonomy edits and automatic stability conclusions |
@@ -264,3 +264,9 @@ Host inventory and deployment retention are intentionally limited to the signed-
 ### Application Updates
 
 Deployment status, account labels, logs, release approval, recovery and retention remain exclusive to the verified server administrator interface. The requester label is resolved only for jobs already visible there. No REST or MCP operation, permission or discovery schema changed.
+
+### Quiet Days in REST and MCP
+
+Both `care.queue.read` and `care.tasks.read` report `scheduledDate` in the returned timezone, `actionableToday` for due work at an available location and `schedulingConflict` for unresolved timing. A conflict has a null scheduled date. The compatible `dueAt` field can represent an unresolved deadline or a past due date. Check the flags before presenting work as due today.
+
+Scheduled recording rechecks the current occurrence and rejects Quiet Days and conflicts. Reporting care actually performed remains available through the separate proactive path, with the same approval and scope requirements. `care.schedule.read` reports base dates and `care.reminders.list` reports stored reminder settings. Neither is a daily work list. This change adds no permissions or external rule editing.

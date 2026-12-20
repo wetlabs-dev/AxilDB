@@ -7881,6 +7881,18 @@
                 "dueAt": {
                   "type": "string"
                 },
+                "scheduledDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "actionableToday": {
+                  "type": "boolean"
+                },
+                "schedulingConflict": {
+                  "type": "boolean"
+                },
                 "overdue": {
                   "type": "boolean"
                 },
@@ -7941,6 +7953,9 @@
                 "type",
                 "source",
                 "dueAt",
+                "scheduledDate",
+                "actionableToday",
+                "schedulingConflict",
                 "overdue",
                 "plantInstanceId",
                 "planId",
@@ -24697,6 +24712,18 @@
                 "dueAt": {
                   "type": "string"
                 },
+                "scheduledDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "actionableToday": {
+                  "type": "boolean"
+                },
+                "schedulingConflict": {
+                  "type": "boolean"
+                },
                 "reason": {
                   "type": [
                     "string",
@@ -24710,6 +24737,9 @@
                 "plantInstanceId",
                 "taskType",
                 "dueAt",
+                "scheduledDate",
+                "actionableToday",
+                "schedulingConflict",
                 "reason"
               ],
               "additionalProperties": false

@@ -2,6 +2,7 @@ import type { CareQueueItem } from '@/lib/care-queue'
 /** The logical filtered group, never DOM visibility or location membership alone. */
 export const visibleCareLimit = 100
 export function visibleCareUnavailable(item: CareQueueItem, endOfToday: Date): string | null {
+  if(item.quietToday)return 'Quiet Day at this location.'
   if(item.completedAt)return 'Already completed.'
   if(item.projected || new Date(item.dueAt)>endOfToday)return 'Future care is not included.'
   if(item.schedulingConflict)return 'Resolve the scheduling conflict first.'

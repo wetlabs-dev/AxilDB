@@ -263,7 +263,7 @@ export async function workload(
     now,
   })
   const today = dateInputValue(now, timezone)
-  const due = items.filter((i) => dateInputValue(i.dueAt, timezone) <= today)
+  const due = items.filter((i) => !i.quietToday && !i.schedulingConflict && dateInputValue(i.dueAt, timezone) <= today)
   const checks = due.filter(
     (i) =>
       ['HEALTH_CHECK', 'PEST_CHECK'].includes(i.taskType) &&

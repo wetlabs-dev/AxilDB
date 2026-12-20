@@ -223,7 +223,7 @@ export default async function Inspections({
   const review = [...new Set(filtered.map(({ p }) => p.id))]
   const due = queue.filter(
     (i) =>
-      i.key === i.taskType + ':' + i.plantInstanceId &&
+      !i.quietToday && !i.schedulingConflict && i.key === i.taskType + ':' + i.plantInstanceId &&
       ['HEALTH_CHECK', 'PEST_CHECK'].includes(i.taskType) &&
       dateInputValue(i.dueAt, timezone) <= today
   )

@@ -96,7 +96,7 @@ try {
   await manager.getByText('Winter Closure', { exact: true }).waitFor()
   assert.equal((await db.collectionQuietDay.findUniqueOrThrow({ where: { id: range.id } })).name, 'Winter Closure')
   await page.goto(`${baseURL}/c/${collection.slug}/locations/${office.id}`)
-  await manager.getByText('Inherited from collection', { exact: true }).waitFor()
+  await manager.getByText('Inherited from the collection or parent locations', { exact: true }).waitFor()
   await manager.getByRole('button', { name: 'Saturday', exact: true }).waitFor()
   await expect(manager.getByRole('button', { name: 'Saturday', exact: true })).toHaveAttribute('aria-pressed', 'true')
   for (const colorScheme of ['light', 'dark']) {
@@ -126,7 +126,10 @@ try {
   assert.ok(conflictDay)
   await page.goto(`${baseURL}/c/${collection.slug}/care`)
   await forecast.getByRole('button', { name: /scheduling conflict/ }).click()
-  await forecast.getByRole('alert').getByText('Care needs a scheduling decision').waitFor()
+  await expect(page.locator('[data-care-empty-focus]')).toHaveText('Care needs a scheduling decision.')
+  await expect(forecast.getByRole('button', { name: 'Resolve conflicts', exact: true })).toBeVisible()
+  await forecast.getByText('Scheduling details', { exact: true }).click()
+  await expect(forecast.getByText(/Scheduling conflict: no safe/)).toBeVisible()
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Conflict presentation fits at ${width}`)

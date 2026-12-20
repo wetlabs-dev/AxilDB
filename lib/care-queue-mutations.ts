@@ -7,7 +7,7 @@ import { prisma as database } from '@/lib/prisma'
 import { type AuthUser } from '@/lib/auth'
 import { collectionPath, requireCollectionAdmin, requireCollectionLogger } from '@/lib/collections'
 import { addCalendarDays, calendarDayIndexInTimeZone, formatDate, parseDateLocal, timeZoneForPreference } from '@/lib/time'
-import { nextOccurrence } from '@/lib/reminders'
+import { nextReminderAfter } from './quiet-reminders'
 import { descendantLocationIds } from '@/lib/locations'
 import { getCareQueue } from '@/lib/care-queue'
 import { emitDomainEvent } from '@/lib/events/emit'
@@ -121,7 +121,7 @@ async function complete(prisma: Prisma.TransactionClient, context: MutationConte
     const { reminder } = await requireMutationReminder(prisma, context, reminderId)
     const completedAt = new Date()
     const reminderTimezone = timeZoneForPreference(reminder.user.emailPreference)
-    const nextSendAt = nextOccurrence(completedAt, reminder.rrule, reminderTimezone)
+    const nextSendAt = nextReminderAfter(reminder.nextSendAt || reminder.dueAt, reminder.rrule, reminderTimezone, completedAt)
     await prisma.reminder.update({
       where: { id: reminderId },
       data: nextSendAt
@@ -530,7 +530,7 @@ async function bulk(prisma: Prisma.TransactionClient, context: MutationContext, 
       })
     : []
   const matchingQueueItems = queueItems.filter((item) =>
-    !item.completedAt
+    !item.completedAt && !item.schedulingConflict && !item.quietToday
     && item.plantInstanceId
     && validIds.has(item.plantInstanceId)
     && !skipped.includes(item.plantInstanceId)
@@ -609,7 +609,7 @@ async function bulk(prisma: Prisma.TransactionClient, context: MutationContext, 
     if (queueTaskType) {
       await tx.plantCareAdjustment.updateMany({
         where: { collectionId: context.collection.id, plantInstanceId: { in: eventPlants.map((plant) => plant.id) }, taskType: queueTaskType },
-        data: { snoozedUntil: null },
+        data: { snoozedUntil: null, nextDueAt: null },
       })
     }
 
@@ -620,7 +620,7 @@ async function bulk(prisma: Prisma.TransactionClient, context: MutationContext, 
       })
       if (!reminder) continue
       const reminderTimezone = timeZoneForPreference(reminder.user.emailPreference)
-      const nextSendAt = nextOccurrence(performedAt, reminder.rrule, reminderTimezone)
+      const nextSendAt = nextReminderAfter(reminder.nextSendAt || reminder.dueAt, reminder.rrule, reminderTimezone, performedAt)
       await tx.reminder.update({
         where: { id: reminder.id },
         data: nextSendAt ? { dueAt: nextSendAt, nextSendAt, completedAt: null } : { completedAt: performedAt, nextSendAt: null },
@@ -677,5 +677,19 @@ export async function runCareQueueMutation(action: CareQueueAction, fd: FormData
   if (action === 'bulk' && !identity) {
     identity = { operationId: val(fd, 'bulkCareBatchId') || '', issuedAt: Number(fd.get('bulkCareIssuedAt')) }
   }
-  return executeCareOperation(database, { collectionId: context.collection.id, userId: context.user.id, action, fd, identity }, tx => applyCareQueueMutation(tx, context, action, fd))
+  return executeCareOperation(database, { collectionId: context.collection.id, userId: context.user.id, action, fd, identity }, async tx => {
+    if (action === 'complete' && fd.get('quickCare') !== 'on') {
+      const timezone = timeZoneForPreference(await tx.emailPreference.findUnique({where:{userId:context.user.id}}))
+      const rows = await getCareQueue(tx, {collectionId:context.collection.id,collectionSlug:context.collection.slug,userId:context.user.id,timezone,persistQuietPlan:false})
+      const item = rows.find(row=>row.key === val(fd,'scheduledKey'))
+      if (!item || item.completedAt || item.schedulingConflict || item.quietToday ||
+          item.dueAt.toISOString() !== val(fd,'scheduledDate') || (item.locationId || '') !== fd.get('scheduledLocation') ||
+          item.taskType !== val(fd,'taskType') || item.plantInstanceId !== val(fd,'plantInstanceId') ||
+          item.reminderId !== val(fd,'reminderId') || item.bloomEventId !== val(fd,'bloomEventId') ||
+          item.conditionId !== val(fd,'conditionId')) {
+        throw new Error('The care schedule changed. Refresh the queue before recording care.')
+      }
+    }
+    return applyCareQueueMutation(tx,context,action,fd)
+  })
 }

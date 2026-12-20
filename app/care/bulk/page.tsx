@@ -118,7 +118,7 @@ export default async function BulkCarePage({
         getCareQueue(prisma, {
           collectionId: context.collection.id,
           collectionSlug: context.collection.slug,
-          userId: context.user.id,
+          userId: context.user.id, timezone,
         }),
       ])
     : [[], []]
@@ -129,7 +129,7 @@ export default async function BulkCarePage({
   for (const item of queueItems) {
     if (!item.plantInstanceId || item.completedAt) continue
     if (queueTaskType && item.taskType !== queueTaskType) continue
-    if (item.dueAt > now) continue
+    if (item.quietToday || item.schedulingConflict || item.dueAt > now) continue
     const rows = dueByPlant.get(item.plantInstanceId) || []
     rows.push(item)
     dueByPlant.set(item.plantInstanceId, rows)

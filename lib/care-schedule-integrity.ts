@@ -58,7 +58,7 @@ export async function auditCareScheduleBatch(db: PrismaClient | Prisma.Transacti
     }
     let quietException = false
     if (schedule.dueAt) {
-      const item = { key: `${task}:${plant.id}`, taskType: task, source: 'derived' as const, title: '', reason: '', dueAt: startOfDayInTimeZone(schedule.dueAt, timezone), priority: 0, overdueDays: 0, href: '', locationId: plant.currentLocationId, manualSchedule: Boolean(adjustment?.nextDueAt || adjustment?.snoozedUntil), cadenceDays: Math.max(1, Math.round((schedule.dueAt.getTime() - schedule.anchor!.getTime()) / 86400000)) }
+      const item = { key: `${task}:${plant.id}`, taskType: task, source: 'derived' as const, title: '', reason: '', dueAt: startOfDayInTimeZone(schedule.dueAt, timezone), priority: 0, overdueDays: 0, href: '', locationId: plant.currentLocationId, manualSchedule: Boolean(adjustment?.nextDueAt || schedule.basis === 'Snoozed'), cadenceDays: Math.max(1, Math.round((schedule.dueAt.getTime() - schedule.anchor!.getTime()) / 86400000)) }
       quietException = Boolean(calendarSchedule([item], config, now)[0]?.schedulingConflict)
     }
     if (discrepancy || quietException) rows.push({ instanceId: plant.id, plantId: plant.plantId, definitionId: plant.plantDefinitionId, location: plant.currentLocation?.name || null, activity, cadence: effective.cadence, source: effective.source, lastCompleted, anchor: schedule.anchor, expectedBaseDueAt: schedule.dueAt, basis: schedule.basis, queueState: adjustment?.disabled ? 'Explicitly suppressed' : schedule.dueAt ? 'Derived on demand; one outstanding occurrence' : 'No calculable occurrence', discrepancy: discrepancy || 'QUIET_DAY_EXCEPTION', quietException,

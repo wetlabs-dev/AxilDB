@@ -129,8 +129,8 @@ async function main() {
     assert.equal(await db.plantCareEvent.count({ where: { plantInstanceId: racing.id, eventType: 'WATERED' } }), 2)
     await Promise.all([edit(friId, friday), raceAction('snooze')])
     const racingTask = (await getCareQueue(db, scope)).find(item => item.plantInstanceId === racing.id)!
-    assert.equal(racingTask.manualSchedule, true, 'Snooze remains authoritative during a concurrent Quiet Day edit.')
-    assert.ok(racingTask.snoozedUntil)
+    assert.equal(racingTask.manualSchedule, false, 'An earlier snooze cannot pin the next natural occurrence after completion.')
+    assert.equal(racingTask.snoozedUntil,null)
     await db.collectionQuietDay.deleteMany({ where: { id: { in: [thuId, friId] } } })
     const manyIds: string[] = Array.from({ length: 1000 }, () => randomUUID())
     await db.plantInstance.createMany({ data: manyIds.map((id, index) => ({ id, collectionId: collection.id, plantDefinitionId: seqDefinition.id, plantId: `LOAD-${index}`, instanceType: 'ACQUIRED' })) })

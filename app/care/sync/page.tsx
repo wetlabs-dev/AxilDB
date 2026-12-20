@@ -1,8 +1,8 @@
-import { scheduleReview } from '@/lib/care-sync-review'
+import { scheduleReview, syncTasks, syncDestination } from '@/lib/care-sync-review'
 import { careViewContinuation, careViewReturnQuery } from '@/lib/care-view'
 import { BotanicalName } from '@/components/BotanicalName'
 import { plantDisplayName } from '@/lib/utils'
-import { quietDateReasons } from '@/lib/care-calendar'
+import { forecastConfiguration } from '@/lib/care-forecast-service'
 import Link from 'next/link'
 import { applyCareScheduleSync } from '@/app/care-schedule-actions'
 import { Button, Card, Field, Select, TextArea } from '@/components/ui'
@@ -54,14 +54,13 @@ export default async function CareScheduleSyncPage({
   const selectedCareTypes = normalizeCareTypes(allParams(params.careType)).filter((type) => syncCareTypes.includes(type as any))
   const selectedPlantIds = new Set(allParams(params.plantInstanceId))
 
-  const [definitions, locations, quietDays, quietRules, allItems] = await Promise.all([
+  const [definitions, locations, calendar, allItems] = await Promise.all([
     prisma.plantDefinition.findMany({
       where: { OR: [{ collectionId: context.collection.id }, { collectionId: null, isValidated: true }] },
       orderBy: [{ isValidated: 'desc' }, { genus: 'asc' }, { species: 'asc' }, { cultivarName: 'asc' }],
     }),
     prisma.location.findMany({ where: { collectionId: context.collection.id, status: 'ACTIVE' }, include: { locationType: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
-    prisma.collectionQuietDay.findMany({ where: { collectionId: context.collection.id, active: true } }),
-    prisma.collectionQuietDayShiftRule.findMany({ where: { collectionId: context.collection.id, active: true } }),
+    forecastConfiguration(prisma,{collectionId:context.collection.id,collectionSlug:context.collection.slug,timezone}),
     getCareQueue(prisma, { collectionId: context.collection.id, collectionSlug: context.collection.slug, userId: context.user?.id, timezone, workflowSessionVerified:!!context.user?.twoFactorVerifiedAt, internalWorkflows:true, persistQuietPlan:false }),
   ])
   const locationNodes = locations.map((location) => ({
@@ -96,13 +95,7 @@ export default async function CareScheduleSyncPage({
     },
   })
   const adjustmentByPlantType = new Map(existingAdjustments.map((adjustment) => [`${adjustment.plantInstanceId}:${adjustment.taskType}`, adjustment]))
-  const dueByPlantType = new Map<string, (typeof allItems)[number]>()
-  for (const item of allItems) {
-    if (!item.plantInstanceId || item.source==='protocol' || item.completedAt) continue
-    const key = `${item.plantInstanceId}:${item.taskType}`
-    const existing = dueByPlantType.get(key)
-    if (!existing || item.dueAt < existing.dueAt) dueByPlantType.set(key, item)
-  }
+  const dueByPlantType = syncTasks(allItems)
   const targetDueAt = parseTargetDueAt(targetDate, targetTime, timezone)
 
   const selectedPlants = plants.filter((plant) => selectedPlantIds.has(plant.id))
@@ -125,15 +118,15 @@ export default async function CareScheduleSyncPage({
       ? selectedPlants.flatMap((plant) => selectedCareTypes.map((careType) => {
         const current = dueByPlantType.get(`${plant.id}:${careType}`)
         const adjustment = adjustmentByPlantType.get(`${plant.id}:${careType}`)
-        const conflicts = quietDateReasons(targetDueAt, { quietDays, rules: quietRules, timezone }, plant.currentLocationId)
+        const destination = syncDestination(plant.currentLocationId,careType,targetDueAt,calendar,current)
         return {
           plant,
           careType,
           current,
-          proposed: targetDueAt,
+          proposed: destination.schedulingConflict ? null : destination.dueAt,
           currentCadence: adjustment?.cadenceOverrideDays || null,
           proposedCadence: syncCadence ? cadenceDays : null,
-          quietReason: conflicts.length ? `Explicit date preserved on Quiet Day: ${conflicts.map(rule => rule.name).join(', ')}. Choose another date if care is unavailable.` : null,
+          quietReason: destination.quietDayReason,
           deadlines: deadlinesByPlant.get(plant.id + ':' + careType) ?? [],
           action: adjustment ? 'UPDATED' : createMissing ? 'CREATED' : 'SKIPPED',
         }
@@ -268,7 +261,7 @@ export default async function CareScheduleSyncPage({
                     <td className="border-b border-stone-200 px-3 py-2">{careScheduleLabel(row.careType)}</td>
                     <td className="border-b border-stone-200 px-3 py-2">{row.current ? formatDateTime(row.current.dueAt, timezone) : 'No current schedule/queue item'}</td>
                     <td className="border-b border-stone-200 px-3 py-2">
-                      {row.action==='SKIPPED' ? 'No saved schedule adjustment. Creation is off.' : formatDateTime(row.proposed, timezone)}
+                      {row.action==='SKIPPED' ? 'No saved schedule adjustment. Creation is off.' : row.proposed ? dateInputValue(row.proposed, timezone) : 'Scheduling conflict'}
                       {row.deadlines.map((deadline,index)=><Link key={deadline.visit.enrollmentId+':'+index}
                         href={collectionPath(context.collection.slug,'/workflows/accessions/'+deadline.visit.enrollmentId)}
                         className="mt-1 block text-xs underline">
@@ -289,7 +282,7 @@ export default async function CareScheduleSyncPage({
             </table>
           </div>
           <form action={applyCareScheduleSync} className="mt-4 grid gap-3">
-            <input type="hidden" name="reviewKey" value={scheduleReview({collectionId:context.collection.id,
+            <input type="hidden" name="reviewKey" value={scheduleReview({calendar,plants:selectedPlants,items:allItems,collectionId:context.collection.id,
               plantIds:selectedPlants.map(p=>p.id),careTypes:selectedCareTypes,targetDueAt,timezone,
               createMissing,syncCadence,cadenceDays},existingAdjustments)} />
           <input type="hidden" name="queueView" value={queueView} />

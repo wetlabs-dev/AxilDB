@@ -75,6 +75,7 @@ function CompleteCareHiddenFields({ item, collectionSlug, back }: { item: CareQu
       <input type="hidden" name="back" value={back} />
       <input type="hidden" name="taskType" value={item.taskType} />
       {item.plantInstanceId && <input type="hidden" name="plantInstanceId" value={item.plantInstanceId} />}
+      {item.conditionId && <input type="hidden" name="conditionId" value={item.conditionId} />}
       {item.reminderId && <input type="hidden" name="reminderId" value={item.reminderId} />}
       {item.bloomEventId && <input type="hidden" name="bloomEventId" value={item.bloomEventId} />}
       {item.fertilizerRecipeId && <input type="hidden" name="fertilizerRecipeId" value={item.fertilizerRecipeId} />}
@@ -109,10 +110,10 @@ function PlantHeading({ item, collectionSlug }: { item: CareQueueItem; collectio
 }
 
 function QuietDayNotice({ item }: { item: CareQueueItem }) {
-  if (!item.quietDayReason) return null
+  if (!item.quietDayReason && !item.quietToday) return null
   return (
     <p role={item.schedulingConflict ? 'alert' : undefined} className={`rounded-md border px-2 py-1 text-xs font-medium ${item.schedulingConflict ? 'border-amber-300 ax-status-warning ax-text-warning' : 'border-[#c7d8bd] bg-[#f5fbf0] text-[#2f6b45]'}`}>
-      {item.quietDayReason}
+      {formatTypography(item.quietDayReason || 'Quiet Day here today. This task remains open.')}
     </p>
   )
 }
@@ -372,6 +373,7 @@ export function CareQueueItemCard({
   timezone?: string | null
   substrateVersions: Array<{ id: string; label: string }>
 }) {
+  canAct = canAct && !item.quietToday && !item.schedulingConflict
   const [desktopExpanded, setDesktopExpanded] = useState(false)
   const detailsId = `care-item-details-${item.key.replace(/[^a-zA-Z0-9_-]/g, '-')}`
   const summary = item.condition ? compactConditionSummary(item, timezone) : item.reason

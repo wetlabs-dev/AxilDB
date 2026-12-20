@@ -2494,11 +2494,12 @@ export async function createCareSheet(fd: FormData) {
       collectionId: context.collection.id,
       collectionSlug: context.collection.slug,
       userId: context.user.id,
+      timezone: timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:context.user.id}})),
     })
     const tasks = queue
       .filter((item) => item.plantInstanceId && selectedPlantSet.has(item.plantInstanceId))
       .filter((item) => selectedTaskTypes.has(item.taskType))
-      .filter((item) => item.dueAt <= rangeEnd)
+      .filter((item) => !item.schedulingConflict && !(item.quietToday && item.dueAt <= new Date()) && item.dueAt <= rangeEnd)
       .map(taskSnapshotFromQueueItem)
 
     if (tasks.length > 0) {

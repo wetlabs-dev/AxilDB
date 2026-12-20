@@ -32,8 +32,8 @@ function groupByLocation(items: CareQueueItem[]) {
 export function CareQueueChecklist({ collectionSlug, canAct, timezone, rangeEnd, queueView = '' }: { queueView?: string; collectionSlug: string; canAct: boolean; timezone?: string; rangeEnd: Date }) {
  const context = { collection: { slug: collectionSlug } }
  const { items: queue, authoritativeItems } = useCareQueue()
- const items = queue.filter(item => !item.completedAt && item.dueAt <= rangeEnd)
- const renderItems = authoritativeItems.filter(item => !item.completedAt && item.dueAt <= rangeEnd)
+ const items = queue.filter(item => !item.completedAt && !item.schedulingConflict && !(item.quietToday && item.dueAt <= new Date()) && item.dueAt <= rangeEnd)
+ const renderItems = authoritativeItems.filter(item => !item.completedAt && !item.schedulingConflict && !(item.quietToday && item.dueAt <= new Date()) && item.dueAt <= rangeEnd)
  const visibleKeys = new Set(items.map(item => item.key))
  const grouped = groupByLocation(renderItems)
  const back = `${collectionPath(collectionSlug, '/care/checklist')}?${new URLSearchParams({queueView})}`
@@ -106,13 +106,14 @@ export function CareQueueChecklist({ collectionSlug, canAct, timezone, rangeEnd,
                         ) : formatTypography(item.title)}
                       </p>
                       {item.plantName && <p className="truncate text-sm text-stone-700">{<BotanicalText text={item.plantName} />}</p>}
+                      {item.quietDayReason && <p className="text-xs">{formatTypography(item.quietDayReason)}</p>}
                       <WorkflowTaskSummary item={item} timezone={timezone} />
                       <p className="mt-1 line-clamp-2 text-xs text-stone-600">{formatTypography(item.reason)}</p>
                       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                         <Link href={item.href} className="inline-flex items-center whitespace-nowrap font-medium leading-5 text-[#2f6b45] underline">
                           {item.source === 'protocol' ? 'Review workflow' : item.source === 'treatment-plan' ? 'Continue plan' : 'View'}
                         </Link>
-                        {canAct && item.source !== 'protocol' && item.source !== 'treatment-plan' && (
+                        {canAct && !item.quietToday && item.source !== 'protocol' && item.source !== 'treatment-plan' && (
                           <CareActionForm actionName={item.taskType === 'REPOT' && item.repottingPlanAvailable ? 'planRepotting' : 'complete'} item={item} action={item.taskType === 'REPOT' && item.repottingPlanAvailable ? planRepottingTask : completeCareTask} className="inline-flex">
                             <input type="hidden" name="collectionSlug" value={context.collection.slug} />
                             <input type="hidden" name="back" value={back} />

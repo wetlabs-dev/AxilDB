@@ -1,3 +1,6 @@
+import { collectionRoleAtLeast } from './roles'
+import { scheduleDigest } from './care-calendar-store'
+import { scheduledCareAllowed } from './care-queue-view'
 import { availableMemory } from '@/lib/process-memory'
 import type { PrismaClient } from '@prisma/client'
 import { appUrl, sendEmail } from '@/lib/email'
@@ -47,6 +50,8 @@ export type CareQueueDigest = {
   categories: Record<CareDigestCategory, number>
   collections: CollectionDigest[]
   careQueueUrl: string
+  criticalWarnings?: number
+  conflictWarnings?: number
 }
 
 export type ServerHealthAlert = {
@@ -145,7 +150,7 @@ function careDigestCategory(type: CareTaskType): CareDigestCategory {
 }
 
 function isDue(item: CareQueueItem, now: Date, timezone?: string) {
-  return !item.completedAt && item.dueAt <= endOfDayInTimeZone(now, timezone)
+  return scheduledCareAllowed(item) && item.dueAt <= endOfDayInTimeZone(now, timezone)
 }
 
 function isDueToday(item: CareQueueItem, now: Date, timezone?: string) {
@@ -163,19 +168,30 @@ function enabled(value: boolean | null | undefined) {
   return value !== false
 }
 
+function digestHeading(digest: CareQueueDigest) {
+  if (digest.criticalWarnings) return 'Critical plant health warning'
+  if (digest.conflictWarnings) return 'Care schedule needs review'
+  return 'Care queue items are due'
+}
+
 export async function sendCareQueueDigestEmail(user: AlertUser, digest: CareQueueDigest) {
-  const collectionLines = digest.collections.map(
+  const warnings = [
+    ...(digest.criticalWarnings ? [`Critical plant issues to review · ${digest.criticalWarnings}`] : []),
+    ...(digest.conflictWarnings ? [`Upcoming scheduling conflicts · ${digest.conflictWarnings}. Review the care forecast before the restriction begins.`] : []),
+  ]
+  const collectionLines = digest.collections.filter(c=>c.totalDue).map(
     (collection) =>
       `${collection.name}: ${collection.totalDue} due (${collection.overdue} overdue). Categories: ${categorySummary(collection.categories) || 'care tasks'}.`,
   )
   const template = renderBrandedEmail({
-    title: 'AxilDB care queue digest',
-    preview: `${digest.totalDue} due care queue item${digest.totalDue === 1 ? '' : 's'} need attention.`,
+    title: warnings.length ? digestHeading(digest) : 'AxilDB care queue digest',
+    preview: warnings[0] || `${digest.totalDue} due care queue item${digest.totalDue === 1 ? '' : 's'} need attention.`,
     body: [
-      `You have ${digest.totalDue} due or overdue care queue item${digest.totalDue === 1 ? '' : 's'} across ${digest.collections.length} collection${digest.collections.length === 1 ? '' : 's'}.`,
+      ...warnings,
+      ...(digest.totalDue ? [`You have ${digest.totalDue} due or overdue care queue item${digest.totalDue === 1 ? '' : 's'} across ${collectionLines.length} collection${collectionLines.length === 1 ? '' : 's'}.`,
       `Overdue: ${digest.overdue}. Due today: ${digest.dueToday}.`,
       `By category: ${categorySummary(digest.categories) || 'care tasks'}.`,
-      ...collectionLines,
+      ...collectionLines] : []),
       'This digest includes broad care categories only; plant notes and private freeform content are not included.',
     ],
     actionLabel: 'Open care queue',
@@ -184,7 +200,7 @@ export async function sendCareQueueDigestEmail(user: AlertUser, digest: CareQueu
 
   return sendEmail({
     to: user.email,
-    subject: `AxilDB care queue digest: ${digest.totalDue} due`,
+    subject: warnings.length ? digestHeading(digest) : `AxilDB care queue digest: ${digest.totalDue} due`,
     text: template.text,
     html: template.html,
   })
@@ -265,7 +281,7 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
 
   for (const user of users) {
     const preference = user.emailPreference
-    if (!preference) continue
+    if (!preference || isInQuietHours(preference, now)) continue
     const timezone = timeZoneForPreference(preference)
     const emailEnabled = user.emailVerifiedAt && preference.careQueueDigestEmailEnabled &&
       shouldSendCareQueueDigest(preference, preference.careDigestEmailClaimedAt, now)
@@ -282,6 +298,7 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
       careQueueUrl: appUrl('/care'),
     }
 
+    const warnings: {collectionId:string; kind:'critical'|'conflict'; event:string}[] = []
     for (const membership of user.memberships) {
       const collection = membership.collection
       const items = await getCareQueue(prisma, { internalWorkflows:true, digestOnly:true,
@@ -292,7 +309,25 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
         timezone,
       })
       const dueItems = items.filter((item) => isDue(item, now, timezone))
-      if (!dueItems.length) continue
+      const initial = warnings.length
+      // The issue tracker and legacy conditions use different severity vocabularies.
+      // Project only the fields allowed to the reminder worker.
+      const issues = !collectionRoleAtLeast(membership.role,'LOGGER') ? [] : await prisma.plantIssue.findMany({
+        where: {plant:{collectionId:collection.id,status:'ACTIVE'},status:{in:['Open','Monitoring','Recurring']}},
+        select: {observations:{orderBy:[{recordedAt:'desc'},{id:'desc'}],take:1,select:{id:true,severity:true}}},
+      })
+      for (const {observations:[latest]} of issues) {
+        if (latest?.severity === 'Critical') warnings.push({collectionId:collection.id,kind:'critical',event:latest.id})
+      }
+      for (const item of items) {
+        const days = calendarDayIndexInTimeZone(item.dueAt,timezone) - calendarDayIndexInTimeZone(now,timezone)
+        if (collectionRoleAtLeast(membership.role,'LOGGER') && item.condition?.severity === 'CRITICAL' && (item.quietToday || item.schedulingConflict)) {
+          warnings.push({collectionId:collection.id,kind:'critical',event:scheduleDigest([item.condition.id,item.condition.updatedAt])})
+        } else if (!item.quietToday && item.schedulingConflict && days > 0 && days < 7) {
+          warnings.push({collectionId:collection.id,kind:'conflict',event:scheduleDigest([item.key,item.dueAt,item.locationId])})
+        }
+      }
+      if (!dueItems.length && initial === warnings.length) continue
 
       const collectionDigest: CollectionDigest = {
         id: collection.id,
@@ -316,7 +351,7 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
       digest.collections.push(collectionDigest)
     }
 
-    if (!digest.totalDue) continue
+    if (!digest.totalDue && !warnings.length) continue
 
     // Compare and reserve before external I/O. An interrupted send is ambiguous,
     // so only a confirmed pre-delivery skip can release a reservation.
@@ -324,38 +359,51 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
       if (!(channel === 'email' ? emailEnabled : pushEnabled)) continue
       const field = channel === 'email' ? 'careDigestEmailClaimedAt' : 'careDigestPushClaimedAt'
       try {
+        const pending = warnings.map(w=>({...w,id:scheduleDigest(['care-warning',user.id,channel,w.collectionId,w.kind,w.event])}))
+        const seen = pending.length ? new Set((await prisma.auditLog.findMany({where:{id:{in:pending.map(w=>w.id)}},select:{id:true}})).map(row=>row.id)) : new Set<string>()
+        const fresh = pending.filter(w=>!seen.has(w.id))
+        if (!digest.totalDue && !fresh.length) continue
+        const message = fresh.length ? {...digest,criticalWarnings:fresh.filter(w=>w.kind==='critical').length,conflictWarnings:fresh.filter(w=>w.kind==='conflict').length} : digest
         const claim = await prisma.emailPreference.updateMany({
           where: {
             id: preference.id, userId: user.id, timezone: preference.timezone,
             careQueueDigestSendTime: preference.careQueueDigestSendTime,
+            quietHoursStart:preference.quietHoursStart, quietHoursEnd:preference.quietHoursEnd,
             [field]: preference[field],
             ...(channel === 'email' ? {careQueueDigestEmailEnabled:true} : {
-              careQueueDigestPushEnabled:true, quietHoursStart:preference.quietHoursStart, quietHoursEnd:preference.quietHoursEnd,
+              careQueueDigestPushEnabled:true,
             }),
             user: {
               disabledAt: null,
               ...(channel === 'email' ? {email:user.email, emailVerifiedAt:user.emailVerifiedAt} : {}),
               AND: digest.collections.map(c => ({memberships:{some:{
-                collectionId:c.id, status:'ACTIVE', collection:{status:'ACTIVE'},
+                collectionId:c.id, status:'ACTIVE', role:user.memberships.find(m=>m.collectionId===c.id)?.role, collection:{status:'ACTIVE'},
               }}})),
             },
           },
           data: {[field]: now},
         })
         if (!claim.count) continue
+        if (fresh.length) await prisma.auditLog.createMany({data:fresh.map(w=>({
+          id:w.id,userId:user.id,collectionId:w.collectionId,action:'CARE_WARNING_RESERVED',entityType:'CARE_QUEUE',
+          summary:`Reserved ${channel} delivery for a ${w.kind} warning.`
+        }))})
         if (channel === 'push') {
           const result = await delivery.push(user.id, {
-            title: 'Care queue items are due',
-            body: `${digest.totalDue} care queue item${digest.totalDue === 1 ? '' : 's'} need attention.`,
+            title: digestHeading(message),
+            body: fresh.length ? 'Open the care queue to review the warning.' : `${digest.totalDue} care queue item${digest.totalDue === 1 ? '' : 's'} need attention.`,
             url: '/care', tag: 'care-queue-digest', preferenceKey: 'careQueueDigestPushEnabled',
           }, prisma)
           if (result.skipped) {
-            await prisma.emailPreference.updateMany({where:{id:preference.id,[field]:now},data:{[field]:preference[field]}})
+            await prisma.$transaction(async tx => {
+              if (fresh.length) await tx.auditLog.deleteMany({where:{id:{in:fresh.map(w=>w.id)},action:'CARE_WARNING_RESERVED'}})
+              await tx.emailPreference.updateMany({where:{id:preference.id,[field]:now},data:{[field]:preference[field]}})
+            })
             continue
           }
           if (!result.sent) { failed += 1; continue }
         } else {
-          await delivery.email(user, digest)
+          await delivery.email(user, message)
           sent += 1
         }
         await prisma.emailPreference.updateMany({

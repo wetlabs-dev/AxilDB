@@ -2,10 +2,14 @@ import { careCategoryPresentation } from '@/lib/care-category-presentation'
 import type { CareQueueItem, CareTaskType } from '@/lib/care-queue'
 import { startOfDayInTimeZone, endOfDayInTimeZone } from '@/lib/time'
 
+export function scheduledCareAllowed(item: Pick<CareQueueItem, 'completedAt' | 'schedulingConflict' | 'quietToday'>) {
+  return !item.completedAt && !item.schedulingConflict && !item.quietToday
+}
+
 export function filterCareQueue(items: CareQueueItem[], filter?: string | null, now = new Date(), timezone?: string) {
   const end = endOfDayInTimeZone(now, timezone)
   if (!filter || filter === 'all') return items.filter((item) => !item.completedAt)
-  if (filter === 'today') return items.filter((item) => !item.completedAt && item.dueAt <= end)
+  if (filter === 'today') return items.filter((item) => scheduledCareAllowed(item) && item.dueAt <= end)
   if (filter === 'overdue') return items.filter((item) => !item.completedAt && item.dueAt < startOfDayInTimeZone(now, timezone))
   if (filter === 'completed') return items.filter((item) => item.completedAt)
   if (filter === 'water') return items.filter((item) => !item.completedAt && item.taskType === 'WATER')
@@ -23,7 +27,7 @@ export function filterCareQueue(items: CareQueueItem[], filter?: string | null, 
 export function careQueueSummary(items: CareQueueItem[], now = new Date(), timezone?: string) {
   const active = items.filter((item) => !item.completedAt)
   return {
-    today: active.filter((item) => item.dueAt <= endOfDayInTimeZone(now, timezone)).length,
+    today: active.filter((item) => scheduledCareAllowed(item) && item.dueAt <= endOfDayInTimeZone(now, timezone)).length,
     overdue: active.filter((item) => item.dueAt < startOfDayInTimeZone(now, timezone)).length,
     health: active.filter((item) => ['HEALTH_CHECK', 'QUARANTINE_REVIEW'].includes(item.taskType)).length,
     propagation: active.filter((item) => item.taskType === 'PROPAGATION_CHECK').length,

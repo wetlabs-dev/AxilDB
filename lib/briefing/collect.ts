@@ -153,10 +153,11 @@ export async function collectBriefingSource(prisma: PrismaClient, options: {
     })
   }
 
+  const reminderDates = new Map(careItems.filter(i=>i.reminderId && !i.schedulingConflict && !(i.quietToday && i.dueAt <= now) && i.dueAt <= soon).map(i=>[i.reminderId,i.dueAt]))
   const source = {
     localDate: dateInputValue(now, options.timezone),
     timezone: options.timezone,
-    careQueue: careItems.slice(0, 20).map((item) => ({
+    careQueue: careItems.filter(i=>!i.schedulingConflict && !(i.quietToday && i.dueAt <= now)).slice(0, 20).map((item) => ({
       taskType: item.taskType,
       title: item.title,
       reason: item.reason,
@@ -166,10 +167,10 @@ export async function collectBriefingSource(prisma: PrismaClient, options: {
       overdueDays: item.overdueDays,
       href: item.href,
     })),
-    reminders: reminders.map((item) => ({
+    reminders: reminders.filter(item=>reminderDates.has(item.id)).map((item) => ({
       title: item.title,
       category: item.category,
-      dueAt: item.dueAt.toISOString(),
+      dueAt: reminderDates.get(item.id)!.toISOString(),
       entityType: item.entityType,
       plantId: plantReferenceByEntity.get(entityKey(item.entityType, item.entityId))?.plantId || null,
       plantName: plantReferenceByEntity.get(entityKey(item.entityType, item.entityId))?.plantName || null,

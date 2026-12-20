@@ -8,13 +8,13 @@ import { addCalendarDays, dateInputValue, parseDateLocal, startOfDayInTimeZone }
 export type ResolutionSelection = { key: string; token: string; direction: 'EARLIER' | 'LATER' }
 export async function deconflictionState(db: Prisma.TransactionClient, scope: ForecastScope) {
   const now = scope.now || new Date(), config = await forecastConfiguration(db, scope)
-  const items = await getCareQueue(db, { ...scope, now, persistQuietPlan: false })
+  const items = await getCareQueue(db, { ...scope, now, internalWorkflows:true, persistQuietPlan: false })
   const occurrences = projectCareOccurrences(items, config, now)
   const today = startOfDayInTimeZone(now, config.timezone), end = addCalendarDays(today, 7, config.timezone)
   const conflicts = occurrences.filter(item => item.schedulingConflict && item.dueAt < end)
   const rows = conflicts.slice(0, 500).map(item => {
     const key = manualCareKey(item, config.timezone)
-    return { key, token: scheduleDigest([key,item.scheduleAnchor,item.notBeforeDate,item.manualSchedule,scheduleRevision({...config,quietDays:effectiveQuietRules(config.quietDays,item.locationId)})]),
+    return { key, token: scheduleDigest([key,item.scheduleAnchor,item.notBeforeDate,item.manualSchedule,scheduleRevision({...config,quietDays:effectiveQuietRules(config.quietDays,item.locationId,config.parents)})]),
       title: item.title, plantName: item.plantName, plantId: item.plantId, href: item.href, taskType: item.taskType, location: item.locationName || 'No location', locationId: item.locationId, originalDate: dateInputValue(item.originalDueAt || item.dueAt,config.timezone), reason: item.quietDayReason, period: quietDateReasons(item.originalDueAt || item.dueAt,config,item.locationId).map(rule=>rule.name).join(' + ') || item.quietDayName || 'Quiet Days', projected: Boolean(item.projected), ...deconflictionSuggestions(item,config,now) }
   })
   return { now, config, items, occurrences, rows, total: conflicts.length }

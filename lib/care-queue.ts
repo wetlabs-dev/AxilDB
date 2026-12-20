@@ -5,11 +5,13 @@ import { treatmentProgress } from './protocols/progress'
 import { queueBatches,queueCareSettings } from './protocols/queue'
 import { inspectionCadence } from '@/lib/inspections'
 import { conditionPriority, conditionFollowUpDays } from '@/lib/care-queue-view'
-import { cadenceActivities, cadenceLabel, resolveInitialCareSchedule } from '@/lib/care-cadences'
+import { cadenceActivities, cadenceDueAt, cadenceLabel, resolveInitialCareSchedule } from '@/lib/care-cadences'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import type { PlantImageFrame } from '@/components/PlantImage'
 import { resolveCalendarPlan } from '@/lib/care-calendar-store'
-import type { QuietDate, ShiftRule } from '@/lib/care-calendar'
+import { reminderWindow } from './quiet-reminders'
+import { locationParents } from './quiet-day-visibility'
+import { calendarSchedule, type QuietDate, type ShiftRule } from '@/lib/care-calendar'
 import { normalizeTimeZone } from '@/lib/time'
 import { collectionPath } from '@/lib/collections'
 import { effectiveFertilizerAssignment, fertilizerRecipeSummary } from '@/lib/fertilizers'
@@ -53,8 +55,11 @@ export type CareQueueItem = {
   scheduleAnchor?: string
   cadenceDays?: number
   recurrenceRule?: string | null
+  recurrenceAnchor?: Date
   recurrenceCadence?: import('@/lib/care-cadences').Cadence
   schedulingConflict?: boolean
+  quietToday?: boolean
+  missingLocationLink?: boolean
   manualSchedule?: boolean
   manualDeconfliction?: boolean
   projected?: boolean
@@ -376,20 +381,23 @@ export async function getCareQueue(
   const pushDerived = (item: Omit<CareQueueItem, 'source' | 'href' | 'overdueDays' | 'priority'> & { basePriority: number }) => {
     const adjustment = item.plantInstanceId ? adjustmentMap.get(`${item.plantInstanceId}:${item.taskType}`) : null
     if (isSuppressed(adjustment, now)) return
-    const rawDueAt = item.plantInstanceId && !item.conditionId ? adjustment?.nextDueAt || item.dueAt : item.dueAt
+    const fixedTiming = Boolean(item.conditionId || item.taskType === 'QUARANTINE_REVIEW')
+    const rawDueAt = fixedTiming ? item.dueAt : adjustment?.nextDueAt || item.dueAt
     const adjusted = quietAdjusted(dayStart(rawDueAt, timezone), item.taskType, item.plantInstanceId)
-    const dueAt = adjustment?.snoozedUntil && dayStart(adjustment.snoozedUntil, timezone) > adjusted.dueAt ? dayStart(adjustment.snoozedUntil, timezone) : adjusted.dueAt
+    const snooze = !fixedTiming && adjustment?.snoozedUntil && dayStart(adjustment.snoozedUntil, timezone) >= adjusted.dueAt ? adjustment.snoozedUntil : null
+    const dueAt = snooze ? dayStart(snooze, timezone) : adjusted.dueAt
     const overdueDays = Math.max(0, daysBetween(now, dueAt, timezone))
     items.push({
       ...item,
       scheduleAnchor: [item.scheduleAnchor || item.dueAt.toISOString(), adjustment?.nextDueAt?.toISOString(), adjustment?.snoozedUntil?.toISOString()].join(':'),
-      manualSchedule: item.manualSchedule || Boolean(adjustment?.nextDueAt || adjustment?.snoozedUntil),
+      manualSchedule: item.manualSchedule || Boolean(adjustment?.nextDueAt || snooze),
+      reason: snooze ? item.reason.replace(/; based on [^.]+\./i, ' · Snoozed.') : item.reason,
       source: 'derived',
       dueAt,
       href: taskPath(collectionSlug, item.plantInstanceId, item.bloomEventId),
       overdueDays,
       priority: clampPriority(item.basePriority + overdueDays * 9),
-      snoozedUntil: adjustment?.snoozedUntil || null,
+      snoozedUntil: snooze,
       originalDueAt: adjusted.originalDueAt || null,
       quietDayName: adjusted.quietDayName || null,
       quietDayReason: adjusted.quietDayReason || null,
@@ -446,7 +454,7 @@ export async function getCareQueue(
           (activity==='WATERING'&&instruction?' Workflow guidance · '+instruction:''),
         scheduleAnchor: `${schedule.anchor?.toISOString() || 'initial'}:${JSON.stringify(cadence)}`,
         notBeforeDate: dateInputValue(latest ? addCalendarDays(dayStart(latest, timezone), 1, timezone) : dayStart(schedule.anchor!, timezone), timezone),
-        cadenceDays: Math.max(1, daysBetween(dueAt, schedule.anchor!, timezone)),
+        cadenceDays: Math.max(1, daysBetween(cadenceDueAt(schedule.anchor,cadence,timezone) || dueAt, schedule.anchor!, timezone)),
         recurrenceCadence: cadence,
         lastCompletedCareAt: latest || null,
         dueAt, basePriority: 55, plantInstanceId: instance.id, plantId: instance.plantId,
@@ -622,20 +630,31 @@ export async function getCareQueue(
     })
   }
 
+  // A reminder may outlive an open bloom or an active accession. Keep its location
+  // without reintroducing that accession into the routine care list.
+  const missingPlants = reminders.flatMap(r => r.entityType === 'PLANT_INSTANCE' && r.entityId && !instanceById.has(r.entityId) ? [r.entityId] : [])
+  const missingBlooms = reminders.flatMap(r => r.entityType === 'BLOOM_EVENT' && r.entityId && !openBloomById.has(r.entityId) ? [r.entityId] : [])
+  const reminderSelect = {id:true,plantId:true,currentLocationId:true,currentLocation:{select:{name:true}},plantDefinition:true} as const
+  const linkedPlants = new Map(missingPlants.length ? (await prisma.plantInstance.findMany({
+    where:{collectionId,id:{in:missingPlants}},select:reminderSelect
+  })).map(p=>[p.id,p]) : [])
+  const linkedBlooms = new Map(missingBlooms.length ? (await prisma.bloomEvent.findMany({
+    where:{collectionId,id:{in:missingBlooms},plantInstance:{collectionId}},select:{id:true,plantInstance:{select:reminderSelect}}
+  })).map(b=>[b.id,b.plantInstance]) : [])
   for (const reminder of reminders) {
     if (instances.some(i => i.repottingQueueItems.some(q => q.sourceReminderId === reminder.id))) continue
     const reminderAdjustment = reminder.entityType === 'PLANT_INSTANCE' && reminder.entityId
       ? adjustmentMap.get(`${reminder.entityId}:REMINDER`)
       : null
     if (isSuppressed(reminderAdjustment, now)) continue
-    const reminderDueAt = reminderAdjustment?.nextDueAt || reminder.nextSendAt || reminder.dueAt
+    const {dueAt:reminderDueAt, snoozedUntil} = reminderWindow(reminder.nextSendAt || reminder.dueAt,reminderAdjustment,reminder.lastSentAt)
     const adjusted = quietAdjusted(reminderDueAt, 'REMINDER', reminder.entityType === 'PLANT_INSTANCE' ? reminder.entityId || undefined : undefined)
-    const adjustedDueAt = reminderAdjustment?.snoozedUntil && dayStart(reminderAdjustment.snoozedUntil, timezone) > adjusted.dueAt ? dayStart(reminderAdjustment.snoozedUntil, timezone) : adjusted.dueAt
+    const adjustedDueAt = adjusted.dueAt
     const overdueDays = Math.max(0, daysBetween(now, adjustedDueAt, timezone))
     const reminderInstance = reminder.entityType === 'PLANT_INSTANCE' && reminder.entityId
-      ? instanceById.get(reminder.entityId)
+      ? instanceById.get(reminder.entityId) ?? linkedPlants.get(reminder.entityId)
       : reminder.entityType === 'BLOOM_EVENT' && reminder.entityId
-        ? openBloomById.get(reminder.entityId)?.plantInstance
+        ? openBloomById.get(reminder.entityId)?.plantInstance ?? linkedBlooms.get(reminder.entityId)
         : null
     const path = reminder.entityType === 'PLANT_INSTANCE' && reminder.entityId
       ? taskPath(collectionSlug, reminder.entityId)
@@ -643,8 +662,10 @@ export async function getCareQueue(
         ? collectionPath(collectionSlug, `/reminders`)
         : collectionPath(collectionSlug, '/reminders')
     items.push({
+      missingLocationLink: Boolean(!reminderInstance && reminder.entityId && ['PLANT_INSTANCE','BLOOM_EVENT'].includes(reminder.entityType || '')),
       manualSchedule: true,
       recurrenceRule: reminder.rrule,
+      recurrenceAnchor: dayStart(reminder.nextSendAt || reminder.dueAt, timezone),
       key: `REMINDER:${reminder.id}`,
       taskType: 'REMINDER',
       source: 'reminder',
@@ -661,7 +682,7 @@ export async function getCareQueue(
       ...itemLocation(reminderInstance),
       image: reminderInstance ? photosByInstance[reminderInstance.id] : undefined,
       completedAt: reminder.completedAt,
-      snoozedUntil: reminderAdjustment?.snoozedUntil || null,
+      snoozedUntil,
       originalDueAt: adjusted.originalDueAt || null,
       quietDayName: adjusted.quietDayName || null,
       quietDayReason: adjusted.quietDayReason || null,
@@ -669,7 +690,9 @@ export async function getCareQueue(
     })
   }
 
-  const plan = await resolveCalendarPlan(prisma, collectionId, [...new Map(items.map(item => [item.key, item])).values()], { quietDays: quietDayOverride || quietDays, rules: quietRuleOverride || quietRules, timezone }, now, persistQuietPlan)
+  const calendar = { quietDays: quietDayOverride || quietDays, rules: quietRuleOverride || quietRules, timezone, parents: locationParents(locations) }
+  const plan = await resolveCalendarPlan(prisma, collectionId, [...new Map(items.map(item => [item.key, item])).values()], calendar, now, persistQuietPlan)
+  const scheduledCount = plan.length
   if(staff){
     for(const review of settingReviews) plan.push({...review,quietDayReason:null})
     // The daily digest counts the whole local day. Group the same occurrences
@@ -718,7 +741,7 @@ export async function getCareQueue(
           const group=groups.get(key)??[]
           const compatible=!held.has(key) && task.dueAt<=through && (group.length===1 || sharedInspection(group))
           const candidate=routine.get(key)
-          const routineMatch=compatible && candidate && ['WATER','FERTILIZE','HEALTH_CHECK','PEST_CHECK','PROPAGATION_CHECK','BLOOM_CHECK'].includes(task.kind) &&
+          const routineMatch=compatible && candidate && !candidate.schedulingConflict && ['WATER','FERTILIZE','HEALTH_CHECK','PEST_CHECK','PROPAGATION_CHECK','BLOOM_CHECK'].includes(task.kind) &&
             dateInputValue(candidate.dueAt,timezone)===dateInputValue(dueAt,timezone) ? candidate : undefined
           const shared=compatible ? routineMatch??combined.get(key) : undefined
           const href=collectionPath(collectionSlug,'/workflows/accessions/'+e.id)
@@ -739,6 +762,12 @@ export async function getCareQueue(
         }
       }
     }
+  }
+  // Standalone protocol obligations retain their instants and authoritative deadlines.
+  for (let i = scheduledCount; i < plan.length; i++) {
+    const original = plan[i]
+    const [checked] = calendarSchedule([original], calendar, now)
+    plan[i] = { ...checked, dueAt: original.dueAt }
   }
   return plan.sort((a, b) => {
     if (Boolean(a.completedAt) !== Boolean(b.completedAt)) return a.completedAt ? 1 : -1

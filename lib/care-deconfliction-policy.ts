@@ -20,7 +20,7 @@ export function deconflictionSuggestions(item: CareQueueItem, config: CalendarCo
     for (let step=first;step<first+366;step++) {
       const candidate = addCalendarDays(original, sign*step, config.timezone)
       if (sign < 0 && candidate < today) break
-      if (candidate < today || notBefore && dateInputValue(candidate,config.timezone)<notBefore || isQuietDate(candidate,effectiveQuietRules(config.quietDays,item.locationId),config.timezone)) continue
+      if (candidate < today || notBefore && dateInputValue(candidate,config.timezone)<notBefore || isQuietDate(candidate,effectiveQuietRules(config.quietDays,item.locationId,config.parents),config.timezone)) continue
       const earlyWatering = item.taskType === 'WATER' && sign < 0
       return { earlyWatering, date: dateInputValue(candidate,config.timezone), exception: earlyWatering || step > limit || item.taskType === 'WATER' && preferred === 'EARLIER' && sign > 0, distance: Math.abs(calendarDayIndexInTimeZone(candidate,config.timezone)-calendarDayIndexInTimeZone(original,config.timezone)) }
     }

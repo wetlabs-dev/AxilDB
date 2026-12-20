@@ -1,4 +1,6 @@
 'use server'
+import { getCareQueue } from '@/lib/care-queue'
+import { forecastConfiguration } from '@/lib/care-forecast-service'
 import { scheduleReview } from '@/lib/care-sync-review'
 import { careViewContinuation } from '@/lib/care-view'
 
@@ -78,14 +80,17 @@ export async function applyCareScheduleSync(fd: FormData) {
         ...(definitionId ? { plantDefinitionId: definitionId } : {}),
         ...(allowedLocationIds.length ? { currentLocationId: { in: allowedLocationIds } } : {}),
       },
-      select: { id: true, plantId: true },
+      select: { id: true, plantId: true, currentLocationId:true },
     })
     if (plants.length !== plantIds.length) return null
     const existingAdjustments = await tx.plantCareAdjustment.findMany({
       where: { collectionId: context.collection.id, plantInstanceId: { in: plants.map((plant) => plant.id) }, taskType: { in: careTypes } },
     })
     const adjustmentByKey = new Map(existingAdjustments.map((adjustment) => [`${adjustment.plantInstanceId}:${adjustment.taskType}`, adjustment]))
-    if (scheduleReview({collectionId:context.collection.id,plantIds,careTypes,targetDueAt,timezone,
+    const scope = {collectionId:context.collection.id,collectionSlug:context.collection.slug,userId:context.user.id,timezone}
+    const calendar = await forecastConfiguration(tx,scope)
+    const items = await getCareQueue(tx,{...scope,workflowSessionVerified:!!context.user.twoFactorVerifiedAt,internalWorkflows:true,persistQuietPlan:false})
+    if (scheduleReview({calendar,plants,items,collectionId:context.collection.id,plantIds,careTypes,targetDueAt,timezone,
       createMissing,syncCadence,cadenceDays},existingAdjustments) !== val(fd,'reviewKey')) return null
     const createdBatch = await tx.careScheduleSyncBatch.create({
       data: {

@@ -16,9 +16,9 @@ assert.equal(dateInputValue(plan.find(item => item.key === 'succulent')!.dueAt, 
 assert.equal(dateInputValue(plan.find(item => item.key === 'pest-a')!.dueAt, timezone), '2026-10-21')
 assert.equal(plan.find(item => item.key === 'pest-a')!.dueAt.getTime(), plan.find(item => item.key === 'pest-b')!.dueAt.getTime())
 const fixed = calendarSchedule([{ ...task('manual'), manualSchedule: true }, task('overdue', 'WATER', '2026-10-18')], { ...config, quietDays: [...config.quietDays, { ...quiet, id: 'old', date: date('2026-10-18') }] }, now)
-assert.equal(dateInputValue(fixed.find(item => item.key === 'manual')!.dueAt, timezone), '2026-10-20')
+assert.equal(dateInputValue(fixed.find(item => item.key === 'manual')!.dueAt, timezone), '2026-10-21')
 assert.equal(dateInputValue(fixed.find(item => item.key === 'overdue')!.dueAt, timezone), '2026-10-18')
-assert.match(fixed.find(item => item.key === 'manual')!.quietDayReason!, /explicit/)
+assert.match(fixed.find(item => item.key === 'manual')!.quietDayReason!, /Requested/)
 const daily = calendarSchedule([{ ...task('daily', 'WATER', '2026-10-20', 1), notBeforeDate: '2026-10-20' }], config, now)
 assert.equal(dateInputValue(daily[0].dueAt, timezone), '2026-10-20', 'Never advance assessment to the day just completed.')
 assert.equal(daily[0].schedulingConflict, true)
@@ -39,8 +39,8 @@ for (const [start, end] of [['2026-03-07', '2026-03-13'], ['2026-10-31', '2026-1
   assert.equal(days[6].date, end)
   for (let i = 0; i < 7; i++) assert.equal(days[i].date, dateInputValue(addCalendarDays(date(start), i, timezone), timezone))
 }
-const reminderDays = careForecast([{ ...task('daily-reminder', 'REMINDER', '2026-10-19'), manualSchedule: true, recurrenceRule: 'FREQ=DAILY' }], { ...config, quietDays: [] }, now)
-assert.ok(reminderDays.every(day => day.categories.REMINDER === 1), 'Recurring reminders share the existing recurrence rules.')
+const reminderDays = careForecast([{ ...task('daily-reminder', 'REMINDER', '2026-10-19'), manualSchedule: true, recurrenceRule: 'FREQ=DAILY' }], config, now)
+assert.deepEqual(reminderDays.map(day => day.categories.REMINDER || 0), [1,0,1,1,1,1,1], 'Quiet reminders resume on the first available day without doubling up.')
 console.log('Calendar policy: short/long watering, grouped workload, manual/overdue exceptions, bounded shifts, retained advanced work, repeated forecasts, boundary halo, DST, leap year and year/month rollover passed.')
 
 // Scoped rules use the same calendar engine as collection-wide care.
@@ -59,7 +59,7 @@ const union = { ...weekend, quietDays: [...weekend.quietDays, { ...quiet, id: 'c
 
 assert.equal(quietDateReasons(date('2026-10-25'), union, 'office').length, 2)
 assert.equal(quietDateReasons(date('2026-10-25'), union, 'home').length, 1)
-assert.equal(quietDateReasons(date('2026-10-24'), weekend, 'office-child').length, 0, 'No implicit parent inheritance.')
+assert.equal(quietDateReasons(date('2026-10-24'), {...weekend,parents:{office:null,'office-child':'office'}}, 'office-child').length, 1, 'Parent restrictions reach descendants.')
 assert.equal(effectiveQuietRules(weekend.quietDays, 'home').length, 0)
 const vacation = { ...weekend, quietDays: [{ ...quiet, locationId: 'office', quietType: 'DATE_RANGE', date: null, startDate: date('2026-12-24'), endDate: date('2027-01-03') }] }
 const unsafe = calendarSchedule([office('closure', '2026-12-29')], vacation, date('2026-12-20'))
@@ -68,8 +68,8 @@ assert.equal(unsafe[0].schedulingConflict, true)
 assert.equal(quietDateReasons(date('2027-01-01'), vacation, 'office').length, 1)
 assert.equal(quietDateReasons(date('2027-01-01'), vacation, 'home').length, 0)
 const manualOffice = calendarSchedule([{ ...office('manual-office'), manualSchedule: true }], weekend, now)
-assert.equal(dateInputValue(manualOffice[0].dueAt, timezone), '2026-10-24')
-assert.match(manualOffice[0].quietDayReason!, /explicit/)
+assert.equal(dateInputValue(manualOffice[0].dueAt, timezone), '2026-10-26')
+assert.match(manualOffice[0].quietDayReason!, /Requested/)
 
 const weekdaysDraft = proposedQuietDays(union, { kind: 'weekly', locationId: 'office', weekdays: [6,0,6] }, 'collection')
 assert.equal(weekdaysDraft.length, 3, 'Weekday deduplication preserves collection rules.')
@@ -110,7 +110,7 @@ const blockedForecast = careForecast(allBlocked, fullWeek, now)
 assert.equal(blockedForecast.reduce((sum, day) => sum + day.total, 0), 0)
 assert.equal(blockedForecast.reduce((sum, day) => sum + day.conflicts.length, 0), assortment.length, 'Conflicts remain visible without masquerading as scheduled tasks.')
 const protectedTasks = [{ ...task('done'), completedAt: now }, { ...task('snoozed'), manualSchedule: true }, { ...task('workflow', 'HEALTH_CHECK'), manualSchedule: true }]
-assert.deepEqual(signature(calendarSchedule(protectedTasks, fullWeek, now)), signature(protectedTasks))
+assert.deepEqual(calendarSchedule(protectedTasks, fullWeek, now).map(t=>!!t.schedulingConflict),[false,true,true])
 // Seeded invariant checks require no additional testing dependency.
 let seed = 90127
 const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32 }
