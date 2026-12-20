@@ -41,3 +41,12 @@ result = deploymentProgress(job('DEPLOYING', 'RECOVERED', { failedStage: 'DEPLOY
 assert.equal(result.success, false); assert.equal(result.rows[6].status, 'failed')
 assert.ok(terminalDeployment('FAILED')); assert.ok(terminalDeployment('RECOVERED')); assert.equal(terminalDeployment('RUNNING'), false)
 console.log('Deployment presentation mapping passed: queued, active, sequential progress, failure, explicit migration skip, finalizing, unknown stage, recovered and terminal success.')
+
+const hardened = {kind: 'PHASE_TWO'} as const
+result = deploymentProgress(job('BUILDING', 'RUNNING', hardened))
+assert.equal(result.rows.find(r=>r.id==='BACKUP')?.status, 'pending')
+assert.equal(result.completed,1)
+assert.equal(result.total,7)
+assert.equal(deploymentProgress(job('MIGRATING','RUNNING',{...hardened,hasMigrations:false})).active?.id,'MIGRATING')
+assert.equal(deploymentProgress(job('VERIFYING','QUEUED')).settled,0)
+assert.equal(deploymentProgress(job('VERIFYING','UNKNOWN')).determinate,false)

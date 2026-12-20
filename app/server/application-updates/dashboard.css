@@ -1,0 +1,578 @@
+.updates {
+  container-type: inline-size;
+  color: var(--ax-text);
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  --line: 1px solid var(--ax-border);
+  --pad: clamp(0.9rem, 2.2cqi, 1.45rem);
+}
+.updates > header {
+  margin-bottom: 1.2rem;
+}
+.updates > header p,
+.updates .up-muted,
+.updates dt {
+  color: var(--ax-muted);
+}
+.updates > header a {
+  font-weight: 600;
+  color: var(--ax-primary);
+}
+.updates h2,
+.updates h3,
+.updates .up-history > summary {
+  font-weight: 700;
+  line-height: 1.24;
+}
+.updates h2,
+.updates .up-history > summary {
+  font-size: 1.24rem;
+}
+.updates h3 {
+  font-size: 1rem;
+}
+.updates h2,
+.updates .up-row,
+.updates .up-history > summary,
+.up-transition {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.updates svg {
+  flex-shrink: 0;
+}
+.updates h2 svg,
+.up-history summary svg {
+  color: var(--ax-primary);
+}
+.updates .up-row,
+.up-transition {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.up-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.up-flow:empty {
+  display: none;
+}
+.updates :is(.up-panel, dialog) {
+  background: var(--ax-surface-solid);
+  border: var(--line);
+  border-radius: 1rem;
+  padding: var(--pad);
+  min-width: 0;
+  color: var(--ax-text);
+}
+.updates dialog {
+  max-width: min(32rem, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  margin: auto;
+}
+.updates .up-panel > * + *,
+.updates .up-limited {
+  margin-top: 1rem;
+}
+.updates :is(button, select) {
+  border: 1px solid var(--ax-border-strong);
+  border-radius: 0.55rem;
+  max-width: 100%;
+  min-height: 2.75rem;
+  color: var(--ax-text);
+  background: var(--ax-elevated);
+  padding: 0.5rem 0.83rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.updates button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+}
+.updates button:hover:not(:disabled) {
+  border-color: var(--ax-primary);
+  background: var(--ax-primary-wash);
+}
+.updates button.up-primary {
+  background: var(--ax-action);
+  color: var(--ax-action-text);
+  border-color: var(--ax-action);
+}
+.updates button.up-primary:hover:not(:disabled) {
+  background: var(--ax-action-hover);
+}
+.updates button.up-danger {
+  background: var(--ax-danger-soft);
+  color: var(--ax-danger-strong);
+  border-color: var(--ax-danger);
+}
+.updates button.up-danger:hover:not(:disabled) {
+  border-color: var(--ax-danger);
+  background: var(--ax-danger-soft);
+  text-decoration: underline;
+}
+.updates :is(button, select):disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.updates button.up-link {
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  padding: 0;
+}
+.updates :is(summary, .up-row a) {
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 600;
+  min-height: 2.75rem;
+  align-content: center;
+  color: var(--ax-primary-strong);
+}
+.updates :is([id], button, summary, select) {
+  scroll-margin-top: 6rem;
+}
+.updates code {
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+.updates input[type='checkbox'] {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
+  accent-color: var(--ax-action);
+}
+.updates .up-grid,
+.up-checks {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.updates dt {
+  font-size: 0.8rem;
+  margin-bottom: 0.15rem;
+}
+.up-grid dd {
+  font-weight: 600;
+  font-size: 0.94rem;
+}
+.updates .up-grid {
+  padding: 1rem 0;
+  border-block: var(--line);
+}
+.updates [data-tone] {
+  color: var(--ax-muted-strong);
+  background: var(--ax-bg-soft);
+}
+.updates [data-tone='good'],
+.updates [data-tone='busy'] {
+  background: var(--ax-primary-wash);
+  color: var(--ax-primary-strong);
+}
+.updates [data-tone='bad'] {
+  background: var(--ax-danger-soft);
+  color: var(--ax-danger-strong);
+}
+.updates [data-tone='warning'],
+.up-recovery,
+.up-history-note {
+  background: var(--ax-warning-soft);
+  color: var(--ax-warning);
+}
+.updates .up-badge,
+.updates .up-notice {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.77rem;
+  border-radius: 2rem;
+  padding: 0.28rem 0.6rem;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+.updates .up-notice,
+.up-history-note {
+  display: flex;
+  align-items: flex-start;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border-radius: 0.6rem;
+  padding: 0.8rem 0.95rem;
+  gap: 0.6rem;
+}
+.updates .up-notice svg {
+  margin-top: 0.1rem;
+}
+.updates .up-row .deployment-details {
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.updates .up-row .deployment-details[open] {
+  width: 100%;
+}
+.updates .up-transition {
+  justify-content: flex-start;
+  font-weight: 600;
+  gap: 0.65rem;
+}
+.up-transition code {
+  background: var(--ax-primary-wash);
+  border-radius: 0.3rem;
+  padding: 0.2rem 0.4rem;
+}
+.updates .up-commits {
+  border-block: var(--line);
+  max-height: 12rem;
+  overflow: auto;
+}
+.up-commits li {
+  padding: 0.6rem 0;
+}
+.up-commits li + li {
+  border-top: var(--line);
+}
+.up-commits code {
+  color: var(--ax-muted);
+  margin-right: 0.5rem;
+}
+.updates .up-checks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  border: var(--line);
+  border-radius: 0.6rem;
+}
+.up-checks p {
+  color: var(--ax-muted-strong);
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  margin-top: 0.3rem;
+}
+.updates .up-monitor {
+  display: grid;
+  gap: var(--pad);
+  grid-template-columns: minmax(0, 1fr);
+}
+.up-track,
+.up-side {
+  min-width: 0;
+}
+.updates .up-side,
+.up-limited {
+  border-top: var(--line);
+  padding-top: 1rem;
+}
+.updates .up-facts {
+  margin-top: 0.65rem;
+}
+.up-facts > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.65rem;
+  padding: 0.25rem 0;
+  font-size: 0.8rem;
+}
+.up-facts dd {
+  font-weight: 500;
+}
+.updates .deployment-meter {
+  height: 0.46rem;
+}
+.updates .deployment-stage-label,
+.updates .deployment-caption {
+  font-size: 0.79rem;
+}
+.updates .deployment-stage-label {
+  margin-left: auto;
+}
+.updates .deployment-stage-content {
+  padding: 0.35rem 0.65rem;
+}
+.updates .deployment-stage-completed .deployment-stage-indicator {
+  background: var(--ax-action);
+  color: var(--ax-action-text);
+}
+.updates .deployment-connector-done {
+  background: var(--ax-primary);
+}
+.updates .deployment-details {
+  padding-top: 0;
+  margin-top: 0.6rem;
+}
+.updates .up-side .deployment-details {
+  border-bottom: var(--line);
+  margin-bottom: 0.5rem;
+}
+.updates .deployment-details dl > div {
+  margin-bottom: 0.5rem;
+}
+.updates .up-recent {
+  max-height: 14rem;
+  overflow: auto;
+  font-size: 0.8rem;
+}
+.up-recent li {
+  border-top: var(--line);
+  padding: 0.45rem 0;
+}
+.up-recent span {
+  font-size: 0.7rem;
+  color: var(--ax-muted);
+  font-weight: 600;
+}
+.up-recent [data-level='ERROR'] {
+  color: var(--ax-danger);
+}
+.up-recent [data-level^='WARN'] {
+  color: var(--ax-warning);
+}
+.up-recent p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.updates .deployment-log-section label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.updates .deployment-log-section pre {
+  margin-top: 0.5rem;
+  line-height: 1.65;
+}
+.updates .up-history {
+  padding-block: 0.4rem;
+}
+.updates .up-history > summary {
+  color: var(--ax-text);
+  min-height: 3.25rem;
+}
+.up-history > summary::after {
+  content: '';
+  margin-left: auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  width: 0.55rem;
+  height: 0.55rem;
+  transform: rotate(45deg);
+}
+.up-history[open] > summary::after {
+  transform: rotate(225deg);
+}
+.up-history table {
+  font-size: 0.82rem;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 0.7rem;
+}
+.up-history :is(td, th) {
+  padding: 0.65rem 0.45rem;
+  border-top: var(--line);
+}
+.up-history th {
+  background: var(--ax-bg-soft);
+}
+.up-history tr[aria-current] {
+  background: var(--ax-primary-wash);
+}
+.up-history td:first-child,
+.up-history td:nth-child(2) {
+  max-width: 10rem;
+}
+.up-history td:nth-child(3) {
+  max-width: 14rem;
+}
+.up-history td:last-child {
+  white-space: nowrap;
+}
+.updates .up-storage {
+  font-size: 0.875rem;
+}
+.up-storage fieldset {
+  min-width: 0;
+}
+.up-storage fieldset label {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.up-storage select {
+  font-size: 1rem;
+  padding-right: 1.5rem;
+}
+@container (min-width:48rem) {
+  .updates .up-grid {
+    grid-template-columns: 0.7fr 1.1fr 1fr 1.45fr 1fr;
+  }
+  .updates .up-monitor {
+    grid-template-columns: minmax(0, 1.9fr) minmax(17rem, 1fr);
+  }
+  .updates .up-side {
+    border: 0;
+    border-left: var(--line);
+    padding: 0 0 0 var(--pad);
+  }
+}
+@container (max-width:52rem) {
+  .up-history table,
+  .up-history tbody,
+  .up-history tr {
+    display: block;
+  }
+  .up-history thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .up-history tr {
+    padding: 0.75rem;
+    border-top: var(--line);
+  }
+  .up-history tr td:nth-child(n) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.25rem 0;
+    max-width: none;
+    border: 0;
+  }
+  .up-history td[data-label]::before {
+    content: attr(data-label);
+    color: var(--ax-muted);
+  }
+}
+@container (max-width:40rem) {
+  .updates .up-checks {
+    grid-template-columns: 1fr;
+  }
+  .updates .up-transition {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .up-transition svg {
+    transform: rotate(90deg);
+  }
+  .up-storage fieldset > *,
+  .up-storage select,
+  .updates .up-row > button.up-primary {
+    width: 100%;
+  }
+  .updates .deployment-stage {
+    gap: 0.2rem;
+  }
+  .updates .deployment-stage-label {
+    margin-left: 0;
+  }
+  .updates .up-grid div:nth-child(4) {
+    grid-column: 1/-1;
+    grid-row: 3;
+  }
+  .updates .up-grid {
+    gap: 0.65rem;
+  }
+  .updates .up-history > summary {
+    font-size: 1.05rem;
+  }
+}
+.updates .up-track .up-notice {
+  margin: 0.65rem 0;
+}
+.updates .up-track .up-active {
+  margin-top: 0.8rem;
+  font-size: 0.9rem;
+  color: var(--ax-primary-strong);
+}
+.updates .up-grid .up-link {
+  margin-block: -0.65rem;
+  text-align: left;
+  font-size: 0.82rem;
+}
+.updates .up-checks summary {
+  margin-top: -0.55rem;
+  min-height: 2.75rem;
+}
+.updates .up-checks p {
+  margin-top: 0;
+}
+.updates [data-completed='true'] .deployment-stage {
+  min-height: 2.65rem;
+  padding-bottom: 0.3rem;
+}
+.updates [data-completed='true'] .deployment-stage-content {
+  padding-block: 0.23rem;
+}
+.updates [data-completed='true'] .deployment-timeline {
+  margin-bottom: 0;
+}
+.updates .up-monitor .deployment-stage-pending .deployment-stage-indicator {
+  border-color: var(--ax-border-strong);
+}
+@container (min-width:55rem) {
+  .updates .up-storage {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    column-gap: 1.5rem;
+  }
+  .updates .up-storage > :is(h2, .up-notice, p) {
+    grid-column: 1/-1;
+  }
+  .updates .up-storage > .up-limited {
+    border: 0;
+    border-left: var(--line);
+    padding: 0 0 0 1.5rem;
+  }
+  .updates .up-storage > section:has(table) {
+    grid-column: 1/-1;
+  }
+  .updates .up-storage > section:has(table) + .up-limited {
+    grid-column: 1/-1;
+    border-left: none;
+    border-top: var(--line);
+    padding: 1rem 0 0;
+  }
+}
+.updates .deployment-log-section pre {
+  overflow-anchor: none;
+}
+@container (max-width:36rem) {
+  .up-storage table,
+  .up-storage tbody,
+  .up-storage tr,
+  .up-storage th,
+  .up-storage caption {
+    display: block;
+  }
+  .up-storage thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .up-storage td {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.15rem 0.5rem;
+  }
+  .up-storage td::before {
+    content: attr(data-label);
+    color: var(--ax-muted);
+  }
+}

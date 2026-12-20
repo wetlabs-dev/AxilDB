@@ -1,3 +1,4 @@
+import { prisma } from '@/lib/prisma'
 import { validRequestOrigin } from '@/lib/request-origin'
 import { NextRequest, NextResponse } from 'next/server'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -5,6 +6,8 @@ import { getCurrentUser, requireServerAdmin, audit } from '@/lib/auth'
 import {
   callDeploymentAgent,
   type DeploymentEvent,
+  type DeploymentJob,
+  type DeploymentStatus,
   type DeploymentOperation,
 } from '@/lib/deployment-agent'
 export const dynamic = 'force-dynamic'
@@ -20,15 +23,25 @@ async function authorize() {
   return requireServerAdmin()
 }
 function failure(error: unknown) {
-  const message =
-    error instanceof Error ? error.message : 'Deployment operation failed.'
+  const message = error instanceof Error ? error.message : 'Deployment operation failed.'
   if (/NEXT_REDIRECT|permission|admin|Sign in/i.test(message))
-    return json(
-      { error: 'Verified server administrator access is required.' },
-      403
-    )
+    return json({ error: 'Verified server administrator access is required.' }, 403)
   return json({ error: message }, 409)
 }
+// Resolve only actors already in the authorized response. Audit IDs remain immutable.
+async function labelRequesters(jobs: (DeploymentJob | null)[]) {
+  const ids = [...new Set(jobs.flatMap((job) => (job?.actor ? [job.actor] : [])))]
+  if (!ids.length) return
+  const accounts = await prisma.user
+    .findMany({
+      where: { id: { in: ids } },
+      select: { id: true, email: true },
+    })
+    .catch(() => []) // A directory lookup must never interrupt job monitoring.
+  const labels = new Map(accounts.map((account) => [account.id, account.email] as const))
+  for (const job of jobs) if (job) job.actorLabel = labels.get(job.actor)
+}
+
 export async function GET(req: NextRequest) {
   try {
     const user = await authorize()
@@ -38,9 +51,21 @@ export async function GET(req: NextRequest) {
       return json({ error: 'Invalid deployment operation.' }, 400)
     if (mode !== 'status' && !/^[a-f0-9]{32}$/.test(id))
       return json({ error: 'Invalid deployment job.' }, 400)
-    if (mode === 'status')
-      return json(await callDeploymentAgent('STATUS', user.id, {}, req.signal))
-    if (mode === 'job') return json(await callDeploymentAgent('JOB', user.id, { jobId: id }, req.signal))
+    if (mode === 'status') {
+      const status = await callDeploymentAgent<DeploymentStatus>('STATUS', user.id, {}, req.signal)
+      await labelRequesters([...status.history, status.activeJob, status.lastSuccessfulUpgrade])
+      return json(status)
+    }
+    if (mode === 'job') {
+      const job = await callDeploymentAgent<DeploymentJob>(
+        'JOB',
+        user.id,
+        { jobId: id },
+        req.signal
+      )
+      await labelRequesters([job])
+      return json(job)
+    }
     if (mode === 'recovery')
       return json(
         await callDeploymentAgent(

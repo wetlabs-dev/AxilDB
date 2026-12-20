@@ -1,3 +1,4 @@
+import { checkDashboard } from './check-update-dashboard.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, createHash } from 'node:crypto'
 import { chromium, expect } from '@playwright/test'
@@ -303,7 +304,18 @@ try {
     page.getByText('Upgrade completed successfully.', { exact: false })
   ).toBeVisible({ timeout: 45000 })
   const state = await (await context.request.get(endpoint)).json()
+  assert.ok(interruptions > 0)
   assert.equal(state.history.length, 1)
+  assert.equal(state.history[0].actor,userId)
+  assert.equal(state.history[0].actorLabel,admin.email)
+  const jobUrl=endpoint+'?mode=job&jobId='+state.history[0].id
+  assert.equal((await loggerContext.request.get(jobUrl)).status(),403)
+  await db.user.update({where:{id:userId},data:{email:'renamed-'+stamp+'@example.test'}})
+  const renamed=await (await context.request.get(jobUrl)).json()
+  assert.equal(renamed.actorLabel,'renamed-'+stamp+'@example.test')
+  assert.equal(renamed.actor,userId)
+  await db.user.update({where:{id:userId},data:{email:admin.email}})
+  await checkDashboard(context,base,state)
   assert.equal(state.history[0].status, 'COMPLETED')
   assert.ok(startPayload)
   const repeated = await context.request.post(endpoint, {
@@ -352,9 +364,11 @@ try {
     if (route.request().method() !== 'GET') return route.continue()
     const url = new URL(route.request().url())
     if (url.searchParams.get('mode') === 'events') {
-      const event = { id: 1, job_id: renderJob.id, timestamp: new Date(Date.now() - 18000).toISOString(), stage: renderJob.stage, level: 'INFO', message: renderJob.stage.charAt(0) + renderJob.stage.slice(1).toLowerCase() }
+      // Each emitted stage receives its own cursor, including across reconnects.
+      const eventId = ['PREFLIGHT','BACKUP','BUILDING','COMPLETED'].indexOf(renderJob.stage) + 2
+      const event = { id: eventId, job_id: renderJob.id, timestamp: new Date(Date.now() - 18000).toISOString(), stage: renderJob.stage, level: 'INFO', message: renderJob.stage.charAt(0) + renderJob.stage.slice(1).toLowerCase() }
       if (url.searchParams.get('stream') === '1') return route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(event)}\n\n` })
-      return route.fulfill({ json: { events: url.searchParams.get('after') === '1' ? [] : [event] } })
+      return route.fulfill({ json: { events: Number(url.searchParams.get('after')) >= eventId ? [] : [event] } })
     }
     statusReads++
     return route.fulfill({ json: { ...state, history: [renderJob], activeJob: ['RUNNING', 'QUEUED'].includes(renderJob.status) ? renderJob : null } })

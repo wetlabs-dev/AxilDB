@@ -30,13 +30,14 @@ export type DeploymentJob = {
   revision: string
   previous: string | null
   actor: string
+  actorLabel?: string
   stage: string
   status: string
   created: string
   started: string | null
   finished: string | null
   data: {
-    kind?: 'BUILD_CACHE_CLEANUP' | 'STORAGE_RETENTION'
+    kind?: 'PHASE_TWO' | 'BUILD_CACHE_CLEANUP' | 'STORAGE_RETENTION'
     cacheCleanup?: { beforeAvailableBytes: number; afterAvailableBytes: number; availableDeltaBytes: number; checkedAt: string; policy: string; removed?: number; days?: number }
     backup?: string
     migrationStatus?: string

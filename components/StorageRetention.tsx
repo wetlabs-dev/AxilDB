@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { StorageReview } from '@/lib/deployment-agent'
 
 const policies = {
@@ -24,18 +24,27 @@ export function StorageRetention({
   const [policy, setPolicy] = useState<keyof typeof policies>('build')
   const [days, setDays] = useState(30)
   const [confirmed, setConfirmed] = useState(false)
+  const [expired, setExpired] = useState(false)
+  useEffect(() => {
+    setConfirmed(false)
+    setExpired(false)
+    if (!review?.expires) return
+    const timer = setTimeout(
+      () => setExpired(true),
+      Math.max(0, review.expires * 1000 - Date.now())
+    )
+    return () => clearTimeout(timer)
+  }, [review])
   function reset() {
     clear()
     setConfirmed(false)
   }
   return (
-    <section id="storage" className="space-y-4 rounded-lg border p-4">
-      <h2 className="text-xl font-bold">
-        Server storage and deployment retention
-      </h2>
+    <section className="space-y-3">
+      <h3>Deployment retention</h3>
       <p>
-        Review one cleanup at a time. No automatic deletion. Allow active builds
-        and maintenance to finish first.
+        Review one cleanup at a time. No automatic deletion. Allow active builds and maintenance to
+        finish first.
       </p>
       <fieldset disabled={busy} className="flex flex-wrap items-end gap-3">
         <label>
@@ -84,16 +93,29 @@ export function StorageRetention({
           Review storage
         </button>
       </fieldset>
-      {review && review.policy === policy && review.days === days && (
+      <p className="up-muted">
+        {policy === 'build'
+          ? 'Includes recent unused layers. The next build may take longer.'
+          : policy === 'images'
+          ? 'Remove eligible old tags while preserving active and recovery images.'
+          : 'Remove eligible scanner database copies while keeping scan reports.'}
+      </p>
+      {expired && review && (
+        <p role="alert">Review expired. Review storage again before approving removal.</p>
+      )}
+      {review && !expired && review.policy === policy && review.days === days && (
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-md border p-3">
               <h3 className="font-bold">Deployment filesystem</h3>
               <p>
-                {gib(review.state.available)} available of{' '}
-                {gib(review.state.total)}
+                {gib(review.state.available)} available of {gib(review.state.total)}
               </p>
-              <p role="status">
+              <p
+                role="status"
+                className="up-notice"
+                data-tone={review.state.available <= 24 * 2 ** 30 ? 'warning' : 'good'}
+              >
                 {review.state.available <= 24 * 2 ** 30
                   ? 'Low space. Web upgrades require more than 24 GiB free.'
                   : 'Above the 24 GiB minimum. Run preflight before upgrading.'}
@@ -101,16 +123,13 @@ export function StorageRetention({
               <p>
                 {review.sameDevice
                   ? 'Docker reports the same filesystem.'
-                  : `Docker directory has ${gib(
-                      review.docker.available
-                    )} available separately.`}
+                  : `Docker directory has ${gib(review.docker.available)} available separately.`}
               </p>
             </div>
             <div className="rounded-md border p-3">
-              <h3 className="font-bold">Deployment history</h3>
+              <h3 className="font-bold">Retained deployments</h3>
               <p>
-                {review.completed} successful records across{' '}
-                {review.deployments} workspaces
+                {review.completed} successful records across {review.deployments} workspaces
               </p>
               <p>{gib(review.scannerBytes)} in scanner database copies</p>
               <p>{review.legacyImages} distinct legacy images preserved</p>
@@ -118,53 +137,47 @@ export function StorageRetention({
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <caption className="text-left font-semibold">
-                Docker storage estimates
-              </caption>
+              <caption className="text-left font-semibold">Docker storage estimates</caption>
               <thead>
                 <tr>
-                  {['Category', 'Active / total', 'Size', 'Reclaimable'].map(
-                    (h) => (
-                      <th key={h} className="p-2">
-                        {h}
-                      </th>
-                    )
-                  )}
+                  {['Category', 'Active / total', 'Size', 'Reclaimable'].map((h) => (
+                    <th key={h} className="p-2">
+                      {h}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {review.rows.map((row) => (
                   <tr key={row.Type} className="border-t">
                     <th className="p-2">{row.Type}</th>
-                    <td>
+                    <td data-label="Active / total">
                       {row.Active} / {row.TotalCount}
                     </td>
-                    <td>{row.Size}</td>
-                    <td>{row.Reclaimable}</td>
+                    <td data-label="Size">{row.Size}</td>
+                    <td data-label="Reclaimable">{row.Reclaimable}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <p className="text-sm">
-            Docker counts shared layers. Totals can overlap, and reclaimable
-            space includes protected images. Actual free space is measured after
-            cleanup.
+            Docker counts shared layers. Totals can overlap, and reclaimable space includes
+            protected images. Actual free space is measured after cleanup.
           </p>
           <div className="space-y-3 rounded-lg border p-3">
             <h3 className="font-bold">{policies[policy]}</h3>
             {policy === 'build' ? (
               <p>
-                Docker will remove all build cache unused at execution time,
-                including recent entries. Future builds may take longer.
+                Docker will remove all build cache unused at execution time, including recent
+                entries. Future builds may take longer.
               </p>
             ) : (
               <>
                 <p>
-                  Keep the latest {review.floor} successful deployments,
-                  deployments from the last {days} days, incomplete runs, active
-                  and recovery references, and images used by stopped
-                  containers.
+                  Keep the latest {review.floor} successful deployments, deployments from the last{' '}
+                  {days} days, incomplete runs, active and recovery references, and images used by
+                  stopped containers.
                 </p>
                 <p>
                   {review.targets.length} selected of {review.eligible} eligible
@@ -186,8 +199,8 @@ export function StorageRetention({
               </>
             )}
             <p>
-              Backups, volumes, containers, scan reports, software inventories
-              and deployment manifests stay in place.
+              Backups, volumes, containers, scan reports, software inventories and deployment
+              manifests stay in place.
             </p>
             {(policy === 'build' || review.targets.length > 0) && (
               <>
@@ -198,11 +211,12 @@ export function StorageRetention({
                     checked={confirmed}
                     onChange={(e) => setConfirmed(e.target.checked)}
                   />
-                  I approve permanent removal within this scope and confirm no
-                  other builds are running.
+                  I approve permanent removal within this scope and confirm no other builds are
+                  running.
                 </label>
                 <button
-                  disabled={!confirmed || busy}
+                  className="up-danger"
+                  disabled={!confirmed || busy || expired}
                   onClick={() => {
                     reset()
                     void operate('STORAGE_APPLY', {
@@ -213,13 +227,12 @@ export function StorageRetention({
                   }}
                 >
                   Run reviewed cleanup
-                </button>
+                </button>{' '}
                 <button disabled={busy} onClick={reset}>
                   Cancel
                 </button>
                 <p className="text-sm">
-                  Review expires after ten minutes. Rerun preflight after
-                  cleanup.
+                  Review expires after ten minutes. Rerun preflight after cleanup.
                 </p>
               </>
             )}
