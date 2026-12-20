@@ -1,6 +1,6 @@
 'use client'
 import { DeploymentProgress } from '@/components/DeploymentProgress'
-import { terminalDeployment } from '@/lib/deployment-progress'
+import { requiresMigrationConsent, terminalDeployment } from '@/lib/deployment-progress'
 import { Terminal } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
@@ -27,6 +27,7 @@ export function ApplicationUpdates({ configured, initialJobId = '' }: { configur
   const [migrationConsent, setMigrationConsent] = useState(false)
   const [typedRevision, setTypedRevision] = useState('')
   const [preflight, setPreflight] = useState<Preflight | null>(null)
+  const needsMigrationConsent = requiresMigrationConsent(preflight, status?.capabilities)
   const [jobId, setJobId] = useState(initialJobId)
   const [events, setEvents] = useState<DeploymentEvent[]>([])
   const cursor = useRef(0)
@@ -686,7 +687,7 @@ export function ApplicationUpdates({ configured, initialJobId = '' }: { configur
                 : 'Verify the target revision, database and proxy readiness before recording an interrupted deployment as completed. No deployment or migration operation is replayed.'}
           </p>
           {confirmation.operation === 'START_UPGRADE' &&
-            preflight?.migrationReview?.requiresApproval && (
+            needsMigrationConsent && (
               <fieldset className="space-y-3 rounded border p-3">
                 <p>
                   These migrations contain SQL that may remove data, replace
@@ -725,7 +726,7 @@ export function ApplicationUpdates({ configured, initialJobId = '' }: { configur
               disabled={
                 busy ||
                 (confirmation.operation === 'START_UPGRADE' &&
-                  Boolean(preflight?.migrationReview?.requiresApproval) &&
+                  needsMigrationConsent &&
                   (!migrationConsent ||
                     typedRevision !== short(confirmation.revision)))
               }

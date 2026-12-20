@@ -1,4 +1,15 @@
-import type { DeploymentJob } from '@/lib/deployment-agent'
+import type { DeploymentJob, Preflight } from '@/lib/deployment-agent'
+
+// Phase II requires a revision-bound digest even for application-only releases.
+// Only skip typed consent when both sources agree that no SQL is pending.
+export function requiresMigrationConsent(preflight: Preflight | null, capabilities?: string[]) {
+  if (!preflight?.migrationReview?.requiresApproval) return false
+  return !capabilities?.includes('phase-two-web-v1') ||
+    !preflight.ready ||
+    preflight.migrations.length !== 0 ||
+    preflight.migrationReview.files.length !== 0
+}
+
 export const deploymentStages = [
   { id: 'PREFLIGHT', label: 'Preflight', description: 'Checking deployment prerequisites', done: 'Environment checks passed' },
   { id: 'BACKUP', label: 'Backup', description: 'Creating a recovery backup', done: 'Recovery backup verified' },
