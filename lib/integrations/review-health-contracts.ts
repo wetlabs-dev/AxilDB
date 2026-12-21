@@ -17,7 +17,7 @@ const str = z.string(),
 const actor = z.enum(['self', 'other', 'unknown'])
 const plant = scope.extend({ plantInstanceId: id })
 export const history = plant.extend(page)
-const paged = (item: z.ZodType) =>
+const paged = (item: z.core.$ZodType) =>
   z.strictObject({ items: z.array(item), hasMore: z.boolean() })
 export const observations = plant.extend({
   issueId: id,

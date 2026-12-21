@@ -11,11 +11,15 @@ export const page = {
   offset: z.number().int().min(0).max(50000).default(0),
   limit: z.number().int().min(1).max(100).default(25),
 }
+// Registry consumers only parse values and export JSON schemas. Keeping Zod’s
+// fluent builder methods out of this shared type avoids expanding hundreds
+// of recursive schema types in the memory-limited production build.
+export type OperationSchema = z.core.$ZodType & Pick<z.ZodType, 'parse' | 'safeParse'>
 export type Spec = {
   id: string
   label: string
-  input: z.ZodType
-  output?: z.ZodType
+  input: OperationSchema
+  output?: OperationSchema
   dependencies: string[]
   role: 'LOGGER' | 'GARDENER' | 'MANAGER'
   group:

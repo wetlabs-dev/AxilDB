@@ -61,7 +61,7 @@ export const graph = z
     truncated: z.boolean(),
   })
   .strict()
-function page<T extends z.ZodType>(schema: T) {
+function page<T extends z.core.$ZodType>(schema: T) {
   return z
     .object({
       items: z.array(schema),

@@ -93,7 +93,7 @@ export const filters = scope.extend({
   from: z.iso.datetime().optional(),
   until: z.iso.datetime().optional(),
 })
-const list = (item: z.ZodType) => z.strictObject({ hasMore: bool, items: z.array(item) })
+const list = (item: z.core.$ZodType) => z.strictObject({ hasMore: bool, items: z.array(item) })
 export const batches = filters.extend({ limit: page.limit.removeDefault().max(10).default(5) })
 const batchResult = list(
   z.strictObject({

@@ -1,3 +1,4 @@
+import type { OperationSchema } from './care-review-spec'
 import { z } from 'zod'
 import { careTaskTypes } from '../care-task-types'
 import { treatmentApplicationOutcomes, treatmentFinalOutcomes } from '../treatments'
@@ -84,7 +85,7 @@ const base = z.strictObject({
   nextOffset: count.nullable(),
 })
 const included = z.boolean().describe('This sample member contributes one to the numerator.')
-const result = (group: z.ZodType, row: z.ZodType) => base.extend({ group, items: z.array(row).max(50) })
+const result = (group: OperationSchema, row: OperationSchema) => base.extend({ group, items: z.array(row).max(50) })
 const record = z.strictObject({ id, included })
 const instance = record.extend({ plantInstanceId: id })
 const event = record.extend({ plantInstanceId: id.nullable(), date: z.iso.datetime() })
@@ -123,8 +124,8 @@ const therapy = ['treatments.history.read', 'care.plans.read', 'treatments.plans
 function members(
   name: string,
   label: string,
-  input: z.ZodType,
-  output: z.ZodType,
+  input: OperationSchema,
+  output: OperationSchema,
   dependencies: string[] = []
 ): Spec {
   return {

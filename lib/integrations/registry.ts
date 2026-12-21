@@ -1,3 +1,4 @@
+import type { OperationSchema } from './care-review-spec'
 import {reviews,identifiers} from './care-review-list'
 import {grouping,validateGroups} from './permission-groups'
 import * as admin from './collection-contracts'
@@ -18,7 +19,7 @@ import * as core from './core-contracts'
 export const handlerNames = ['resolveLabel','recordRead','recordChange','protocolRead','protocolChange','protocolReport','preparationRead','preparationWrite','careGroup','adminChange','wishlistList','locationTypes','tasks','planDraft','planQuery','repotChange','substrateHistory','plantQuery','reminderChange','reminderList','scaleMix','substrateList','scheduleRead','scheduleEdit','visualRecords','intelMissing','intelExecute','intelGuide','intelLocation','intelStop','intelOverride','intelProfile','intelDrill','intelPests','intelObserve','intelSimulation','intelPatterns','intelSummary', 'intelAttention', 'intelHistory', 'intelEnvironment', 'intelAcquisitions', 'intelWorkload', 'intelCurator', 'intelInbox', 'intelSuggest', 'intelResearch', 'intelConfigure', 'intelRun','suspectSport','provenanceRead','retirePreview','retireCommit','promotionPreview','promotionCommit','registrationRead','stabilityRecord','milestone','repairPreview','repairCommit','accessionLife','lineageGraph','propagationHistory','bloomHistory','sportHistory','startBloom','changeBloom','propagationOutcome','propagationPreview','propagationCommit','profiles','profilePreview','profileCommit','inspection','monitor','issues', 'observeIssue', 'info', 'me', 'collections', 'collection', 'locations', 'location', 'instances', 'instance', 'definitions', 'definition', 'products', 'product', 'productCreate', 'productUpdate', 'recipes', 'recipe', 'recipeCreate', 'recipeUpdate', 'recipeValidate', 'recipeScale', 'careHistory', 'treatmentHistory', 'careQueue', 'carePreview', 'treatmentPreview', 'careCommit', 'treatmentCommit', 'moveSingle', 'movePreview', 'moveCommit', 'recipeUsage', 'recipeCompare', 'assignmentRead', 'assignmentWrite', 'recipeArchive', 'recipeRestore', 'recipeActivate', 'mergePreview', 'mergeCommit', 'previewStatus'] as const
 export type Operation = {
   id: string; permission: string; displayName: string; description: string; category: string
-  method: 'GET' | 'POST'; path: string; inputSchema: z.ZodType; outputSchema: z.ZodType
+  method: 'GET' | 'POST'; path: string; inputSchema: OperationSchema; outputSchema: OperationSchema
   supportedScopes: ResourceScope['type'][]; accessType: 'read' | 'write'; riskLevel: 'low' | 'structural' | 'bulk'; confirmation?: 'axildb'; dependencies?: string[]
   defaultGrant: false; lifecycle: 'active'; introduced: string
   mcp: { enabled: boolean; toolName: string; annotations: { readOnlyHint: boolean; destructiveHint: false; idempotentHint: true; openWorldHint: false } }
@@ -28,10 +29,10 @@ const collectionQuery = querySchema.pick({ q: true, collectionId: true, offset: 
 const locationQuery = collectionQuery.extend({ locationId: querySchema.shape.locationId })
 const definitionQuery = collectionQuery
 const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const
-function operation(id: string, displayName: string, description: string, category: string, path: string, toolName: string, handler: Operation['handler'], inputSchema: z.ZodType, outputSchema: z.ZodType, supportedScopes: ResourceScope['type'][]): Operation {
+function operation(id: string, displayName: string, description: string, category: string, path: string, toolName: string, handler: Operation['handler'], inputSchema: OperationSchema, outputSchema: OperationSchema, supportedScopes: ResourceScope['type'][]): Operation {
   return { id, permission: id, displayName, description, category, method: 'GET', path: `/api/v1/${path}`, inputSchema, outputSchema, supportedScopes, accessType: 'read', riskLevel: 'low', defaultGrant: false, lifecycle: 'active', introduced: 'v1', mcp: { enabled: true, toolName, annotations }, handler }
 }
-function workflowOperation(id: string, displayName: string, description: string, path: string, handler: Operation['handler'], inputSchema: z.ZodType, outputSchema: z.ZodType, options: { post?: boolean; write?: boolean; bulk?: boolean; scopes?: ResourceScope['type'][]; dependencies?: string[] } = {}): Operation {
+function workflowOperation(id: string, displayName: string, description: string, path: string, handler: Operation['handler'], inputSchema: OperationSchema, outputSchema: OperationSchema, options: { post?: boolean; write?: boolean; bulk?: boolean; scopes?: ResourceScope['type'][]; dependencies?: string[] } = {}): Operation {
   return { ...operation(id, displayName, description, id.startsWith('products.') ? 'Products' : id.startsWith('recipes.') ? 'Recipes' : id.startsWith('care.') ? 'Care' : 'Treatments', path, id.replaceAll('.', '_'), handler, inputSchema, outputSchema, options.scopes ?? ['site','collection']), method: options.post ? 'POST' : 'GET', introduced: 'v2', accessType: options.write ? 'write' : 'read', riskLevel: options.bulk ? 'bulk' : options.write ? 'structural' : 'low', dependencies: options.dependencies ?? [], ...(options.bulk ? { confirmation: 'axildb' as const } : {}), mcp: { enabled: true, toolName: id.replaceAll('.', '_'), annotations: { ...annotations, readOnlyHint: !options.write } } }
 }
 function relationalOperation(...args: Parameters<typeof workflowOperation>): Operation {
@@ -51,7 +52,7 @@ const groupedReceipt = audit.committed.extend({
 })
 function protocolOps():Operation[]{
   const list:Operation[]=[]
-  function add(key:string,label:string,input:z.ZodType,output:z.ZodType,write=false){
+  function add(key:string,label:string,input:OperationSchema,output:OperationSchema,write=false){
     const handler=!write?'protocolRead':key.startsWith('report.')?'protocolReport':'protocolChange'
     const dependencies=[...protocolReads]
     if(/^(edit|publish)\./.test(key)) dependencies.push('care.profiles.read','substrates.list','workflows.drafts.list','workflows.references.read','workflows.drafts.read')

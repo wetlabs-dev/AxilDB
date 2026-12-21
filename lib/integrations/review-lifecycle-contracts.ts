@@ -56,7 +56,7 @@ export const lineage = history.extend({
   direction: z.enum(['ancestors', 'descendants', 'both']).default('both'),
 })
 export const corrections = history.extend({ eventId: id })
-function page<T extends z.ZodType>(item: T) {
+function page<T extends z.core.$ZodType>(item: T) {
   return z.strictObject({ items: z.array(item), nextAfter: id.nullable() })
 }
 const details = { notes: z.string().nullable() }

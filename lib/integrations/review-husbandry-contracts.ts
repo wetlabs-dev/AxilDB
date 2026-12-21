@@ -1,3 +1,4 @@
+import type { OperationSchema } from './care-review-spec'
 import { z } from 'zod'
 import { scope, change, lookup, patch, id, text, page, target, type Spec } from './care-review-spec'
 import { scheduleQuery, scheduleResult } from './audit-contracts'
@@ -172,8 +173,8 @@ function spec(
   id: string,
   label: string,
   dependencies: string[],
-  input: z.ZodType,
-  output?: z.ZodType,
+  input: OperationSchema,
+  output?: OperationSchema,
   confirm?: string
 ): Spec {
   return { group, role, id, label, dependencies, input, output, confirm }
