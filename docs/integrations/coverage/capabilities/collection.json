@@ -653,7 +653,7 @@
       "collection.wishlist.research.commit"
     ],
     "coverage": "limited",
-    "detail": "Append dated research and cited URLs or separately confirmed private observations. Existing entries remain intact.",
+    "detail": "Append dated research or confirmed private observations with a public listing URL and variant. Observations expose listing identity, source and historical availability. Monitoring, review and verification are distinct.",
     "authority": "Manager for the administration operations. Active membership, MFA and collection scope for the operation and its dependencies. Changes require both grants and signed-in approval.",
     "evidence": [
       "lib/integrations/administration.ts",
@@ -1607,5 +1607,30 @@
     "backlog": [
       "B-COL-07"
     ]
+  },
+  {
+    "id": "collection.wishlist.watch",
+    "domain": "Wishlist Watch",
+    "name": "Monitor an acquisition target and review personal sightings",
+    "native": [
+      "app/watch-actions.ts",
+      "app/wishlist/page.tsx",
+      "app/acquisitions/page.tsx"
+    ],
+    "operations": [
+      "collection.wishlist.watch.read",
+      "collection.wishlist.watch.monitor.preview",
+      "collection.wishlist.watch.monitor.commit",
+      "collection.wishlist.watch.review.preview",
+      "collection.wishlist.watch.review.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Read a page of current listings and personal events by target. Replace target policy or review one event. Bulk review and listing exclusion remain native.",
+    "authority": "Active manager membership, MFA, current grant and all collection-scoped source grants. Writes require paired permissions and signed-in approval.",
+    "evidence": [
+      "lib/integrations/wishlist-watch.ts",
+      "scripts/check-integrations-watch.ts"
+    ],
+    "backlog": []
   }
 ]

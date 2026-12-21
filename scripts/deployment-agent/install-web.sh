@@ -62,6 +62,7 @@ sys.path.insert(0,os.path.realpath('scripts/deployment-agent'))
 import web_release as w
 w.migration()
 w.workflow.migration()
+w.watch.review_files()
 plan=w.live(revision=w.REV)
 w.check_images(plan)
 w.require(w.schema(w.DB)==149,'Expected the existing Phase II schema')
@@ -73,7 +74,7 @@ test "$approval" = 'INSTALL PHASE II WEB'
 install -d -m 0755 "$dest" "$dest/scripts" "$lib"
 install -m 0644 scripts/deployment-agent/*.py "$lib/"
 install -m 0644 scripts/deployment-agent/{phase2-web.conf,install-web.sh,"$socket","$service"} "$lib/"
-for f in docker/phase2/roles.sql scripts/oauth/database-role.sql prisma/migrations/20261213190000_inspections/migration.sql prisma/migrations/20261217200000_longitudinal_protocols/migration.sql scripts/deployment-agent/cadence-reader.sql; do
+for f in docker/phase2/roles.sql scripts/oauth/database-role.sql prisma/migrations/20261213190000_inspections/migration.sql prisma/migrations/20261217200000_longitudinal_protocols/migration.sql prisma/migrations/20261221180000_wishlist_watch/migration.sql prisma/migrations/20261221193000_watch_recovery/migration.sql prisma/migrations/20261221210000_deferred_ai/migration.sql prisma/migrations/20261222160000_curator_catalog_read/migration.sql scripts/deployment-agent/cadence-reader.sql; do
   install -D -m 0644 "$f" "$dest/$f"
 done
 test -d "$units/axildb-deploy.service.d" || install -d -m 0755 "$units/axildb-deploy.service.d"

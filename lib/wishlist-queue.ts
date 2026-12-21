@@ -34,6 +34,8 @@ export async function queueWishlistResearch(
   const settings = await tx.aiCuratorSettings.findUnique({ where: { id: 'global' } })
   if (!collection.aiFeaturesEnabled || !collection.aiCuratorEnabled || !settings?.enabled)
     throw Error('AI Curator is disabled. Review your manual entry below.')
+  if (!settings.deferredCurator || !['gpt-6-luna','gpt-6.1-terra'].includes(settings.model))
+    throw Error('Background research is unavailable. Continue manually.')
   const budget = await budgetSnapshot(tx, settings)
   const estimate = wishlistEstimate(settings)
   if (!withinWishBudget(settings, budget)) throw Error('Research budget unavailable. Continue manually.')

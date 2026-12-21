@@ -1,0 +1,123 @@
+"""Exercise an offline Watch controller exchange in a networkless Linux container.
+
+Input is a local SHA-256 image ID for the reviewed backup image. The tar stream
+contains the prior controller, candidate package and tests only. No host binds,
+Docker socket, application credentials or live installation are available.
+"""
+import argparse
+import io
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tarfile
+import tempfile
+from unittest.mock import patch
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'scripts/deployment-agent'))
+import workflow_maintenance as controller
+
+
+def fixture():
+    # Called by the inner process with all filesystem operations under /tmp.
+    base = Path.cwd()
+    if base != Path('/tmp/watch-test') or not sys.flags.isolated or not sys.dont_write_bytecode:
+        raise RuntimeError('Expected isolated fixture')
+    c = controller
+    c.watch_mode()
+    active, saved = base/'active', base/'saved'
+    with ZipFile(base/'fixture.pyz') as archive:
+        c.require(archive.read('storage-mode') == b'3', 'Wrong controller generation')
+        files = {key: archive.read(key) for key in c.OLD}
+        fixed = json.loads(archive.read('manifest.json'))['fixed']
+    c.verify_watch_payload(files)
+    c.require(set(fixed).isdisjoint(c.OLD), 'Original hashes cannot override new inputs')
+    before, after = {**fixed, **c.OLD}, {**fixed, **c.WATCH_INPUTS}
+    for key in files:
+        try:
+            c.verify_watch_payload({**files, key: files[key] + b' '})
+        except RuntimeError:
+            continue
+        raise RuntimeError('Altered payload accepted')
+    c.check_tree(active, before)
+    c.smoke(active, False)
+    c.stage(active, saved, files, after)
+    # Keep real imports, file ownership, hashes, sync, atomic rename and recovery.
+    # No systemd, state database or services exist in this networkless fixture.
+    with patch.multiple(c, ACTIVE=active, SAVED=saved), patch.object(c, 'system', return_value=''), \
+            patch.object(c, 'idle'), patch.object(c, 'probe') as probe:
+        c.switch(before, after)
+        c.check_tree(active, after)
+        c.smoke(active)
+        c.rollback_controller(before, after)
+        c.check_tree(active, before)
+        c.rollback_controller(before, after)
+        probe.side_effect = [RuntimeError('simulated readiness failure'), None]
+        try:
+            c.switch(before, after)
+        except RuntimeError as exc:
+            c.require(str(exc) == 'simulated readiness failure', 'Unexpected failure')
+        else:
+            raise RuntimeError('Readiness failure did not trigger rollback')
+        c.check_tree(active, before)
+        c.check_tree(saved, after)
+    print('Watch controller pins, package imports, Linux exchange, rollback and failed readiness recovery passed')
+
+
+def run(image):
+    if not re.fullmatch('sha256:[0-9a-f]{64}', image):
+        raise ValueError('Supply a full local image ID')
+    c = controller
+    c.watch_mode()
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        def source(key):
+            return (ROOT/key).read_bytes()
+        # Test-only archive generated in a temporary directory. The trusted
+        # distribution command accepts committed inputs exclusively.
+        c.write_package(root/'fixture.pyz', source)
+        c.write_package(root/'repeat.pyz', source)
+        c.require((root/'fixture.pyz').read_bytes() == (root/'repeat.pyz').read_bytes(),
+                  'Unstable controller package')
+        with ZipFile(root/'fixture.pyz') as archive:
+            fixed = json.loads(archive.read('manifest.json'))['fixed']
+        for key, expected in {**fixed, **c.OLD}.items():
+            if expected is None:
+                continue
+            data = subprocess.check_output(['git', 'show', c.LEGACY_REVISION+':'+key], cwd=ROOT)
+            c.require(c.digest(data) == expected, 'Unexpected baseline input '+key)
+            dest = root/'active'/key
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode='w') as tar:
+            tar.add(root/'active', 'active')
+            tar.add(root/'fixture.pyz', 'fixture.pyz')
+            tar.add(__file__, 'scripts/check-watch-controller.py')
+            for name in ('workflow_maintenance.py', 'test_workflow_maintenance.py'):
+                tar.add(ROOT/c.LIB/name, c.LIB+name)
+        subprocess.run(['docker', 'run', '--pull', 'never', '--rm', '-i', '--network', 'none',
+                        '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--read-only',
+                        '--tmpfs', '/tmp:rw,noexec,nosuid,nodev,size=32m', '--user', '0:0',
+                        '--entrypoint', '/bin/sh', image, '-ec', '''
+            mkdir /tmp/watch-test
+            cd /tmp/watch-test
+            tar -xof -
+            python3 -IB scripts/check-watch-controller.py --fixture
+            python3 -IB -m unittest discover -s scripts/deployment-agent -p test_workflow_maintenance.py
+        '''], input=stream.getvalue(), check=True, timeout=120)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument('--image')
+    group.add_argument('--fixture', action='store_true', help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.fixture:
+        fixture()
+    else:
+        run(args.image)

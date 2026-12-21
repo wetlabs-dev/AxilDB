@@ -60,11 +60,19 @@ async function cleanupPlantInstanceDependents(db: DB, collectionId: string, id: 
 }
 
 // Caller supplies an authorized transaction. Lock the parent before enumerating a cascade.
+export async function preserveWatchHistory(db:DB,plantDefinitionId:string){
+  await db.$queryRaw`SELECT id FROM "PlantDefinition" WHERE id=${plantDefinitionId} FOR UPDATE`
+  if(await db.watchJob.count({where:{plantDefinitionId}})||await db.watchListing.count({where:{plantDefinitionId}})){
+    throw Error('This definition has monitoring records. Keep it separate to preserve seller history and research accounting.')
+  }
+}
+
 export async function deleteAccessionRecords(db:DB,collectionId:string,kind:'INSTANCE'|'DEFINITION',id:string) {
   if(kind==='DEFINITION') {
     const locked=await db.$queryRaw<{id:string}[]>`SELECT id FROM "PlantDefinition"
       WHERE id=${id} AND "collectionId"=${collectionId} FOR UPDATE`
     if(!locked.length) throw Error('Plant definition not found in this collection.')
+    await preserveWatchHistory(db,id)
   }
   type Row={id:string;collectionId:string|null;status:string}
   const rows=kind==='DEFINITION'

@@ -63,10 +63,11 @@ export function selfScope(ctx: Context) {
 }
 export async function selfAccess(db: DB, ctx: Context, op: Operation, c: string) {
   if (c !== selfScope(ctx)) return fail(403, 'operation_denied')
-  permissionScopes(ctx, operation('account.preferences.read'))
+  const scope=op.id.startsWith('account.preferences.watch.')?'account.preferences.watch.':'account.preferences.'
+  permissionScopes(ctx, operation(scope+'read'))
   if (op.accessType === 'write') {
     for (const suffix of ['preview', 'commit'])
-      permissionScopes(ctx, operation('account.preferences.edit.' + suffix))
+      permissionScopes(ctx, operation(scope+'edit.' + suffix))
     if (
       !(await db.userTwoFactor.findUnique({ where: { userId: ctx.user.id }, select: { enabledAt: true } }))
         ?.enabledAt
@@ -128,9 +129,11 @@ export async function preparePreferences(db: DB, ctx: Context, input: unknown) {
     warnings,
     async save() {
       if (before.updatedAt) {
+        const current=await db.emailPreference.findUniqueOrThrow({where:{userId},select:{watchDigest:true}})
+        const {nextDelivery,digestSchema}=await import('../wishlist-watch/digest')
         const result = await db.emailPreference.updateMany({
           where: { userId, updatedAt: new Date(before.updatedAt) },
-          data: changes,
+          data: {...changes,watchNextDigestAt:changes.timezone&&current.watchDigest?nextDelivery(digestSchema.parse(current.watchDigest),changes.timezone,new Date()):undefined},
         })
         if (result.count !== 1) return fail(409, 'preview_stale')
       } else await db.emailPreference.create({ data: { userId, timezone: before.timezone, ...changes } })

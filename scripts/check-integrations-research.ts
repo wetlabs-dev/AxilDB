@@ -23,7 +23,7 @@ async function enqueue({ prisma, collectionId, def, call, approve, commit }: Fix
   const settings = (enabled: boolean, dailyBudgetDollars = 5) =>
     prisma.aiCuratorSettings.update({
       where: { id: 'global' },
-      data: { enabled, dailyBudgetDollars, monthlyBudgetDollars: 100 },
+      data: { enabled, deferredCurator: true, model: 'gpt-6-luna', dailyBudgetDollars, monthlyBudgetDollars: 100 },
     })
   const preview = (denied = false) =>
     call(
@@ -97,7 +97,7 @@ async function enqueue({ prisma, collectionId, def, call, approve, commit }: Fix
     await prisma.aiCuratorSettings.update({
       where: { id: 'global' },
       data: {
-        enabled: original.enabled,
+        enabled: original.enabled, deferredCurator: original.deferredCurator, model: original.model,
         dailyBudgetDollars: original.dailyBudgetDollars,
         monthlyBudgetDollars: original.monthlyBudgetDollars,
       },

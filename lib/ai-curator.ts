@@ -1,3 +1,5 @@
+import { fertilizerInstructions, fertilizerPlan, followUp, reconcileFertilizers } from './fertilizer-research'
+import { CreditPaused, currentCreditPause, exhausted as creditExhausted } from './ai-credits'
 import { wishJob, wishInstruction, wishProposal, decodeInput } from './wishlist-draft'
 import { isServerAdminRole, collectionRoleAtLeast } from './roles'
 import { reviewedResearchReason } from './curator-research'
@@ -5,25 +7,24 @@ import { enqueueCalibrationBatch, runCalibrationJob } from '@/lib/cadence-calibr
 import { consolidationContext, husbandryLinkTarget, validCompatibilityAssessment, lockHusbandryGraph, validateHusbandryLinkProposal, husbandryFingerprint, criticalGuideConflicts } from '@/lib/husbandry-consolidation'
 import { validWindowRecommendation } from '@/lib/repotting'
 import { curatorInheritance, linkedCarePolicy, linkedCareFields, visibleLinkedCareSuggestion } from '@/lib/ai-curator-inheritance'
-import { curatorJsonInstruction, isCuratorJsonModeRequestFailure, curatorResponseFormat, parseCuratorResponse, CuratorResponseError } from '@/lib/ai-curator-response'
-import { isCuratorHistoryConflict } from '@/lib/ai-curator-job-recovery'
+import { curatorJsonInstruction, curatorResponseFormat, parseCuratorResponse, CuratorResponseError } from '@/lib/ai-curator-response'
+import { catalogDenied, catalogIncident, isCuratorHistoryConflict } from '@/lib/ai-curator-job-recovery'
 import { cadenceRecommendationShape, cadenceResearchInstructions } from '@/lib/cadence-recommendations'
 import { cadenceResearchContext, missingActivities, persistCadenceRecommendations, researchDefinitionInclude } from '@/lib/cadence-research'
 import { assertMigrationOutboundReleased } from '@/lib/migration-hold'
 import { createHash, randomUUID } from 'crypto'
 import { Prisma, PrismaClient } from '@prisma/client'
-import { evaluatePlantDefinitionCompletenessBatch, isUsableRepresentativeImagePhoto, UNUSABLE_REPRESENTATIVE_IMAGE_STATUSES, type CompletenessCategoryKey, type PlantDefinitionCompleteness } from '@/lib/plant-definition-completeness'
-import { tokenUsage } from '@/lib/ai-usage'
-import { aiUsageCostDollars, estimateAiCostDollars, WEB_SEARCH_CALL_DOLLARS } from '@/lib/ai-pricing'
+import { evaluatePlantDefinitionCompletenessBatch, isUsableRepresentativeImagePhoto, type CompletenessCategoryKey, type PlantDefinitionCompleteness } from '@/lib/plant-definition-completeness'
+import { AwaitingResponse, DeferredBlocked, deferredModels, transaction as withinTransaction, fingerprint, pollDeferred, submitDeferred, type Delivery } from './deferred-ai'
+import { estimateAiCostDollars, WEB_SEARCH_CALL_DOLLARS } from '@/lib/ai-pricing'
 import { backgroundServiceHealth } from '@/lib/background-services'
 import { environmentalHusbandryFields, husbandryFieldNames, husbandrySummaryChoices, isHusbandrySummaryChoiceField, type HusbandrySummaryField } from '@/lib/husbandry'
 import { plantName } from '@/lib/utils'
 
-const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses'
+
 const SETTINGS_ID = 'global'
 const ACTIVE_JOB_STATUSES = ['QUEUED', 'RUNNING', 'DEFERRED', 'WAITING_FOR_HUMAN']
 const SIMPLE_ACCEPT_FIELDS = ['description', 'wikipediaUrl', 'inaturalistUrl', 'powoUrl', 'gbifUrl'] as const
-const IMAGE_HUMAN_BLOCK_REASON = 'AI Curator cannot create a reliable type image without a human-provided photograph.'
 const APPLYABLE_TARGET_FIELDS = ['references', 'tags', 'aliases', 'substrate', 'fertilizer', 'authority', 'husbandry', 'repottingWindows', 'husbandryLink'] as const
 const NUMERIC_HUSBANDRY_FIELDS = new Set([
   'environmentTemperatureMinC',
@@ -184,7 +185,7 @@ function formatFertilizerRecipe(value: unknown) {
       return [field, entryValue.map((product) => isRecord(product)
         ? Object.fromEntries(Object.entries(product).map(([productField, productValue]) => [
           productField,
-          productField === 'productId' ? productValue : formatPlainTextValue(productValue),
+          ['productId','newProduct','amount','unit'].includes(productField) ? productValue : formatPlainTextValue(productValue),
         ]))
         : product)]
     }
@@ -441,6 +442,7 @@ async function hasDuplicateWork(prisma: PrismaClient, input: CuratorJobInput, re
 }
 
 export async function enqueueAiCuratorJob(prisma: PrismaClient, input: CuratorJobInput) {
+  if (input.targetField === 'images') return null
   const settings = await ensureAiCuratorSettings(prisma)
   const scope = curatorJobScope(input)
   if (input.targetField === husbandryLinkTarget && !input.manualBoost && await prisma.aiCuratorJob.findFirst({where:{collectionId:input.collectionId,plantDefinitionId:input.plantDefinitionId,dataHash:input.dataHash,targetField:husbandryLinkTarget,status:{in:['COMPLETED','SKIPPED']}}})) return null
@@ -493,7 +495,7 @@ function jobsForCompleteness(collectionId: string, definition: any, completeness
     }]
   }
 
-  const jobs: CuratorJobInput[] = completeness.missingCategoryKeys.slice(0, manualBoost ? 5 : 3).map((category) => ({
+  const jobs: CuratorJobInput[] = completeness.missingCategoryKeys.filter(key => key !== "images").slice(0, manualBoost ? 5 : 3).map((category) => ({
     collectionId,
     plantDefinitionId: definition.id,
     phase: 'ENRICHMENT' as const,
@@ -575,7 +577,7 @@ async function collectionResourceContext(prisma: PrismaClient, collectionId: str
       },
     }),
     prisma.fertilizerRecipe.findMany({
-      where: { collectionId, active: true },
+      where: { collectionId, active: true, draft:false, archivedAt:null, products:{none:{product:{OR:[{active:false},{collectionId:{not:collectionId}}]}}} },
       orderBy: [{ draft: 'asc' }, { name: 'asc' }],
       take: 60,
       select: {
@@ -691,7 +693,7 @@ export async function enqueueReadinessCuratorJobs(prisma: PrismaClient, options:
   }
 
   await prisma.aiCuratorJob.updateMany({
-    where: { collection: { OR: [{ aiCuratorEnabled: false }, { aiFeaturesEnabled: false }, { status: { not: 'ACTIVE' } }] }, status: { in: ['QUEUED', 'RUNNING'] } },
+    where: { collection: { OR: [{ aiCuratorEnabled: false }, { aiFeaturesEnabled: false }, { status: { not: 'ACTIVE' } }] }, OR: [{status:'QUEUED'},{status:'RUNNING',claimedAt:{not:null}}] },
     data: { status: 'DEFERRED', blockingReason: 'Collection is not currently participating in AI Curator.', retryConditions: 'Enable AI features and AI Curator for this active collection.' },
   })
 
@@ -741,7 +743,11 @@ export async function expireAiCuratorWork(prisma: PrismaClient, now = new Date()
 }
 
 async function currentValueForJob(prisma: PrismaClient, job: any) {
-  if (job.targetField === 'careCadences') return cadenceResearchContext(prisma, job.collectionId, job.plantDefinitionId, job.reason === 'Explicit re-research')
+  if (job.targetField === 'careCadences') {
+    const context=await cadenceResearchContext(prisma, job.collectionId, job.plantDefinitionId, job.reason === 'Explicit re-research')
+    if(job.reason===followUp)context.missingEligibleActivities=context.missingEligibleActivities.filter(a=>a==='FERTILIZING' && context.hasAssignedRecipe)
+    return context
+  }
   if (!job.plantDefinitionId) {
     const collection = await prisma.collection.findUnique({
       where: { id: job.collectionId },
@@ -795,16 +801,6 @@ async function currentValueForJob(prisma: PrismaClient, job: any) {
         phase: job.phase,
         jobType: job.jobType,
         targetField: job.targetField,
-        reason: job.reason,
-      },
-      collection: {
-        id: collection.id,
-        name: collection.name,
-        slug: collection.slug,
-        description: collection.description,
-        aiFeaturesEnabled: collection.aiFeaturesEnabled,
-        aiCuratorEnabled: collection.aiCuratorEnabled,
-        counts: collection._count,
       },
       recentPlantDefinitions: collection.plantDefinitions.map((definition) => ({
         ...definition,
@@ -817,7 +813,6 @@ async function currentValueForJob(prisma: PrismaClient, job: any) {
   const definition = await prisma.plantDefinition.findFirst({
     where: { id: job.plantDefinitionId, collectionId: job.collectionId },
     include: {
-      collection: { select: { id: true, name: true, slug: true, description: true, aiFeaturesEnabled: true, aiCuratorEnabled: true } },
       aliases: { select: { name: true, aliasType: true, source: true, confidence: true, notes: true } },
       tags: { include: { plantTag: { select: { name: true, category: true } } } },
       substrateRecommendations: {
@@ -852,12 +847,6 @@ async function currentValueForJob(prisma: PrismaClient, job: any) {
           taxonomicAuthority: { select: { name: true, abbreviation: true, authorityType: true, website: true, registrationUrl: true, cultivarSearchUrl: true, externalAuthorityUrl: true } },
         },
       },
-      desiredLocation: { select: { name: true, code: true, description: true } },
-      acquisitionResearchEntries: {
-        orderBy: { occurredAt: 'desc' },
-        take: 8,
-        select: { title: true, body: true, urlsJson: true, sourceCitation: true, occurredAt: true },
-      },
       instances: {
         orderBy: { plantId: 'asc' },
         take: 12,
@@ -865,18 +854,9 @@ async function currentValueForJob(prisma: PrismaClient, job: any) {
           plantId: true,
           instanceType: true,
           status: true,
-          acquisitionDate: true,
-          propagationDate: true,
-          source: true,
-          distributor: true,
-          stockNumber: true,
-          acquisitionLabel: true,
-          originCollectionSlug: true,
-          originPlantId: true,
-          currentLocation: { select: { name: true, code: true } },
         },
       },
-      _count: { select: { instances: true, acquisitionResearchEntries: true, plantObservations: true, acquisitionRecords: true } },
+      _count: { select: { instances: true } },
     },
   })
   if (!definition) return null
@@ -914,22 +894,17 @@ async function currentValueForJob(prisma: PrismaClient, job: any) {
       fertilizationCadenceDays: effectiveGuide?.fertilizationCadenceDays || null,
     }
     : job.targetField === 'husbandry' ? effectiveGuide
-    : job.targetField ? (definition as any)[job.targetField] ?? null
+    : job.targetField && ['wikipediaUrl','inaturalistUrl','powoUrl','gbifUrl'].includes(job.targetField) ? (definition as any)[job.targetField] ?? null
     : null
   const {
-    collection,
     aliases,
-    tags: _definitionTags,
     substrateRecommendations,
     husbandryGuide,
     taxonomicAuthority,
     automaticTaxonomicAuthority,
     taxonomicAuthorityMatches,
-    desiredLocation,
-    acquisitionResearchEntries,
     instances,
     _count,
-    ...plantDefinition
   } = definition as any
   return {
     scope: 'plantDefinition',
@@ -937,11 +912,12 @@ async function currentValueForJob(prisma: PrismaClient, job: any) {
       phase: job.phase,
       jobType: job.jobType,
       targetField: job.targetField,
-      reason: job.reason,
       currentValue: focusCurrentValue,
     },
     plantDefinition: {
-      ...plantDefinition,
+      genus: definition.genus, species: definition.species, cultivarName: definition.cultivarName,
+      hybridNotation: definition.hybridNotation, provisionalTaxon: definition.provisionalTaxon,
+      description: definition.description,
       displayName: plantName(definition),
     },
     taxonomy: {
@@ -971,20 +947,7 @@ async function currentValueForJob(prisma: PrismaClient, job: any) {
     references,
     descriptiveFields: {
       description: definition.description,
-      notes: definition.notes,
-      acquisitionResearchSummary: definition.acquisitionResearchSummary,
     },
-    acquisitionIntent: {
-      acquisitionStatus: definition.acquisitionStatus,
-      acquisitionPriority: definition.acquisitionPriority,
-      acquisitionInterestNotes: definition.acquisitionInterestNotes,
-      desiredSpecimenSize: definition.desiredSpecimenSize,
-      idealPurchasePrice: definition.idealPurchasePrice,
-      maximumPurchasePrice: definition.maximumPurchasePrice,
-      desiredLocation,
-      preferredVendorsJson: definition.preferredVendorsJson,
-    },
-    collection,
     aliases,
     tags,
     husbandryGuide,
@@ -993,7 +956,6 @@ async function currentValueForJob(prisma: PrismaClient, job: any) {
     repottingWindows: job.targetField === 'repottingWindows' ? await prisma.repottingWindow.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } }) : undefined,
     seasonalAssumptions: 'No region is guaranteed. Window defaults use temperate Northern Hemisphere dates; explain regional, indoor-light, tropical or winter-growth assumptions explicitly using available instance/location evidence.',
     substrateRecommendations,
-    acquisitionResearchEntries,
     instances,
     resources,
     counts: _count,
@@ -1068,93 +1030,7 @@ async function releaseLegacyTaxonomyHumanBlocks(prisma: PrismaClient) {
   return { released, superseded }
 }
 
-function waitingForHumanForJob(job: any) {
-  if (job.targetField === 'images') return {
-    blockingReason: IMAGE_HUMAN_BLOCK_REASON,
-    humanActionRequired: 'Upload or mark a representative type image for this plant definition.',
-    retryConditions: 'Retry after a type image is attached or a specimen photo is marked as representative.',
-  }
-  return null
-}
-
 export const isUsableAiCuratorRepresentativePhoto = isUsableRepresentativeImagePhoto
-
-async function hasUsableRepresentativeImageForJob(prisma: PrismaClient, job: any) {
-  if (job.targetField !== 'images' || !job.plantDefinitionId) return false
-  const usablePhotoWhere = {
-    collectionId: job.collectionId,
-    nsfwFlagged: false,
-    moderationStatus: { notIn: UNUSABLE_REPRESENTATIVE_IMAGE_STATUSES },
-  }
-  const definitionTypePhoto = await prisma.photo.findFirst({
-    where: {
-      ...usablePhotoWhere,
-      collectionId: job.collectionId,
-      entityType: 'PLANT_DEFINITION',
-      entityId: job.plantDefinitionId,
-      isType: true,
-    },
-    select: { id: true },
-  })
-  if (definitionTypePhoto) return true
-
-  const instanceIds = (await prisma.plantInstance.findMany({
-    where: { collectionId: job.collectionId, plantDefinitionId: job.plantDefinitionId },
-    select: { id: true },
-  })).map((instance) => instance.id)
-  if (!instanceIds.length) return false
-
-  const specimenRepresentativePhoto = await prisma.photo.findFirst({
-    where: {
-      ...usablePhotoWhere,
-      collectionId: job.collectionId,
-      entityType: 'PLANT_INSTANCE',
-      entityId: { in: instanceIds },
-      OR: [{ isType: true }, { isCover: true }],
-    },
-    select: { id: true },
-  })
-  return Boolean(specimenRepresentativePhoto)
-}
-
-async function skipSatisfiedImageJob(prisma: PrismaClient, jobId: string) {
-  await prisma.aiCuratorJob.update({
-    where: { id: jobId },
-    data: {
-      status: 'SKIPPED',
-      completedAt: new Date(),
-      actualCostDollars: '0.000000',
-      blockingReason: null,
-      humanActionRequired: null,
-      retryConditions: null,
-      resultSummary: 'Skipped because a representative type image is already available.',
-    },
-  })
-}
-
-async function resolveSatisfiedImageHumanBlocks(prisma: PrismaClient) {
-  const jobs = await prisma.aiCuratorJob.findMany({
-    where: {
-      status: 'WAITING_FOR_HUMAN',
-      targetField: 'images',
-      blockingReason: IMAGE_HUMAN_BLOCK_REASON,
-      collection: { status: 'ACTIVE', aiFeaturesEnabled: true, aiCuratorEnabled: true },
-    },
-    select: {
-      id: true,
-      collectionId: true,
-      plantDefinitionId: true,
-      targetField: true,
-    },
-  })
-  let resolved = 0
-  for (const job of jobs) {
-    if (!(await hasUsableRepresentativeImageForJob(prisma, job))) continue
-    await skipSatisfiedImageJob(prisma, job.id)
-    resolved += 1
-  }
-  return { resolved }
-}
 
 function curatorTargetInstructions(targetField?: string | null) {
   if (targetField === 'cadenceCalibration') return 'Interpret supplied deterministic statistics only. Treat issueSummary as observational context only. Never diagnose or confirm an issue. Flag worsening trends for human review. Do not calculate, invent or replace observations or the proposed interval. Assess botanical plausibility, incomplete logging, seasonality and safety. Return suggestedValue { supportChange: boolean }; return false for doubtful permanent changes. Explain limits in reasoning. No private identifiers are supplied. Confidence is not used to override deterministic evidence quality.'
@@ -1171,7 +1047,7 @@ function curatorTargetInstructions(targetField?: string | null) {
     case 'substrate':
       return 'For substrate, suggest existing active substrate recipe versions only. suggestedValue must be { "recommendations": [{ "recipeVersionId": "existing-version-id", "rank": 1, "suitability": "PREFERRED|RECOMMENDED|ACCEPTABLE|SPECIAL_PURPOSE", "reason": "short reason", "confidence": 0.0 }] }. Never invent recipeVersionId values.'
     case 'fertilizer':
-      return 'Cadence intervals are reviewed separately through careCadences research; do not include fertilizationCadenceDays. For fertilizer, you may suggest an existing fertilizer recipe assignment, a new draft recipe using existing fertilizer products, and/or purchase ideas for a specific nutrient/care gap. suggestedValue may include "fertilizerRecipeId": "existing-recipe-id", "fertilizationType": "plain English text such as balanced liquid feeding", "fertilizationStrength": "plain English text such as light or quarter strength", "fertilizationFrequency": "plain English text such as every 2 weeks during active growth", "newRecipe": { "name": "draft name in plain English", "description": "why this recipe fills the gap", "declaredNpk": "optional", "applicationMethod": "ROOT_DRENCH|FOLIAR|TOP_DRESS|OTHER", "dilutionInstructions": "plain English string|null", "strengthLabel": "plain English string|null", "frequencyDays": number|null, "frequencyNotes": "plain English string|null", "seasonalNotes": "plain English string|null", "safetyNotes": "plain English string|null", "products": [{ "productId": "existing-product-id", "amount": "string|null", "unit": "string|null", "notes": "plain English string|null" }] }, and "purchaseSuggestions": [{ "name": "product or product class in plain English", "gap": "specific gap filled in plain English", "reason": "short plain English reason" }]. Never invent existing recipe/product IDs.'
+      return fertilizerInstructions
     case 'authority':
       return 'For taxonomic authority coverage, suggest only authorities from context.resources.existingTaxonomicAuthorities. suggestedValue must be { "taxonomicAuthorityId": "existing-authority-id", "matchReason": "why its scope covers this definition" }. Never use this field for botanical authorship text.'
     case 'husbandryLink':
@@ -1185,15 +1061,8 @@ function curatorTargetInstructions(targetField?: string | null) {
   }
 }
 
-async function callCuratorModel(settings: any, job: any, currentValue: unknown) {
-  const response = await fetch(OPENAI_RESPONSES_URL, {
-    signal: AbortSignal.timeout(120_000),
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
+function curatorRequest(settings: any, job: any, currentValue: unknown) {
+  return {
       model: settings.model,
       max_output_tokens: Number(settings.maxTokens),
       text: curatorResponseFormat,
@@ -1229,20 +1098,70 @@ async function callCuratorModel(settings: any, job: any, currentValue: unknown) 
             phase: job.phase,
             jobType: job.jobType,
             targetField: job.targetField,
-            reason: job.jobType === wishJob ? undefined : job.reason,
             context: currentValue,
+          }, (key, value) => {
+            if (/^(notes|createdAt|updatedAt|collectionId|userId|createdByUserId|updatedByUserId|sourceCitation|preferredVendorsJson|acquisition.*|watch.*|.*PurchasePrice)$/i.test(key)) return undefined
+            if (value && typeof value === 'object' && !Array.isArray(value))
+              return Object.fromEntries(Object.keys(value).sort().map(k => [k, value[k]]))
+            return value
           }),
         }],
       }],
-    }),
-  })
-  const payload = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    const message = payload.error?.message || 'AI Curator model request failed.'
-    if (isCuratorJsonModeRequestFailure(message)) throw new CuratorResponseError('REQUEST_FORMAT', message)
-    throw new Error(message)
   }
-  return { payload }
+}
+
+async function curatorResponse(prisma: PrismaClient, settings: any, job: any, value: unknown, delivered?: Delivery) {
+  const body = curatorRequest(settings, job, value)
+  const result = delivered ?? await submitDeferred(prisma, {
+    feature: 'AI_CURATOR', subject: job.id, collectionId: job.collectionId, claim: job.claimedBy,
+  }, body, async (tx, reserve) => {
+    const live = await tx.aiCuratorSettings.findUniqueOrThrow({ where: { id: SETTINGS_ID } })
+    if (!live.enabled || !live.deferredCurator || live.model !== settings.model ||
+        live.maxTokens !== settings.maxTokens || !deferredModels.includes(live.model) ||
+        !['none', 'low', 'medium', 'high', 'xhigh', 'max'].includes(live.reasoningEffort))
+      throw new DeferredBlocked('Review the deferred model, reasoning and temporary storage settings.')
+    if (await tx.deferredAiRequest.count({where:{feature:'AI_CURATOR',activeKey:{not:null}}}) >= live.concurrency)
+      throw new DeferredBlocked('Insufficient remaining research budget.')
+    const budget = await budgetSnapshot(tx, live)
+    const hard = Math.min(100, live.hardLimitPercent) / 100
+    if (budget.hardStop || reserve + budget.todaySpend > budget.dailyBudget * hard ||
+        reserve + budget.monthSpend > budget.monthlyBudget * hard)
+      throw new DeferredBlocked('Insufficient remaining research budget.')
+    if (!await tx.aiCuratorJob.updateMany({
+      where: { id: job.id, status: 'RUNNING', claimedBy: job.claimedBy, collectionId: job.collectionId,
+        collection: { status: 'ACTIVE', aiFeaturesEnabled: true, aiCuratorEnabled: true } },
+      data: { model: live.model, claimedAt: null, resultSummary: 'Awaiting eight-hour background research.' },
+    }).then(x => x.count)) throw new DeferredBlocked('Research permission or claim changed.')
+  })
+  if (!result.usageId || result.row.fingerprint !== fingerprint(body) || result.row.collectionId !== job.collectionId ||
+      result.row.claim !== job.claimedBy || result.row.subject !== job.id || !settings.deferredCurator ||
+      !await prisma.aiCuratorJob.count({ where: { id: job.id, status: 'RUNNING', claimedBy: job.claimedBy,
+        collection: { status: 'ACTIVE', aiFeaturesEnabled: true, aiCuratorEnabled: true } } }))
+    throw new DeferredBlocked('Research context or authorization changed. Review before retrying.')
+  if (result.payload.status === 'failed' && creditExhausted(result.payload.error)) throw new CreditPaused()
+  if (['failed', 'cancelled'].includes(result.payload.status))
+    throw new DeferredBlocked('Deferred response failed or was cancelled. Review before retrying.')
+  return { ...result, usageId: result.usageId }
+}
+
+// Poll existing work before checking the budget for new submissions.
+export async function pollCurator(prisma: PrismaClient) {
+  return pollDeferred(prisma, 'AI_CURATOR', async (delivery, prisma) => {
+    const { row } = delivery
+    const [settings, job] = await Promise.all([
+      prisma.aiCuratorSettings.findUnique({ where: { id: SETTINGS_ID } }),
+      prisma.aiCuratorJob.findFirst({ where: { id: row.subject, status: 'RUNNING', claimedBy: row.claim } }),
+    ])
+    if (!job) return
+    if (!settings?.enabled || !settings.deferredCurator || !await prisma.collection.count({
+      where: { id: job.collectionId, status: 'ACTIVE', aiFeaturesEnabled: true, aiCuratorEnabled: true },
+    })) {
+      await prisma.aiCuratorJob.updateMany({ where: { id: job.id, status: 'RUNNING', claimedBy: row.claim },
+        data: { status: 'CANCELLED', resultSummary: 'Access changed during deferred research.' } })
+      return
+    }
+    await processClaimedCuratorJob(prisma, settings, job, delivery)
+  }, 16)
 }
 
 async function createSuggestionFromResult(prisma: PrismaClient, settings: any, job: any, currentValue: unknown, modelResult: any, actualCost: number | null) {
@@ -1251,7 +1170,7 @@ async function createSuggestionFromResult(prisma: PrismaClient, settings: any, j
     if (!Array.isArray(recommendations) || !recommendations.length) throw new Error('No structured cadence recommendations returned.')
     const context = currentValue as { missingEligibleActivities: string[] }
     if (context.missingEligibleActivities.some(activity => !recommendations.some((r: any) => r.activity === activity))) throw new Error('Cadence result omitted requested activities.')
-    const proposals = await persistCadenceRecommendations(prisma, { definitionId: job.plantDefinitionId, collectionId: job.collectionId, recommendations, source: job.jobType === 'CADENCE_BULK_RESEARCH' ? 'BULK_RESEARCH' : 'AI_RESEARCH', model: settings.model, jobId: job.id, explicit: job.reason === 'Explicit re-research' })
+    const proposals = await persistCadenceRecommendations(prisma, { definitionId: job.plantDefinitionId, collectionId: job.collectionId, recommendations: job.reason===followUp ? recommendations.filter((r:any)=>r.activity==='FERTILIZING') : recommendations, source: job.jobType === 'CADENCE_BULK_RESEARCH' ? 'BULK_RESEARCH' : 'AI_RESEARCH', model: settings.model, jobId: job.id, explicit: job.reason === 'Explicit re-research' })
     const actionable = proposals.filter(p => ['RECOMMENDED', 'NOT_APPLICABLE'].includes(p.applicability)).length
     await prisma.aiCuratorJob.updateMany({ where: { id: job.id, status: 'RUNNING', claimedBy: job.claimedBy }, data: { status: 'COMPLETED', blockingReason: null, nextRetryAt: null, completedAt: new Date(), actualCostDollars: actualCost == null ? undefined : actualCost.toFixed(6), resultSummary: `Created ${proposals.length} research outcomes: ${actionable} recommendations for review; ${proposals.length - actionable} unresolved findings needing attention.` } })
     return proposals.length ? proposals[0] : null
@@ -1264,6 +1183,8 @@ async function createSuggestionFromResult(prisma: PrismaClient, settings: any, j
   }
   const suggestedValue = formatAiCuratorSuggestionValue(modelResult.suggestedValue, job.targetField)
   const formatIssues = aiCuratorSuggestionFormatIssues(suggestedValue, job.targetField)
+  if(job.targetField==='fertilizer' && suggestedValue && !fertilizerPlan(suggestedValue))
+    formatIssues.push('Expected one compatible recipe or a justified, measured new formula.')
   if (formatIssues.length) {
     await prisma.aiCuratorJob.update({
       where: { id: job.id },
@@ -1290,7 +1211,7 @@ async function createSuggestionFromResult(prisma: PrismaClient, settings: any, j
     })
     return null
   }
-  return prisma.$transaction(async tx => {
+  return withinTransaction(prisma,async tx => {
     const current = await tx.aiCuratorJob.findUnique({where:{id:job.id}})
     if (!current || current.status !== 'RUNNING' || current.claimedBy !== job.claimedBy) return null
     if (job.targetField === husbandryLinkTarget) {
@@ -1346,8 +1267,10 @@ async function createSuggestionFromResult(prisma: PrismaClient, settings: any, j
 
 async function claimNextJob(prisma: PrismaClient, workerId: string) {
   const now = new Date()
+  const active = await prisma.deferredAiRequest.findMany({where:{ feature:'AI_CURATOR',activeKey:{not:null} },select:{subject:true}})
   const job = await prisma.aiCuratorJob.findFirst({
     where: {
+      id: { notIn: active.map(request => request.subject) },
       status: { in: ['QUEUED', 'DEFERRED'] },
       OR: [{ nextRetryAt: null }, { nextRetryAt: { lte: now } }],
       collection: { status: 'ACTIVE', aiFeaturesEnabled: true, aiCuratorEnabled: true },
@@ -1363,18 +1286,11 @@ async function claimNextJob(prisma: PrismaClient, workerId: string) {
   return prisma.aiCuratorJob.findUnique({ where: { id: job.id } })
 }
 
-export async function processClaimedCuratorJob(prisma: PrismaClient, settings: any, job: any) {
-  if (job.targetField === 'images' && await hasUsableRepresentativeImageForJob(prisma, job)) {
-    await skipSatisfiedImageJob(prisma, job.id)
-    return { status: 'SKIPPED' as const, cost: 0 }
-  }
-  const humanBlock = waitingForHumanForJob(job)
-  if (humanBlock) {
-    await prisma.aiCuratorJob.update({
-      where: { id: job.id },
-      data: { status: 'WAITING_FOR_HUMAN', ...humanBlock, resultSummary: humanBlock.blockingReason },
-    })
-    return { status: 'WAITING_FOR_HUMAN' as const, cost: 0 }
+export async function processClaimedCuratorJob(prisma: PrismaClient, settings: any, job: any, delivered?: Delivery) {
+  if (job.targetField === 'images') {
+    await prisma.aiCuratorJob.updateMany({where:{id:job.id,status:'RUNNING',claimedBy:job.claimedBy},
+      data:{status:'SKIPPED',completedAt:new Date(),resultSummary:'Optional photograph tracked on the definition checklist.'}})
+    return {status:'SKIPPED' as const,cost:0}
   }
   if (!process.env.OPENAI_API_KEY && job.jobType !== 'CADENCE_CALIBRATION') {
     await prisma.aiCuratorJob.update({
@@ -1397,18 +1313,17 @@ export async function processClaimedCuratorJob(prisma: PrismaClient, settings: a
   try {
     if (job.jobType === 'CADENCE_CALIBRATION') {
       const result = await runCalibrationJob(prisma, job, process.env.OPENAI_API_KEY ? async evidence => {
-        const { payload } = await callCuratorModel(settings, { ...job, targetField: 'cadenceCalibration' }, evidence)
-        const usage = tokenUsage(payload), cost = aiUsageCostDollars(usage, settings.model)
-        attemptCost = cost
-        const tracked = await prisma.aiUsageEvent.create({ data: { collectionId: job.collectionId, feature: 'AI_CURATOR', model: settings.model, success: false, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, totalTokens: usage.totalTokens, cachedInputTokens: usage.cachedInputTokens, estimatedCostDollars: (cost || 0).toFixed(6) } })
-        usageId = tracked.id
+        const result = await curatorResponse(prisma, settings, { ...job, targetField: 'cadenceCalibration' }, evidence, delivered)
+        const { payload } = result
+        attemptCost = result.cost
+        usageId = result.usageId
         const parsed = parseCuratorResponse(payload, Number(settings.maxTokens))
         const value = parsed.suggestedValue as { supportChange?: unknown } | null
         if (!value || typeof value.supportChange !== 'boolean' || typeof parsed.reasoning !== 'string') throw new Error('Invalid calibration interpretation; statistics were not modified.')
-        await prisma.aiUsageEvent.update({where:{id:tracked.id},data:{success:true}})
         return { supportChange: value.supportChange, reasoning: parsed.reasoning.slice(0,2000) }
       } : undefined)
       await prisma.aiCuratorJob.updateMany({where:{id:job.id,status:'COMPLETED'},data:{actualCostDollars:(attemptCost || 0).toFixed(6)}})
+      if (usageId && result.status === 'COMPLETED') await prisma.aiUsageEvent.update({ where: { id: usageId }, data: { success: true, error: null } })
       return {...result,cost:attemptCost || 0}
     }
     const draft = job.jobType === wishJob ? decodeInput(job.reason) : null
@@ -1430,28 +1345,10 @@ export async function processClaimedCuratorJob(prisma: PrismaClient, settings: a
       await prisma.aiCuratorJob.updateMany({ where: { id: job.id, status: 'RUNNING' }, data: { status: 'SKIPPED', completedAt: new Date(), resultSummary: 'No eligible missing activities remain.' } })
       return { status: 'SKIPPED' as const, cost: 0 }
     }
-    const { payload } = await callCuratorModel(settings, job, currentValue)
-    const usage = tokenUsage(payload)
-    const hasUsage = Boolean((usage.inputTokens || 0) + (usage.outputTokens || 0) + usage.webSearchCalls)
-    const actualCost = hasUsage ? aiUsageCostDollars(usage, settings.model) : null
+    const response = await curatorResponse(prisma, settings, job, currentValue, delivered)
+    const { payload, cost: actualCost } = response
+    usageId = response.usageId
     attemptCost = actualCost
-    const usageEvent = await prisma.aiUsageEvent.create({
-      data: {
-        collectionId: job.collectionId,
-        feature: 'AI_CURATOR',
-        success: false,
-        error: 'Curator response validation pending.',
-        model: settings.model,
-        inputTokens: usage.inputTokens,
-        cachedInputTokens: usage.cachedInputTokens,
-        outputTokens: usage.outputTokens,
-        totalTokens: usage.totalTokens,
-        webSearchCalls: usage.webSearchCalls,
-        webSearchPreviewCalls: usage.webSearchPreviewCalls,
-        estimatedCostDollars: (actualCost ?? dollars(job.estimatedCostDollars)).toFixed(6),
-      },
-    })
-    usageId = usageEvent.id
     const result = parseCuratorResponse(payload, Number(settings.maxTokens))
     if (job.jobType === wishJob) {
       const proposal = wishProposal(payload, result.suggestedValue)
@@ -1466,11 +1363,43 @@ export async function processClaimedCuratorJob(prisma: PrismaClient, settings: a
     await prisma.aiUsageEvent.update({ where: { id: usageId }, data: { success: true, error: null } })
     return { status: suggestion ? 'COMPLETED' as const : 'SKIPPED' as const, cost: actualCost || dollars(job.estimatedCostDollars) }
   } catch (error) {
+    if (error instanceof AwaitingResponse) {
+      const pending = await prisma.deferredAiRequest.findUnique({ where: { activeKey: 'AI_CURATOR:' + job.id } })
+      if (pending?.state !== 'REVIEW') return { status: 'RUNNING' as const, cost: 0 }
+      error = new DeferredBlocked('Submission uncertain. Reconcile its reservation before retrying.')
+    }
+    if (error instanceof CreditPaused) {
+      await prisma.aiCuratorJob.updateMany({
+        where: { id: job.id, status: 'RUNNING', claimedBy: job.claimedBy },
+        data: { status: 'QUEUED', claimedAt: null, claimedBy: null, nextRetryAt: null,
+          blockingReason: null, resultSummary: 'Queued until an administrator verifies AI credits.',
+          attempts: Math.max(0, job.attempts - 1) },
+      })
+      return { status: 'DEFERRED' as const, cost: 0 }
+    }
+    if (error instanceof DeferredBlocked && error.message === 'Insufficient remaining research budget.') {
+      await prisma.aiCuratorJob.updateMany({ where: { id: job.id, status: 'RUNNING', claimedBy: job.claimedBy },
+        data: { status: 'DEFERRED', blockingReason: error.message, nextRetryAt: addDays(new Date(), 1), attempts: { decrement: 1 } } })
+      return { status: 'DEFERRED' as const, cost: 0 }
+    }
     const rawMessage = job.jobType === wishJob ? 'Wishlist research failed. Review provider availability or use manual entry.' : error instanceof Error ? error.message : String(error)
+    if (catalogDenied(rawMessage)) {
+      const reason = 'permission denied for table ' + catalogDenied(rawMessage)
+      await withinTransaction(prisma, async tx => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(186104, 91)`
+        if (!await tx.serverIncident.findFirst({where:{type:catalogIncident,status:'OPEN'}}))
+          await tx.serverIncident.create({data:{type:catalogIncident,status:'OPEN',category:'AI',severity:'CRITICAL',
+            title:'Curator database access blocked',description:reason,detectedAt:new Date()}})
+        await tx.aiCuratorJob.updateMany({where:{id:job.id,status:'RUNNING',claimedBy:job.claimedBy},
+          data:{status:'DEFERRED',nextRetryAt:new Date('9999-01-01'),blockingReason:reason,
+            resultSummary:'Database access required. Use Retry database-blocked jobs after repair.'}})
+      })
+      return {status:'DEFERRED' as const,cost:0}
+    }
     const message = isCuratorHistoryConflict(rawMessage) ? 'Unique constraint failed on AiCuratorJob_active_scope_key; terminal job history blocked completion.' : rawMessage
     if (usageId) await prisma.aiUsageEvent.update({ where: { id: usageId }, data: { success: false, error: message.slice(0, 800) } })
     const responseError = error instanceof CuratorResponseError ? error : null
-    const exhausted = job.attempts >= job.maxAttempts || responseError?.kind === 'OUTPUT_LIMIT' || responseError?.kind === 'REFUSAL' || responseError?.kind === 'REQUEST_FORMAT'
+    const exhausted = error instanceof DeferredBlocked || job.attempts >= job.maxAttempts || responseError?.kind === 'OUTPUT_LIMIT' || responseError?.kind === 'REFUSAL' || responseError?.kind === 'REQUEST_FORMAT'
     await prisma.aiCuratorJob.updateMany({
       where: { id: job.id, status: 'RUNNING', claimedBy: job.claimedBy },
       data: exhausted
@@ -1508,25 +1437,43 @@ export function withinWishBudget(settings: {model:string, maxTokens:number, hard
 }
 
 export async function budgetSnapshot(prisma: Prisma.TransactionClient, settings: any) {
-  const [today, month, failedToday, failedMonth] = await Promise.all([
-    prisma.aiCuratorJob.findMany({
-      where: { completedAt: { gte: startOfLocalDay() } },
-      select: { actualCostDollars: true, estimatedCostDollars: true },
-    }),
-    prisma.aiCuratorJob.findMany({
-      where: { completedAt: { gte: startOfMonth() } },
-      select: { actualCostDollars: true, estimatedCostDollars: true },
-    }),
-    prisma.aiUsageEvent.aggregate({ where: { feature: 'AI_CURATOR', success: false, createdAt: { gte: startOfLocalDay() } }, _sum: { estimatedCostDollars: true } }),
-    prisma.aiUsageEvent.aggregate({ where: { feature: 'AI_CURATOR', success: false, createdAt: { gte: startOfMonth() } }, _sum: { estimatedCostDollars: true } }),
-  ])
-  const todaySpend = effectiveAiCuratorSpend(today) + dollars(failedToday._sum.estimatedCostDollars)
-  const monthSpend = effectiveAiCuratorSpend(month) + dollars(failedMonth._sum.estimatedCostDollars)
+  // Deferred receipts survive deletion of their plant, job, collection or usage
+  // event. Count each attempt once, retaining pre-upgrade job and failure costs.
+  const now = new Date()
+  const day = startOfLocalDay(now)
+  const month = startOfMonth(now)
+  const [totals] = await prisma.$queryRaw<{ today: number; month: number; reserved: number }[]>`
+    WITH costs AS (
+      SELECT "finishedAt" AS stamp, "settledMicros" / 1000000.0 AS cost
+      FROM "DeferredAiRequest"
+      WHERE feature = 'AI_CURATOR' AND state = 'SETTLED' AND "finishedAt" >= ${month}
+      UNION ALL
+      SELECT j."completedAt", CASE WHEN j."actualCostDollars" > 0
+        THEN j."actualCostDollars" ELSE j."estimatedCostDollars" END
+      FROM "AiCuratorJob" j
+      WHERE j."completedAt" >= ${month} AND NOT EXISTS (
+        SELECT 1 FROM "DeferredAiRequest" r
+        WHERE r.feature = 'AI_CURATOR' AND r.subject = j.id AND r.state = 'SETTLED')
+      UNION ALL
+      SELECT e."createdAt", e."estimatedCostDollars"
+      FROM "AiUsageEvent" e
+      WHERE e.feature = 'AI_CURATOR' AND NOT e.success AND e."createdAt" >= ${month}
+        AND NOT EXISTS (SELECT 1 FROM "DeferredAiRequest" r WHERE r."usageId" = e.id)
+    )
+    SELECT COALESCE(sum(cost) FILTER (WHERE stamp >= ${day}), 0)::float8 AS today,
+      COALESCE(sum(cost), 0)::float8 AS month,
+      (SELECT COALESCE(sum("reservedMicros"), 0)::float8 / 1000000
+        FROM "DeferredAiRequest" WHERE feature = 'AI_CURATOR' AND "activeKey" IS NOT NULL) AS reserved
+    FROM costs`
+  const reserved = totals.reserved
+  const todaySpend = reserved + totals.today
+  const monthSpend = reserved + totals.month
   const dailyBudget = dollars(settings.dailyBudgetDollars)
   const monthlyBudget = dollars(settings.monthlyBudgetDollars)
   const hardLimit = Number(settings.hardLimitPercent || 100) / 100
   const softLimit = Number(settings.softLimitPercent || 80) / 100
   return {
+    reserved,
     todaySpend,
     monthSpend,
     dailyBudget,
@@ -1559,23 +1506,50 @@ async function processAiCuratorWakeLocked(prisma: PrismaClient) {
   await assertMigrationOutboundReleased()
   const settings = await ensureAiCuratorSettings(prisma)
   const startedAt = new Date()
+  await pollCurator(prisma)
+  if (await currentCreditPause(prisma))
+    return { status: 'WAITING' as const, processed: 0, created: 0, summary: 'AI work paused pending credit verification.' }
+  // Any interruption after usage settlement must stop for review, even if the process
+  // exited between recording the charge and applying a recommendation.
+  const interrupted = await prisma.aiCuratorJob.findMany({
+    where: { status: 'RUNNING', claimedAt: null, updatedAt: { lt: new Date(Date.now() - 600000) } },
+    select: { id: true, claimedBy: true },
+  })
+  for (const job of interrupted) {
+    const request = await prisma.deferredAiRequest.findUnique({ where: { activeKey: 'AI_CURATOR:' + job.id } })
+    if (!request || request.state === 'REVIEW') await prisma.aiCuratorJob.updateMany({
+      where: { id: job.id, status: 'RUNNING', claimedBy: job.claimedBy },
+      data: { status: 'WAITING_FOR_HUMAN', blockingReason: 'Interrupted background research. Reconcile before retrying.' },
+    })
+  }
   // The advisory lock serializes wakes; stale leases restore interrupted work.
   if (!settings.enabled) return { status: 'STOPPED' as const, processed: 0, created: 0, summary: 'AI Curator is disabled.' }
 
+  if (!settings.deferredCurator || !deferredModels.includes(settings.model))
+    return { status: 'WAITING' as const, processed: 0, created: 0, summary: 'Review temporary storage and select a supported deferred model in Service settings.' }
   await prisma.aiCuratorJob.updateMany({
     where: { jobType: wishJob, status: 'RUNNING', claimedAt: { lt: new Date(Date.now() - 600_000) } },
     data: { status: 'FAILED', completedAt: new Date(), resultSummary: 'Interrupted research. Use manual entry.' },
   })
   await recoverCadenceResearchLeases(prisma)
+  // Before POST, claim transfer and hold creation are atomic. A timestamped
+  // claim therefore has no remote request and can safely return to the queue.
+  await prisma.aiCuratorJob.updateMany({
+    where: { status: 'RUNNING', claimedAt: { lt: new Date(Date.now() - 600000) }, jobType: { not: wishJob } },
+    data: { status: 'DEFERRED', claimedAt: null, claimedBy: null, nextRetryAt: new Date(Date.now() + 60000),
+      blockingReason: 'Worker stopped before submission.' },
+  })
   const expired = await expireAiCuratorWork(prisma)
   const releasedTaxonomyBlocks = await releaseLegacyTaxonomyHumanBlocks(prisma)
-  const resolvedImageBlocks = await resolveSatisfiedImageHumanBlocks(prisma)
   const calibrationCreated = await enqueueCalibrationBatch(prisma)
+  const dependencyJobs = await reconcileFertilizers(prisma)
   const seeded = await enqueueReadinessCuratorJobs(prisma)
+  seeded.created += dependencyJobs
   seeded.created += calibrationCreated
   const workerId = randomUUID()
   const deadline = Date.now() + Number(settings.timeSliceSeconds || 75) * 1000
-  const maxJobs = Math.max(1, Number(settings.concurrency || 1))
+  const activeRequests = await prisma.deferredAiRequest.count({where:{feature:'AI_CURATOR',activeKey:{not:null}}})
+  const maxJobs = Math.max(0, Math.min(16, Number(settings.concurrency || 1)) - activeRequests)
   let processed = 0
   let completed = 0
   let skipped = 0
@@ -1586,8 +1560,9 @@ async function processAiCuratorWakeLocked(prisma: PrismaClient) {
   while (processed < maxJobs && Date.now() < deadline) {
     const budget = await budgetSnapshot(prisma, settings)
     if (budget.hardStop || budget.remainingToday <= 0 || budget.remainingMonth <= 0) {
-      return { status: 'WAITING' as const, processed, created: seeded.created, expired, releasedTaxonomyBlocks, resolvedImageBlocks, summary: 'Budget exhausted.', spent }
+      return { status: 'WAITING' as const, processed, created: seeded.created, expired, releasedTaxonomyBlocks, summary: 'Budget exhausted.', spent }
     }
+    if (await currentCreditPause(prisma)) break
     const job = await claimNextJob(prisma, workerId)
     if (!job) break
     if (job.jobType === wishJob && !withinWishBudget(settings, budget)) {
@@ -1616,10 +1591,9 @@ async function processAiCuratorWakeLocked(prisma: PrismaClient) {
     created: seeded.created,
     expired,
     releasedTaxonomyBlocks,
-    resolvedImageBlocks,
     spent,
     durationMs: Date.now() - startedAt.getTime(),
-    summary: `Released ${releasedTaxonomyBlocks.released} legacy taxonomy blockers; resolved ${resolvedImageBlocks.resolved} image blockers; seeded ${seeded.created}; processed ${processed}; completed ${completed}; skipped ${skipped}; waiting ${waitingForHuman}; deferred ${deferred}.`,
+    summary: `Released ${releasedTaxonomyBlocks.released} legacy taxonomy blockers; seeded ${seeded.created}; processed ${processed}; completed ${completed}; skipped ${skipped}; waiting ${waitingForHuman}; deferred ${deferred}.`,
   }
 }
 

@@ -1,0 +1,25 @@
+AxilDB Wishlist Watch — 3 new plant sightings
+Verified in stock when checked. Confirm the current price, variant and shipping before you buy.
+
+Anthurium crystallinum · Greenhouse journal
+Field & Fern · USD 10.00 · At or below target
+Shipping unknown · Size unknown · established
+In stock · Dec 21, 2026, 12:47 p.m. EST
+View listing https://shop.example.org/product/2
+Review in AxilDB http://localhost:3105/c/garden-586941d2/wishlist#new-sightings
+
+Hoya carnosa ‘Krimson Queen’ · Greenhouse journal
+North Creek Plants · USD 12.00 · Within budget
+Shipping at checkout · 4″ pot · established
+In stock · Dec 21, 2026, 12:57 p.m. EST
+View listing https://shop.example.org/product/1
+Review in AxilDB http://localhost:3105/c/garden-586941d2/wishlist#new-sightings
+
+Monstera acacoyaguensis · Greenhouse journal
+Orchard House · USD 9.50 · At or below target
+Shipping USD 8.95 · 4″ pot · established
+In stock · Dec 21, 2026, 1:07 p.m. EST
+View listing https://shop.example.org/product/0
+Review in AxilDB http://localhost:3105/c/garden-586941d2/wishlist#new-sightings
+
+Digest settings http://localhost:3105/account#wishlist-digest

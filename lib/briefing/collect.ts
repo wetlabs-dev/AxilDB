@@ -32,13 +32,12 @@ export async function collectBriefingSource(prisma: PrismaClient, options: {
   const careItems = await getCareQueue(prisma, {
     collectionId: options.collectionId,
     collectionSlug: options.collectionSlug,
-    userId: options.userId,
+    // Collection summaries must never read a member’s personal reminders.
     now,
     timezone: options.timezone,
   })
 
   const [
-    reminders,
     blooms,
     propagations,
     conditions,
@@ -50,11 +49,6 @@ export async function collectBriefingSource(prisma: PrismaClient, options: {
     archived,
     sports,
   ] = await Promise.all([
-    prisma.reminder.findMany({
-      where: { collectionId: options.collectionId, completedAt: null, pausedAt: null, dueAt: { lte: soon } },
-      orderBy: { dueAt: 'asc' },
-      take: 12,
-    }),
     prisma.bloomEvent.findMany({
       where: { collectionId: options.collectionId, OR: [{ bloomEndDate: null }, { bloomEndDate: { gte: sevenDaysAgo } }] },
       include: { plantInstance: { include: { plantDefinition: true } } },
@@ -121,7 +115,7 @@ export async function collectBriefingSource(prisma: PrismaClient, options: {
 
   const referencedPlantInstanceIds = new Set<string>()
   const referencedBloomIds = new Set<string>()
-  for (const item of [...reminders, ...notes, ...photoMetadata]) {
+  for (const item of [...notes, ...photoMetadata]) {
     if (item.entityType === 'PLANT_INSTANCE' && item.entityId) referencedPlantInstanceIds.add(item.entityId)
     if (item.entityType === 'BLOOM_EVENT' && item.entityId) referencedBloomIds.add(item.entityId)
   }
@@ -153,7 +147,6 @@ export async function collectBriefingSource(prisma: PrismaClient, options: {
     })
   }
 
-  const reminderDates = new Map(careItems.filter(i=>i.reminderId && !i.schedulingConflict && !(i.quietToday && i.dueAt <= now) && i.dueAt <= soon).map(i=>[i.reminderId,i.dueAt]))
   const source = {
     localDate: dateInputValue(now, options.timezone),
     timezone: options.timezone,
@@ -167,14 +160,7 @@ export async function collectBriefingSource(prisma: PrismaClient, options: {
       overdueDays: item.overdueDays,
       href: item.href,
     })),
-    reminders: reminders.filter(item=>reminderDates.has(item.id)).map((item) => ({
-      title: item.title,
-      category: item.category,
-      dueAt: reminderDates.get(item.id)!.toISOString(),
-      entityType: item.entityType,
-      plantId: plantReferenceByEntity.get(entityKey(item.entityType, item.entityId))?.plantId || null,
-      plantName: plantReferenceByEntity.get(entityKey(item.entityType, item.entityId))?.plantName || null,
-    })),
+    reminders: [],
     blooms: blooms.map((item) => ({
       plantId: item.plantInstance.plantId,
       plantName: plantName(item.plantInstance.plantDefinition),

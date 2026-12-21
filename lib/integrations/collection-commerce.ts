@@ -1,3 +1,5 @@
+import {proof} from '../wishlist-watch/domain'
+import {manualLead} from '../wishlist-watch/listings'
 import { auditIntent } from '../acquisition-audit'
 import { normalizeProvenanceName, validateCommerceSelection } from '../provenance'
 import { fail } from './contracts'
@@ -6,7 +8,7 @@ import type { Context, DB } from './record-contracts'
 import { auditBefore, dependencies, counts, pendingWork } from './collection-graph'
 import * as s from './collection-contracts'
 
-async function intent(db: DB, collectionId: string, id: string) {
+async function intent(db: DB, collectionId: string, id: string, offset?:number) {
   const def = await db.plantDefinition.findFirstOrThrow({ where: { collectionId, id, isValidated: false } })
   const where = { collectionId, plantDefinitionId: id },
     options = { where, orderBy: { id: 'asc' as const }, take: 501 }
@@ -14,17 +16,23 @@ async function intent(db: DB, collectionId: string, id: string) {
     ...options,
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
   })
-  const research = await db.acquisitionResearchEntry.findMany(options)
-  const observations = await db.plantObservation.findMany(options)
-  if (sellers.length + research.length + observations.length > 500) return fail(409, 'review_wishlist')
+  // Acquisition edits never replace history. Bind approval to its scoped version.
+  const history = await Promise.all([
+    db.acquisitionResearchEntry.aggregate({where,_count:true,_max:{updatedAt:true}}),
+    db.plantObservation.aggregate({where,_count:true,_max:{updatedAt:true}}),
+  ])
+  const page={...options,skip:offset??0,take:101}
+  const research = offset===undefined?[]:await db.acquisitionResearchEntry.findMany(page)
+  const observations = offset===undefined?[]:await db.plantObservation.findMany(page)
+  if (sellers.length > 500) return fail(409, 'review_wishlist')
   for (const item of sellers) await validateCommerceSelection(db, collectionId, item)
   if (def.desiredLocationId)
     await db.location.findFirstOrThrow({ where: { collectionId, id: def.desiredLocationId } })
-  return { def, sellers, research, observations }
+  return { def, sellers, research, observations, history }
 }
 export async function wishlist(db: DB, input: unknown) {
-  const { collectionId, id } = s.lookup.parse(input)
-  const { def, sellers, research, observations } = await intent(db, collectionId, id)
+  const { collectionId, id,historyOffset } = s.wishLookup.parse(input)
+  const { def, sellers, research, observations } = await intent(db, collectionId, id,historyOffset??0)
   const {
     acquisitionStatus,
     acquisitionPriority,
@@ -44,7 +52,8 @@ export async function wishlist(db: DB, input: unknown) {
     idealPurchasePrice: def.idealPurchasePrice?.toString() ?? null,
     maximumPurchasePrice: def.maximumPurchasePrice?.toString() ?? null,
     preferredSellers: sellers.map(({ sellerId, sellerStorefrontId }) => ({ sellerId, sellerStorefrontId })),
-    research: research.map(({ id, title, body, urlsJson, sourceCitation, occurredAt }) => ({
+    historyHasMore: research.length>100||observations.length>100,
+    research: research.slice(0,100).map(({ id, title, body, urlsJson, sourceCitation, occurredAt }) => ({
       id,
       title,
       body,
@@ -52,13 +61,18 @@ export async function wishlist(db: DB, input: unknown) {
       urls: urlsJson ?? [],
       occurredAt: occurredAt.toISOString(),
     })),
-    observations: observations.map(({ id, vendor, observedPrice, currency, observedAt }) => ({
+    observations: observations.slice(0,100).map(({ id, vendor, observedPrice, currency, observedAt,listingUrl,listingId,availability,condition,specimenSize,watchJobId,evidence }) => {
+      const facts=proof.safeParse(evidence).data
+      return {
+      stock:facts?.stock??null, direct:facts?.direct??false, variant:facts?.variant??null, match:facts?.match??null,
+      shipping:facts?.shipping??null,shippingCost:facts?.shippingCost??null,shippingCurrency:facts?.shippingCurrency??null,
+      listingUrl,listingId,availability,condition,specimenSize,source:watchJobId?'WISHLIST_WATCH':'MANUAL',
       id,
       vendor,
       observedPrice: observedPrice?.toString() ?? null,
       currency,
       observedAt: observedAt.toISOString(),
-    })),
+    }}),
   }
 }
 async function wishChange(db: DB, ctx: Context, op: string, input: unknown): Promise<Proposal> {
@@ -116,6 +130,7 @@ async function wishChange(db: DB, ctx: Context, op: string, input: unknown): Pro
       entry = p.entry
     return {
       state: [state, tz],
+      warnings:entry.kind==='OBSERVATION'?['Public retailer names, product links and variants may be sent to the research provider when monitoring is enabled. Omit private details.']:[],
       summary,
       save: async () => {
         if (entry.kind === 'RESEARCH')
@@ -136,6 +151,7 @@ async function wishChange(db: DB, ctx: Context, op: string, input: unknown): Pro
             ...key,
             createdByUserId,
             observedAt: occurredAt,
+            ...(entry.listingUrl?await manualLead(db,collectionId,id,entry.listingUrl,entry.variant):{}),
             vendor: entry.vendor,
             observedPrice: entry.observedPrice,
             currency: entry.currency,

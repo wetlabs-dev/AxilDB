@@ -8,6 +8,9 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 |---|---|---|---|
 | account.permissions.explain | POST /api/v1/account/permissions/explain | account_permissions_explain | [core.access](capabilities/core.json), [core.search](capabilities/core.json) |
 | plants.labels.resolve | POST /api/v1/plants/labels/resolve | plants_labels_resolve | [core.scan](capabilities/core.json) |
+| account.preferences.watch.read | POST /api/v1/account/preferences/watch/read | account_preferences_watch_read | [core.wishlist.digest](capabilities/core.json) |
+| account.preferences.watch.edit.preview | POST /api/v1/account/preferences/watch/edit/preview | account_preferences_watch_edit_preview | [core.wishlist.digest](capabilities/core.json) |
+| account.preferences.watch.edit.commit | POST /api/v1/account/preferences/watch/edit/commit | account_preferences_watch_edit_commit | [core.wishlist.digest](capabilities/core.json) |
 | account.preferences.read | POST /api/v1/account/preferences/read | account_preferences_read | [core.preferences](capabilities/core.json) |
 | account.preferences.edit.preview | POST /api/v1/account/preferences/edit/preview | account_preferences_edit_preview | [core.preference-edit](capabilities/core.json) |
 | account.preferences.edit.commit | POST /api/v1/account/preferences/edit/commit | account_preferences_edit_commit | [core.preference-edit](capabilities/core.json) |
@@ -27,6 +30,11 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 
 | Operation | REST | MCP | Related capabilities |
 |---|---|---|---|
+| collection.wishlist.watch.read | POST /api/v1/collection/wishlist/watch/read | collection_wishlist_watch_read | [collection.wishlist.watch](capabilities/collection.json), [intelligence.wishlist.request](capabilities/intelligence.json) |
+| collection.wishlist.watch.monitor.preview | POST /api/v1/collection/wishlist/watch/monitor/preview | collection_wishlist_watch_monitor_preview | [collection.wishlist.watch](capabilities/collection.json) |
+| collection.wishlist.watch.monitor.commit | POST /api/v1/collection/wishlist/watch/monitor/commit | collection_wishlist_watch_monitor_commit | [collection.wishlist.watch](capabilities/collection.json) |
+| collection.wishlist.watch.review.preview | POST /api/v1/collection/wishlist/watch/review/preview | collection_wishlist_watch_review_preview | [collection.wishlist.watch](capabilities/collection.json) |
+| collection.wishlist.watch.review.commit | POST /api/v1/collection/wishlist/watch/review/commit | collection_wishlist_watch_review_commit | [collection.wishlist.watch](capabilities/collection.json) |
 | collection.profile.read | POST /api/v1/collection/profile/read | collection_profile_read | [core.read](capabilities/core.json) |
 | collection.profile.edit.preview | POST /api/v1/collection/profile/edit/preview | collection_profile_edit_preview | [core.settings](capabilities/core.json) |
 | collection.profile.edit.commit | POST /api/v1/collection/profile/edit/commit | collection_profile_edit_commit | [core.settings](capabilities/core.json) |
@@ -430,6 +438,8 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 
 | Operation | REST | MCP | Related capabilities |
 |---|---|---|---|
+| collection.wishlist.watch.request.preview | POST /api/v1/collection/wishlist/watch/request/preview | collection_wishlist_watch_request_preview | [intelligence.wishlist.request](capabilities/intelligence.json) |
+| collection.wishlist.watch.request.commit | POST /api/v1/collection/wishlist/watch/request/commit | collection_wishlist_watch_request_commit | [intelligence.wishlist.request](capabilities/intelligence.json) |
 | intelligence.summary.members | POST /api/v1/intelligence/summary/members | intelligence_summary_members | [intelligence.summary.read](capabilities/intelligence.json) |
 | intelligence.patterns.members | POST /api/v1/intelligence/patterns/members | intelligence_patterns_members | [intelligence.patterns.read](capabilities/intelligence.json) |
 | intelligence.acquisitions.members | POST /api/v1/intelligence/acquisitions/members | intelligence_acquisitions_members | [intelligence.acquisitions.read](capabilities/intelligence.json) |

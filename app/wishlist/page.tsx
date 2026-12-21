@@ -1,3 +1,5 @@
+import {verifiedSession,historicalStock} from '@/lib/wishlist-watch/listings'
+import { NewSightings } from '@/components/WishlistWatch'
 import { BotanicalName } from '@/components/BotanicalName'
 import { formatTypography } from '@/lib/typography'
 import { plantDisplayName } from '@/lib/utils'
@@ -34,6 +36,7 @@ export default async function WishlistPage({
   searchParams,
 }: {
   searchParams: Promise<{
+    sightings?: string
     q?: string
     status?: string
     priority?: string
@@ -171,6 +174,7 @@ export default async function WishlistPage({
           {canAcquire && <WishlistQuickAdd key={collection.id} collectionSlug={collection.slug} />}
         </div>
       </header>
+      {!publicVisitor && context.user && verifiedSession(context) && <NewSightings query={query.toString()} pageNumber={Number(params.sightings)} collection={collection} userId={context.user.id} admin={context.user.role==='SERVER_ADMIN'}/>}
       <form key={query.toString()} className={section + ' flex flex-wrap items-center gap-2 p-2 md:p-3'}>
         {compact && <input type="hidden" name="compact" value="1" />}
         <input
@@ -399,7 +403,7 @@ export default async function WishlistPage({
                 'Last seen · ' +
                   formatDate(latest.observedAt) +
                   ' · ' +
-                  latest.availability.toLowerCase().replaceAll('_', ' ') +
+                  (historicalStock(latest.evidence)??latest.availability.toLowerCase().replaceAll('_', ' ')) +
                   (!publicVisitor && latest.observedPrice != null
                     ? ' · ' + money(Number(latest.observedPrice), latest.currency) + ' ' + latest.currency
                     : ''),
@@ -510,6 +514,7 @@ export default async function WishlistPage({
                   )}
                   {!publicVisitor && (
                     <div className="mt-auto flex flex-wrap items-center gap-3 border-t pt-3">
+                      {canAcquire && !fulfilled && <Link className="py-2 text-sm font-semibold underline" prefetch={false} href={pipeline+'#monitoring'}>Monitor</Link>}
                       {canAcquire && (
                         <Link prefetch={false} className={action} href={pipeline + '&action=acquire#acquire'}>
                           {fulfilled ? 'Record another' : 'I got one!'}

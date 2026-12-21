@@ -1,0 +1,213 @@
+# Wishlist Watch · implementation and validation
+
+**Local feature candidate, 21 December 2026. Release blocked.** The worker, application, integrations, reminders and additive database changes are implemented. Monitoring, manual paid requests and email start disabled. The Watch budget starts at zero. Three separately authorized synthetic requests were submitted to OpenAI. No production deployment, purchase, message to an actual recipient or Git push was performed.
+
+## Provenance
+
+The dedicated `codex/feature-work` worktree started at `e096bd7e3dbf22904b374d54c9f7eb17ad77f683`. It was fast-forwarded to the observed remote main at **`32e132fea698b88dfcd81be2be083e6839decff2`** before the final checks, including Phase VI-D. The original longitudinal worktree was kept separate. The [native candidate](#native-amd64-evidence) is a single local commit on this revision. The original input fingerprint `af217501830fd19a5a7d9ddd44adf20ab74aee32` is the first 40 hexadecimal digits of the SHA-256 of the sorted JSON file-hash manifest, used only for disposable images. It is not a release commit. The standalone provider test and final documentation followed the image build. The subsequent TypeScript check and local production build covered the new test. The [VI-D report](../integrations/coverage/phase-vi-d-results.md) identifies `e7a04a41ad5d3954b48ed1f1f887f5688ff0cc33` as the last observed ready application. I used its source for the recovery fixture. Production state was not queried.
+
+## How the feature works
+
+- The [existing worker](../../scripts/process-ai-curator.ts) drains bounded polls and tries one submission alongside Curator. An eligible target is due initially, then by default three calendar days after a successful check. Settings and target overrides accept 1–90 days. A pending, failed, blocked or budget-limited check cannot advance the success clock. Bounded groups rotate through existing URLs, including sold-out variants. Known sellers, aliases and preferences inform replacement searches. Broad discovery runs initially, on its own default nine-day schedule and when no leads remain.
+- [Seller sightings](../../lib/wishlist-watch/listings.ts) stores meaningful changes as PlantObservation records. A scoped WatchListing identifies a canonical URL and option, tracks checks separately and points to current evidence. An unchanged recheck refreshes verification without duplicating history. Existing observations can remain URL-less. Manual source, seller, prices and individual historical rows are preserved. A stale listing or unresolved match cannot promote an acquisition or change its price cap.
+- [Validation](../../lib/wishlist-watch/domain.ts) checks structured fields, direct product-page evidence, purchase state, identity, cultivar and requested specimen condition. Uncertain evidence is ineligible. Decimal comparisons distinguish at-target from within-maximum. The default respects the acquisition USD price. Shipping-inclusive comparison requires explicit free or confirmed same-currency shipping. Unknown shipping is shown separately. Foreign amounts are retained without conversion. No browser checkout or direct server fetch of a retailer URL occurs.
+- The Wishlist, sidebar, API and digest use the same live qualification rules. WatchReceipt is personal and event-specific. Unchanged offers stay reviewed, while a verified restock or newly qualifying price can create a new event. Access loss, fulfillment, changed criteria, stock loss or expiry can hide an opportunity without destroying its observation. Evidence expires after the revisit interval plus twelve hours from submission. The badge refreshes on navigation, focus and periodic checks.
+- The [reminders worker](../../scripts/send-reminders.ts) groups qualifying events by plant for each verified recipient. Account preferences control frequency, local time, event types and price bands. The send path rechecks eligibility, membership and preferences. An uncertain send is quarantined. A confirmed delivery does not mark the offer read. SMTP cannot guarantee exactly-once delivery across a lost acknowledgement.
+- See the [operating guide](README.md) for settings, limitations and recovery, the [integration assessment](../integrations/coverage/wishlist-watch.md) for REST and MCP and the [persistent checklist](checklist.md) for the assignment. No package, lockfile, service, container topology or provider SDK dependency was added. Both existing workers must be rebuilt.
+
+## Provider and spending evidence
+
+The [adapter](../../lib/wishlist-watch/provider.ts) uses HTTPS Responses requests, hosted web search, a strict JSON schema, background mode, nonstreaming output, default service tier and an explicit completion window. The allowlist contains GPT-6 Luna and GPT-6.1 Terra. The [background guide](https://developers.openai.com/api/docs/guides/background) and [pricing](https://developers.openai.com/api/docs/pricing) describe two-hour and eight-hour windows and 30% and 40% token discounts respectively. The default is eight hours. Soonest is an explicit full-price choice. The [search tool](https://developers.openai.com/api/docs/guides/tools-web-search) is separately metered. No unsupported request is silently retried at another price. The test project accepted the combined Luna request. Terra and the two-hour window remain untested on that project. Temporary provider retention requires explicit opt-in even with storage disabled.
+
+WatchJob's active target key, expiring lease, remote handle and locked reservation protect against concurrent submissions. Settlement writes one WISHLIST_WATCH usage event. Outstanding reservations cross UTC month boundaries. The initial estimate conservatively uses undiscounted long-context rates and the tool cap. The local ledger counts the entire reservation when usage is missing and applies a token discount only with matching response metadata. A missing submission acknowledgement keeps the hold for review. Raw retailer pages, account credentials, photos, private notes, recipient addresses, internal object identifiers and price limits are excluded from research requests. Public fields must still be reviewed before enabling research. The app checks source actions and excerpt consistency but relies on the provider's interpretation of the product page.
+
+**Cost evidence.** One synthetic Luna response used 1,000 simulated input tokens including 100 cached, 100 output tokens and two tool calls. The eight-hour fixture estimated USD 0.020085 rounded up to a microdollar, including USD 0.02 for tools. The default preflight reservation is about USD 0.3149. These figures belong to the offline fixtures.
+
+### Live provider check
+
+On 21 December 2026 at 18:47 UTC, after the owner confirmed a dedicated unused project and enforced USD 0.50 ceiling, the [bounded probe](README.md#single-provider-check) made one POST for *Hoya carnosa* in the United States. It used the provider code in local tree `1fc9a1c30b132573b7a6afc7c76475cc311744a6`, an estimated USD 0.1725 hold, a maximum of four hosted calls and 6,000 output tokens. It used no collection data or application credentials. The console limit was owner-attested. The probe cannot inspect it independently.
+
+OpenAI accepted the request with HTTP 200 and returned a queued response for GPT-6 Luna on Standard. Subsequent GETs recovered the same response ID. The queued metadata did not echo the requested eight-hour window. **Retrieval unresolved.** The last successful read reported queued. The monitor stopped on HTTP 404. At 21:44 UTC on 21 December, repeated GETs for the same project-bound ID again returned HTTP 404. Read-only monitoring resumed with a 15-minute interval while unavailable, bounded by the original window and polling margin. The monitor ended at 03:00 UTC on 22 December. A final read at 03:00:41 UTC returned HTTP 404. No terminal result was saved. The dedicated project dashboard for 16–22 December UTC showed zero requests, tokens and web searches and USD 0.00 spent after the window. Execution and final billing remain unconfirmed.
+
+The retained HTTP log contains 56 successful reads and 24 HTTP 404 responses. The probe binds retrieval to the original project, request body and receipt. The [OpenAI background guide](https://developers.openai.com/api/docs/guides/background) explicitly supports temporary retrieval with `store: false`. The [data controls guide](https://developers.openai.com/api/docs/guides/your-data) gives a roughly ten-minute figure for the default window. It gives no equivalent guarantee there for the eight-hour window. A missed retrieval during the disconnect is possible. The evidence cannot distinguish it from a provider-side issue. Preserve the receipt and reservation. Ask provider support privately whether the response completed, when it became unavailable and whether any usage was metered. Never send the project key. On 22 December at 03:20 UTC the provider accepted one separately authorized second test. The project settings showed an enforced USD 0.50 limit and USD 0.00 reported spend. The local monitor matched the project and original receipt, reserved USD 0.345 in aggregate and preserved the first attempt. The second test uses the same synthetic request, a separate exclusive attempt file, private request IDs, two-minute GET polling and no resubmission. The initial response and the first GET at 03:22 UTC matched Luna and Standard without a window echo. Both were pending. All 56 scheduled GETs through 05:12 UTC succeeded and reported pending. At 05:14 UTC, 114 minutes after acceptance, the same response returned HTTP 404. The longest interval from submission to the first 404 was 120.492 seconds between consecutive responses. All 191 scheduled GETs from 05:14 through 11:34 UTC returned 404, including seven after the requested eight-hour window. The longest interval across all scheduled responses was 120.522 seconds. The monitor stopped without a terminal result or a second POST in this run. Final project spend has not been verified. A diagnostic GET confirmed `invalid_request_error` with no code or explanation beyond the missing response. The second test reproduces loss of retrieval without a connectivity gap. It does not prove expiry, cancellation, execution or billing. A private unsent support draft and the request identifiers are in the ignored test directory. On 22 December at 19:43 UTC, after the owner replenished API credits, a third separately authorized submission with the identical request body returned HTTP 200 and pending status. The first GET succeeded. The three estimated reservations total USD 0.5175 against the revised cumulative USD 0.75 ceiling. The project limit stayed at USD 0.50. No further submission is authorized.
+
+A separate offline replay on the native VM used the committed provider adapter and worker with a synthetic queued response. The first GET encountered a simulated network interruption. After a fresh database client resumed the job, the second GET returned HTTP 404. The job entered UNCERTAIN with reason EXPIRED, retained the same response ID, active target and full reservation, and stayed idle on the next wake. There was no duplicate submission, additional spending, success timestamp or unread receipt. A separate in-memory regression in `security-artifacts/watch/second-provider-test/verify-missing.ts` exercised the shared deferred poller with a synthetic 404 at 114 minutes for Curator, collection briefings and image checks. Each made one GET, deferred the next read, retained the reservation, active key and provider reference, and entered REVIEW after the simulated age exceeded 12 hours. No delivery callback or POST occurred. This test used simulated persistence. Watch differs by holding the job immediately on a missing response. EXPIRED is the adapter’s classification of a missing response. It does not establish why the actual provider returned 404. The generated fixture and log are retained on the VM under `~/axildb/candidate/security-artifacts/queued-retrieval.ts` and `~/axildb/logs/queued-retrieval`.
+
+ At 21:47 UTC, the dedicated project’s Usage dashboard for 15–21 December UTC showed zero requests, tokens and web searches across all sources. Spend displayed USD 0.00 against USD 0.50. These interim figures cannot establish whether the job ran or whether a charge will post later. The requested window extends into 22 December UTC. Include both UTC dates when reconciling. Structured results, relevant sources and discounted billing remain unverified. Do not resubmit. Local receipts are private and excluded from the repository.
+
+### Expanded background processing
+
+The [operating guide](README.md#other-background-ai-work) maps the provider call sites and exclusions. The [offline regression](../../scripts/check-deferred-ai.ts) used six simulated background submissions, seven reads and two safety screenings. A separate simulated manual refresh tested redaction, truncation and restore holds before initial submission and retry. The spend regression measures the increase over existing fixture costs. It checked that deleting the plant and usage events retained the charge without counting it twice. A mismatched handle, a crash during settlement and two competing readers produced one usage event after recovery. Other cases included a lost acknowledgement, stale botanical context, changing Watch timestamps, a zero budget, shared briefing privacy, independent consent, caption edits and replacement image bytes. The [restricted-role test](../../scripts/check-watch-restricted.ts) exercised both Curator and automatic briefing results on the upgraded database. The [rendered settings](examples/deferred.png) were inspected in Chromium. Saving Curator settings preserved the Watch budget. No live photo, briefing or general Curator request was authorized or made.
+
+## Acceptance and review
+
+All 26 scenario groups passed locally with synthetic data. The [offline suite](../../scripts/check-wishlist-watch.ts), [browser suite](../../scripts/check-wishlist-watch-ui.ts), [integration fixture](../../scripts/check-integrations-watch.ts) and [restricted-role recovery](../../scripts/check-watch-recovery.py) establish different parts of the result.
+
+| Scenarios | Result observed |
+| --- | --- |
+| A, B, C | Initial discovery, calendar boundary and a deferred request with later polling and completion. |
+| D, E | Distinct monthly ledger, concurrent hold protection, exhaustion and subsequent recovery. |
+| F, G, H | Prior listings, sold-out to stocked transition, broader discovery and zero-hit searches. |
+| I, J | Equal and above thresholds, alternate currencies, known and unknown shipping. |
+| K, L | Contradictory botanical and tissue-culture results suppressed. |
+| M, N, O, P | Offer details and badge, individual and bulk review, persistent dismissal after an unchanged check. |
+| Q, R, S, T | Loss of stock, expiry, changed cap and fulfilled target removed invalid events. |
+| U, V, W, X | Consolidation, duplicate prevention, invalidation at send, independent account state and uncertain delivery handling. |
+| Y | Interrupted polling resumed, uncertain submissions remained reserved, restricted restore disabled outbound work. |
+| Z | Scope, grant, MFA, personal data, approval, URL and request validation through REST and MCP. |
+
+The independent read-only review led to changes in authorization rechecks, approval binding, preservation of concurrent edits, seller rotation, source evidence, controller packaging and retry limits. Regression cases include a pot measurement mistaken for price, a conflicting CAD suffix, a blocked seller alongside healthy offers, a search with no hits and a daily watch spanning five eight-hour responses. All 15 leads in that last case were checked once and the worker became idle. The final synthetic eligibility reads across two members and a nonmember with 31 historical rows per plant took 10, 15, 33 and 135 ms at 10, 50, 150 and 501 plants respectively. A second-page Playwright action reviewed all 21 eligible events, and the 501-event database check rejected stale and cross-account snapshots while preserving prior delivery state. These are individual local measurements.
+
+## Rendered evidence
+
+Chromium exercised the actual Next.js application with synthetic accounts, including badge changes, a manual URL save, monitor changes, budget and preference saves, and loss of MFA. The test checked horizontal overflow and browser errors. The unavailable-provider label is expected with the API key removed. Standalone mode was emulated. Physical devices, external mail clients and assistive technologies were not certified.
+
+- [Empty Wishlist](examples/empty.png), [three offers and badge](examples/wishlist.png), [expanded evidence](examples/expanded.png), [after dismissal](examples/dismissed.png)
+- [Dark](examples/dark.png), [tablet](examples/tablet.png), [mobile](examples/mobile.png), [standalone system theme](examples/pwa-system.png)
+- [Historical stock and URLs](examples/seller.png), [mobile Seller sightings](examples/seller-mobile.png), [monitoring](examples/monitoring.png)
+- [Budget and worker diagnostics](examples/budget.png), [account preferences](examples/preferences.png)
+- [Desktop digest](examples/digest.png), [mobile digest](examples/digest-mobile.png), [long names and currencies](examples/digest-long.png), [HTML](examples/digest.html), [plain text](examples/digest.txt), [alternate HTML](examples/digest-long.html)
+
+The digest examples contain synthetic shop domains and loopback review links. Safe fixtures exercised multiple plants and offers, absent sizes, unknown shipping, opt-out and retry. No SMTP recipient was contacted.
+
+## Verification record
+
+Node 22.24.0 and npm 11.20.0 were used locally. Strict TypeScript, the production Next.js build (101 static pages), the integration lint command and targeted Watch lint passed. Baseline source copies initially appeared in the compiler glob. They were moved into a private temporary directory and the original project check passed without exclusions. The final local build regenerated the OAuth permission list from active operations. This generated file is included in the tested snapshot.
+
+The typography, Wishlist, AI Curator, Curator responses, job history and inheritance suites passed. Integration inventory, semantic coverage, registry compatibility, relational checks and integration unit tests passed. The deployment-agent suite ran 108 tests with one Linux-root-only skip on macOS. The isolated Linux controller run subsequently passed all eight maintenance tests, including that case. The separate restricted-role fixture applied all three migrations, retried without duplicate effects, retained history through dump and restore, and checked suppression of outbound activity. The disposable Phase II project checked delayed startup, UID/GID 10001, capability drop, no-new-privileges, media writes, read-only paths, secret scopes, hold behavior in all six workers, OAuth signing state and internal readiness.
+
+The inventory contains 533 operations and 504 capabilities. Ten new default-denied permissions and two additive existing contract changes were reviewed. Real loopback HTTP covered the 13-operation Watch fixture, the four research operations, the 78-operation administration suite including the collection Watch cases, and invalid-input rejections across all 533 operations on both transports. This does not recertify every prior positive case. Hosted MCP delivery remains untested. Approval, manager authority, MFA, grant revocation and client ceilings are checked separately. Server budget controls, provider credentials and financial reconciliation remain private.
+
+### Reproduction
+
+Use disposable databases and synthetic accounts only. Keep OPENAI_API_KEY empty and EMAIL_DELIVERY_MODE set to log. Generate Prisma Client first. The acquisition suite requires an empty migrated database named watch_test_ followed by digits on 127.0.0.1 port 55445. The integration and browser suites require a separate migrated axildb_integrations database on the same loopback port. The browser fixture changes global settings inside its database. Use the [VI-D local fixture setup](../integrations/coverage/phase-vi-d-results.md) for REST and MCP.
+
+```sh
+npm run prisma:generate
+npm run check:typography
+npm run check:wishlist
+npm run check:ai-curator
+npm run integrations:inventory
+npm run check:integration-coverage
+node --import tsx scripts/check-integration-coverage.ts
+node --import tsx scripts/check-integrations-compatibility.ts
+npm run check:integrations
+npm run lint:integrations
+npm run check:deployment-agent
+npx tsc --noEmit --incremental false
+npm run build
+```
+
+```sh
+export OPENAI_API_KEY='' EMAIL_DELIVERY_MODE=log
+DATABASE_URL="$WATCH_TEST_DATABASE_URL" node --import tsx scripts/check-wishlist-watch.ts
+python3 -B scripts/check-watch-recovery.py
+export DATABASE_URL="$INTEGRATION_FIXTURE_DATABASE_URL"
+export AXILDB_EXTERNAL_API_ENABLED=true AXILDB_MCP_ENABLED=true AXILDB_OAUTH_REGISTRATION_ENABLED=true
+export NEXT_PUBLIC_APP_URL=http://localhost:3105
+npm run check:integrations:relational
+AXILDB_CERTIFY_HTTP=1 node --import tsx scripts/check-integrations-watch.ts
+AXILDB_CERTIFY_HTTP=1 node --import tsx scripts/check-integrations-invalid.ts
+# Start Next.js on 127.0.0.1 port 3105 in a separate terminal with the same fixture environment.
+node --import tsx scripts/check-wishlist-watch-ui.ts
+```
+
+### Runtime and recovery evidence
+
+The three pinned migrations are [Wishlist Watch](../../prisma/migrations/20261221180000_wishlist_watch/migration.sql), [recovery](../../prisma/migrations/20261221193000_watch_recovery/migration.sql) and [deferred AI](../../prisma/migrations/20261221210000_deferred_ai/migration.sql). The controller validates exact blobs, checksums and ownership, displays the SQL for owner review, applies it with restricted grants and verifies the 167-table result. A Watch transition requires a reviewed 163-table Workflow baseline or an already migrated retry. The previous application must boot on the additive schema. Image rollback retains that schema. The restore procedure quarantines uncertain charges and deliveries, invalidates stale evidence and requires an explicit opt-in before resumption.
+
+Before the additional deferred work, with the original local image fingerprint in AXILDB_WORKFLOW_REHEARSAL, both `python3 -B scripts/deployment-agent/phase2.py` and `python3 -B scripts/deployment-agent/web_rehearsal.py --watch` passed. The latter used a disposable 163-table baseline, created a backup, upgraded the restored copy to 166 tables, started the candidate and previous application, then repeated on the upgraded copy without applying DDL twice. OAuth state and the source fixture remained intact. This exercised the shared migration and recovery functions. It did not exercise native owner approval through a running hardened Updates installation.
+
+Original local Linux ARM64 Docker image digests, listed as SHA-256, follow. The worker input inventory SHA-256 is `79218437b2f429553d7160df66a312e5ca8c74e43916203a6352c7dda878d9c1`.
+
+| Stage | Candidate | Recovery |
+| --- | --- | --- |
+| Runner | `705229462f227012edb7955056b68c672f2be168f14feadbc3c3ffc6546b8ae6` | `5efb586ba7496312503e75c5c991c8c20cecac884fb9567bcc0be5d48fbfc8a6` |
+| Worker | `0c7eab008840cf020fe41ed8279ca3e0e1caed2a21e1a036d4f82335595627b7` | `d9e96ebd4261b7a12260752e46776726d8e0e52ad26c219c40002abd0a138976` |
+| Backup | `97f2a1fa1a58edf6e031f9aff3ba3802ce56abc0358ce8a2e5607ff341bdb691` | `1b65171722570601af53afe56323d3c19780a013834e61f8f6398aa3925e908c` |
+| Builder | `b417fd67a638c538657ff7aea7ef157f1bc32dcbb80b0949080a07fb2373bf31` | `aa24ffb03f3a3fdc64c5b7509e4f85344bedbf9b9c6d930efc988565082c331e` |
+
+The initial cached-image assessment at `security-artifacts/watch/scan-1797876390` reported 15 advisory/package matches across busybox, busybox-binsh and ssl_client at r32. Those images are unsuitable for reuse. Refreshed builds installed 1.37.0-r35. The final `npm run security:scan` used a temporary Git index to include new sources, a refreshed advisory database and all eight images above. It reported zero package/advisory candidates and zero execution failures. The npm audits, dependency tree, Trivy reports, CycloneDX SBOMs, exception review and secret scan are retained locally under `security-artifacts/watch/scan-1797877956`. No finding was suppressed or new exception accepted. Local build logs, the actual input hashes, worker bundle inventory and tests are in `security-artifacts/watch/bulk`. These artifacts are intentionally outside the release tree.
+
+### Expanded candidate verified on Linux ARM64
+
+The local image input fingerprint is `aa232227fa8ccbcb982790e083f853dc6bc5e61a`. The 1,822-file hash manifest, build and rehearsal logs, digests and worker input inventory are retained under `security-artifacts/watch/latest`. The inventory SHA-256 is `a27c028b1c89c5eea4aea16a13b5d2046d5cf65e56185bf4035578e2f5e5502b`. The application source matches the snapshot. Only documentation was updated after capture.
+
+| Stage | Candidate SHA-256 |
+| --- | --- |
+| Runner | `acd13e3ac152220626a8792d034d4684346ee1e969181f2072292c010bd04cae` |
+| Worker | `7e0fa28c1fe818e8d4787545e802b65f8a0cdbc8770fcfc98fc6b5b2a920dff3` |
+| Backup | `3239d41a1f4bbe2a2ccbc87ce0009f9b0166254860e4f503ce119fa189d17ec5` |
+| Builder | `420e82bd928780ddef378122391f740b6d08a97d02287342e5613354f06263ae` |
+| Worker bundles | `5eb8874f971aac70d816fa75859ff0fc74936412b3f61149ac3b9f942f2bf287` |
+
+The updated Phase II isolation rehearsal and `web_rehearsal.py --watch` passed against the recovery images above. The disposable 163-table database upgraded to 167 tables, the previous application started, and the subsequent retry preserved the schema and OAuth state. The Linux controller test passed with two identical package hashes. The repeated security scan examined source, runner, worker, backup and builder for the candidate and the four recovery images. It refreshed advisory data and recorded zero advisory candidates and zero execution failures. Reports, exception review, dependency inventory and SBOMs are under `security-artifacts/watch/scan-1797880944`. No exceptions were added. The worker bundle inventory and image digest are recorded separately.
+
+Independent review identified legacy photo settings that blocked the new model, lost spend after deletion, briefing privacy and restore checks, and limits absent from the hardened environment. The reviewer confirmed the fixes and documented limits on a second pass. The offline test, integration, UI and separate database recovery logs are in `security-artifacts/watch/deferred`. These results do not certify native amd64 or the installed Updates interface.
+
+### Native amd64 evidence
+
+The feature branch has one local commit, `64d0314f250ef6aee0e2b0a475f0d18f7e01c70e`, on parent `32e132fea698b88dfcd81be2be083e6839decff2`. Production was not accessed. The recovery input is the previously documented ready revision `e7a04a41ad5d3954b48ed1f1f887f5688ff0cc33`. The tested candidate retains the locked environment example and the baseline OAuth registry file. The build regenerates active permissions. The legacy photo configuration is handled in code. No deployment guard was relaxed.
+
+Native x86-64 Ubuntu 26.04.1 on the isolated development VM ran Docker 29.1.3, Compose 2.40.3, Buildx 0.30.1, Node 22.24.0 and npm 11.20.0. Both builds passed. The direct TypeScript check, Prisma generation, Curator, Wishlist, integration unit, integration coverage, integration lint, typography, npm toolchain, security and synthetic Watch and deferred processing suites passed. The disposable database verified 163 → 167 tables, retry, restricted worker operation, backup, restore and outbound quarantine. The previously missing Phase I history fixture passed with the two pinned Git records. Root-owned retention and controller fixtures passed inside a networkless container. The controller rejected a group-writable test tree. Repeating with a private umask passed and the committed review archive matched both fixture packages at SHA-256 `b0687888f4b0e6fe09aaaba4e0d9ff6da63b38c925e51931b12102b9f4bedffa`. No controller was installed.
+
+| Native SHA-256 | Candidate | Recovery |
+| --- | --- | --- |
+| builder | `04942fcfe377db57deb9fe2144f78ac364f11811d9572392ccf2fdf06a2cf406` | `7103a0ffeb772fbcd0bc906c883066a417dcaf65eaf7975873578b0f153500a7` |
+| runner | `e99e5e0116a7a92c22ad779aa9e5ba4565735f57f9333d11ef04544ef45a9270` | `78c34ee7d733989c1af89cfa697bd10948639a1980776c13049e72fc7f1fbe30` |
+| bundles | `1232c820204110c1361ad4201dc418a82f96549f2e46c2bed32d9a6a7725225d` | `078a3afa134b40098e077f0373ff55a8a4ff36fce59784d30a51f9288d4d930e` |
+| worker | `baa938f291bce54093986abaeaf08969f78028e98f4c4eec496ccd5314d68a2b` | `0dffefb87901cb545e5b5423d15b615ab55d6c944b76c9a8f80beae3775d3ec4` |
+| backup | `f7a69fe0057e1a0e84072d032034a93536ef96a2fc4c936b901b257198c7b534` | `26ead916ddfb3b3462c8ff8a56daa9dffc9b7970d9b962efdccade8d5e333f0c` |
+| Worker input inventory | `a27c028b1c89c5eea4aea16a13b5d2046d5cf65e56185bf4035578e2f5e5502b` | `67e5efc84739c3aa3f91052ab8a84d63e65c78fb102c0cbe03f7233ef940435a` |
+
+The refreshed scan covered the exact candidate checkout, both sets of runner, worker, backup and builder images, and the refreshed PostgreSQL image. Zero package/advisory candidates and zero execution failures. The separate bundle images are inventoried above. The private evidence directory `security-artifacts/watch/native-64d0314` contains the reports, dependency inventory, SBOMs, exception review and worker inventories. No exception was added.
+
+Native preflight recognized the three migrations after moving temporary files from a 7.6 GiB RAM filesystem to disk. The first non-root restore could not read the private backup and the separate Phase II rehearsal stopped at restored app startup. The first interactive owner run stopped at the Docker client and timed out. Both owner-run rehearsals passed on 21 December 2026 in a noninteractive session, using a disk-backed temporary directory. Phase II verified delayed PostgreSQL startup, role and network boundaries, internal readiness, signing state and media. The native web rehearsal used `--current-amd64` with the recorded baseline. It verified three migrations at 163 tables, restored the backup with PostgreSQL image `sha256:207579f62bbfe0b4999b3798bb567a50bd5fdfea9fb84a6c6c47b46082948f7a`, started the previous application on the upgraded database and retried at 167 tables with zero pending migrations. The source fixture and OAuth checks passed. No containers remained. See `logs/owner-results` in the native evidence directory. This tests the controller with simulated review. The real installed Updates interface and its owner approval still require a separate representative installation.
+
+### Production baseline comparison
+
+The owner reported that Application Updates showed **up to date** at `32e132fea698`. Git resolved this to `32e132fea698b88dfcd81be2be083e6839decff2`, the exact parent of the local candidate. This supersedes the previous recovery baseline for the release assessment. No production access was used. The new recovery images were built from that revision in isolation. The updated scan of source, both sets of four runtime and build images, and the replacement PostgreSQL image passed with zero advisory candidates and zero execution failures. Raw reports, SBOMs, worker manifests and image IDs are retained in `security-artifacts/watch/native-current-64d0314`. The candidate images above are unchanged.
+
+| Recovery stage | Native SHA-256 |
+| --- | --- |
+| builder | `0ed8fd2073e7aca2867f191c430af9e646ff22a450a33d67cf1dd7d5c012f566` |
+| runner | `55ea63b2dbdc79fbf3405de402ce699d653725a2eed9427cd78a72559638022c` |
+| bundles | `43ba857c5e5ab42f4044d464dd209a5a377d8d6a649dd4632c87dffd8b0b43bc` |
+| worker | `16ac6e9262fb3c66a532202c03847f9974709f52391e52465ce29bf1610e4be0` |
+| backup | `4c7a3230b4069a00b7d9465a1a6aead39db05f49e87994bce19aa58593d59927` |
+| Worker input inventory | `67e5efc84739c3aa3f91052ab8a84d63e65c78fb102c0cbe03f7233ef940435a` |
+
+The owner-run native web rehearsal passed from this revision to `64d0314f250ef6aee0e2b0a475f0d18f7e01c70e`. The retained `logs/web-current` identifies both commits and all six runtime image digests. It verified the private backup and recovery database, owner-specific SQL review, three pending migrations at 163 tables, previous application startup, retry with zero pending at 167 tables, role boundaries, signing state, media and readiness. The installed Updates interface still requires separate owner validation.
+
+On 22 December the isolated controller exchange also passed on native amd64 with all eight maintenance tests. The VM shell’s default umask of 0002 produced group-writable fixture directories and the controller rejected them. Running the fixture with the maintenance command’s own umask of 0022 passed without changing the guard. For a repeat rehearsal use the disk-backed fixture directory because the VM’s tmpfs is smaller than the required 24 GiB. The unprivileged repeat reached the 163-table review and verified the recovery image, then failed to read the restricted backup. The disposable services stopped. The privileged repeat subsequently passed from `32e132fea698` to `64d0314f250e` with three migrations at 163 tables and none at 167, recovery image verification, previous application startup, retry, role, signing, media and internal readiness checks. The VM log `~/axildb/logs/web-owner-repeat` has SHA-256 `25f74df3b30bef706aad150fc1e85eb3e2cdf0490058917d0538c8f242655cca`. The installed socket is inactive on `axildb-dev`. The production controller requires the guarded `web-axildb` installation and discovers GitHub main. A local-only candidate cannot pass installed discovery on this VM.
+
+### Browser approval boundary
+
+The local production-mode web application displayed the three actual SQL files on the Updates page. The test verified their full text against the files on disk. The candidate and baseline have identical Updates component and API route code. Chromium checks at 390 and 1280 pixels showed all three risk notices without horizontal page overflow. On mobile, long migration paths can wrap within words. The browser test rejected a foreign origin, a regular member and a server administrator without verified MFA. Confirmation stayed disabled for the wrong revision. The exact candidate prefix and SQL approval allowed submission to an authenticated Unix socket fixture, which verified the actor, candidate and review digest and deliberately returned HTTP 409 without executing an upgrade. The synthetic fixture, checks and screenshots are under `security-artifacts/watch/updates`. This check and the native rehearsal establish the UI and controller boundaries separately. An installed end-to-end owner check is still required.
+
+The offline `security-artifacts/watch/updates/check-release-local.sh` used a disposable bare origin and cache with baseline `32e132fea698` and candidate `64d0314f250e`. The controller’s check handler fetched the temporary main ref and accepted exactly one new commit. The review handler returned all three pinned migrations. Apply rejected a different actor, changed configuration, expired ticket, replay and changed release. Exactly one valid approval reached the simulated deployment boundary. Host runtime, database and image probes were simulated in this test. No production refs or controller settings changed. The installed reconciliation path also checks the public production health URL. It cannot certify this local build on the development VM.
+
+### Controller exchange evidence
+
+The [separately trusted controller package](../../scripts/deployment-agent/workflow_maintenance.py) adds a Watch generation after the legacy-retirement controller. The existing 149-table installer is not the upgrade procedure for a running 163-table installation. The package pins all three SQL files, roles, the Watch module and two release modules. It leaves the application, bridge, guard, units and database in place. It refuses controller exchange and controller rollback on partial Watch columns, Watch relations, migration history drift or an upgraded 167-table installation. A previous **application** can still run on the additive schema.
+
+[The Linux test](../../scripts/check-watch-controller.py) produced two identical fixture archives, compared prior files with `6d691920b242dcfa90038312fafa3bd99d365a4d`, rejected changes in each controller payload file, imported the staged controller, exercised atomic directory exchange and restored the prior controller after simulated readiness failure. It ran in a networkless read-only ARM64 container with no Docker socket or host mounts. Service control and probes were simulated. The database fixture separately exercised the pre-migration, partial and fully upgraded checks against PostgreSQL. The latest logs are in `security-artifacts/watch/latest/linux-verify.log` and `security-artifacts/watch/deferred/recovery2.log`.
+
+The fixture archive is disposable. Trusted packaging reads committed inputs only. After independent review, the packaging entry point is `python3 -IB scripts/deployment-agent/workflow_maintenance.py package-watch OUTPUT`. The archive must have an independently verified checksum and owner authorization. The app cannot install this prerequisite itself. No host installation or privileged action has been performed. See the [assignment evidence map](traceability.md).
+
+## Remaining gates
+
+1. Section 85 depends on the [single provider check](#live-provider-check). Resolve outstanding evidence from that request and the project’s Spend report. No further paid research is authorized.
+2. The web rehearsal passed against the owner-confirmed revision. Check for drift before release. Rebuild and revalidate if either input changes.
+3. The deployment controller is separately trusted. The candidate contains the prerequisite controller extension. The existing controller cannot acquire new privileged behavior from an application payload. Keep routine rejection and the production hold intact. Before release, a reviewed, supported controller path must be available and an owner must verify backup and recovery, approve the displayed migration and downtime, and validate the entire Updates interface on a representative installation. No manual VM workaround is proposed.
+4. Reconfirm access and production recovery evidence before any separately authorized deployment. No production installation, backup, mail or provider configuration was changed.
+
+## Credit protection follow-up
+
+The uncommitted credit changes postdate the earlier candidate. Earlier release evidence does not certify them. Run `node --import tsx scripts/check-ai-credits.ts` on a fresh disposable migrated axildb_deferred_test database at 127.0.0.1 port 55445 with no provider key. The test simulates provider and notification delivery. A local browser check exercised required confirmation, resume and recovery of one legacy job. No production backlog was changed.
+
+## Fertilizer and catalog follow-up
+
+The current candidate adds `20261222160000_curator_catalog_read`. This migration adds no tables. It grants the worker read access to selected scope and ingredient columns and retires old photo blockers. Earlier candidate digests and native release rehearsals do not cover these inputs.
+
+The disposable database upgrade, retry, restricted account and restore check is `python3 -B scripts/check-watch-recovery.py`. For `node --import tsx scripts/check-fertilizer-dependency.ts` use an isolated migrated axildb_deferred_test database at 127.0.0.1 port 55445, Phase II worker privileges, a disposable worker login with the same local fixture password and no provider key. This test uses simulated responses. Browser checks used a synthetic administrator, a blocked proposal and a mixed catalog workflow. No production data was used.

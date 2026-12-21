@@ -931,5 +931,26 @@
       "lib/sunshine.ts"
     ],
     "backlog": []
+  },
+  {
+    "id": "core.wishlist.digest",
+    "domain": "Wishlist Watch",
+    "name": "Manage personal Wishlist email",
+    "native": [
+      "app/account/page.tsx"
+    ],
+    "operations": [
+      "account.preferences.watch.read",
+      "account.preferences.watch.edit.preview",
+      "account.preferences.watch.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Self only. No recipient override or email dispatch. Digest settings apply across authorized collections.",
+    "authority": "Self scope. MFA and browser approval for changes.",
+    "evidence": [
+      "lib/integrations/wishlist-watch.ts",
+      "scripts/check-integrations-watch.ts"
+    ],
+    "backlog": []
   }
 ]

@@ -1,3 +1,5 @@
+import { fertilizerInstructions, fertilizerPlan } from '@/lib/fertilizer-research'
+import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { validWindowRecommendation } from '@/lib/repotting'
 import { RequestLimiter } from '@/lib/request-limiter'
 import { cadenceResearchInstructions, cadenceRecommendationShape } from '@/lib/cadence-recommendations'
@@ -109,7 +111,7 @@ export async function POST(req: Request) {
   if (!genus) return NextResponse.json({ error: 'Genus is required.' }, { status: 400 })
   const [fertilizerRecipes, substrateVersions, substrateComponents] = await Promise.all([
     prisma.fertilizerRecipe.findMany({
-      where: { collectionId: collection.id, active: true },
+      where: { collectionId: collection.id, active: true, draft:false, archivedAt:null, products:{none:{product:{OR:[{active:false},{collectionId:{not:collection.id}}]}}} },
       include: { products: { include: { product: true }, orderBy: { sortOrder: 'asc' } } },
       orderBy: [{ draft: 'asc' }, { name: 'asc' }],
       take: 20,
@@ -126,6 +128,8 @@ export async function POST(req: Request) {
     ? await cadenceResearchContext(prisma, collection.id, plant.id) : null
   const repottingWindows = await prisma.repottingWindow.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } })
   const windowDefinition = cadenceContext ? await prisma.plantDefinition.findFirst({ where: { id: plant.id, collectionId: collection.id } }) : null
+  const availableProducts=await prisma.fertilizerProduct.findMany({where:{collectionId:collection.id,active:true},take:80,
+    orderBy:[{brand:'asc'},{name:'asc'}],select:{id:true,name:true,brand:true,productType:true,nitrogen:true,phosphorus:true,potassium:true}})
   const fertilizerRecipeIds = new Set(fertilizerRecipes.map((recipe) => recipe.id))
   const substrateProfiles = new Map(substrateVersions.map((version) => [version.id, substrateRecipePhysicalProfile(version.components.map((row) => ({ percentByVolume: Number(row.percentByVolume), component: row.component })))]))
   const substrateComponentIds = new Set(substrateComponents.map((component) => component.id))
@@ -149,6 +153,7 @@ export async function POST(req: Request) {
     },
     cadenceContext,
     repottingWindows,
+    existingFertilizerProducts:availableProducts,
     activeFertilizerRecipes: fertilizerRecipes.map(recipeAiContext),
     activeSubstrateRecipes: substrateVersions.map((version) => ({
       recipeVersionId: version.id,
@@ -172,8 +177,9 @@ export async function POST(req: Request) {
       'If information varies by cultivar, write cautious general guidance and note cultivar variation.',
       'Do not claim certainty for conservation, toxicity, or edibility unless widely established; use cautious wording.',
       'Evaluate fertilizer cautiously. If the plant is sensitive, slow-growing, dormant, or commonly grown without feeding, choose NO_FERTILIZER_RECOMMENDED or UNCERTAIN.',
+      'For fertilizerPlan only, use activeFertilizerRecipes as existingFertilizerRecipes. Keep it consistent with fertilizerRecommendationType and recommendedRecipeId. ' + fertilizerInstructions.replaceAll('suggestedValue','fertilizerPlan'),
       'If an active collection fertilizer recipe fits, use USE_EXISTING_RECIPE and return its exact id and name. Do not invent recipe ids.',
-      'If no existing recipe fits but fertilizer is useful, choose CREATE_NEW_RECIPE and provide practical draft details without pretending exact chemical calculations are certain.',
+      'Only for a material care gap, explain why the closest active recipe cannot fit. Choose CREATE_NEW_RECIPE and prefer reusing existing ingredients. Identify specific branded products still required and their purpose in the draft. Never invent labels or dosing.',
       'Use unknown only when no useful inference can be made.',
       'First infer a target substrate profile for water retention, aeration, and drainage using only VERY_LOW, LOW, MODERATE, HIGH, or VERY_HIGH.',
       'Compare every active substrate recipe against that target and the plant taxonomy, root physiology, growth habit, and rot sensitivity. Recipe names and popularity are weak evidence; composition and physical fit are primary evidence.',
@@ -186,6 +192,7 @@ export async function POST(req: Request) {
       repottingWindowRecommendation: { primaryWindowId: 'active catalog id', alternateWindowId: 'active id|null', primaryConfidence: 'number 0-1', alternateConfidence: 'number 0-1|null', primaryReasoning: 'string', alternateReasoning: 'string|null', researchAssumptions: ['string'] },
       careCadenceRecommendations: cadenceRecommendationShape,
       ...Object.fromEntries([...husbandryFieldNames, 'reviewNotes'].map((field) => [field, 'string|null'])),
+      fertilizerPlan: 'structured fertilizer plan or null',
       fertilizerRecommendationType: 'USE_EXISTING_RECIPE|CREATE_NEW_RECIPE|NO_FERTILIZER_RECOMMENDED|UNCERTAIN',
       recommendedRecipeId: 'string|null',
       recommendedRecipeName: 'string|null',
@@ -209,7 +216,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const response = await fetch(OPENAI_RESPONSES_URL, {
+    const response = await providerFetch(OPENAI_RESPONSES_URL, {
       signal: AbortSignal.timeout(120_000),
       method: 'POST',
       headers: {
@@ -227,6 +234,7 @@ export async function POST(req: Request) {
     })
 
     const payload = await response.json().catch(() => ({}))
+    await checkInteractiveCredits(payload)
     if (!response.ok) {
       const message = payload.error?.message || 'OpenAI husbandry fill request failed.'
       await recordAiUsage({ collectionId: collection.id, userId: user.id, feature: 'AI_HUSBANDRY_FILL', model, success: false, error: message })
@@ -235,6 +243,23 @@ export async function POST(req: Request) {
     }
 
     const raw = extractJson(outputText(payload))
+    const fertilizerRecommendation = normalizeFertilizerRecommendation(raw, fertilizerRecipeIds)
+    const plan=fertilizerPlan(fertilizerRecommendation.recommendedRecipeId ?
+      {fertilizerRecipeId:fertilizerRecommendation.recommendedRecipeId} :
+      fertilizerRecommendation.fertilizerRecommendationType==='CREATE_NEW_RECIPE' ? raw.fertilizerPlan : null)
+    const reviewFertilizer = !!(windowDefinition && isServerAdminRole(user.role) && plan &&
+      (fertilizerRecommendation.recommendedRecipeId || plan.newRecipe?.products.every(p=>!p.productId||availableProducts.some(x=>x.id===p.productId))) &&
+      await prisma.$transaction(async tx=>{
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(186104, 1)`
+        const scope={collectionId:collection.id,plantDefinitionId:windowDefinition.id,targetField:'fertilizer'}
+        if(await tx.plantHusbandryGuide.findFirst({where:{plantDefinitionId:windowDefinition.id,OR:[{sourcePlantDefinitionId:{not:null}},{fertilizerRecipeId:{not:null}}]}}))return false
+        if(await tx.aiCuratorSuggestion.findFirst({where:{...scope,status:'PENDING',OR:[{expiresAt:null},{expiresAt:{gt:new Date()}}]}}))return true
+        if(await tx.aiCuratorJob.findFirst({where:{...scope,status:{in:['QUEUED','RUNNING','DEFERRED','WAITING_FOR_HUMAN']}}}))return false
+        await tx.aiCuratorSuggestion.create({data:{...scope,phase:'ENRICHMENT',suggestionType:'ENRICH_FERTILIZER',
+          title:'Fertilizer care for '+name,reasoning:fertilizerRecommendation.reasoning,model,
+          suggestedValue:JSON.parse(JSON.stringify(plan)),currentValue:{focus:{currentValue:{fertilizerRecipeId:null}}}}})
+        return true
+      }))
     const cadenceProposals = cadenceContext && Array.isArray(raw.careCadenceRecommendations)
       ? await persistCadenceRecommendations(prisma, { definitionId: plant.id, collectionId: collection.id, source: 'MAGIC_FILL', model, recommendations: raw.careCadenceRecommendations }) : []
     let repottingWindowProposal = null
@@ -248,7 +273,6 @@ export async function POST(req: Request) {
       } })
     }
     const fields = normalizeFields(raw, model)
-    const fertilizerRecommendation = normalizeFertilizerRecommendation(raw, fertilizerRecipeIds)
     const substrateRecommendation = normalizeSubstrateRecommendation(raw, substrateProfiles, substrateComponentIds)
     const substrateById = new Map(substrateVersions.map((version) => [version.id, version]))
     const componentById = new Map(substrateComponents.map((component) => [component.id, component]))
@@ -261,7 +285,7 @@ export async function POST(req: Request) {
     }
     await recordAiUsage({ collectionId: collection.id, userId: user.id, feature: 'AI_HUSBANDRY_FILL', model, usage: tokenUsage(payload) })
     await audit(user, 'GENERATE', 'AI_HUSBANDRY_FILL', null, `Generated husbandry fill for ${name}`, { model, applyMode }, collection.id)
-    return NextResponse.json({ repottingWindowProposal, fields, fertilizerRecommendation, substrateRecommendation: displaySubstrateRecommendation, cadenceProposals, canApproveCadences: isServerAdminRole(user.role) })
+    return NextResponse.json({ repottingWindowProposal, fields, fertilizerRecommendation: {...fertilizerRecommendation,reviewFertilizer}, substrateRecommendation: displaySubstrateRecommendation, cadenceProposals, canApproveCadences: isServerAdminRole(user.role) })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'OpenAI husbandry fill request failed.'
     await recordAiUsage({ collectionId: collection.id, userId: user.id, feature: 'AI_HUSBANDRY_FILL', model, success: false, error: message })

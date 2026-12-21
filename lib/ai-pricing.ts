@@ -5,6 +5,9 @@ export type AiModelPricing = {
 }
 
 export const AI_MODEL_PRICING: Record<string, AiModelPricing> = {
+  // Responses Standard short-context USD rates, verified 2026-12-21.
+  'gpt-6-luna': { inputPerMillion: 0.10, cachedInputPerMillion: 0.01, outputPerMillion: 0.50 },
+  'gpt-6.1-terra': { inputPerMillion: 1, cachedInputPerMillion: 0.05, outputPerMillion: 5 },
   'gpt-5.4-mini': { inputPerMillion: 0.75, cachedInputPerMillion: 0.075, outputPerMillion: 4.50 },
   'gpt-5.4': { inputPerMillion: 2.50, cachedInputPerMillion: 0.25, outputPerMillion: 15.00 },
   'gpt-5.5': { inputPerMillion: 5.00, cachedInputPerMillion: 0.50, outputPerMillion: 30.00 },

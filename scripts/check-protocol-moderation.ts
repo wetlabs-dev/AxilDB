@@ -18,6 +18,7 @@ async function check(){
   process.chdir(process.argv[2])
   process.env.AXILDB_IMAGE_MODERATION_ENABLED='true'
   process.env.OPENAI_API_KEY='simulated'
+  await db.aiCuratorSettings.upsert({where:{id:'global'},create:{deferredImages:true},update:{deferredImages:true}})
   const {id:collectionId}=await db.collection.create({data:{slug:'moderation-fixture',name:'Moderation'}})
   const {id:uploadedByUserId}=await db.user.create({data:{email:'review@fixture.invalid',passwordHash:'disabled'}})
   const {id:plantDefinitionId}=await db.plantDefinition.create({data:{collectionId,genus:'Fixture'}})

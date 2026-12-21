@@ -521,5 +521,15 @@
   "recipes.restore": "recipes.restore POST /api/v1/recipes/{id}/restore recipes_restore",
   "recipes.consolidate.preview": "recipes.consolidate.preview POST /api/v1/recipes/consolidate/preview recipes_consolidate_preview",
   "recipes.consolidate.commit": "recipes.consolidate.commit POST /api/v1/recipes/consolidate/commit recipes_consolidate_commit",
-  "mutations.preview.read": "mutations.preview.read GET /api/v1/mutations/previews/{id} mutations_preview_read"
+  "mutations.preview.read": "mutations.preview.read GET /api/v1/mutations/previews/{id} mutations_preview_read",
+  "collection.wishlist.watch.read": "collection.wishlist.watch.read POST /api/v1/collection/wishlist/watch/read collection_wishlist_watch_read",
+  "collection.wishlist.watch.monitor.preview": "collection.wishlist.watch.monitor.preview POST /api/v1/collection/wishlist/watch/monitor/preview collection_wishlist_watch_monitor_preview",
+  "collection.wishlist.watch.monitor.commit": "collection.wishlist.watch.monitor.commit POST /api/v1/collection/wishlist/watch/monitor/commit collection_wishlist_watch_monitor_commit",
+  "collection.wishlist.watch.review.preview": "collection.wishlist.watch.review.preview POST /api/v1/collection/wishlist/watch/review/preview collection_wishlist_watch_review_preview",
+  "collection.wishlist.watch.review.commit": "collection.wishlist.watch.review.commit POST /api/v1/collection/wishlist/watch/review/commit collection_wishlist_watch_review_commit",
+  "collection.wishlist.watch.request.preview": "collection.wishlist.watch.request.preview POST /api/v1/collection/wishlist/watch/request/preview collection_wishlist_watch_request_preview",
+  "collection.wishlist.watch.request.commit": "collection.wishlist.watch.request.commit POST /api/v1/collection/wishlist/watch/request/commit collection_wishlist_watch_request_commit",
+  "account.preferences.watch.read": "account.preferences.watch.read POST /api/v1/account/preferences/watch/read account_preferences_watch_read",
+  "account.preferences.watch.edit.preview": "account.preferences.watch.edit.preview POST /api/v1/account/preferences/watch/edit/preview account_preferences_watch_edit_preview",
+  "account.preferences.watch.edit.commit": "account.preferences.watch.edit.commit POST /api/v1/account/preferences/watch/edit/commit account_preferences_watch_edit_commit"
 }

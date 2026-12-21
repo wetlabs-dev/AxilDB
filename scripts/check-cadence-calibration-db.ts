@@ -85,7 +85,7 @@ async function main(){
   await db.aiCuratorJob.update({where:{id:wj!.id},data:{priority:100000,status:'RUNNING',claimedAt:days(-1),claimedBy:'interrupted'}})
   assert.equal(await recoverCadenceResearchLeases(db,now),1,'Existing lease recovery includes calibration work.')
   await db.aiCuratorJob.update({where:{id:wj!.id},data:{status:'QUEUED',nextRetryAt:null}})
-  await db.aiCuratorSettings.update({where:{id:'global'},data:{enabled:true,concurrency:1,dailyBudgetDollars:1000,monthlyBudgetDollars:10000}})
+  await db.aiCuratorSettings.update({where:{id:'global'},data:{enabled:true,deferredCurator:true,model:'gpt-6-luna',concurrency:1,dailyBudgetDollars:1000,monthlyBudgetDollars:10000}})
   const oldFetch=globalThis.fetch,oldKey=process.env.OPENAI_API_KEY
   let calls=0
   try {

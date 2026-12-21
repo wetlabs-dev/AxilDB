@@ -1,3 +1,4 @@
+import { transaction as withinTransaction } from './deferred-ai'
 import { inspectionEvidence } from './inspection-evidence'
 import { loadCareEvidence, assessCareEvidence, cadenceBaseline, careEvidenceSnapshot } from '@/lib/metrics/care-history-adapter'
 export { loadCareEvidence, assessCareEvidence, cadenceBaseline, careEvidenceSnapshot } from '@/lib/metrics/care-history-adapter'
@@ -82,7 +83,7 @@ export async function runCalibrationJob(db: PrismaClient, job: {id:string;plantD
     if (!interpretation || typeof interpretation.supportChange!=='boolean' || typeof interpretation.reasoning!=='string' || interpretation.reasoning.length>2000) throw new Error('Invalid calibration interpretation.')
     if (!interpretation.supportChange) result={...result,outcome:'INCONCLUSIVE',proposed:null,reason:interpretation.reasoning}
   }
-  return db.$transaction(async tx=>{
+  return withinTransaction(db,async tx=>{
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(186104, 1)`
     if (!await tx.aiCuratorJob.findFirst({where:{id:job.id,status:'RUNNING',claimedBy:job.claimedBy,collection:{status:'ACTIVE',aiFeaturesEnabled:true,aiCuratorEnabled:true}}})) return {status:'SKIPPED' as const,cost:0}
     if (digest(await policyFor(tx))!==digest(policy)) throw new Error('Calibration policy changed during assessment.')

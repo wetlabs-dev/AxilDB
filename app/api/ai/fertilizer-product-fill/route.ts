@@ -1,3 +1,4 @@
+import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { RequestLimiter } from '@/lib/request-limiter'
 import { NextResponse } from 'next/server'
 import { audit } from '@/lib/auth'
@@ -145,7 +146,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const response = await fetch(OPENAI_RESPONSES_URL, {
+    const response = await providerFetch(OPENAI_RESPONSES_URL, {
       signal: AbortSignal.timeout(120_000),
       method: 'POST',
       headers: {
@@ -163,6 +164,7 @@ export async function POST(req: Request) {
     })
 
     const payload = await response.json().catch(() => ({}))
+    await checkInteractiveCredits(payload)
     if (!response.ok) {
       const message = payload.error?.message || 'OpenAI fertilizer product fill request failed.'
       await recordAiUsage({ collectionId: collection.id, userId: user.id, feature: 'AI_FERTILIZER_PRODUCT_FILL', model, success: false, error: message })

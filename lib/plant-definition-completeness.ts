@@ -282,7 +282,7 @@ function evaluateDefinition(
   const fallbackImage = !isGlobal && definition.instances.some((instance) => instancePhotoIds.has(instance.id))
   const imageSource = definitionImage ? 'DEFINITION_TYPE' : fallbackImage ? 'INSTANCE_FALLBACK' : 'NONE'
   const imagesItems = [
-    item('representative-image', definitionImage ? 'Dedicated type image selected' : fallbackImage ? 'Representative specimen image available' : 'Representative image available', definitionImage ? 'COMPLETE' : fallbackImage ? 'INHERITED' : 'MISSING', definitionImage ? 'RECOMMENDED' : 'NEEDS_ATTENTION', {
+    item('representative-image', definitionImage ? 'Dedicated type image selected' : fallbackImage ? 'Representative specimen image available' : 'Missing representative photograph', definitionImage ? 'COMPLETE' : fallbackImage ? 'INHERITED' : 'MISSING', 'OPTIONAL', {
       detail: fallbackImage && !definitionImage ? 'Using an approved specimen image as a fallback.' : undefined,
       actionLabel: definitionImage ? undefined : 'Choose image',
       actionHash: 'definition-photos',

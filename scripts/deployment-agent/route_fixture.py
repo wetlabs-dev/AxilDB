@@ -39,10 +39,10 @@ def exercise(source):
                                         cap_drop=['ALL'],user='10001:10001')
         require('axildb_default' not in str(live) and 'excluded' not in str(live),'Unsafe fixture')
         write(folder/'compose.json',isolated)
-        dump=snapshot(source,folder,expected_tables=163)
+        dump=snapshot(source,folder,expected_tables=167)
         run('docker','network','create','--internal',edge)
         try:
-            restore(folder,dump,query(source,OAUTH),expected_tables=163)
+            restore(folder,dump,query(source,OAUTH),expected_tables=167)
             compose(folder,'stop','app')
             write(folder/'compose.json',live)
             up(folder,'agent-fixture')

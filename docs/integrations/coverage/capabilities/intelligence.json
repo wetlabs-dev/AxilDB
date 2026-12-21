@@ -982,5 +982,43 @@
       "app/api/ai/green-thumb/route.ts#GREEN_THUMB_NOTE"
     ],
     "backlog": []
+  },
+  {
+    "id": "intelligence.wishlist.request",
+    "domain": "Wishlist Watch",
+    "name": "Request a metered Wishlist check",
+    "native": [
+      "app/watch-actions.ts",
+      "scripts/process-ai-curator.ts"
+    ],
+    "operations": [
+      "collection.wishlist.watch.request.preview",
+      "collection.wishlist.watch.request.commit",
+      "collection.wishlist.watch.read"
+    ],
+    "coverage": "limited",
+    "detail": "Single-target requests return a job reference. Read status by target and job. No arbitrary prompts or provider configuration.",
+    "authority": "Active manager membership, MFA, current grant and all collection-scoped source grants. Writes require paired permissions and signed-in approval.",
+    "evidence": [
+      "lib/integrations/wishlist-watch.ts",
+      "scripts/check-integrations-watch.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "intelligence.wishlist.admin",
+    "domain": "Wishlist Watch",
+    "name": "Administer research and reservations",
+    "native": [
+      "app/server/ai-curator/page.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Server-wide cost, privacy, concurrency and uncertain submission decisions require native administrator review.",
+    "authority": "Server administrator only",
+    "evidence": [
+      "app/watch-actions.ts"
+    ],
+    "backlog": []
   }
 ]

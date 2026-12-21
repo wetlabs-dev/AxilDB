@@ -1,3 +1,4 @@
+import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { ResourceSlots } from '@/lib/image-processing'
 import { canEditInCollection } from '@/lib/collections'
 import { cadenceResearchContext, persistCadenceRecommendations } from '@/lib/cadence-research'
@@ -242,7 +243,7 @@ async function generate(req: Request) {
   }
 
   try {
-    const response = await fetch(OPENAI_RESPONSES_URL, {
+    const response = await providerFetch(OPENAI_RESPONSES_URL, {
       signal: AbortSignal.timeout(120_000),
       method: 'POST',
       headers: {
@@ -260,6 +261,7 @@ async function generate(req: Request) {
     })
 
     const payload = await response.json().catch(() => ({}))
+    await checkInteractiveCredits(payload)
     if (!response.ok) {
       const message = payload.error?.message || 'OpenAI magic fill request failed.'
       await recordAiUsage({ collectionId: collection.id, userId: user.id, feature: 'AI_MAGIC_FILL', model, success: false, error: message })

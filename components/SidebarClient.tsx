@@ -1,4 +1,5 @@
 'use client'
+import {watchCount} from '@/app/watch-actions'
 import { beginQrTiming, finishQrNavigation } from '@/lib/qr-performance'
 import { warmQrDecoder } from '@/lib/qr-warmup'
 import { careQueueSummary } from '@/lib/care-queue-view'
@@ -135,9 +136,9 @@ function activeRole(collection: SidebarCollection | undefined) {
   return collection.membership.role
 }
 
-function CountBadge({ value, attention = false }: { value?: number; attention?: boolean }) {
+function CountBadge({ value, attention = false,watch=false }: { value?: number; attention?: boolean;watch?:boolean }) {
   if (!value || value < 1) return null
-  const label = value > 999 ? '999+' : String(value)
+  const label = !watch && value > 999 ? '999+' : String(value)
   return (
     <span
       className={[
@@ -146,7 +147,7 @@ function CountBadge({ value, attention = false }: { value?: number; attention?: 
           ? 'border-[#c47a5a]/35 bg-[#fff0de] text-[#7d3b23]'
           : 'border-[#8fa58f]/35 bg-[#e8efdf] text-[#2f6b45]',
       ].join(' ')}
-      aria-label={`${label} items`}
+      aria-label={watch?label+' unread Wishlist sightings':label+' items'}
     >
       {label}
     </span>
@@ -212,7 +213,31 @@ export function SidebarClient({
     return () => window.removeEventListener('axildb:care-snapshot', update)
   }, [slug])
   useEffect(() => setCareBadge(null), [badges])
-  const badgeFor = (key: string) => key === '/care' && careBadge?.slug === slug ? careBadge.count : badges[key] || 0
+  const [watchBadge,setWatchBadge]=useState<{slug:string,count:number}|null>(null)
+  useEffect(()=>{
+    setWatchBadge(null)
+    if(!user)return
+    let disposed=false,checking=false
+    const refresh=async()=>{
+      if(checking||disposed||document.visibilityState!=='visible')return
+      checking=true
+      try{
+        if(pathname.endsWith('/wishlist')){
+          if(!document.querySelector('input:focus,select:focus,textarea:focus'))router.refresh()
+        }else{
+          const count=await watchCount(slug)
+          if(!disposed)setWatchBadge({slug,count})
+        }
+      }catch{if(!disposed)setWatchBadge({slug,count:0})}
+      finally{checking=false}
+    }
+    if(!pathname.endsWith('/wishlist'))void refresh()
+    const interval=window.setInterval(refresh,120000)
+    document.addEventListener('visibilitychange',refresh)
+    window.addEventListener('focus',refresh)
+    return ()=>{disposed=true;clearInterval(interval);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('focus',refresh)}
+  },[pathname,slug,user?.email,router,badges['/wishlist']])
+  const badgeFor = (key: string) => key==='/wishlist'&&watchBadge?.slug===slug?watchBadge.count:key === '/care' && careBadge?.slug === slug ? careBadge.count : badges[key] || 0
 
   const nav = (
     <nav className="grid gap-4">
@@ -223,7 +248,7 @@ export function SidebarClient({
             <GhostLink prefetch={false} key={href} href={collectionPath(slug, href)}>
               <Icon className="h-4 w-4 shrink-0" />
               <span className="min-w-0 flex-1 truncate">{label}</span>
-              <CountBadge value={badgeFor(href)} attention={href === '/care'} />
+              <CountBadge value={badgeFor(href)} watch={href === '/wishlist'} attention={href === '/care'||href==='/wishlist'} />
             </GhostLink>
           ))}
         </div>

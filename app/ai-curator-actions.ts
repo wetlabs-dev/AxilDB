@@ -1,10 +1,13 @@
 'use server'
 
+import { closeUncertain, deferredModels } from '@/lib/deferred-ai'
 import { husbandryLinkTarget, reviewHusbandryLink } from '@/lib/husbandry-consolidation'
 import { applyWindowRecommendation } from '@/lib/repotting'
 import { linkedCareFields } from '@/lib/ai-curator-inheritance'
 
-import { retryCuratorJob, retryDatabaseBlockedCuratorJobs, retryResponseBlockedCuratorJobs } from '@/lib/ai-curator-job-recovery'
+import { reviewFertilizer } from '@/lib/fertilizer-research'
+import { currentCreditPause, resumeCredits } from '@/lib/ai-credits'
+import { recoverCreditJobs, retryCuratorJob, retryDatabaseBlockedCuratorJobs, retryResponseBlockedCuratorJobs } from '@/lib/ai-curator-job-recovery'
 
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -21,7 +24,6 @@ const checked = (fd: FormData, key: string) => val(fd, key) === 'on' || val(fd, 
 const aliasTypes = new Set(['SYNONYM', 'TRADE_NAME', 'OBSOLETE_TAXONOMY', 'COMMON_NAME', 'MISAPPLIED_NAME', 'SHORTHAND'])
 const aliasConfidenceLevels = new Set(['CONFIRMED', 'PROBABLE', 'AI_DETERMINED', 'UNCERTAIN', 'TRADE_ASSUMED', 'DISPUTED'])
 const substrateSuitabilityValues = new Set(['PREFERRED', 'RECOMMENDED', 'ACCEPTABLE', 'SPECIAL_PURPOSE'])
-const fertilizerApplicationMethods = new Set(['ROOT_DRENCH', 'FOLIAR', 'TOP_DRESS', 'OTHER'])
 const numericHusbandryFields = new Set(['environmentTemperatureMinC', 'environmentTemperatureMaxC', 'environmentNightTemperatureMinC', 'environmentNightTemperatureMaxC', 'environmentHumidityMinPercent', 'environmentHumidityMaxPercent', 'environmentLightMinLux', 'environmentLightMaxLux', 'environmentPhotoperiodMinHours', 'environmentPhotoperiodMaxHours'])
 const booleanHusbandryFields = new Set(['environmentAvoidDrafts'])
 const boundedInt = (value: string, fallback: number, min: number, max: number) => {
@@ -172,72 +174,6 @@ async function applySubstrateSuggestion(suggestion: any, overrideValue: unknown)
   return true
 }
 
-async function createSuggestedFertilizerRecipe(suggestion: any, rawRecipe: Record<string, unknown>) {
-  const name = stringValue(rawRecipe.name).slice(0, 160)
-  if (!name) return null
-  const products = Array.isArray(rawRecipe.products) ? rawRecipe.products : []
-  const productRows = products
-    .map((row, index) => isRecord(row) ? {
-      productId: stringValue(row.productId),
-      amount: nullableString(row.amount),
-      unit: nullableString(row.unit),
-      notes: nullableString(row.notes),
-      sortOrder: index,
-    } : null)
-    .filter((row): row is NonNullable<typeof row> => Boolean(row?.productId))
-  if (productRows.length) {
-    const validProductCount = await prisma.fertilizerProduct.count({ where: { collectionId: suggestion.collectionId, active: true, id: { in: productRows.map((row) => row.productId) } } })
-    if (validProductCount !== productRows.length) return null
-  }
-  const existing = await prisma.fertilizerRecipe.findUnique({ where: { collectionId_name: { collectionId: suggestion.collectionId, name } }, select: { id: true } })
-  if (existing) return existing.id
-  const recipe = await prisma.fertilizerRecipe.create({
-    data: {
-      collectionId: suggestion.collectionId,
-      name,
-      description: nullableString(rawRecipe.description) || 'AI Curator suggested fertilizer recipe draft.',
-      declaredNpk: nullableString(rawRecipe.declaredNpk),
-      applicationMethod: fertilizerApplicationMethods.has(stringValue(rawRecipe.applicationMethod).toUpperCase()) ? stringValue(rawRecipe.applicationMethod).toUpperCase() : 'OTHER',
-      dilutionInstructions: nullableString(rawRecipe.dilutionInstructions),
-      strengthLabel: nullableString(rawRecipe.strengthLabel),
-      frequencyDays: Number.isFinite(Number(rawRecipe.frequencyDays)) ? Math.max(1, Math.floor(Number(rawRecipe.frequencyDays))) : null,
-      frequencyNotes: nullableString(rawRecipe.frequencyNotes),
-      seasonalNotes: nullableString(rawRecipe.seasonalNotes),
-      safetyNotes: nullableString(rawRecipe.safetyNotes),
-      notes: nullableString(rawRecipe.notes),
-      active: true,
-      draft: true,
-      products: { create: productRows },
-    },
-  })
-  return recipe.id
-}
-
-async function applyFertilizerSuggestion(suggestion: any, overrideValue: unknown) {
-  const input = suggestionRecord(overrideValue)
-  let fertilizerRecipeId = stringValue(input.fertilizerRecipeId || input.recipeId) || null
-  if (!fertilizerRecipeId && isRecord(input.newRecipe)) fertilizerRecipeId = await createSuggestedFertilizerRecipe(suggestion, input.newRecipe)
-  if (!fertilizerRecipeId) return false
-  const recipe = await prisma.fertilizerRecipe.findFirst({ where: { id: fertilizerRecipeId, collectionId: suggestion.collectionId, active: true }, select: { id: true } })
-  if (!recipe) return false
-  await prisma.plantHusbandryGuide.upsert({
-    where: { plantDefinitionId: suggestion.plantDefinitionId },
-    update: {
-      fertilizerRecipeId: recipe.id,
-      aiModel: suggestion.model,
-      aiGeneratedAt: new Date(),
-    },
-    create: {
-      collectionId: suggestion.collectionId,
-      plantDefinitionId: suggestion.plantDefinitionId,
-      fertilizerRecipeId: recipe.id,
-      aiModel: suggestion.model,
-      aiGeneratedAt: new Date(),
-    },
-  })
-  return true
-}
-
 async function applyTaxonomicAuthoritySuggestion(suggestion: any, overrideValue: unknown) {
   const input = suggestionRecord(overrideValue)
   const taxonomicAuthorityId = stringValue(input.taxonomicAuthorityId || input.authorityId)
@@ -304,7 +240,6 @@ async function applyCuratorSuggestionValue(suggestion: any, overrideValue: unkno
   if (suggestion.targetField === 'tags') return applyTagsSuggestion(suggestion, overrideValue, user)
   if (suggestion.targetField === 'aliases') return applyAliasesSuggestion(suggestion, overrideValue)
   if (suggestion.targetField === 'substrate') return applySubstrateSuggestion(suggestion, overrideValue)
-  if (suggestion.targetField === 'fertilizer') return applyFertilizerSuggestion(suggestion, overrideValue)
   if (suggestion.targetField === 'authority') return applyTaxonomicAuthoritySuggestion(suggestion, overrideValue)
   if (suggestion.targetField === 'husbandry') return applyHusbandrySuggestion(suggestion, overrideValue)
   const value = suggestedScalarValue(overrideValue)
@@ -316,16 +251,32 @@ async function applyCuratorSuggestionValue(suggestion: any, overrideValue: unkno
   return true
 }
 
+export async function reconcileDeferred(fd: FormData) {
+  const user = await requireServerAdmin()
+  const id = val(fd, 'request')
+  if (!checked(fd, 'reviewed') || !id) throw new Error('Review this reservation first.')
+  await closeUncertain(prisma, id)
+  await audit(user, 'UPDATE', 'AI_CURATOR', null, 'Closed uncertain background request at its reserved amount.', { id })
+  revalidatePath('/server/ai-curator')
+}
+
 export async function updateAiCuratorSettings(fd: FormData) {
   await requireServerAdmin()
   const current = await ensureAiCuratorSettings(prisma)
+  const model = val(fd, 'model') || current.model
+  const reasoningEffort = val(fd, 'reasoningEffort') || current.reasoningEffort
+  if (checked(fd, 'deferredCurator') && (!deferredModels.includes(model) || !['none','low','medium','high','xhigh','max'].includes(reasoningEffort)))
+    throw new Error('Select a supported model and reasoning level before enabling background research.')
   await prisma.aiCuratorSettings.update({
     where: { id: current.id },
     data: {
       enabled: checked(fd, 'enabled'),
-      model: val(fd, 'model') || current.model,
+      model,
+      deferredCurator: checked(fd, 'deferredCurator'),
+      deferredBriefings: checked(fd, 'deferredBriefings'),
+      deferredImages: checked(fd, 'deferredImages'),
       temperature: boundedFloat(val(fd, 'temperature'), current.temperature, 0, 2),
-      reasoningEffort: val(fd, 'reasoningEffort') || current.reasoningEffort,
+      reasoningEffort,
       maxTokens: boundedInt(val(fd, 'maxTokens'), current.maxTokens, 100, 8000),
       dailyBudgetDollars: boundedFloat(val(fd, 'dailyBudgetDollars'), Number(current.dailyBudgetDollars), 0, 10000).toFixed(2),
       monthlyBudgetDollars: boundedFloat(val(fd, 'monthlyBudgetDollars'), Number(current.monthlyBudgetDollars), 0, 250000).toFixed(2),
@@ -385,6 +336,14 @@ export async function reviewAiCuratorSuggestion(fd: FormData) {
     where: { id: suggestionId },
     include: { collection: true, plantDefinition: true },
   })
+  if (suggestion.targetField === 'fertilizer') {
+    if (!['ACCEPT','REJECT'].includes(action) || fd.has('suggestedValueJson')) throw Error('Review the saved fertilizer recommendation.')
+    const proposalId=val(fd,'proposalId')||undefined
+    await reviewFertilizer(prisma,suggestion.id,user,action==='ACCEPT',reviewNote,proposalId)
+    revalidatePath('/','layout')
+    if(proposalId)redirect('/server/care-cadence-research?tab=review&collection='+encodeURIComponent(suggestion.collection.slug)+'&definition='+suggestion.plantDefinitionId)
+    redirect('/server/ai-curator?review='+(action==='ACCEPT'?'accepted':'rejected'))
+  }
   if (suggestion.targetField === husbandryLinkTarget) {
     if (!['ACCEPT','REJECT'].includes(action) || fd.has('suggestedValueJson')) throw new Error('Link comparisons cannot be edited during approval; request a fresh comparison instead.')
     // Link assessments are immutable: choosing another source requires a fresh comparison.
@@ -501,4 +460,23 @@ export async function reviewHusbandryLinkBatch(fd: FormData) {
   }
   revalidatePath('/','layout')
   redirect(`/server/ai-curator?linkBatch=${encodeURIComponent(JSON.stringify(results))}`)
+}
+
+export async function resumeAiWork(fd: FormData) {
+  const user = await requireServerAdmin()
+  if (!checked(fd, 'verified')) throw new Error('Verify available API credits before resuming.')
+  const id = val(fd, 'incident')
+  const resumed = await resumeCredits(prisma, id, user.id)
+  if (resumed) await audit(user, 'UPDATE', 'AI_CURATOR', id, 'Verified API credits and resumed AI work')
+  revalidatePath('/server/ai-curator')
+  redirect('/server/ai-curator?credit=' + (resumed ? 'resumed' : 'stale'))
+}
+
+export async function retryCreditJobs(fd: FormData) {
+  const user = await requireServerAdmin()
+  if (!checked(fd, 'verified') || await currentCreditPause(prisma)) throw new Error('Verify available credits and clear the pause first.')
+  const result = await recoverCreditJobs(prisma)
+  await audit(user, 'UPDATE', 'AI_CURATOR', null, 'Reviewed credit-blocked Curator jobs', result)
+  revalidatePath('/server/ai-curator')
+  redirect('/server/ai-curator?credit=' + [result.queued, result.recovered, result.unchanged].join(','))
 }

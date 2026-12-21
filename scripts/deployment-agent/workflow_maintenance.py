@@ -68,6 +68,22 @@ def merge(old, new):
 # exchange and recovery checks, including the original security controller pins.
 STORAGE = False
 LEGACY = False
+WATCH = False
+LEGACY_REVISION = '6d691920b242dcfa90038312fafa3bd99d365a4d'
+WATCH_SQL = ('prisma/migrations/20261221180000_wishlist_watch/migration.sql',
+             'prisma/migrations/20261221193000_watch_recovery/migration.sql',
+             'prisma/migrations/20261221210000_deferred_ai/migration.sql',
+             'prisma/migrations/20261222160000_curator_catalog_read/migration.sql')
+WATCH_INPUTS = {
+    WATCH_SQL[3]: 'c7bcc4288a9da76677925fd1ad8831b56c9e4fb6d0b6bb23298bbc7a27bf80c4',
+    RELEASE: '2130d1f6c006c24d774c3a6911c53617e8e09ab5b14dc33b9c3873586d6b39e3',
+    LIB+'workflow_release.py': '51887541904a5641e8f127db0dea540a1c70340457f95589a753816cc11f18c7',
+    LIB+'watch_release.py': '6ae30b002dd2bb9f60ffdf82f8d82e27a00d085f300435871474b98c05ecbd94',
+    'docker/phase2/roles.sql': '9d15c86e32b8afb47c4c57cc8019f95147c5df11e17d5fc6fbc89041e66b5cca',
+    WATCH_SQL[0]: 'a841cf698f7d339ac0de6eebc00924d623434e362a877998f00a4e5734c52186',
+    WATCH_SQL[2]: 'c36bfe1972d827441a253f969988656a39aa53ee28ea760c1df2f28b62f1bc07',
+    WATCH_SQL[1]: 'bb6b06f6e7b5ec6e1f43c0235cdfb5a19a19531a0b5699f51c9b3c253e33d408',
+}
 STORAGE_REVISION = 'b02554454cda8a2d6361f1ecf2232cc2e247dd66'
 
 
@@ -90,13 +106,44 @@ def storage_mode():
     BASELINE = 'POST-WORKFLOW'
 
 
+def watch_mode():
+    # Exchange only the reviewed controller files. Leave bridge, units, guard,
+    # application, database and existing cleanup extensions untouched.
+    global WATCH, SAVED, OLD
+    legacy_mode()
+    WATCH = True
+    SAVED = Path('/opt/axildb-web-watch-exchange')
+    OLD = {
+        RELEASE: '409674d1c585506b20b1087c192f4114a44659bd14d19866fe1aff9e4adb8e11',
+        LIB+'workflow_release.py': '28fc3c1152e6e25f75c235e85dbad84000349401cbaaf59ebc324e5cfa4f5e99',
+        'docker/phase2/roles.sql': '4d43d6382e52cbcb80c16121ff5a4a9ef6b08be8e564b8e762d90e5664f2c767',
+        LIB+'watch_release.py': None, WATCH_SQL[0]: None, WATCH_SQL[1]: None, WATCH_SQL[2]: None, WATCH_SQL[3]: None,
+    }
+
+
+def verify_watch_payload(files):
+    require({key:digest(data) for key,data in files.items()} == WATCH_INPUTS,
+            'Unreviewed Watch controller inputs')
+
+
 def package(name):
     root = Path(__file__).resolve().parents[2]
     def committed(key):
-        revision=('HEAD' if LEGACY else STORAGE_REVISION) if STORAGE else '37cf493dc049ce3a4f2888a68276d922fb1329e8'
+        revision=(LEGACY_REVISION if LEGACY else STORAGE_REVISION) if STORAGE else '37cf493dc049ce3a4f2888a68276d922fb1329e8'
+        if WATCH:
+            revision='HEAD'
         return subprocess.check_output(['git','show',revision+':'+key],cwd=root)
+    write_package(name,committed)
+
+
+def write_package(name,committed):
     files = {key:committed(key) for key in OLD}
-    fixed = {key:digest(committed(key)) for key in COMMON}
+    fixed = {key:digest(committed(key)) for key in COMMON if key not in OLD}
+    if WATCH:
+        verify_watch_payload(files)
+        for module in ('web_bridge','retention','phase1_retirement'):
+            key=LIB+module+'.py'
+            fixed[key]=digest(committed(key))
     if STORAGE:
         fixed[LIB+'assurance.py'] = '13460f5a5857d29f8c83f711a24d91b539e9400ebee81c96c74b0101c347563c'
     else:
@@ -105,7 +152,7 @@ def package(name):
     files['manifest.json'] = json.dumps(dict(fixed=fixed,units=units),sort_keys=True).encode()
     files['__main__.py'] = committed(LIB+'workflow_maintenance.py')
     if STORAGE:
-        files['storage-mode'] = b'2' if LEGACY else b'1'
+        files['storage-mode'] = b'3' if WATCH else b'2' if LEGACY else b'1'
     with ZipFile(name,'x') as archive:
         for key,data in sorted(files.items()):
             archive.writestr(ZipInfo(key),data)
@@ -153,17 +200,19 @@ sys.path.insert(0,sys.argv[1])
 import web_release as web, web_bridge
 web.migration()
 web.workflow.migration()
-if sys.argv[2] in ('storage','legacy'):
+if sys.argv[2] == 'watch':
+    web.watch.review_files()
+if sys.argv[2] in ('storage','legacy','watch'):
     import retention
     retention.validate('images', 30)
-    if sys.argv[2] == 'legacy':
+    if sys.argv[2] in ('legacy','watch'):
         import phase1_retirement
         retention.validate('legacy', 30)
         retention.validate('phase1', 30)
         retention.validate('containers', 30)
 if not callable(web.cleanup) or not callable(web_bridge.WebAgent.cleanup):
     raise RuntimeError('Cache extension missing')
-""",str(root/LIB),("legacy" if LEGACY else "storage") if workflows and STORAGE else "original")
+""",str(root/LIB),("watch" if WATCH else "legacy" if LEGACY else "storage") if workflows and STORAGE else "original")
 
 
 def stage(root,saved,files,expected):
@@ -202,6 +251,40 @@ def system(*args):
     return execute('/usr/bin/systemctl',*args)
 
 
+def storage_schema_sql(watch):
+    # The old controller cannot safely manage a Watch installation. Refuse
+    # exchange in either direction after any part of the schema has landed.
+    prerequisite = """
+        AND NOT EXISTS (SELECT FROM information_schema.columns
+            WHERE table_schema='public' AND (
+                (table_name='AiCuratorSettings' AND column_name IN ('wishlistWatch','deferredCurator','deferredImages','deferredBriefings')) OR
+                (table_name='EmailPreference' AND column_name IN
+                    ('watchDigest','watchDigestState','watchLastDigestAt','watchNextDigestAt','watchDigestAfter')) OR
+                (table_name='PlantDefinition' AND column_name IN
+                    ('watchFailures','watchLastAttempt','watchLastBroad','watchLastSuccess','watchPolicy','watchRetryAt')) OR
+                (table_name='PlantObservation' AND column_name IN
+                    ('evidence','listingId','listingUrl','watchJobId'))))
+        AND to_regclass('public."DeferredAiRequest"') IS NULL
+        AND to_regclass('public."WatchJob"') IS NULL
+        AND to_regclass('public."WatchListing"') IS NULL
+        AND to_regclass('public."WatchReceipt"') IS NULL
+        AND NOT EXISTS (SELECT FROM public."_prisma_migrations"
+            WHERE rolled_back_at IS NULL AND migration_name IN
+            ('20261221180000_wishlist_watch','20261221193000_watch_recovery','20261221210000_deferred_ai','20261222160000_curator_catalog_read'))
+        AND (SELECT count(*) FROM public."_prisma_migrations" WHERE rolled_back_at IS NULL
+            AND finished_at IS NOT NULL AND migration_name='20261217200000_longitudinal_protocols'
+            AND checksum='cc69aa4b933da12072ea7b54251a65f2b6f11ab4323a4ecfbf5339772ddcfb14')=1
+    """ if watch else ''
+    return f"""SELECT count(*)=163 AND bool_and(tableowner='axil_migrate')
+        AND to_regclass('public."Protocol"') IS NOT NULL
+        AND EXISTS (SELECT FROM public."_prisma_migrations" WHERE rolled_back_at IS NULL
+            AND finished_at IS NOT NULL AND migration_name='20261217200000_longitudinal_protocols')
+        AND NOT EXISTS (SELECT FROM public."_prisma_migrations"
+            WHERE rolled_back_at IS NULL AND finished_at IS NULL)
+        {prerequisite}
+        FROM pg_catalog.pg_tables WHERE schemaname='public'"""
+
+
 def idle():
     plan=json.loads((STATE/'state.json').read_text())
     require(plan['step']=='live' and (STORAGE or plan['revision']==BASELINE) and plan['folder']==PROJECT,
@@ -221,13 +304,7 @@ def idle():
         require(len(revision)==40 and all(ch in '0123456789abcdef' for ch in revision) and
                 execute('/usr/bin/docker','exec',PROJECT+'-app-1','cat','/app/REVISION')==revision,
                 'Unexpected running revision')
-        sql="""SELECT count(*)=163 AND bool_and(tableowner='axil_migrate')
-            AND to_regclass('public."Protocol"') IS NOT NULL
-            AND EXISTS (SELECT FROM public."_prisma_migrations" WHERE rolled_back_at IS NULL
-                AND finished_at IS NOT NULL AND migration_name='20261217200000_longitudinal_protocols')
-            AND NOT EXISTS (SELECT FROM public."_prisma_migrations"
-                WHERE rolled_back_at IS NULL AND finished_at IS NULL)
-            FROM pg_catalog.pg_tables WHERE schemaname='public'"""
+        sql=storage_schema_sql(WATCH)
         require(execute('/usr/bin/docker','exec',PROJECT+'-db-1','psql','-XAtq','-v','ON_ERROR_STOP=1',
                         '-U','plants','-d','axildb','-c',sql)=='t', 'Review Workflow schema')
         return
@@ -271,7 +348,7 @@ def stop_idle():
 def rollback_controller(original,upgraded):
     # Recovery can begin while the outgoing code or the socket is unavailable.
     # Identify the installed pair from disk, never from a mid-exchange flag.
-    marker = LIB+'retention.py' if LEGACY else RELEASE
+    marker = LIB+'retention.py' if LEGACY and not WATCH else RELEASE
     changed = digest((ACTIVE/marker).read_bytes()) == upgraded[marker]
     current,saved=(upgraded,original) if changed else (original,upgraded)
     check_tree(ACTIVE,current)
@@ -358,6 +435,8 @@ def maintain(action):
     with ZipFile(package_path) as archive:
         manifest=json.loads(archive.read('manifest.json'))
         files={key:archive.read(key) for key in OLD}
+        if WATCH:
+            verify_watch_payload(files)
     for key,sha in manifest['units'].items():
         unit=Path('/etc/systemd/system')/key
         protected(unit)
@@ -369,7 +448,7 @@ def maintain(action):
     after={**manifest['fixed'],**{k:digest(data) for k,data in files.items()},RELEASE:MERGED}
     rollback=action=='rollback'
     if action not in ('review','verify'):
-        phrase=action.upper()+(' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
+        phrase=action.upper()+(' WISHLIST WATCH CONTROLLER' if WATCH else ' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
         require(input('Confirm fresh protected recovery and owner approval. Type '+phrase+' > ')==phrase,
                 'No confirmation')
     with (STATE/'lock').open('rb') as lock:
@@ -401,7 +480,10 @@ def maintain(action):
 
 
 if __name__=='__main__':
-    if len(sys.argv)==3 and sys.argv[1]=='package-legacy':
+    if len(sys.argv)==3 and sys.argv[1]=='package-watch':
+        watch_mode()
+        package(sys.argv[2])
+    elif len(sys.argv)==3 and sys.argv[1]=='package-legacy':
         legacy_mode()
         package(sys.argv[2])
     elif len(sys.argv)==3 and sys.argv[1]=='package-storage':
@@ -412,7 +494,11 @@ if __name__=='__main__':
     elif len(sys.argv)==2 and sys.argv[1] in ('review','install','rollback','verify'):
         with ZipFile(sys.argv[0]) as archive:
             if 'storage-mode' in archive.namelist():
-                if archive.read('storage-mode') == b'2':
+                mode=archive.read('storage-mode')
+                require(mode in (b'1',b'2',b'3'),'Unexpected controller generation')
+                if mode == b'3':
+                    watch_mode()
+                elif mode == b'2':
                     legacy_mode()
                 else:
                     storage_mode()

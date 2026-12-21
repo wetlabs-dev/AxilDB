@@ -1,6 +1,10 @@
 # AxilDB integration coverage
 
-**[Phase VI-D local certification](phase-vi-d-results.md)** builds on [coordinated care](phase-vi-c-02.md) at `e096bd7`. There are 523 registered operations across REST and MCP. We assessed 500 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+Fertilizer approval combines catalog creation, assignment and paid research scheduling. Only the authenticated server administrator review action can perform it. No existing REST or MCP recipe, cadence or review permission authorizes this compound action. Catalog access repair is also internal. The optional photograph checklist uses the existing definition surface.
+
+Provider credit verification, server-wide AI resumption and recovery of credit-blocked jobs remain exclusive to the server administrator interface. These actions can restart spending across collections. REST and MCP grants do not authorize them.
+
+**[Phase VI-D local certification](phase-vi-d-results.md)** builds on [coordinated care](phase-vi-c-02.md) at `e096bd7`. [Wishlist Watch](wishlist-watch.md) on `32e132f` adds ten permissions. There are 533 registered operations across REST and MCP. We assessed 504 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
 
 [Phase VI-C release 1](phase-vi-c-01.md) introduced the grant planner, history cursors and retry guidance. [Compatibility checks](compatibility.md) now run on each native release.
 

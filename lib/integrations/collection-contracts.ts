@@ -1,3 +1,4 @@
+import {listingField} from '../wishlist-watch/domain'
 import { z } from 'zod'
 import { writeIdentity } from './workflow-contracts'
 import { temperatureUnits, lightUnits } from '../units/types'
@@ -212,7 +213,9 @@ export const requestDraft = change.extend({
   maximum: price.optional().describe('Optional budget for the private review. Never sent to the provider.'),
   consentToResearch: z.literal(true),
 })
+export const wishLookup = lookup.extend({historyOffset:z.number().int().min(0).max(1000000).optional()})
 export const wishResult = z.strictObject({
+  historyHasMore:z.boolean().optional(),
   ...stamp,
   acquisitionStatus: opt,
   acquisitionPriority: num.nullable(),
@@ -227,7 +230,7 @@ export const wishResult = z.strictObject({
     z.strictObject({ id, title: str, body: str, sourceCitation: opt, urls: z.array(str), occurredAt: str })
   ),
   observations: z.array(
-    z.strictObject({ id, vendor: opt, observedPrice: opt, currency: str, observedAt: str })
+    z.strictObject({ id, vendor: opt, observedPrice: opt, currency: str, observedAt: str,listingUrl:opt.optional(),listingId:opt.optional(),availability:str.optional(),condition:opt.optional(),specimenSize:opt.optional(),source:str.optional(),stock:opt.optional(),direct:bool.optional(),variant:opt.optional(),match:opt.optional(),shipping:opt.optional(),shippingCost:opt.optional(),shippingCurrency:opt.optional() })
   ),
 })
 export const wish = patch.extend({
@@ -264,6 +267,7 @@ export const research = patch.extend({
       observedPrice: price,
       currency: z.string().regex(/^[A-Z]{3}$/),
       observed: z.literal(true),
+      listingUrl:listingField.optional(),variant:z.string().trim().max(120).optional(),
     }),
   ]),
 })

@@ -1,3 +1,4 @@
+import {opportunities,verifiedSession} from '@/lib/wishlist-watch/listings'
 import { qrOrigins } from '@/lib/qr-payload'
 import { logout } from '@/app/auth-actions'
 import { getCurrentUser } from '@/lib/auth'
@@ -8,7 +9,7 @@ import { prisma } from '@/lib/prisma'
 import { isServerAdminRole } from '@/lib/roles'
 import { SidebarClient, type SidebarBadges, type SidebarCollection } from './SidebarClient'
 
-async function buildSidebarBadges(collection: { id: string; slug: string }, user: { id: string; role: string } | null): Promise<SidebarBadges> {
+async function buildSidebarBadges(showWatch:boolean,collection: { id: string; slug: string }, user: { id: string; role: string } | null): Promise<SidebarBadges> {
   const collectionId = collection.id
   const preferences = user
     ? await prisma.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } })
@@ -106,7 +107,7 @@ async function buildSidebarBadges(collection: { id: string; slug: string }, user
     '/exhibits': exhibits,
     '/plants': plantDefinitions,
     '/acquisitions': acquisitionTargets,
-    '/wishlist': acquisitionTargets,
+    '/wishlist': showWatch&&user ? (await opportunities(prisma,user.id,collectionId)).length : 0,
     '/instances': activeInstances,
     '/locations': locations,
     '/propagations': propagationEvents + acquiredPropagations,
@@ -138,7 +139,7 @@ export async function Sidebar() {
   const user = await getCurrentUser()
   const context = await getCollectionContext()
   const collections = await publicCollectionsForUser(user)
-  const badges = await buildSidebarBadges(context.collection, user)
+  const badges = await buildSidebarBadges(verifiedSession(context),context.collection, user)
 
   const sidebarCollections: SidebarCollection[] = collections.map((collection: any) => ({
     id: collection.id,

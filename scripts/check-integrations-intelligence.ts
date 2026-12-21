@@ -705,7 +705,7 @@ async function main() {
         await ensureAiCuratorSettings(prisma)
         await prisma.aiCuratorSettings.update({
           where: { id: 'global' },
-          data: { enabled: true, concurrency: 1 },
+          data: { enabled: true, deferredCurator: true, model: 'gpt-6-luna', concurrency: 1 },
         })
         await prisma.collection.update({
           where: { id: collectionId },

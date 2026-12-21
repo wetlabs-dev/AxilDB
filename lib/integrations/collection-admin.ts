@@ -1,3 +1,4 @@
+import {changeWatch,readWatch} from './wishlist-watch'
 import { readWishlistDraft, wishInput } from '../wishlist-draft'
 import { queueWishlistResearch } from '../wishlist-queue'
 import { fail } from './contracts'
@@ -71,6 +72,7 @@ const places = /^collection\.(movement|locations)\./
 export async function readAdministration(db: DB, ctx: Context, op: string, input: unknown) {
   if (op === 'collection.transfer.history') return history(db, input)
   if (places.test(op)) return readPlaces(db, op, input)
+  if(op==='collection.wishlist.watch.read')return readWatch(db,ctx,input)
   if (op === 'collection.wishlist.draft.read') {
     const { collectionId, id } = s.lookup.parse(input)
     return (await readWishlistDraft(db, collectionId, ctx.user.id, id)) ?? fail(404, 'draft_unavailable')
@@ -99,22 +101,23 @@ export async function reviewAdministration(
   createDefinition: (db: DB, ctx: Context, p: ReturnType<typeof definition.parse>) => Promise<Proposal>
 ): Promise<Proposal> {
   if (places.test(op)) return changePlace(db, ctx, op, input)
+  if(op.startsWith('collection.wishlist.watch.'))return changeWatch(db,ctx,op,input)
   if (op === 'collection.wishlist.draft') {
     const { collectionId, name, maximum } = s.requestDraft.parse(input)
     const request = wishInput.parse({ name, maximum: maximum ?? '' })
-    const config = await db.aiCuratorSettings.findUnique({ where: { id: 'global' }, select: { enabled: true, updatedAt: true } })
-    if (!config?.enabled || !process.env.OPENAI_API_KEY || !await db.collection.count({
+    const config = await db.aiCuratorSettings.findUnique({ where: { id: 'global' }, select: { enabled: true, deferredCurator: true, model: true, updatedAt: true } })
+    if (!config?.enabled || !config.deferredCurator || !['gpt-6-luna','gpt-6.1-terra'].includes(config.model) || !process.env.OPENAI_API_KEY || !await db.collection.count({
       where: { id: collectionId, status: 'ACTIVE', aiFeaturesEnabled: true, aiCuratorEnabled: true },
     })) return fail(409, 'research_unavailable')
     return {
       state: [request, config.updatedAt.toISOString()],
       summary: ['Request a private Wishlist draft for ' + name],
-      warnings: ['The configured provider may charge for researching this name on the web. Only the name is shared. Final creation requires a separate review in Wishlist.'],
+      warnings: ['Eight-hour background research uses temporary provider storage and may incur web search charges. Only the name is shared. Final creation requires a separate review in Wishlist.'],
       save: async () => {
         try {
           return await queueWishlistResearch(db, collectionId, ctx.user.id, request)
         } catch (error) {
-          if (error instanceof Error && /^(AI provider unavailable|AI Curator is disabled|Research budget unavailable|Hourly research limit reached)/.test(error.message))
+          if (error instanceof Error && /^(AI provider unavailable|AI Curator is disabled|Background research is unavailable|Research budget unavailable|Hourly research limit reached)/.test(error.message))
             return fail(409, 'research_unavailable')
           throw error
         }
