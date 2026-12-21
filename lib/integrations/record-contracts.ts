@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { validAcquiredPotSize } from '../acquired-pot-size'
 import { plantInstanceTypes } from '../plant-instance-types'
 import { SOURCE_ROLES, SOURCE_TYPES, PARTY_KINDS } from '../provenance'
 import { writeIdentity } from './workflow-contracts'
@@ -151,13 +152,46 @@ const commerce = {
   distributorId: id.nullable().optional(),
   distributorOutletId: id.nullable().optional(),
 }
+const potSize = text
+  .refine(validAcquiredPotSize)
+  .nullable()
+  .describe(
+    'Pot size at acquisition exactly as recorded, including units. Null means unknown. Never infer from specimen size or repotting.'
+  )
+export const potQuery = scope.extend({ plantInstanceId: id })
+export const potResult = z.strictObject({
+  status: z.enum(['UNRECORDED', 'BLOCKED', 'RECORDED']),
+  line: z
+    .strictObject({
+      id,
+      version: z.string(),
+      potSize: str,
+      hasReceiptLine: z.boolean(),
+      receiptPotSize: str,
+      conflict: z.boolean(),
+      plants: z.array(z.strictObject({ id, plantId: z.string() })).max(50),
+    })
+    .nullable(),
+})
+export const potChange = edit.extend({
+  plantInstanceId: id,
+  id,
+  expectedVersion: z.string().regex(/^[a-f0-9]{64}$/),
+  potSize,
+  reconcile: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Set true only after checking conflicting receipt and acquisition values. The approved value replaces both.'
+    ),
+})
 const line = z.strictObject({
   definitionId: id,
   quantity: z.number().int().min(1).max(12),
   unitPrice: amount,
   locationId: id.nullable(),
   instanceType: z.enum(['MOTHER', 'ACQUIRED_PROPAGATION', 'SEED', 'CORM', 'TISSUE_CULTURE']),
-  potSize: optional,
+  potSize: potSize.optional(),
   specimenSize: optional,
   label: optional,
   stockNumber: optional,
@@ -178,7 +212,7 @@ export const purchase = edit.extend({
 export const correction = patch.extend({
   fields: z.strictObject({
     unitPrice: amount.optional(),
-    potSize: optional,
+    potSize: potSize.optional(),
     specimenSize: optional,
     sources: sources.optional(),
     acquiredDate: z.iso.date().optional(),

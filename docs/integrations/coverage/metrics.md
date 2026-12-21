@@ -6,10 +6,10 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 500 | 415 | 46 | 351 | 16 | 1 | 1 | 78 | 7 | 11.1% | 95.7% | 3.9% | 0.2% | 0.2% |
+| All | 500 | 415 | 46 | 352 | 16 | 0 | 1 | 78 | 7 | 11.1% | 95.9% | 3.9% | 0.0% | 0.2% |
 | [Core Access](capabilities/core.json) | 48 | 16 | 1 | 13 | 2 | 0 | 0 | 29 | 3 | 6.3% | 87.5% | 12.5% | 0.0% | 0.0% |
 | [Collection Management](capabilities/collection.json) | 65 | 60 | 0 | 50 | 10 | 0 | 0 | 5 | 0 | 0.0% | 83.3% | 16.7% | 0.0% | 0.0% |
-| [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 56 | 1 | 1 | 0 | 1 | 1 | 7.9% | 96.8% | 1.6% | 1.6% | 0.0% |
+| [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 57 | 1 | 0 | 0 | 1 | 1 | 7.9% | 98.4% | 1.6% | 0.0% | 0.0% |
 | [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 61 | 0 | 0 | 0 | 2 | 0 | 14.1% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Botanical Lifecycle](capabilities/lifecycle.json) | 27 | 24 | 3 | 21 | 0 | 0 | 0 | 2 | 1 | 12.5% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Products & Recipes](capabilities/recipes.json) | 44 | 43 | 2 | 41 | 0 | 0 | 0 | 1 | 0 | 4.7% | 100.0% | 0.0% | 0.0% | 0.0% |
@@ -22,7 +22,7 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | Group | REST | MCP | Read | Write |
 |---|---:|---:|---:|---:|
 | Core Access | 15 | 15 | 9 | 6 |
-| Collection Management | 112 | 112 | 27 | 85 |
+| Collection Management | 115 | 115 | 28 | 87 |
 | Care & Husbandry | 82 | 82 | 17 | 65 |
 | Health & Treatments | 74 | 74 | 19 | 55 |
 | Botanical Lifecycle | 34 | 34 | 10 | 24 |
@@ -30,7 +30,7 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | Intelligence & Research | 33 | 33 | 23 | 10 |
 | Media & Documentation | 44 | 44 | 21 | 23 |
 | Workflows & Automation | 52 | 52 | 14 | 38 |
-| All | 519 | 519 | 158 | 361 |
+| All | 522 | 522 | 159 | 363 |
 
 ## By domain
 
@@ -55,7 +55,7 @@ Each line belongs to the group in its first column.
 | Care & Husbandry · Fertilizer defaults | 5 | 5 | 2 | 3 | 0 | 0 | 0 | 0 | 0 | 40.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Care & Husbandry · Personal reminders | 12 | 11 | 0 | 10 | 1 | 0 | 0 | 1 | 0 | 0.0% | 90.9% | 9.1% | 0.0% | 0.0% |
 | Care & Husbandry · Recording care | 11 | 11 | 2 | 9 | 0 | 0 | 0 | 0 | 0 | 18.2% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Care & Husbandry · Repotting | 10 | 10 | 0 | 9 | 0 | 1 | 0 | 0 | 0 | 0.0% | 90.0% | 0.0% | 10.0% | 0.0% |
+| Care & Husbandry · Repotting | 10 | 10 | 0 | 10 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Health & Treatments · Area pests | 2 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 50.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Health & Treatments · Inspection profiles | 11 | 11 | 1 | 10 | 0 | 0 | 0 | 0 | 0 | 9.1% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Health & Treatments · Inspection sessions | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |

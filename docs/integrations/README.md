@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VI-B release 10](coverage/phase-vi-b-10.md) adds three optional permissions for pot size at acquisition, including correction and clearing across a shared purchase line.
+
 [Phase VI-B release 9](coverage/phase-vi-b-09.md) adds ten default-denied permissions for personal preferences, activity, calibration and printed plant labels.
 
 [Phase VI-B release 8](coverage/phase-vi-b-08.md) adds 47 default-denied permissions for fertilizer guidance, recorded evidence, treatment safety, substrate versions and ranked preferences.

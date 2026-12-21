@@ -57604,9 +57604,391 @@
       }
     },
     {
+      "id": "botany.purchases.pot.read",
+      "permission": "botany.purchases.pot.read",
+      "displayName": "Read pot size at acquisition",
+      "description": "Manager only. Look up the original purchase line by accession. Never infer the current pot or repotting history.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/purchases/pot/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_purchases_pot_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordRead",
+      "dependencies": [
+        "plants.instances.read"
+      ],
+      "presentation": {
+        "group": "collection",
+        "capability": "acquired-pot-size"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "plantInstanceId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNRECORDED",
+              "BLOCKED",
+              "RECORDED"
+            ]
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "potSize": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "hasReceiptLine": {
+                    "type": "boolean"
+                  },
+                  "receiptPotSize": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "conflict": {
+                    "type": "boolean"
+                  },
+                  "plants": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "plantId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "plantId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "version",
+                  "potSize",
+                  "hasReceiptLine",
+                  "receiptPotSize",
+                  "conflict",
+                  "plants"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "line"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.purchases.pot.edit.preview",
+      "permission": "botany.purchases.pot.edit.preview",
+      "displayName": "Preview an acquired pot size correction",
+      "description": "Manager only. Review the whole purchase line in AxilDB. Use null to clear. No physical care is recorded.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/purchases/pot/edit/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_purchases_pot_edit_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.instances.read",
+        "botany.purchases.pot.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "acquired-pot-size"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "plantInstanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedVersion": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "potSize": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pot size at acquisition exactly as recorded, including units. Null means unknown. Never infer from specimen size or repotting."
+          },
+          "reconcile": {
+            "default": false,
+            "description": "Set true only after checking conflicting receipt and acquisition values. The approved value replaces both.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "plantInstanceId",
+          "id",
+          "expectedVersion",
+          "potSize"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.purchases.pot.edit.commit",
+      "permission": "botany.purchases.pot.edit.commit",
+      "displayName": "Commit a reviewed acquired pot size correction",
+      "description": "Manager only. Apply the approved purchase line correction once.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/purchases/pot/edit/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_purchases_pot_edit_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.instances.read",
+        "botany.purchases.pot.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "acquired-pot-size"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "botany.purchases.read",
       "permission": "botany.purchases.read",
-      "displayName": "Read purchase lines, unit prices and ranked sources",
+      "displayName": "Read purchase lines, pot sizes, unit prices and ranked sources",
       "description": "Requires current membership and scoped source access.",
       "category": "Collection administration",
       "method": "POST",
@@ -58046,7 +58428,8 @@
                     {
                       "type": "null"
                     }
-                  ]
+                  ],
+                  "description": "Pot size at acquisition exactly as recorded, including units. Null means unknown. Never infer from specimen size or repotting."
                 },
                 "specimenSize": {
                   "anyOf": [
@@ -58437,7 +58820,8 @@
                   {
                     "type": "null"
                   }
-                ]
+                ],
+                "description": "Pot size at acquisition exactly as recorded, including units. Null means unknown. Never infer from specimen size or repotting."
               },
               "specimenSize": {
                 "anyOf": [

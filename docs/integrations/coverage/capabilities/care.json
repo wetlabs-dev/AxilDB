@@ -1534,13 +1534,24 @@
       "app/instances/[id]/acquisition/page.tsx",
       "app/acquisition-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native acquisition potSize is absent externally. No independent dated container, root-condition or outcome ledger established. Do not infer any from repotting.",
-    "authority": "Native logger or higher. No external grant.",
+    "operations": [
+      "botany.purchases.pot.read",
+      "botany.purchases.pot.edit.preview",
+      "botany.purchases.pot.edit.commit",
+      "botany.purchases.register.preview",
+      "botany.purchases.register.commit",
+      "botany.purchases.read",
+      "botany.purchases.correct.preview",
+      "botany.purchases.correct.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Read by accession and correct or clear the original size for the entire purchase line. Reconcile differing receipt sizes explicitly. Requires a single unambiguous record with up to 50 active linked plants. No inference about the current container or physical care.",
+    "authority": "Native logger or higher, manager for conflicts. External manager with MFA and collection-wide accession and pot grants. Both edit grants and signed-in approval for changes.",
     "evidence": [
       "prisma/schema.prisma",
-      "lib/integrations/administration.ts"
+      "lib/integrations/purchase-records.ts",
+      "lib/acquired-pot.ts",
+      "scripts/check-integrations-acquired-pot.ts"
     ],
     "backlog": [
       "B-COL-02"

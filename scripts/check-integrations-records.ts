@@ -116,7 +116,7 @@ async function assess() {
     const reason = 'Reconciled against original receipt'
     const exercised = new Set<string>()
     async function call(op: string, data: object, denied = false) {
-      const body = { collectionId, ...data }
+      const body = op.startsWith('account.preferences.') ? { ...data } : { collectionId, ...data }
       const path = operations.find((o) => o.id === op)!.path.slice('/api/v1/'.length)
       const reply = await restRequest(
         new Request(base + '/api/v1/' + path, { method: 'POST', headers, body: JSON.stringify(body) }),
@@ -149,6 +149,13 @@ async function assess() {
       await approve(previewId)
       return commit(op, previewId)
     }
+    const defaults = await call('account.preferences.read', {})
+    await reviewed('account.preferences.edit', {
+      reason: 'Use the verified personal calendar',
+      expectedUpdatedAt: defaults.updatedAt,
+      changes: { timezone: 'Asia/Tokyo' },
+    })
+    assert.equal((await call('account.preferences.read', {})).timezone, 'Asia/Tokyo')
     const taxonomy = 'plants.taxonomy.edit'
     const def = await reviewed(taxonomy, {
       fields: { genus: 'Hoya', species: 'carnosa', addAliases: ['Wax flower'] },
@@ -294,7 +301,12 @@ async function assess() {
         legacyValue: 'Original vendor',
       },
     })
+    const pot = (await call('botany.purchases.pot.read', { plantInstanceId: specimen.id })).line
+    await reviewed('botany.purchases.pot.edit', {
+      plantInstanceId: specimen.id, id: pot.id, expectedVersion: pot.version, potSize: '6 cm',
+    })
     const legacy = (await call('botany.purchases.read', { id: purchaseLegacy.id })).items[0]
+    assert.equal(legacy.potSize, '6 cm')
     await reviewed(correction, {
       id: legacy.id,
       expectedUpdatedAt: legacy.updatedAt,

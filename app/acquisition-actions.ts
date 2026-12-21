@@ -1,5 +1,7 @@
 'use server'
 
+import { validAcquiredPotSize } from '@/lib/acquired-pot-size'
+import { acquiredPot, saveAcquiredPot } from '@/lib/acquired-pot'
 import { auditIntent, claimIntent, validBudget } from '@/lib/acquisition-audit'
 import { dateInputValue, parseDateLocal } from '@/lib/time'
 import { revalidatePath } from 'next/cache'
@@ -17,6 +19,12 @@ import type { AcquisitionAvailability, AcquisitionFulfillmentChoice, Acquisition
 import { setPlantSubstrate, substrateModes } from '@/lib/substrates'
 
 const val = (fd: FormData, key: string) => String(fd.get(key) || '').trim() || undefined
+function potSizeValue(fd: FormData, key: string) {
+  const value = clearableVal(fd, key)
+  if (value != null && !validAcquiredPotSize(value))
+    throw Error('Use one line of at most 200 characters for the acquired pot size.')
+  return value
+}
 const clearableVal = (fd: FormData, key: string) => fd.has(key) ? val(fd, key) || null : undefined
 function date(value?: string) {
   if (!value) return undefined
@@ -393,7 +401,7 @@ export async function createPlantAcquisitionRecord(fd: FormData) {
         currency: val(fd, 'currency') || 'USD',
         quantity,
         specimenSize: clearableVal(fd, 'specimenSize'),
-        potSize: clearableVal(fd, 'potSize'),
+        potSize: potSizeValue(fd, 'potSize'),
         initialLocationId: location?.id || null,
         notes: clearableVal(fd, 'notes'),
         fulfillmentChoice,
@@ -521,6 +529,31 @@ export async function createPlantAcquisitionRecord(fd: FormData) {
   redirect(back(fd, collectionPath(collection.slug, `/acquisitions?definition=${plantDefinitionId}`)))
 }
 
+export async function correctAcquiredPot(fd: FormData) {
+  const { user, collection, role } = await requireCollectionLogger(val(fd, 'collectionSlug'))
+  const plantInstanceId = val(fd, 'plantInstanceId')!
+  const expected = val(fd, 'expectedVersion')
+  const reason = val(fd, 'reason')
+  const potSize = potSizeValue(fd, 'potSize')
+  const reconcile = fd.get('reconcile') === 'on'
+  if (!expected || !reason || potSize === undefined || (reconcile && role !== 'MANAGER'))
+    throw Error('Check the correction and your permission to reconcile this line.')
+  await prisma.$transaction(async tx => {
+    const current = await acquiredPot(tx, collection.id, plantInstanceId)
+    if (current.status !== 'RECORDED' || current.view.version !== expected)
+      throw Error('The acquisition changed. Reload and review the linked plants.')
+    if (current.view.plants.length > 1 && fd.get('shared') !== 'on')
+      throw Error('Confirm that the correction applies to every plant on this line.')
+    if (potSize === null && fd.get('clear') !== 'on')
+      throw Error('Confirm that the acquired size is unknown.')
+    await saveAcquiredPot(tx, current, { userId: user.id, collectionId: collection.id, reason, potSize, reconcile })
+  }, { isolationLevel: 'Serializable' })
+  revalidatePath(collectionPath(collection.slug, '/acquisitions'))
+  const path = collectionPath(collection.slug, `/instances/${plantInstanceId}/acquisition`)
+  revalidatePath(path)
+  redirect(path + '?pot=updated')
+}
+
 export async function savePlantInstanceAcquisition(fd: FormData) {
   const { user, collection } = await requireCollectionLogger(val(fd, 'collectionSlug'))
   const plantInstanceId = val(fd, 'plantInstanceId')!
@@ -540,7 +573,12 @@ export async function savePlantInstanceAcquisition(fd: FormData) {
     const requestedId = val(fd, 'acquisitionRecordId')
     const linked = requestedId
       ? await tx.plantAcquisitionRecord.findFirst({ where: { id: requestedId, collectionId: collection.id, plantInstances: { some: { plantInstanceId } } } })
-      : await tx.plantAcquisitionRecord.findFirst({ where: { collectionId: collection.id, plantInstances: { some: { plantInstanceId } } }, orderBy: { acquiredAt: 'desc' } })
+      : null
+    if (!requestedId && await tx.plantAcquisitionRecordInstance.findFirst({ where: { plantInstanceId } }))
+      throw Error('An acquisition already exists. Review the existing links before continuing.')
+    if (requestedId && (!linked || linked.updatedAt.toISOString() !== val(fd, 'expectedUpdatedAt')))
+      throw Error('The acquisition changed. Reload the plant before editing it.')
+    if (linked && fd.has('potSize')) throw Error('Use the separate acquired pot correction form.')
     const data = {
       vendor: seller?.name || distributor?.name || null,
       sellerId: seller?.id || null,
@@ -551,15 +589,15 @@ export async function savePlantInstanceAcquisition(fd: FormData) {
       price: dec(val(fd, 'price')) as any || null,
       currency: val(fd, 'currency') || 'USD',
       specimenSize: clearableVal(fd, 'specimenSize'),
-      potSize: clearableVal(fd, 'potSize'),
+      potSize: linked ? undefined : potSizeValue(fd, 'potSize'),
       notes: clearableVal(fd, 'notes'),
     }
     const saved = linked
-      ? await tx.plantAcquisitionRecord.update({ where: { id: linked.id }, data })
+      ? await tx.plantAcquisitionRecord.update({ where: { id: linked.id, collectionId: collection.id, updatedAt: linked.updatedAt }, data })
       : await tx.plantAcquisitionRecord.create({ data: { ...data, collectionId: collection.id, plantDefinitionId: instance.plantDefinitionId, createdByUserId: user.id, quantity: 1, plantInstances: { create: { plantInstanceId } } } })
     await tx.acquisitionSource.deleteMany({ where: { acquisitionRecordId: saved.id } })
     if (sourceRows.length) await tx.acquisitionSource.createMany({ data: sourceRows.map((row, sortOrder) => ({ collectionId: collection.id, acquisitionRecordId: saved.id, sourceId: row.sourceId, role: row.role, sortOrder, isPrimary: row.isPrimary || (sortOrder === 0 && !sourceRows.some((item) => item.isPrimary)), notes: row.notes })) })
-    await tx.plantInstance.update({ where: { id: instance.id }, data: {
+    await tx.plantInstance.update({ where: { id: instance.id, collectionId: collection.id, status: 'ACTIVE', updatedAt: instance.updatedAt }, data: {
       acquisitionDate: acquiredAt,
       acquisitionLabel: clearableVal(fd, 'acquisitionLabel'),
       purchasePrice: dec(val(fd, 'price')) as any || null,
@@ -568,7 +606,7 @@ export async function savePlantInstanceAcquisition(fd: FormData) {
     } })
     await emitDomainEvent(tx, { eventType: 'acquisition.recorded', collectionId: collection.id, aggregateId: saved.id, actor: { id: user.id, role: user.role }, idempotencyKey: `acquisition:${saved.id}:${saved.updatedAt.toISOString()}`, payload: { subjectId: instance.id, plantInstanceId: instance.id, recordId: saved.id, recordType: 'PlantAcquisitionRecord', sellerId: seller?.id, salesChannelId: storefront?.id, summary: linked ? 'Acquisition provenance updated.' : 'Acquisition record created.' } })
     return saved
-  })
+  }, { isolationLevel: 'Serializable' })
   await audit(user, 'UPDATE', 'PLANT_ACQUISITION_RECORD', record.id, `Updated acquisition and provenance for ${instance.plantId}`, { plantInstanceId }, collection.id)
   revalidatePath(collectionPath(collection.slug, `/instances/${instance.id}`))
   redirect(collectionPath(collection.slug, `/instances/${instance.id}`))
@@ -649,7 +687,7 @@ export async function createAcquisitionBatch(fd: FormData) {
         quantity,
         unitPrice: dec(val(fd, `unitPrice:${definition.id}`)) as any,
         specimenSize: clearableVal(fd, `specimenSize:${definition.id}`),
-        potSize: clearableVal(fd, `potSize:${definition.id}`),
+        potSize: potSizeValue(fd, `potSize:${definition.id}`),
         initialLocationId: location?.id || null,
         notes: clearableVal(fd, `notes:${definition.id}`),
         fulfillmentChoice,
@@ -669,7 +707,7 @@ export async function createAcquisitionBatch(fd: FormData) {
         currency,
         quantity,
         specimenSize: clearableVal(fd, `specimenSize:${definition.id}`),
-        potSize: clearableVal(fd, `potSize:${definition.id}`),
+        potSize: potSizeValue(fd, `potSize:${definition.id}`),
         initialLocationId: location?.id || null,
         notes: [clearableVal(fd, 'sharedNotes'), clearableVal(fd, `notes:${definition.id}`)].filter(Boolean).join('\n') || null,
         fulfillmentChoice,

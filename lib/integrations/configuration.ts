@@ -1,5 +1,7 @@
 import {selfAccess,selfScope,preferences,preparePreferences,resolveLabel} from './core-access'
 import {observationAccess} from './review-activity'
+import { acquiredPot } from '../acquired-pot'
+import { potChange } from './record-contracts'
 import { feedbackAccess, linkImplementation } from './review-feedback'
 import { proposal } from './intelligence-contracts'
 import {cadenceActivities} from '../care-cadences'
@@ -66,6 +68,11 @@ type Change = ReturnType<(typeof _contracts)[number]['parse']>
 const opFor = (id: string) => operations.find((o) => o.id === id)!
 // Optional evidence must remain authorized on preview, browser review, commit and retry.
 async function sessionAccess(db:DB,ctx:IntegrationContext,op:Operation,input:unknown) {
+  if (op.id.startsWith('botany.purchases.pot.edit.')) {
+    const p = potChange.parse(input)
+    const current = await acquiredPot(db, p.collectionId, p.plantInstanceId)
+    if (current.status !== 'RECORDED' || current.view.id !== p.id) return fail(409, 'review_purchase_links')
+  }
   if(op.id.startsWith('activity.observations.'))return observationAccess(db,ctx,op.id,input)
   if (op.id.startsWith('intelligence.recommendations.feedback.')) return feedbackAccess(db, ctx, input)
   if (!op.id.startsWith('health.session.')) return

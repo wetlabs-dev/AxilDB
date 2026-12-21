@@ -1,3 +1,4 @@
+import { acquiredPot, saveAcquiredPot, validPotChange } from '../acquired-pot'
 import type { Context, DB } from './record-contracts'
 import * as s from './record-contracts'
 import { fail } from './contracts'
@@ -89,6 +90,18 @@ function purchaseView(row: RecordRow, tz: string) {
   }
 }
 export async function readCommerce(db: DB, ctx: Context, op: string, input: unknown) {
+  if (op === 'botany.purchases.pot.read') {
+    const { collectionId, plantInstanceId } = s.potQuery.parse(input)
+    if (
+      !(await db.plantInstance.findFirst({
+        where: { id: plantInstanceId, collectionId, status: 'ACTIVE' },
+        select: { id: true },
+      }))
+    )
+      return fail(404, 'resource_not_found')
+    const pot = await acquiredPot(db, collectionId, plantInstanceId)
+    return { status: pot.status, line: pot.status === 'RECORDED' ? pot.view : null }
+  }
   if (op === 'botany.directory.read') {
     const p = s.directory.parse(input),
       { collectionId } = p
@@ -576,7 +589,7 @@ async function correct(db: DB, ctx: Context, p: ReturnType<typeof s.correction.p
       })
       if (item)
         await db.acquisitionBatchItem.update({
-          where: { id: item.id },
+          where: { id: item.id, updatedAt: item.updatedAt, createdAcquisitionRecordId: id },
           data: { unitPrice, potSize, specimenSize },
         })
       if (unitPrice !== undefined || acquiredAt || (seller && !vendorReview)) {
@@ -612,7 +625,12 @@ async function correct(db: DB, ctx: Context, p: ReturnType<typeof s.correction.p
           entityType: 'PLANT_ACQUISITION_RECORD',
           entityId: id,
           summary: 'Reviewed purchase correction',
-          metadata: JSON.stringify({ previewId, reason: p.reason, prior }),
+          metadata: JSON.stringify({
+            previewId,
+            reason: p.reason,
+            prior,
+            ...(potSize !== undefined ? { potSize } : {}),
+          }),
         },
       })
       return { id }
@@ -620,6 +638,36 @@ async function correct(db: DB, ctx: Context, p: ReturnType<typeof s.correction.p
   }
 }
 export async function reviewCommerce(db: DB, ctx: Context, op: string, input: unknown): Promise<Proposal> {
+  if (op === 'botany.purchases.pot.edit') {
+    const p = s.potChange.parse(input)
+    const current = await acquiredPot(db, p.collectionId, p.plantInstanceId)
+    if (
+      current.status !== 'RECORDED' ||
+      current.view.id !== p.id ||
+      current.view.version !== p.expectedVersion
+    )
+      return fail(409, 'review_purchase_links')
+    if (!validPotChange(current, p.potSize, p.reconcile)) return fail(409, 'review_pot_size')
+    const { view } = current
+    const size = (value: string | null) => (value === null ? 'Unknown' : JSON.stringify(value))
+    return {
+      state: view,
+      summary: [
+        'Applies to every accession on this line · ' + view.plants.map((r) => r.plantId).join(', '),
+        'Acquired pot · ' + size(view.potSize) + ' → ' + size(p.potSize),
+        ...(view.hasReceiptLine
+          ? ['Receipt line · ' + size(view.receiptPotSize) + ' → ' + size(p.potSize)]
+          : []),
+      ],
+      warnings: [
+        ...(view.conflict
+          ? ['The two stored sizes disagree. Verify the original evidence before replacing both.']
+          : []),
+        'This corrects purchase history only. Current container, substrate and care history stay unchanged.',
+      ],
+      save: (previewId) => saveAcquiredPot(db, current, { ...p, userId: ctx.user.id, previewId }),
+    }
+  }
   if (op === 'botany.directory.edit') return directoryChange(db, ctx, input)
   if (op === 'botany.purchases.register') return register(db, ctx, s.purchase.parse(input))
   if (op === 'botany.purchases.correct') return correct(db, ctx, s.correction.parse(input))

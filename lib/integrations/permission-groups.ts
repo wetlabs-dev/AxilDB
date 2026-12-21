@@ -95,6 +95,11 @@ export const permissionGroups = [
         ],
       },
       {
+        id: 'acquired-pot-size',
+        label: 'Pot size at acquisition',
+        ids: ['botany.purchases.pot.read', 'botany.purchases.pot.edit.preview', 'botany.purchases.pot.edit.commit'],
+      },
+      {
         id: 'acquisition-and-provenance',
         label: 'Acquisition and provenance',
         ids: [
