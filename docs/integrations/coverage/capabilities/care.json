@@ -227,12 +227,14 @@
       "care.record.commit"
     ],
     "coverage": "limited",
-    "detail": "PROACTIVE accepts no occurrence entries and one nonfuture local date. May record actual work on Quiet Days. Shared mutation checks duplicate work and clears applicable adjustments.",
+    "detail": "PROACTIVE accepts no occurrence entries and one nonfuture local date. May record actual work on Quiet Days. Shared mutation checks duplicate work and clears applicable adjustments. Browser approval and confirmation of the reported care are separate.",
     "authority": "Logger or higher, both grants on every plant. Browser approval and separate physical attestation. Gardener and manager require MFA.",
     "evidence": [
       "lib/quick-care.ts",
       "lib/integrations/workflows.ts",
-      "lib/care-queue-mutations.ts"
+      "lib/care-queue-mutations.ts",
+      "lib/integrations/care-evidence.ts",
+      "scripts/check-integrations-ui.ts"
     ],
     "backlog": []
   },
@@ -371,12 +373,14 @@
       "care.group.commit"
     ],
     "coverage": "limited",
-    "detail": "2–4 distinct proactive types, WATER, PRUNE, HEALTH_CHECK or PEST_CHECK. Up to 50 total records, child date and ≤300 characters of notes. physicallyCompleted must be true. Duplicate or failing child aborts all.",
+    "detail": "2–4 distinct proactive types, WATER, PRUNE, HEALTH_CHECK or PEST_CHECK. Up to 50 total records, child date and ≤300 characters of notes. physicallyCompleted must be true. Duplicate or failing child aborts all. Browser approval and confirmation of the reported care are separate.",
     "authority": "Gardener with MFA and collection-wide dependencies. Browser approval and separate confirmation of performed care.",
     "evidence": [
       "lib/integrations/composite.ts",
       "lib/integrations/audit-contracts.ts",
-      "lib/integrations/configuration.ts"
+      "lib/integrations/configuration.ts",
+      "lib/integrations/care-evidence.ts",
+      "scripts/check-integrations-ui.ts"
     ],
     "backlog": [
       "B-WFL-03"

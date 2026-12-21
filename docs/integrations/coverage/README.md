@@ -1,6 +1,8 @@
 # AxilDB integration coverage
 
-**Current reference for [Phase VI-C discovery, histories and retries](phase-vi-c-01.md) against `3320393`.** There are 523 registered operations across REST and MCP. We assessed 500 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+**Current reference for [Phase VI-C reviews and coordinated care](phase-vi-c-02.md) against `e7a04a4`.** There are 523 registered operations across REST and MCP. We assessed 500 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+
+[Phase VI-C release 1](phase-vi-c-01.md) introduced the grant planner, history cursors and retry guidance. [Compatibility checks](compatibility.md) now run on each native release.
 
 [Phase VI-B release 10](phase-vi-b-10.md) adds separate acquired pot reads and reviewed corrections. Hosted file delivery remains unverified.
 

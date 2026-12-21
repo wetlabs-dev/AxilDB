@@ -2,7 +2,7 @@
 
 > Phase VI-A baseline · `6224b9a`. See the [Phase VI-B release ledger](phase-vi-b-01.md) for subsequent fixes and outstanding limits.
 
-[Release 1](phase-vi-c-01.md) covers C-DISC, C-PAGE and C-RETRY within the documented boundaries. Phase VI-B addressed C-PRODUCT locally. Hosted checks remain separate. C-REVIEW, C-COMPOSE and C-DOCS still need dedicated validation.
+[Release 1](phase-vi-c-01.md) covers C-DISC, C-PAGE and C-RETRY within the documented boundaries. Phase VI-B addressed C-PRODUCT locally. Hosted checks remain separate. [Release 2](phase-vi-c-02.md) covers C-REVIEW, C-COMPOSE and C-DOCS. See [compatibility checks](compatibility.md) and the separate [Phase VI-D certification plan](phase-vi-d-certification.md).
 
 Keep stable REST paths, tool names, grant keys and receipt identities. First repair the discovery defect alongside VI-B. Apply the remaining improvements across domains before certification. Use the [operation crosswalk](operations.md) and [test evidence](validation.md) as fixtures.
 

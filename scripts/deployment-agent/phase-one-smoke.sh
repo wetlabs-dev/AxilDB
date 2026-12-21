@@ -14,6 +14,10 @@ require("oidc-provider")
 require("@prisma/client")'
 docker run --rm --network none axildb-security-worker:ci sh -ec 'pg_dump --version | grep " 16\."; pg_restore --version; node_modules/.bin/prisma -v'
 docker run --rm -i --network none axildb-security-caddy:ci caddy validate --config - --adapter caddyfile < Caddyfile
+# Run the semantic inventory and SDK contract gates in the unprivileged
+# builder, offline, before starting the disposable database.
+docker run --rm --network none --user 10001:10001 axil-phase2:builder node --import tsx scripts/check-integration-coverage.ts
+docker run --rm --network none --user 10001:10001 axil-phase2:builder node --import tsx scripts/check-integrations-compatibility.ts
 network=$(docker network create --internal "phase-one-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")
 cleanup() {
   if [ -n "${app_id:-}" ]; then docker rm -f "$app_id"; fi

@@ -81,19 +81,35 @@ async function main() {
     const mix={productId:product.id,preparedAt:new Date(Date.now()-120000).toISOString(),productAmount:2,productUnit:'TSP',preparedVolume:2,volumeUnit:'US_GAL',applicationMethod:'WIPE_DOWN'}
     const shared={collectionId:collection.id,treatmentDefinitionId:recipe.id,preparedAndApplied:true,appliedAt:new Date(Date.now()-60000).toISOString(),mix,plantInstanceIds:group.map(g=>g.id),idempotencyKey:randomUUID()}
     const prep=await check('treatments/preparation/preview',shared)
+    assert.deepEqual((await sdk.callTool({name:'treatments_preparation_preview',arguments:shared})).structuredContent,prep)
+    assert.equal(prep.summary.filter((line:string)=>line.startsWith('SHARED-')).length,68)
+    const repeated={...shared,plantInstanceIds:[...shared.plantInstanceIds.slice(0,67),shared.plantInstanceIds[0]],idempotencyKey:randomUUID()}
+    await check('treatments/preparation/preview',repeated,400)
+    await check('treatments/record/preview',{collectionId:collection.id,plantInstanceIds:shared.plantInstanceIds,treatmentDefinitionId:recipe.id,appliedAt:shared.appliedAt,doseAmount:2,doseUnit:'ML',waterVolumeMl:1000,applicationMethod:'WIPE_DOWN',idempotencyKey:randomUUID()},400)
     const confirm={collectionId:collection.id,previewId:prep.previewId,idempotencyKey:randomUUID()}
     await check('treatments/preparation/commit',confirm,409)
     await prisma.integrationMutationPreview.update({where:{id:prep.previewId},data:{approvedAt:new Date()}})
-    const savedPreparation=await check('treatments/preparation/commit',confirm)
+    const [savedPreparation,otherTransport]=await Promise.all([check('treatments/preparation/commit',confirm),sdk.callTool({name:'treatments_preparation_commit',arguments:confirm})])
+    assert.deepEqual(otherTransport.structuredContent,savedPreparation,JSON.stringify(otherTransport.content))
+    await check('treatments/preparation/commit',{...confirm,idempotencyKey:randomUUID()},409)
     assert.deepEqual(await check('treatments/preparation/commit',confirm),savedPreparation)
+    await prisma.integrationAuthorization.update({where:{id:auth.id},data:{grantsJson:JSON.stringify({...grants,'treatments.preparation.preview':undefined})}})
+    await check('treatments/preparation/commit',confirm,403)
+    await prisma.integrationAuthorization.update({where:{id:auth.id},data:{grantsJson:JSON.stringify(grants)}})
     const evidence=await check('treatments/preparation/read',{collectionId:collection.id,preparationId:savedPreparation.id})
     assert.deepEqual(evidence.mix,mix)
     assert.equal(evidence.applications.length,68)
+    assert.deepEqual(new Set((await prisma.treatmentApplication.findMany({where:{collectionId:collection.id}})).map(a=>a.plantInstanceId)),new Set(shared.plantInstanceIds))
     assert.equal(await prisma.treatmentApplication.count({where:{collectionId:collection.id,plantInstanceId:{in:shared.plantInstanceIds},doseAmount:null,waterVolumeMl:null}}),68)
     console.log('One 2 TSP preparation, 2 US gallons, 68 linked applications with unknown quantities passed')
     const previewInput={collectionId:collection.id,plantInstanceIds:plants.map(p=>p.id),treatmentDefinitionId:recipe.id,appliedAt:new Date(Date.now()-10000).toISOString(),doseAmount:2,doseUnit:'ML',waterVolumeMl:1000,applicationMethod:'WIPE_DOWN',notes:'Reported completed by test user',idempotencyKey:randomUUID()}
     const preview=await check('treatments/record/preview',previewInput)
     assert.equal(preview.targets.length,2)
+    assert(preview.summary.some((s:string)=>s.includes(previewInput.appliedAt)))
+    assert(preview.summary.includes('Dose · 2 mL'))
+    const changed=await check('treatments/record/preview',{...previewInput,idempotencyKey:randomUUID()})
+    await prisma.integrationMutationPreview.update({where:{id:changed.previewId},data:{approvedAt:new Date(),parameters:{...previewInput,idempotencyKey:randomUUID(),doseAmount:5}}})
+    await check('treatments/record/commit',{previewId:changed.previewId,idempotencyKey:randomUUID()},409)
     const commit={previewId:preview.previewId,idempotencyKey:randomUUID()}
     await check('treatments/record/commit',commit,409)
     // Only the browser approval action writes approvedAt in production. Fixtures simulate that human step.
@@ -149,6 +165,30 @@ async function main() {
     await prisma.integrationMutationPreview.update({where:{id:feeding.previewId},data:{approvedAt:new Date()}})
     await check('care/record/commit',{previewId:feeding.previewId,idempotencyKey:randomUUID()})
     assert.ok(JSON.stringify((await prisma.plantCareEvent.findFirstOrThrow({where:{collectionId:collection.id,eventType:'FERTILIZED'}})).metadata).includes('Test fertilizer'))
+    assert(feeding.summary.includes('Reported dose · unknown'))
+    // Same 68 accessions, two routine activities, 50 action/plant pairs per group.
+    // A shared preparation remains one approval above.
+    const actions=['PEST_CHECK','HEALTH_CHECK']
+    const eventIds=new Set<string>()
+    for(let i=0;i<group.length;i+=25){
+      const ids=shared.plantInstanceIds.slice(i,i+25)
+      const p={collectionId:collection.id,physicallyCompleted:true,idempotencyKey:randomUUID(),
+        children:actions.map(taskType=>({taskType,plantInstanceIds:ids,performedDate:'2024-11-03'}))}
+      const proposal=await check('care/group/preview',p)
+      assert.equal(proposal.summary.filter((line:string)=>line.startsWith('SHARED-')).length,2*ids.length)
+      assert(proposal.summary.some((line:string)=>line.includes('2024-11-03 · America/New_York')))
+      await prisma.integrationMutationPreview.update({where:{id:proposal.previewId},data:{approvedAt:new Date()}})
+      const approval={collectionId:collection.id,previewId:proposal.previewId,idempotencyKey:randomUUID()}
+      const saved=await check('care/group/commit',approval)
+      assert.deepEqual((await sdk.callTool({name:'care_group_commit',arguments:approval})).structuredContent,saved)
+      for(const row of saved.children)for(const id of row.recordIds)eventIds.add(id)
+    }
+    assert.equal(eventIds.size,136)
+    assert.equal(await prisma.plantCareEvent.count({where:{collectionId:collection.id,plantInstanceId:{in:shared.plantInstanceIds},id:{in:[...eventIds]}}}),136)
+    const moved=await check('care/record/preview',{collectionId:collection.id,plantInstanceIds:[plants[0].id],taskType:'PRUNE',mode:'PROACTIVE',performedDate:'2024-03-10',idempotencyKey:randomUUID()})
+    await prisma.integrationMutationPreview.update({where:{id:moved.previewId},data:{approvedAt:new Date()}})
+    await prisma.plantInstance.update({where:{id:plants[0].id},data:{currentLocationId:second.id}})
+    await check('care/record/commit',{previewId:moved.previewId,idempotencyKey:randomUUID()},409)
     const perf=[]
     for(const size of [10,50]) {
       const ids=Array.from({length:size},()=>randomUUID())

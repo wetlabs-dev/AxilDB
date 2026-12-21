@@ -13,7 +13,7 @@ export function failureDetails(error: unknown, requestId: string) {
       return { stage: 'access_or_selection', retry: 'check_access_and_selection' }
     if (status === 408 || status >= 500)
       return { stage: 'transport_or_execution', retry: 'backoff_then_repeat_exact_request' }
-    if (code === 'approval_required') return { stage: 'review', retry: 'await_human_approval' }
+    if (code === 'approval_required' || code === 'confirmation_required') return { stage: 'review', retry: 'await_human_approval' }
     if (code === 'assessment_changed' || code.includes('cursor') || code.includes('fingerprint'))
       return { stage: 'continuation', retry: 'restart_query' }
     if (status === 409 || /preview|stale|changed/.test(code))

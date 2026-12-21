@@ -87,6 +87,8 @@ runFixture(
     await draft('treatments.batch', batch, true)
     await prisma.treatmentProduct.update({ where: { id: product.id }, data: { expirationDate: null } })
     const stale = await draft('treatments.batch', batch)
+    assert(stale.summary.some((s:string)=>s.includes('individual dose · 0.3 mL · individual volume · 300 mL')))
+    assert(stale.summary.some((s:string)=>s.includes('individual dose · unknown · individual volume · unknown')))
     await approve(stale.previewId)
     await prisma.treatmentDefinition.update({ where: { id: recipe.id }, data: { safetyNotes: 'Updated' } })
     await commit('treatments.batch', stale.previewId, true)

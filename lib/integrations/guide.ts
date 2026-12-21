@@ -55,7 +55,46 @@ export const planOutput = z.strictObject({
   notice: str,
 })
 type Field = { maximum?: number; maxLength?: number; maxItems?: number; enum?: string[]; default?: unknown }
-type Fields = { properties?: Record<string, Field>; anyOf?: Fields[]; oneOf?: Fields[] }
+type Fields = { properties?: Record<string, Field>; anyOf?: Fields[]; oneOf?: Fields[]; items?: Fields }
+
+// Field names on the wire remain source-specific, including nested references.
+function versionGuidance(input: Fields, id: string) {
+  const names = new Set<string>()
+  function visit(s: Fields) {
+    for (const [key, child] of Object.entries(s.properties ?? {})) {
+      names.add(key)
+      visit(child as Fields)
+    }
+    if (s.items) visit(s.items)
+    for (const child of [...(s.anyOf ?? []), ...(s.oneOf ?? [])]) visit(child)
+  }
+  visit(input)
+  const versionSource = id.startsWith('gallery.')
+    ? 'gallery.search'
+    : id.startsWith('intelligence.')
+    ? 'intelligence.schedule.read'
+    : 'botany.purchases.pot.read'
+  const sources: Record<string, string> = {
+    expectedUpdatedAt: 'Copy updatedAt from a fresh read of each referenced record. Preserve precision.',
+    expectedVersion: 'Copy version from ' + versionSource + ' for this exact selection.',
+    expectedRevision: 'Copy revision for this versionId from recipes.mix.read.',
+    calendarVersion: 'Copy calendarVersion from care.calendar.read for the same collection.',
+    version:
+      'Read the current version for each referenced record or enrollment. Never increment it locally.',
+    versionId: 'Use the exact version ID returned by the relevant version list.',
+    substrateRecipeVersionId: 'Use the selected substrate version ID, never the recipe ID.',
+    recipeVersionId: 'Use the selected recipe version ID from the corresponding read.',
+    expectedCaption: 'Use the exact current caption, preserving null.',
+    expectedCurrentLocationId:
+      'Read the current location of each selected accession again before proposing a move.',
+    occurrence: 'Use the occurrence for the selected task from the current queue.',
+    previewId:
+      'Use the matching preview on this connection. Changes to reviewed data, selection or authority can require a fresh review.',
+  }
+  return Object.entries(sources)
+    .filter(([field]) => names.has(field))
+    .map(([key, source]) => key + ' · ' + source)
+}
 
 // Only advertise ordering guarantees implemented by the corresponding reader.
 const byId = new Set([
@@ -126,7 +165,15 @@ export function contractGuide(
   const preview = op.id.endsWith('.preview')
   const core = op.handler === 'instances'
   const query = op.handler === 'plantQuery'
-  const conditional: string[] = []
+  const conditional: string[] = write ? versionGuidance(input, op.id) : []
+  if (op.id.startsWith('care.group.'))
+    conditional.push(
+      'At most 50 plant and activity pairs per atomic group. Review each group independently.'
+    )
+  if (op.id.startsWith('treatments.preparation.') || op.id.startsWith('treatments.regimen.'))
+    conditional.push(
+      'Keep one physical preparation together. Never infer individual amounts from the total.'
+    )
   if (query)
     conditional.push(
       'Event filter covers at most 366 days, inclusive start and exclusive end. Check moreIssues after five open issues.'
@@ -137,7 +184,8 @@ export function contractGuide(
     conditional.push('photo requires media.timeline.read', 'treatment requires care.plans.read')
   if (op.id.startsWith('documents.report.') || op.id === 'documents.artifacts.queue')
     conditional.push('Supply report kind, selection and optional fields for source checks.')
-  if (op.id.startsWith('care.record.')) conditional.push('fertilizer requires recipes.read and products.read')
+  if (op.id.startsWith('care.record.'))
+    conditional.push('fertilizer requires recipes.read and products.read')
   const order = byId.has(op.id)
     ? 'id ascending'
     : sortKeys[op.id] ??
@@ -161,7 +209,8 @@ export function contractGuide(
         ? 'id ascending'
         : op.id === 'health.transitions.read'
         ? 'recordedAt then id descending'
-        : fields.sort?.enum?.join(', ') ?? 'Operation specific. Do not assume a stable cross-request order.')
+        : fields.sort?.enum?.join(', ') ??
+          'Operation specific. Do not assume a stable cross-request order.')
   const paging = history
     ? 'Offset or cursor. Send start, then continuation.nextCursor with the same filters and limit. Null ends the history.'
     : fields.offset

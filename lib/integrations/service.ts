@@ -34,21 +34,25 @@ function paging(query: Query) { return { skip: query.offset, take: query.limit +
 
 /** A single handler service is used by both adapters, with intentional projections. */
 export async function executeOperation(context: IntegrationContext, op: Operation, rawInput: unknown) {
-  const output=await prisma.$transaction(async db => {
+  const attempt=(replayOnly=false)=>prisma.$transaction(async db => {
     await db.$executeRaw`SET LOCAL statement_timeout = '10s'`
-    return executeWithinTransaction(context, op, rawInput, db)
+    return executeWithinTransaction(context, op, rawInput, db, replayOnly)
   }, { maxWait: 3000, timeout: 15000,...(op.introduced==='v4'||op.id==='media.metadata.commit'?{isolationLevel:'Serializable' as const}:op.id.startsWith('intelligence.')&&op.accessType==='read'?{isolationLevel:'RepeatableRead' as const}:{}) })
+  const output=await attempt().catch(error=>{
+    if(op.introduced!=='v4'||!op.id.endsWith('.commit')||!((error instanceof IntegrationError&&error.code==='configuration_changed_or_unavailable')||error?.code==='P2034'))throw error
+    return attempt(true)
+  })
   if(op.id.startsWith('documents.artifacts.')){
     try{after(()=>drainDocument().catch(()=>console.error('Document dispatch interrupted')));scheduleDocuments()}catch{/* Fixture callers drain explicitly. */}
   }
   return output
 }
-async function executeWithinTransaction(context: IntegrationContext, op: Operation, rawInput: unknown, db: Prisma.TransactionClient) {
+async function executeWithinTransaction(context: IntegrationContext, op: Operation, rawInput: unknown, db: Prisma.TransactionClient, replayOnly:boolean) {
   const parsed = op.inputSchema.safeParse(rawInput)
   if (!parsed.success) return fail(400, 'invalid_input')
   if(op.handler==='grantPlan')return grantPlan(await liveContext(db,context),op,parsed.data)
   if(op.introduced==='v4'){
-    try{return await configuration(db,await liveContext(db,context),op,parsed.data as Record<string,unknown>)}
+    try{return await configuration(db,await liveContext(db,context),op,parsed.data as Record<string,unknown>,replayOnly)}
     catch(error){if(error instanceof IntegrationError)throw error;return fail(409,'configuration_changed_or_unavailable')}
   }
   if (op.handler==='visualRecords'||(op.id.startsWith('botany.') || op.id.startsWith('intelligence.')) && op.introduced==='v2') {

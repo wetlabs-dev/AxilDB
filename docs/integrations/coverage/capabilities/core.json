@@ -92,7 +92,7 @@
       "account.permissions.explain"
     ],
     "coverage": "limited",
-    "detail": "Inspect one operation by registry ID or tool name. Check the caller’s own direct grant, paired review, declared dependencies and selected report, photo, session or recipe options. Scope types only. Live roles and record visibility remain execution checks.",
+    "detail": "Inspect one operation by registry ID or tool name. Check the caller’s own direct grant, paired review, declared dependencies and selected report, photo, session or recipe options. Scope types only. Live roles and record visibility remain execution checks. The guide describes source versions and review requirements.",
     "authority": "Separate self grant, disabled by default. No resource lookup, dependency grants or client administration.",
     "evidence": [
       "lib/integrations/mcp.ts",
@@ -101,7 +101,8 @@
       "lib/integrations/grant-plan.ts",
       "lib/integrations/report-access.ts",
       "lib/integrations/guide.ts",
-      "scripts/check-integrations-contracts.ts"
+      "scripts/check-integrations-contracts.ts",
+      "scripts/check-integrations-compatibility.ts"
     ],
     "backlog": [
       "C-DISC"

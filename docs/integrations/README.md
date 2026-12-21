@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VI-C release 2](coverage/phase-vi-c-02.md) aligns approval evidence and explains how to review large selections. See [compatibility checks](coverage/compatibility.md) for release gates.
+
 [Phase VI-C release 1](coverage/phase-vi-c-01.md) covers connection prerequisites, history pagination and safe retries. The new self permission starts disabled.
 
 [Phase VI-B release 10](coverage/phase-vi-b-10.md) adds three optional permissions for pot size at acquisition, including correction and clearing across a shared purchase line.
@@ -113,7 +115,7 @@ OAuth consent, authorization, issuance/error and grant-revocation events join th
 
 Run `npm run check:integrations:db` with the disposable PostgreSQL fixture and Python 3 available. The check requests the complete authorized catalog from the MCP handler, compares names with the active registry, compiles input and output schemas with the SDK validator and checks regular expressions with JavaScript and Python. This is a portability check. Only a refresh in ChatGPT confirms that client’s acceptance.
 
-The MCP description of `care_accessions_query` requires a genus of 1–80 characters. Its Unicode letter pattern is omitted from discovery because some client validators reject Unicode property escapes. AxilDB still enforces the same letters, spaces and hyphens rule when validating requests. The REST and OpenAPI contracts retain the original pattern. Two product writes also lose their input properties in SDK discovery. See [transport findings](coverage/phase-vi-c-backlog.md).
+The MCP description of `care_accessions_query` requires a genus of 1–80 characters. Its Unicode letter pattern is omitted from discovery because some client validators reject Unicode property escapes. AxilDB still enforces the same letters, spaces and hyphens rule when validating requests. The REST and OpenAPI contracts retain the original pattern. Product creation and editing expose both field alternatives in SDK discovery. See [compatibility checks](coverage/compatibility.md).
 
 ### Diagnosing an MCP refresh
 

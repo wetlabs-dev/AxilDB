@@ -482,6 +482,9 @@ export async function loadChange(
         return fail(409,'preview_stale')
       return {row,p,save:current.save}
     }
+    if ('children' in p && requestHash(row.review)!==requestHash({
+      purpose:'CONFIGURATION',summary:current.summary,warnings:current.warnings
+    })) return fail(409,'preview_stale')
     if ('preparedAndApplied' in p && requestHash(row.review) !== requestHash({
       purpose: 'CONFIGURATION', summary: current.summary, warnings: current.warnings,
       attestation: applicationAttestation(p),
@@ -617,7 +620,8 @@ export async function configuration(
   db: DB,
   ctx: IntegrationContext,
   op: Operation,
-  input: Record<string, unknown>
+  input: Record<string, unknown>,
+  replayOnly=false
 ) {
   if(op.handler==='resolveLabel')return op.outputSchema.parse(await resolveLabel(db,ctx,op,input))
   const c = op.id.startsWith('account.preferences.')?selfScope(ctx):String(input.collectionId)
@@ -667,6 +671,9 @@ export async function configuration(
     if (row.row.collectionId !== c) return fail(404, 'preview_not_found')
   }
   return withReceipt(db, ctx, op, input, async () => {
+    // A concurrent commit can miss a receipt in its serializable snapshot.
+    // Recheck access in a fresh transaction, but never run effects on retry.
+    if(replayOnly)return fail(409,'configuration_changed_or_unavailable')
     if (op.id.endsWith('.preview')) {
       const { hash, summary, warnings, p } = await inspect(db, ctx, op, input)
       const row = await db.integrationMutationPreview.create({

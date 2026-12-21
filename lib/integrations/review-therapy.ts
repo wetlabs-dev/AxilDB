@@ -1,3 +1,4 @@
+import {quantityEvidence} from './care-evidence'
 import type { DB, Context } from './record-contracts'
 import { type Proposal, zone, version } from './record-review'
 import { fail } from './contracts'
@@ -149,7 +150,13 @@ async function allocations(db: DB, ctx: Context, input: unknown, independent = f
             .filter((v) => v.id === chosen?.step.id)
             .map((v) => v.title + ' · ' + v.scheduledAt.toISOString())
         : []),
-      ...check.plants.map((a) => a.plantId + ' · ' + a.id),
+      'Applied · '+appliedAt+' · '+applicationMethod,
+      'Batch dose · '+quantityEvidence(p.doseAmount,p.doseUnit)+' · water · '+quantityEvidence(p.waterVolumeMl,'mL'),
+      ...check.review.targets.map(a=>{
+        const item=applications.find(x=>x.plantInstanceId===a.id)!
+        return a.plantId+' ('+a.id+') · individual dose · '+quantityEvidence(item.doseAmount,p.doseUnit)+
+          ' · individual volume · '+quantityEvidence(item.individualVolumeMl,'mL')
+      }),
     ],
     warnings: [
       ...check.warnings,

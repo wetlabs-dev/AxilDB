@@ -1,3 +1,4 @@
+import {targetEvidence} from './care-evidence'
 import type { Prisma } from '@prisma/client'
 import type { IntegrationContext } from './authorization'
 import { previewState, applyCareRecords } from './workflows'
@@ -30,8 +31,8 @@ export async function inspectGroup(db: DB, ctx: IntegrationContext, p: Group) {
     const checked = await previewState(db, ctx, op, child)
     state.push(checked.hash)
     summary.push(
-      child.taskType + ' · ' + child.performedDate + ' · ' + child.notes,
-      ...checked.plants.map((t) => t.plantId + ' (' + t.id + ')')
+      ...checked.review.summary,
+      ...targetEvidence(checked.review.targets)
     )
   }
   return { summary, state }

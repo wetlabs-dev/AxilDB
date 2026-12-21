@@ -88395,6 +88395,12 @@
               "additionalProperties": false
             }
           },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "warnings": {
             "type": "array",
             "items": {
@@ -88694,6 +88700,12 @@
                 "plantId"
               ],
               "additionalProperties": false
+            }
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           },
           "warnings": {

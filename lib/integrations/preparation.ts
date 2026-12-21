@@ -3,6 +3,7 @@ import { treatmentSnapshot } from '../treatments'
 import { authorizedRegimens } from '../protocols/authority'
 import { applicationDelay } from '../protocols/treatment-timing'
 import { visibleApplications } from '../protocols/plan-scope'
+import {exactSelection,quantityEvidence,targetEvidence} from './care-evidence'
 import { checkVolumes, measuredVolume } from '../protocols/volumes'
 import type { Prisma } from '@prisma/client'
 import { recordBatchTreatmentApplicationsService } from '../catalog-service'
@@ -82,13 +83,8 @@ export async function reviewPreparation(
     'One preparation · ' +
       product.name +
       ' · ' +
-      mix.productAmount +
-      ' ' +
-      mix.productUnit +
-      ' in ' +
-      mix.preparedVolume +
-      ' ' +
-      mix.volumeUnit,
+      quantityEvidence(mix.productAmount,mix.productUnit) +
+      ' in ' + quantityEvidence(mix.preparedVolume,mix.volumeUnit),
     'Prepared ' +
       mix.preparedAt +
       ' · applied ' +
@@ -162,6 +158,7 @@ export async function reviewPreparation(
     warnings.push('Only the listed pending steps will advance. Omitted accessions remain unchanged.')
   }
   const op = operations.find((o) => o.id === 'treatments.record.preview')!
+  const reviewed:{id:string;plantId:string}[]=[]
   // Preserve the 50-target safety review bound for each child.
   for (let i = 0; i < plantInstanceIds.length; i += 50) {
     const child = await previewState(db, ctx, op, {
@@ -173,10 +170,11 @@ export async function reviewPreparation(
       notes: '',
       idempotencyKey: p.idempotencyKey,
     }, 'applications' in p ? linkedConditions : undefined)
-    summary.push(...child.plants.map((t) => t.plantId + ' (' + t.id + ')'))
+    reviewed.push(...child.review.targets)
     state.push(child.hash)
     warnings.push(...child.warnings)
   }
+  summary.push(...targetEvidence(exactSelection(plantInstanceIds,reviewed)))
   return { state, summary, warnings: Array.from(new Set(warnings)) }
 }
 export async function commitPreparation(

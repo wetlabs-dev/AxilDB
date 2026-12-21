@@ -4,9 +4,23 @@ import { runFixture } from './check-integrations-care-fixture'
 import { operations } from '../lib/integrations/registry'
 import { IntegrationError } from '../lib/integrations/contracts'
 import { problem } from '../lib/integrations/security'
+import { quantityEvidence, exactSelection } from '../lib/integrations/care-evidence'
 import { openApiDocument } from '../lib/integrations/openapi'
 
 runFixture(async ({ user, collectionId, plant, def, auth, grants, prisma: db, sdk, request, call }) => {
+  assert.equal(quantityEvidence(0, 'ML'), '0 mL')
+  assert.equal(quantityEvidence(null, 'ML'), 'unknown')
+  assert.throws(
+    () =>
+      exactSelection(
+        ['a', 'b'],
+        [
+          { id: 'a', plantId: 'A' },
+          { id: 'a', plantId: 'A' },
+        ]
+      ),
+    IntegrationError
+  )
   const docs = openApiDocument()
   for (const op of operations) {
     assert.equal(new Set(op.dependencies).size, op.dependencies?.length ?? 0, op.id)
@@ -35,7 +49,10 @@ runFixture(async ({ user, collectionId, plant, def, auth, grants, prisma: db, sd
       data: { grantsJson: JSON.stringify(grantsJson) },
     })
   const plan = 'account.permissions.explain'
-  const narrow = { [plan]: grants[plan], 'plants.instances.search': [{ type: 'resource', ids: [plant.id] }] }
+  const narrow = {
+    [plan]: grants[plan],
+    'plants.instances.search': [{ type: 'resource', ids: [plant.id] }],
+  }
   await change(narrow)
   const simple = await call(plan, { operation: 'search_plant_instances' })
   assert.equal(simple.requirements[0].state, 'target_check')
@@ -82,6 +99,18 @@ runFixture(async ({ user, collectionId, plant, def, auth, grants, prisma: db, sd
   await call(plan, { operation: 'documents.report.preview' }, true)
   await call(plan, { operation: 'care.accessions.query', photo: true }, true)
   await change(grants)
+  for (const [operation, source] of [
+    ['gallery.framing.edit.preview', 'gallery.search'],
+    ['care.calendar.change.preview', 'care.calendar.read'],
+    ['products.update', 'updatedAt'],
+    ['botany.purchases.pot.edit.preview', 'botany.purchases.pot.read'],
+  ]) {
+    const explanation = await call(plan, { operation })
+    assert(
+      explanation.guide.conditional.some((s: string) => s.includes(source)),
+      operation
+    )
+  }
   const other = await call(plan, { operation: 'care.accessions.query', collectionId: randomUUID() })
   assert(other.missing.includes('care.accessions.query'))
   const full = await call(plan, { operation: 'care.accessions.query' })

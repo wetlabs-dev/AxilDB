@@ -1,3 +1,5 @@
+import {reviewDigest} from '../protocols/store'
+import {exactSelection,recordingSummary,workStatement} from './care-evidence'
 import {historyPage} from './history-page'
 import {findSameDayCareRecords} from '../bulk-care'
 import {measuredFields} from './fertilizer-measurements'
@@ -31,9 +33,9 @@ export async function workflowTargets(db: Prisma.TransactionClient, context: Int
   const plants=await db.plantInstance.findMany({where:{AND:[scope.instance,{id:{in:ids},collectionId:data.collectionId,status:'ACTIVE'}]},orderBy:{id:'asc'}})
   if(plants.length!==ids.length)return fail(404,'target_unavailable')
   // Both preview and commit permissions independently constrain every target.
-  if(op.handler.endsWith('Preview')) {
-    const commit=findOp(op.handler==='carePreview'?'care.record.commit':'treatments.record.commit')
-    const commitScope=await resourceWhere(context,commit,db)
+  {
+    const paired=findOp(op.id.endsWith('.preview') ? op.id.replace(/preview$/, 'commit') : op.id.replace(/commit$/, 'preview'))
+    const commitScope=await resourceWhere(context,paired,db)
     if(await db.plantInstance.count({where:{AND:[commitScope.instance,{id:{in:ids},collectionId:data.collectionId}]}})!==ids.length)return fail(403,'commit_scope_denied')
   }
   return {actor,plants,ids}
@@ -59,8 +61,10 @@ export async function previewState(db: Prisma.TransactionClient, context: Integr
   const warnings:string[]=[]
   let extra:unknown
   let recipeName:string|null=null
+  let calendarZone:string|null=null
   if('taskType' in data) {
     const {items,timezone}=await queue(db,context,data.collectionId)
+    calendarZone=timezone
     if(data.fertilizer&&(data.taskType!=='FERTILIZE'||ids.length!==1||!Object.keys(data.fertilizer).length))return fail(400,'measure_one_fertilized_plant')
     const performed=parseDateLocal(data.performedDate,timezone)
     if(!performed||dateInputValue(performed,timezone)!==data.performedDate||data.performedDate>dateInputValue(new Date(),timezone))return fail(400,'invalid_performed_date')
@@ -130,12 +134,24 @@ export async function previewState(db: Prisma.TransactionClient, context: Integr
       : 'These quantities are reported facts, not verified pesticide directions. No follow-ups or treatment plan steps will be changed.')
     extra={treatment,recipe,states}
   }
-  return {actor,plants,recipeName,hash:requestHash({plants,extra,grants:context.grants,max:context.maxPermissions,disabled:context.disabledOperations}),warnings}
+  const targets=exactSelection(ids,plants)
+  // Preparation and allocation routes carry their own batch measurements.
+  const summary='taskType' in data ? recordingSummary(data,recipeName,calendarZone)
+    : 'doseAmount' in data ? recordingSummary(data as ReturnType<typeof schemas.treatmentPreview.parse>,recipeName,null) : []
+  const review={targets,summary,warnings,recipeName,statement:workStatement}
+  const hash=await reviewDigest(db,['recording-v2',context.user.id,context.authorizationId,data,review,
+    requestHash({plants,extra,grants:context.grants,max:context.maxPermissions,disabled:context.disabledOperations})])
+  return {actor,plants,recipeName,hash,warnings,review}
 }
+export function matchesRecording(preview:{stateHash:string;review:unknown},state:{hash:string;review:unknown}){
+  return preview.stateHash===state.hash && requestHash(preview.review)===requestHash(state.review)
+}
+
 export async function loadPreview(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, previewId:string) {
   const preview=await db.integrationMutationPreview.findFirst({where:{id:previewId,authorizationId:context.authorizationId,userId:context.user.id,operation:op.id}})
   if(!preview)return fail(404,'preview_not_found')
   const data=op.handler==='careCommit'?schemas.carePreview.parse(preview.parameters):schemas.treatmentPreview.parse(preview.parameters)
+  if(preview.collectionId!==data.collectionId)return fail(409,'preview_stale')
   await workflowTargets(db,context,op,data)
   if('treatmentDefinitionId' in data || data.fertilizerRecipeId) {
     await requireCollectionScope(db,context,findOp('recipes.read'),data.collectionId);await productAccess(db,context,data.collectionId)
@@ -146,9 +162,9 @@ export async function executeWorkflow(db: Prisma.TransactionClient, context: Int
   if(op.handler==='carePreview'||op.handler==='treatmentPreview') {
     const data=op.handler==='carePreview'?schemas.carePreview.parse(input):schemas.treatmentPreview.parse(input)
     const state=await previewState(db,context,op,data),expiresAt=new Date(Date.now()+15*60000)
-    const targets=state.plants.map(p=>({id:p.id,plantId:p.plantId}))
-    const preview=await db.integrationMutationPreview.create({data:{authorizationId:context.authorizationId,userId:context.user.id,operation:op.handler==='carePreview'?'care.record.commit':'treatments.record.commit',collectionId:data.collectionId,parameters:JSON.parse(JSON.stringify(data)),stateHash:state.hash,review:{targets,warnings:state.warnings,recipeName:state.recipeName},expiresAt}})
-    return {status:'confirmation_required',previewId:preview.id,approvalUrl:`${publicBaseUrl()}/account/integrations/review/${preview.id}`,expiresAt:expiresAt.toISOString(),targets,warnings:state.warnings}
+    const {targets,summary}=state.review
+    const preview=await db.integrationMutationPreview.create({data:{authorizationId:context.authorizationId,userId:context.user.id,operation:op.handler==='carePreview'?'care.record.commit':'treatments.record.commit',collectionId:data.collectionId,parameters:JSON.parse(JSON.stringify(data)),stateHash:state.hash,review:state.review,expiresAt}})
+    return {status:'confirmation_required',previewId:preview.id,approvalUrl:`${publicBaseUrl()}/account/integrations/review/${preview.id}`,expiresAt:expiresAt.toISOString(),targets,summary,warnings:state.warnings}
   }
   const {previewId}=schemas.commitInput.parse(input)
   await db.$queryRaw`SELECT "id" FROM "IntegrationMutationPreview" WHERE "id"=${previewId} FOR UPDATE`
@@ -165,7 +181,7 @@ export async function executeWorkflow(db: Prisma.TransactionClient, context: Int
   const ids=[...data.plantInstanceIds].sort()
   for(const id of ids)await db.$queryRaw`SELECT "id" FROM "PlantInstance" WHERE "id"=${id} FOR UPDATE`
   const state=await previewState(db,context,op,data)
-  if(state.hash!==preview.stateHash)return fail(409,'preview_stale')
+  if(!matchesRecording(preview,state))return fail(409,'preview_stale')
   let completed=0,alreadyCompleted=0
   const recordIds:string[]=[]
   if('taskType' in data) {

@@ -56,7 +56,7 @@ The original OAuth restore harness names another container and references the ob
 sed 's/axildb-mcp-validation/axil-via-fixture/g;s/invalidate_external_credentials/invalidate_restored_credentials/g;s/))`],{stdio/), True)`],{stdio/' scripts/oauth/check-recovery.mjs | node --input-type=module
 ```
 
-Passed real dump and restore, key preservation, external credential invalidation and restricted grants. This result concerns the adapted invocation. The original harness needs maintenance under C-DOCS.
+Passed real dump and restore, key preservation, external credential invalidation and restricted grants. This result concerns the adapted invocation. The [Phase VI-C recovery fixture](compatibility.md) supersedes that temporary command.
 
 ## Recovery and operational limits
 

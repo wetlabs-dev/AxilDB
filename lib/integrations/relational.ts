@@ -173,9 +173,9 @@ export async function executeRelational(db:Prisma.TransactionClient,context:Inte
       const {data}=await loadRelationalPreview(db,context,target,row.id)
       if(!row.consumedAt&&!row.deniedAt&&row.expiresAt>new Date())try{invalid=(await relationalState(db,context,operation(target.id.replace(/commit$/, 'preview')),data)).hash!==row.stateHash}catch{invalid=true}
     } else {
-      const {loadPreview,previewState}=await import('./workflows')
+      const {loadPreview,previewState,matchesRecording}=await import('./workflows')
       const {data}=await loadPreview(db,context,target,row.id)
-      if(!row.consumedAt&&!row.deniedAt&&row.expiresAt>new Date())try{invalid=(await previewState(db,context,target,data)).hash!==row.stateHash}catch{invalid=true}
+      if(!row.consumedAt&&!row.deniedAt&&row.expiresAt>new Date())try{invalid=!matchesRecording(row,await previewState(db,context,target,data))}catch{invalid=true}
     }
     return {previewId:row.id,operation:row.operation,status:row.consumedAt?'committed':row.deniedAt?'denied':row.expiresAt<=new Date()?'expired':invalid?'invalidated':row.approvedAt?'approved':'pending',expiresAt:row.expiresAt.toISOString(),approvalUrl:`${publicBaseUrl()}/account/integrations/review/${row.id}`}
   }

@@ -1099,7 +1099,7 @@
       "treatments.batch.commit"
     ],
     "coverage": "limited",
-    "detail": "One shared batch for up to 50 exact plants with optional individual measurements. One product at most. Unreported quantities stay unknown.",
+    "detail": "One shared batch for up to 50 exact plants with optional individual measurements. One product at most. Unreported quantities stay unknown. Exact selections and actual reported measurements are reviewed before commit.",
     "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
@@ -1108,7 +1108,9 @@
       "app/account/integrations/review/[id]/page.tsx",
       "scripts/check-integrations-workflows.ts",
       "lib/integrations/review-therapy.ts",
-      "scripts/check-integrations-therapy.ts"
+      "scripts/check-integrations-therapy.ts",
+      "lib/integrations/care-evidence.ts",
+      "docs/integrations/coverage/phase-vi-c-02.md"
     ],
     "backlog": [
       "B-HLT-04"
@@ -1211,14 +1213,16 @@
       "treatments.preparation.commit"
     ],
     "coverage": "limited",
-    "detail": "preparedAndApplied true, one active product, preparedAt no later than appliedAt, exact shared quantity, unit, method and 1–100 unique plants. No plan advancement. The mix is stored once. Generic batches cannot be read back as sharedPreparationV1.",
+    "detail": "preparedAndApplied true, one active product, preparedAt no later than appliedAt, exact shared quantity, unit, method and 1–100 unique plants. No plan advancement. The mix is stored once. Generic batches cannot be read back as sharedPreparationV1. Exact selections and actual reported measurements are reviewed before commit.",
     "authority": "Gardener, site or collection grants and browser approval and separate prepared-and-applied attestation",
     "evidence": [
       "lib/integrations/preparation.ts",
       "lib/catalog-service.ts#recordBatchTreatmentApplicationsService",
       "lib/protocols/volumes.ts",
       "lib/integrations/audit-contracts.ts",
-      "scripts/check-protocols-api.ts"
+      "scripts/check-protocols-api.ts",
+      "lib/integrations/care-evidence.ts",
+      "docs/integrations/coverage/phase-vi-c-02.md"
     ],
     "backlog": [
       "B-HLT-04"
