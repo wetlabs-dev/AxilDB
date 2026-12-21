@@ -143,7 +143,7 @@ async function assignment(db:Prisma.TransactionClient,context:IntegrationContext
 export async function executeRelational(db:Prisma.TransactionClient,context:IntegrationContext,op:Operation,input:Record<string,unknown>):Promise<unknown> {
   if(op.handler==='previewStatus') {
     const row=await db.integrationMutationPreview.findFirst({where:{id:String(input.id),authorizationId:context.authorizationId,userId:context.user.id}})
-    if(!row)return fail(404,'preview_not_found')
+    if(!row||row.operation==='media.upload.request'||row.operation==='documents.artifacts.queue')return fail(404,'preview_not_found')
     const target=operation(row.operation)
     let invalid=false
     if(target.id==='media.metadata.commit' || target.id==='documents.share.commit'){

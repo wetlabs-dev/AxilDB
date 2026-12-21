@@ -85,6 +85,7 @@ export const observations = z.strictObject({
 })
 export const caption = target.extend({
   ...writeIdentity,
+  reason: text.optional(),
   photoId: id,
   expectedCaption: z.string().nullable(),
   caption: text.nullable(),
@@ -103,8 +104,18 @@ export const report = scope.extend({
     .min(1)
     .max(4)
     .default(['accession', 'name', 'status']),
-  plantInstanceIds: z.array(id).min(1).max(20),
+  plantInstanceIds: z.array(id).max(20).default([]),
+  recordIds: z.array(id).min(1).max(20).optional().describe('Exact definition IDs for plant-definitions or wishlist, acquisition IDs for acquisition-provenance, recipe version IDs for substrate-recipes, or application IDs for treatments. Use plantInstanceIds for plant-substrates.'),
+  includeFinancial: z.boolean().optional(),
+  includeSourceIds: z.boolean().optional().describe('Also print source references on historical reports.'),
+  sort: z.enum(['plant-id', 'added-newest', 'added-oldest']).optional(),
   kind: z.enum([
+    'plant-definitions',
+    'acquisition-provenance',
+    'plant-substrates',
+    'substrate-recipes',
+    'treatments',
+    'wishlist',
     'labels',
     'inventory',
     'dossier',
@@ -116,7 +127,7 @@ export const report = scope.extend({
     'care',
   ]),
   format: z.enum(formats).default('fixed'),
-  orientation: z.enum(['portrait', 'landscape']).default('landscape'),
+  orientation: z.enum(['portrait', 'landscape']).optional(),
   from: z.iso.date().optional(),
   through: z.iso.date().optional(),
   locationIds: z.array(id).max(20).optional(),
@@ -124,7 +135,22 @@ export const report = scope.extend({
   includePhotos: z.boolean().default(false),
 })
 export const generate = report.extend({ previewHash: z.string().length(64) })
+export const manifestEntry = z.strictObject({
+  pathHash: z.string().length(64).optional(),
+  kind: z.string(),
+  plantInstanceId: id.optional(),
+  sourceId: id.optional(),
+  at: z.string().optional(),
+  correctedAt: z.string().nullable().optional(),
+  fromId: id.optional(),
+  toId: id.optional(),
+  linkedKind: z.string().optional(),
+  linkedId: id.optional(),
+  truncated: z.boolean().optional(),
+})
 export const preview = z.strictObject({
+  manifest: z.array(manifestEntry).optional(),
+  columns: z.array(z.string()).optional(),
   previewHash: z.string(),
   lines: z.array(z.string()),
   photoIds: z.array(id),
@@ -158,6 +184,7 @@ export const details = z.strictObject({
 })
 export const metadata = target.extend({
   ...writeIdentity,
+  reason: text.optional(),
   edits: z
     .array(
       z.strictObject({
@@ -173,10 +200,24 @@ export const metadata = target.extend({
     .max(12),
 })
 
-export const queue = generate.extend({ ...writeIdentity })
+export const uploadRequest = target.extend({ ...writeIdentity })
+export const uploadQuery = scope.extend({ requestId: id })
+export const uploadCancel = uploadQuery.extend({ ...writeIdentity })
+export const uploadLink = z.strictObject({ requestId: id, uploadUrl: z.string(), expiresAt: z.iso.datetime() })
+export const uploadState = z.strictObject({
+  status: z.enum(['waiting', 'expired', 'withdrawn', 'processing', 'unavailable', 'approved']),
+  photoId: id.nullable(),
+})
+export const queue = generate.extend({ ...writeIdentity, predecessorId: id.optional() })
 export const job = scope.extend({ artifactId: id })
 export const cancel = job.extend({ ...writeIdentity })
 export const jobStatus = z.strictObject({
+  options: report,
+  predecessorId: id.nullable(),
+  failure: z.string().nullable(),
+  mimeType: z.string().nullable(),
+  manifest: z.array(manifestEntry),
+  columns: z.array(z.string()),
   id,
   kind: z.string(),
   status: z.string(),
@@ -187,7 +228,8 @@ export const jobStatus = z.strictObject({
   previewHash: z.string(),
   plantInstanceIds: z.array(id),
 })
-export const library = z.strictObject({ items: z.array(jobStatus) })
+export const libraryQuery = scope.extend({ cursor: id.optional(), limit: z.number().int().min(1).max(20).default(20) })
+export const library = z.strictObject({ items: z.array(jobStatus), nextCursor: id.nullable() })
 export const discovery = scope.extend({
   ...paging,
   captionContains: z.string().max(100).optional(),

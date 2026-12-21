@@ -21,8 +21,10 @@ export default async function Documents(){
  {items.map(item=><article className="space-y-2 rounded border p-4" key={item.id}>
  <h2 className="text-xl font-semibold capitalize">{item.kind} · {item.status}</h2>
  <p>{formatDateTime(new Date(item.createdAt),zone)} · Expires {formatDateTime(new Date(item.expiresAt),zone)}</p>
- <p>{item.plantInstanceIds.length} selected</p>
+ <p>{item.plantInstanceIds.length + (item.options.recordIds?.length ?? 0) + (item.kind==='labels' ? item.options.locationIds?.length ?? 0 : 0)} selected</p>
+ {item.failure&&<p>{item.failure}</p>}
+ {item.predecessorId&&<p>Previous request · <code>{item.predecessorId}</code></p>}
  {item.sha256&&<details><summary>Content checksum</summary><code className="break-all">{item.sha256}</code></details>}
- {item.status==='completed'&&<a className="underline" href={'/account/integrations/documents/'+item.id}>Download {item.kind==='inventory'?'CSV':'PDF'}</a>}
+ {item.status==='completed'&&<a className="underline" href={'/account/integrations/documents/'+item.id}>Download {item.mimeType==='text/csv'?'CSV':'PDF'}</a>}
  </article>)}</main>
 }

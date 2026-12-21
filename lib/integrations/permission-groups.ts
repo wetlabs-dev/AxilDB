@@ -437,6 +437,9 @@ export const permissionGroups = [
         id: 'photos-and-timelines',
         label: 'Photos and timelines',
         ids: [
+          'media.upload.request',
+          'media.upload.status',
+          'media.upload.withdraw',
           'media.search',
           'media.events.read',
           'media.details.read',

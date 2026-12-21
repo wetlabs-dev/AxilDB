@@ -39,5 +39,9 @@ export type Spec = {
     | 'treatment-plans'
     | 'prepare-treatments'
     | 'record-treatments'
+    | 'photos-and-timelines'
+    | 'captions-and-visual-evidence'
+    | 'documents-and-exports'
+    | 'exhibit-sharing'
   confirm?: string | ((input: Record<string, unknown>) => string | null)
 }

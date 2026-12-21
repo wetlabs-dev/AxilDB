@@ -263,3 +263,52 @@ export function taskSnapshotFromQueueItem(item: CareQueueItem) {
 export function fieldsForSectionKey(key: string): HusbandryFieldName[] {
   return (careSheetSectionOptions.find((section) => section.key === key)?.fields || []).map((field) => field[0])
 }
+
+// Store a reviewed, ordered selection. An absent token never creates a share.
+export async function createCareSheetRecord(
+  db: import('@prisma/client').Prisma.TransactionClient,
+  plan: {
+    collectionId: string
+    userId: string
+    title: string
+    mode: CareSheetMode
+    startsAt: Date | null
+    expiresAt: Date | null
+    token: string | null
+    sections: string[]
+    settings: ReturnType<typeof careSheetSettingsFromForm>
+    plants: { id: string; notes?: string | null }[]
+    tasks?: Omit<import('@prisma/client').Prisma.CareSheetTaskCreateManyInput, 'careSheetId' | 'collectionId'>[]
+  }
+) {
+  const { collectionId, userId, title, mode, startsAt, expiresAt, token, sections, settings, plants, tasks } = plan
+  if (!plants.length || (mode === 'SITTER_SESSION' && !token)) throw new Error('Invalid care sheet selection.')
+  return db.careSheet.create({
+    data: {
+      collectionId,
+      createdById: userId,
+      title,
+      mode,
+      status: token || mode !== 'CARE_SHEET' ? 'ACTIVE' : 'DRAFT',
+      startsAt,
+      expiresAt,
+      publicTokenHash: token ? hashCareSheetToken(token) : null,
+      sections,
+      settings,
+      plants: {
+        create: plants.map((plant, displayOrder) => ({
+          collectionId, plantInstanceId: plant.id, displayOrder, notes: plant.notes,
+        })),
+      },
+      tasks: tasks?.length ? { createMany: { data: tasks.map(task => ({ ...task, collectionId })) } } : undefined,
+    },
+  })
+}
+
+export function revokeCareSheetRecord(
+  db: import('@prisma/client').Prisma.TransactionClient,
+  sheet: { id: string; collectionId: string; updatedAt: Date }
+) {
+  const { id, collectionId, updatedAt } = sheet
+  return db.careSheet.update({ where: { id, collectionId, updatedAt }, data: { status: 'REVOKED' } })
+}

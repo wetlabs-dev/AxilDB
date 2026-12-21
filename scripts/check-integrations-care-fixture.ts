@@ -101,6 +101,18 @@ export async function fixture() {
         assert.equal(reply.status, 200, op + JSON.stringify(json))
         assert(!mcp.isError, op + JSON.stringify(mcp.content))
         assert.deepEqual(mcp.structuredContent, json)
+        if (typeof json.data === 'string' && json.sha256 && json.mimeType) {
+          const part = (mcp.content as Array<{type:string;data?:string;resource?:{blob:string;uri:string}}>)[1]
+          if(json.mimeType==='image/jpeg'){
+            assert.equal(part.type,'image')
+            assert.equal(part.data,json.data)
+          }else{
+            assert.equal(part.type,'resource')
+            assert.equal(part.resource?.uri,'urn:sha256:'+json.sha256)
+            assert.equal(part.resource?.blob,json.data)
+          }
+          assert.equal((await import('node:crypto')).createHash('sha256').update(Buffer.from(json.data,'base64')).digest('hex'),json.sha256)
+        }
         exercised.add(op)
       }
       return json

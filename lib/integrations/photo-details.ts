@@ -12,11 +12,13 @@ export async function photoDetails(db: DB, collectionId: string) {
   })
   if (rows.length > 5000) return fail(413, 'documentation_capacity')
   const records = new Map<string, ReturnType<typeof details.parse>>()
-  for (const x of rows)
+  for (const x of rows) {
+    if (records.has(x.entityId)) return fail(409, 'ambiguous_documentation')
     records.set(x.entityId, details.parse(JSON.parse(x.note)))
+  }
   return records
 }
-export async function eventTarget(
+export async function eventStatus(
   db: DB,
   collectionId: string,
   plantInstanceId: string,
@@ -25,6 +27,13 @@ export async function eventTarget(
 ) {
   const { id, kind } = event
   const where = { id, collectionId, plantInstanceId }
+  if (kind === 'treatment') {
+    const row = await db.treatmentApplication.findFirst({
+      where: { ...where, ...visibleApplications(userId) },
+      select: { voidedAt: true },
+    })
+    return !row ? 'UNAVAILABLE' : row.voidedAt ? 'VOIDED' : 'CURRENT'
+  }
   const found =
     kind === 'issue'
       ? await db.plantIssue.count({ where: { id, plantInstanceId } })
@@ -32,8 +41,6 @@ export async function eventTarget(
       ? await db.bloomEvent.count({ where })
       : kind === 'care'
       ? await db.plantCareEvent.count({ where })
-      : kind === 'treatment'
-      ? await db.treatmentApplication.count({ where:{...where,...visibleApplications(userId)} })
       : await db.propagationEvent.count({
           where: {
             id,
@@ -44,5 +51,8 @@ export async function eventTarget(
             ],
           },
         })
-  if (!found) return fail(404, 'event_unavailable')
+  return found ? 'CURRENT' : 'UNAVAILABLE'
+}
+export async function eventTarget(...args: Parameters<typeof eventStatus>) {
+  if ((await eventStatus(...args)) !== 'CURRENT') return fail(404, 'event_unavailable')
 }

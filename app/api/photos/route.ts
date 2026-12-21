@@ -1,5 +1,6 @@
 import { lockPhotoTarget, photoPreviewSelect, selectSpecimenCover } from '@/lib/specimen-photos'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
+import { openUpload } from '@/lib/integrations/upload-request'
 import { readPhotoForm } from '@/lib/photo-form'
 import { randomUUID } from 'node:crypto'
 import { validRequestOrigin } from '@/lib/request-origin'
@@ -90,6 +91,12 @@ async function handlePost(req: Request) {
         ? await prisma.bloomEvent.findFirst({ where: { id: entityId, collectionId: collection.id, plantInstance: { status: 'ACTIVE' } }, select: { id: true } }) : null
   if (!validTarget) return redirectBack(req, back, 'historical_record_read_only')
   const requestedId = String(form.get('clientUploadId') || '')
+  const uploadId = String(form.get('integrationRequestId') || '')
+  if (form.has('integrationRequestId')) {
+    if (!uploadId || requestedId || entityType !== 'PLANT_INSTANCE' || target || form.has('setRepresentative') || source || sourceUrl) return redirectBack(req, back, 'upload_failed')
+    const opened = await prisma.$transaction(tx => openUpload(tx, user, uploadId)).catch(() => null)
+    if (opened?.collection.id !== collection.id || opened.plant.id !== entityId) return redirectBack(req, back, 'upload_failed')
+  }
   if (requestedId && !/^[0-9a-f-]{36}$/i.test(requestedId)) return redirectBack(req, back, 'upload_failed')
   const photoId = requestedId || randomUUID()
   // Global idempotency collision probe; disclose nothing until all four ownership checks pass.
@@ -151,6 +158,7 @@ async function handlePost(req: Request) {
     const plant = plantSnapshot && 'plantInstance' in plantSnapshot ? plantSnapshot.plantInstance : plantSnapshot
     const photo = await prisma.$transaction(async (tx) => {
       await lockPhotoTarget(tx, collection.id, entityType, entityId)
+      if (uploadId) await openUpload(tx, user, uploadId, { collectionId: collection.id, entityId, photoId })
       const duplicate = await tx.photo.findUnique({ where: { id: photoId } })
       if (duplicate) {
         if (duplicate.collectionId !== collection.id || duplicate.entityId !== entityId || duplicate.entityType !== entityType || duplicate.uploadedByUserId !== user.id) throw new Error('Upload identity conflict')
@@ -217,6 +225,7 @@ async function handlePost(req: Request) {
       })
     }
 
+    if (uploadId) return redirectBack(req, collectionPath(collection.slug, '/instances/' + entityId))
     return photoResult(req, back, collection.id, entityType, entityId, photo.id)
   } catch (error) {
     if (writtenPath && !persisted) await unlink(writtenPath).catch(() => undefined)

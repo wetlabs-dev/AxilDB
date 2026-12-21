@@ -1,3 +1,4 @@
+import { saveRevision } from './photo-revisions'
 import { photoDetails, eventTarget } from './photo-details'
 import { artifacts } from './artifacts'
 import { photoChange } from './photo-review'
@@ -363,11 +364,17 @@ export async function media(
   }
   if (op === 'media.caption.update') {
     const q = s.caption.parse(input)
+    const photo = await db.photo.findFirst({
+      where: { ...where, id:q.photoId, uploadedByUserId:ctx.user.id,caption:q.expectedCaption },
+      select: {id:true,entityType:true,entityId:true,caption:true},
+    })
+    if (!photo) return fail(409,'photo_changed_or_unavailable')
     if (
       (
         await db.photo.updateMany({
           where: {
             ...where,
+            entityType:photo.entityType,entityId:photo.entityId,
             id: q.photoId,
             uploadedByUserId: ctx.user.id,
             caption: q.expectedCaption,
@@ -377,6 +384,8 @@ export async function media(
       ).count !== 1
     )
       return fail(409, 'photo_changed_or_unavailable')
+    await saveRevision(db,collectionId,ctx.user.id,photo,'CAPTION',q.reason ?? 'Uploader caption edit',
+      {caption:photo.caption},{caption:q.caption})
     return { id: q.photoId }
   }
   const note = {

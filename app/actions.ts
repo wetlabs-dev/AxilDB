@@ -12,7 +12,7 @@ import { archiveRecipeService, restoreRecipeService } from '@/lib/recipe-lifecyc
 
 import { createFertilizerProductService, updateFertilizerProductService, createFertilizerRecipeService, updateFertilizerRecipeService } from '@/lib/catalog-service'
 
-import { selectSpecimenCover } from '@/lib/specimen-photos'
+import { selectSpecimenCover, framePhoto, specimenTypeImpact, applySpecimenType } from '@/lib/specimen-photos'
 
 import { redirect } from 'next/navigation'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
@@ -36,6 +36,8 @@ import {
 } from '@/lib/collections'
 import {
   careSheetSettingsFromForm,
+  createCareSheetRecord,
+  revokeCareSheetRecord,
   dateFromForm,
   generateCareSheetToken,
   hashCareSheetToken,
@@ -2448,29 +2450,7 @@ export async function createCareSheet(fd: FormData) {
   })
   if (plants.length === 0) throw new Error('Select at least one plant for this care sheet.')
 
-  const sheet = await prisma.careSheet.create({
-    data: {
-      collectionId: context.collection.id,
-      createdById: context.user.id,
-      title,
-      mode,
-      status: shouldTokenize || mode !== 'CARE_SHEET' ? 'ACTIVE' : 'DRAFT',
-      startsAt,
-      expiresAt,
-      publicTokenHash: token ? hashCareSheetToken(token) : null,
-      sections,
-      settings,
-      plants: {
-        create: plants.map((plant, index) => ({
-          collectionId: context.collection.id,
-          plantInstanceId: plant.id,
-          displayOrder: index,
-          notes: val(fd, `plantNote:${plant.id}`),
-        })),
-      },
-    },
-  })
-
+  let tasks: ReturnType<typeof taskSnapshotFromQueueItem>[] = []
   if (mode === 'WEEKLY_CHECKLIST' || mode === 'SITTER_SESSION') {
     const rangeEnd = expiresAt || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
     const selectedTaskTypes = new Set(settings.taskTypes.length ? settings.taskTypes : ['WATER', 'PROPAGATION_CHECK', 'PEST_CHECK', 'HEALTH_CHECK', 'BLOOM_CHECK', 'REMINDER'])
@@ -2481,22 +2461,17 @@ export async function createCareSheet(fd: FormData) {
       userId: context.user.id,
       timezone: timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:context.user.id}})),
     })
-    const tasks = queue
+    tasks = queue
       .filter((item) => item.plantInstanceId && selectedPlantSet.has(item.plantInstanceId))
       .filter((item) => selectedTaskTypes.has(item.taskType))
       .filter((item) => !item.schedulingConflict && !(item.quietToday && item.dueAt <= new Date()) && item.dueAt <= rangeEnd)
       .map(taskSnapshotFromQueueItem)
-
-    if (tasks.length > 0) {
-      await prisma.careSheetTask.createMany({
-        data: tasks.map((task) => ({
-          ...task,
-          careSheetId: sheet.id,
-          collectionId: context.collection.id,
-        })),
-      })
-    }
   }
+  const sheet = await createCareSheetRecord(prisma, {
+    collectionId: context.collection.id, userId: context.user.id, title, mode, startsAt, expiresAt,
+    token, sections, settings, tasks,
+    plants: plants.map(plant => ({ id: plant.id, notes: val(fd, `plantNote:${plant.id}`) })),
+  })
 
   await audit(context.user, 'CREATE', 'CARE_SHEET', sheet.id, `Created ${mode.toLowerCase().replaceAll('_', ' ')} ${title}`, { tokenized: Boolean(token) }, context.collection.id)
   revalidatePath(collectionPath(context.collection.slug, '/care-sheets'))
@@ -2508,7 +2483,7 @@ export async function revokeCareSheet(fd: FormData) {
   const context = await requireCollectionManager(await collectionSlug(fd))
   const id = val(fd, 'id')!
   const sheet = await prisma.careSheet.findFirstOrThrow({ where: { id, collectionId: context.collection.id } })
-  await prisma.careSheet.update({ where: { id }, data: { status: 'REVOKED' } })
+  await revokeCareSheetRecord(prisma, sheet)
   await audit(context.user, 'REVOKE', 'CARE_SHEET', id, `Revoked ${sheet.title}`, undefined, context.collection.id)
   revalidatePath(collectionPath(context.collection.slug, '/care-sheets'))
   redirect(back(fd))
@@ -2844,35 +2819,13 @@ export async function setCoverPhoto(fd: FormData) {
 export async function setTypePhoto(fd: FormData) {
   const { user, collection } = await requireCollectionAdmin(await collectionSlug(fd))
   const id = val(fd, 'id')!
-  const photo = await prisma.photo.findFirstOrThrow({ where: { id, collectionId: collection.id } })
+  const plantDefinitionId = await prisma.$transaction(async tx => {
+    const impact = await specimenTypeImpact(tx, collection.id, id, false)
+    await applySpecimenType(tx, impact)
+    return impact.plantDefinitionId
+  }, { isolationLevel: 'Serializable' })
 
-  if (photo.entityType !== 'PLANT_INSTANCE') {
-    throw new Error('Only plant instance photos can be selected as type photos.')
-  }
-
-  const instance = await prisma.plantInstance.findFirstOrThrow({
-    where: { id: photo.entityId, collectionId: collection.id },
-    select: { plantDefinitionId: true },
-  })
-
-  const siblingInstances = await prisma.plantInstance.findMany({
-    where: { collectionId: collection.id, plantDefinitionId: instance.plantDefinitionId },
-    select: { id: true },
-  })
-  const siblingIds = siblingInstances.map((item) => item.id)
-
-  await prisma.$transaction([
-    prisma.photo.updateMany({
-      where: { collectionId: collection.id, entityType: 'PLANT_INSTANCE', entityId: { in: siblingIds } },
-      data: { isType: false },
-    }),
-    prisma.photo.update({
-      where: { id },
-      data: { isType: true },
-    }),
-  ])
-
-  await audit(user, 'UPDATE', 'PHOTO', id, `Selected type photo for plant definition ${instance.plantDefinitionId}`, undefined, collection.id)
+  await audit(user, 'UPDATE', 'PHOTO', id, `Selected type photo for plant definition ${plantDefinitionId}`, undefined, collection.id)
   revalidateDestination(back(fd))
   redirect(back(fd))
 }
@@ -3087,10 +3040,7 @@ export async function updatePhotoFraming(fd: FormData) {
   const photo = await prisma.photo.findFirstOrThrow({ where: { id, collectionId: collection.id } })
   const framing = photoFramingData(fd)
 
-  await prisma.photo.update({
-    where: { id },
-    data: framing,
-  })
+  await framePhoto(prisma, collection.id, photo, framing)
 
   await audit(user, 'UPDATE', 'PHOTO', id, `Updated photo framing for ${photo.entityType} ${photo.entityId}`, framing, collection.id)
   revalidateDestination(destination)

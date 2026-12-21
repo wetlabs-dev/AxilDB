@@ -1,3 +1,4 @@
+import { scheduleDocuments } from '@/lib/integrations/document-scheduler'
 import { seedExhibitRevocations } from '@/lib/exhibit-revocations'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
@@ -12,6 +13,7 @@ export async function GET() {
       const policy = await prisma.integrationPolicy.findUnique({ where: { id: 'default' } })
       if (policy?.enabled) {
         await checkOAuthReadiness()
+        scheduleDocuments()
       }
     }
     return NextResponse.json(
