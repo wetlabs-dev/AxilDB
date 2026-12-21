@@ -9,7 +9,7 @@ export const permissionGroups = [
       {
         id: 'account-and-connection',
         label: 'Account and connection',
-        ids: ['site.info.read', 'account.profile.read'],
+        ids: ['site.info.read', 'account.profile.read', 'account.permissions.explain'],
       },
       {
         id: 'personal-preferences',

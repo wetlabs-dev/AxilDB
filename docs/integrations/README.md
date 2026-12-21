@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VI-C release 1](coverage/phase-vi-c-01.md) covers connection prerequisites, history pagination and safe retries. The new self permission starts disabled.
+
 [Phase VI-B release 10](coverage/phase-vi-b-10.md) adds three optional permissions for pot size at acquisition, including correction and clearing across a shared purchase line.
 
 [Phase VI-B release 9](coverage/phase-vi-b-09.md) adds ten default-denied permissions for personal preferences, activity, calibration and printed plant labels.

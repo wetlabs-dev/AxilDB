@@ -394,7 +394,7 @@
       "care.events.read"
     ],
     "coverage": "limited",
-    "detail": "Read authorized attribution, evidence references and watering corrections. Private checklist text and broader historical amendments stay outside this projection.",
+    "detail": "Read authorized attribution, evidence references and watering corrections. Private checklist text and broader historical amendments stay outside this projection. Optional cursor on the original history read with UTC date and ID ordering. Existing offsets, scopes and redactions remain in force. No frozen snapshot.",
     "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
@@ -402,10 +402,13 @@
       "prisma/schema.prisma",
       "app/api/ai/green-thumb/route.ts#GREEN_THUMB_NOTE",
       "lib/integrations/review-calendar.ts",
-      "scripts/check-integrations-calendar.ts"
+      "scripts/check-integrations-calendar.ts",
+      "lib/integrations/history-page.ts",
+      "scripts/check-integrations-contracts.ts"
     ],
     "backlog": [
-      "B-CAR-03"
+      "B-CAR-03",
+      "C-PAGE"
     ]
   },
   {

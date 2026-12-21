@@ -1,6 +1,6 @@
 # AxilDB integration coverage
 
-**Current reference for [acquired pot size](phase-vi-b-10.md) against `36b2698`.** There are 522 registered operations across REST and MCP. We assessed 500 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+**Current reference for [Phase VI-C discovery, histories and retries](phase-vi-c-01.md) against `3320393`.** There are 523 registered operations across REST and MCP. We assessed 500 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
 
 [Phase VI-B release 10](phase-vi-b-10.md) adds separate acquired pot reads and reviewed corrections. Hosted file delivery remains unverified.
 

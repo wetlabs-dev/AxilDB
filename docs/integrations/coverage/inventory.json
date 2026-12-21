@@ -1320,6 +1320,253 @@
   ],
   "operations": [
     {
+      "id": "account.permissions.explain",
+      "permission": "account.permissions.explain",
+      "displayName": "Check tool prerequisites",
+      "description": "Explain one operation, missing grants, limits, conditional evidence and review steps for your connection. No target lookup or authorization decision.",
+      "category": "Core Access",
+      "method": "POST",
+      "path": "/api/v1/account/permissions/explain",
+      "supportedScopes": [
+        "self"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v7",
+      "mcp": {
+        "enabled": true,
+        "toolName": "account_permissions_explain",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "grantPlan",
+      "dependencies": [],
+      "presentation": {
+        "group": "core",
+        "capability": "account-and-connection"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Exact registry ID or MCP tool name."
+          },
+          "collectionId": {
+            "description": "Compare only with this connection’s grant scope. No object lookup.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "report": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "plant-definitions",
+                  "acquisition-provenance",
+                  "plant-substrates",
+                  "substrate-recipes",
+                  "treatments",
+                  "wishlist",
+                  "labels",
+                  "inventory",
+                  "dossier",
+                  "propagation",
+                  "lineage",
+                  "sitter",
+                  "exhibit",
+                  "health",
+                  "care"
+                ]
+              },
+              "includePhotos": {
+                "type": "boolean"
+              },
+              "includeFinancial": {
+                "type": "boolean"
+              },
+              "includeSourceIds": {
+                "type": "boolean"
+              },
+              "labels": {
+                "type": "string",
+                "enum": [
+                  "plants",
+                  "locations",
+                  "both"
+                ]
+              },
+              "recreate": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          "photo": {
+            "description": "Attach evidence to a health session.",
+            "type": "boolean"
+          },
+          "treatment": {
+            "description": "Link a treatment to a health session.",
+            "type": "boolean"
+          },
+          "fertilizer": {
+            "description": "Use a fertilizer recipe in a care record.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "guide": {
+            "type": "object",
+            "properties": {
+              "verb": {
+                "type": "string"
+              },
+              "effect": {
+                "type": "string"
+              },
+              "attribution": {
+                "type": "string"
+              },
+              "resource": {
+                "type": "string"
+              },
+              "humanStep": {
+                "type": "string"
+              },
+              "selection": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "order": {
+                "type": "string"
+              },
+              "units": {
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "paging": {
+                "type": "string"
+              },
+              "limits": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "conditional": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "verb",
+              "effect",
+              "attribution",
+              "resource",
+              "humanStep",
+              "selection",
+              "fields",
+              "order",
+              "units",
+              "time",
+              "paging",
+              "limits",
+              "conditional"
+            ],
+            "additionalProperties": false
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "permission": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "present",
+                    "missing",
+                    "scope_mismatch",
+                    "target_check"
+                  ]
+                },
+                "scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "permission",
+                "state",
+                "scopes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation",
+          "tool",
+          "guide",
+          "requirements",
+          "missing",
+          "notice"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "plants.labels.resolve",
       "permission": "plants.labels.resolve",
       "displayName": "Resolve a printed plant label",
@@ -83981,7 +84228,7 @@
       "id": "plants.instances.search",
       "permission": "plants.instances.search",
       "displayName": "Search plant instances",
-      "description": "Search accession identifiers within the selected scope.",
+      "description": "Search codes with q, status, location or definition in granted scope. Related fields may be redacted. Use care_accessions_query for active care filters.",
       "category": "Plant instances",
       "method": "GET",
       "path": "/api/v1/plant-instances",
@@ -87474,6 +87721,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 100
+          },
+          "cursor": {
+            "description": "Send start to opt in. Then repeat nextCursor with identical filters and limit, without an offset.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
           }
         },
         "required": [
@@ -87535,6 +87788,26 @@
           },
           "hasMore": {
             "type": "boolean"
+          },
+          "continuation": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "history-v1"
+              },
+              "nextCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "nextCursor"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -87606,6 +87879,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 100
+          },
+          "cursor": {
+            "description": "Send start to opt in. Then repeat nextCursor with identical filters and limit, without an offset.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
           }
         },
         "required": [
@@ -87695,6 +87974,26 @@
           },
           "hasMore": {
             "type": "boolean"
+          },
+          "continuation": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "history-v1"
+              },
+              "nextCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "nextCursor"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

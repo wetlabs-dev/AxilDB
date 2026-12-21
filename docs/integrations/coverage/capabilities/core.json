@@ -88,14 +88,20 @@
     "native": [
       "app/account/integrations/page.tsx"
     ],
-    "operations": [],
-    "coverage": "partial",
-    "detail": "MCP tool names reflect direct grants. OpenAPI lists registered contracts. Neither lists current scope IDs, omissions, live roles or effective access to every dependency.",
-    "authority": "Own connection only. No client administration.",
+    "operations": [
+      "account.permissions.explain"
+    ],
+    "coverage": "limited",
+    "detail": "Inspect one operation by registry ID or tool name. Check the caller’s own direct grant, paired review, declared dependencies and selected report, photo, session or recipe options. Scope types only. Live roles and record visibility remain execution checks.",
+    "authority": "Separate self grant, disabled by default. No resource lookup, dependency grants or client administration.",
     "evidence": [
       "lib/integrations/mcp.ts",
       "lib/integrations/openapi.ts",
-      "lib/integrations/authorization.ts"
+      "lib/integrations/authorization.ts",
+      "lib/integrations/grant-plan.ts",
+      "lib/integrations/report-access.ts",
+      "lib/integrations/guide.ts",
+      "scripts/check-integrations-contracts.ts"
     ],
     "backlog": [
       "C-DISC"
@@ -112,7 +118,7 @@
       "mutations.preview.read"
     ],
     "coverage": "limited",
-    "detail": "Read a known preview with the same user and authorization. Media metadata and temporary sharing now check current source access and validate open snapshots. Pending, approved, denied, invalidated, expired and committed states. Lost access may return an error. No enumeration or job history.",
+    "detail": "Read a known preview with the same user and authorization. Media metadata and temporary sharing now check current source access and validate open snapshots. Pending, approved, denied, invalidated, expired and committed states. Lost access may return an error. No enumeration or job history. REST and MCP domain errors include a safe stage, request ID and retry advice. Expired results keep their keys reserved.",
     "authority": "Self, same user and authorization with current target access.",
     "evidence": [
       "lib/integrations/relational.ts#executeRelational",
@@ -120,7 +126,11 @@
       "lib/integrations/workflows.ts#loadPreview",
       "lib/integrations/photo-review.ts",
       "lib/integrations/exhibit.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "lib/integrations/retry.ts",
+      "lib/integrations/mutations.ts",
+      "lib/integrations/openapi.ts",
+      "scripts/check-integrations-contracts.ts"
     ],
     "backlog": [
       "B-CORE-06",
@@ -257,14 +267,18 @@
       "plants.instances.search",
       "plants.definitions.search",
       "products.search",
-      "recipes.search"
+      "recipes.search",
+      "care.accessions.query",
+      "account.permissions.explain"
     ],
     "coverage": "partial",
-    "detail": "Separate searches for names, accessions, products and recipes. No general combined search or consistent continuation.",
+    "detail": "Separate bounded searches. The guide explains code search, active care filters, units, ordering and page limits. No combined search. Cursor support is limited to care and treatment histories.",
     "authority": "Each result type requires its own grant and scope.",
     "evidence": [
       "app/search/page.tsx",
-      "lib/integrations/service.ts"
+      "lib/integrations/service.ts",
+      "lib/integrations/guide.ts",
+      "scripts/check-integrations-contracts.ts"
     ],
     "backlog": [
       "C-PAGE"

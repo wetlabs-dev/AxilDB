@@ -751,7 +751,7 @@
       "intelligence.pests.read"
     ],
     "coverage": "limited",
-    "detail": "Reads structured area notes by creation time, up to 50 with offset through 5,000. A fingerprint is accepted but not compared. Does not diagnose individual plants.",
+    "detail": "Reads structured area notes by creation time, up to 50 with offset through 5,000. This offset query does not accept a fingerprint. Does not diagnose individual plants.",
     "authority": "Gardener, site or collection grants",
     "evidence": [
       "lib/collection-audit.ts#pest",
@@ -1348,7 +1348,7 @@
       "treatments.applications.read"
     ],
     "coverage": "limited",
-    "detail": "Filter authorized applications including corrections, void status, measured allocations, snapshots and reported outcomes. No inferred values.",
+    "detail": "Filter authorized applications including corrections, void status, measured allocations, snapshots and reported outcomes. No inferred values. Optional cursor on the original history read with UTC date and ID ordering. Existing offsets, scopes and redactions remain in force. No frozen snapshot.",
     "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
     "evidence": [
       "lib/integrations/workflows.ts",
@@ -1360,11 +1360,14 @@
       "lib/integrations/mutations.ts",
       "scripts/check-protocols-api.ts",
       "lib/integrations/review-therapy.ts",
-      "scripts/check-integrations-therapy.ts"
+      "scripts/check-integrations-therapy.ts",
+      "lib/integrations/history-page.ts",
+      "scripts/check-integrations-contracts.ts"
     ],
     "backlog": [
       "B-HLT-04",
-      "B-HLT-08"
+      "B-HLT-08",
+      "C-PAGE"
     ]
   },
   {

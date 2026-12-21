@@ -1,5 +1,7 @@
 # Cross-domain journeys
 
+[Before starting a journey](phase-vi-c-01.md), check prerequisites for each selected operation. For S and T, include the report kind and optional content. For care and treatment history, preserve cursor filters. After a lost response retry only the exact payload and key.
+
 The outcome covers the entire requested journey, including the last verification step. A successful test of one link does not certify the chain. See [test evidence](validation.md) and [operation crosswalk](operations.md). A route in this table is an operation ID and its matching permission. A pair written `x.*` means `x.preview` → signed-in review of exact values → `x.commit`, each request using its own key. Repeat only an identical request with its original key. A person must separately report physical work. Collection writes also require live membership, role and any applicable MFA. Never grant a whole group as a shortcut.
 
 **How to read permissions.** For each named operation include its direct dependencies in [inventory.json](inventory.json), intersected with the actual resources. The [journey permission index](journey-permissions.md) expands these for each route, including both halves of pairs. It is a planning aid, not a grant template. Apply the extra record-specific checks described below. Browser-only actions use the native role and have no connector permission.

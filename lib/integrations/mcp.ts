@@ -1,4 +1,5 @@
 import { activityOperation, requestDiagnostics, responseDiagnostics } from './mcp-diagnostics'
+import {failureDetails} from './retry'
 import { randomUUID } from 'node:crypto'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
@@ -71,8 +72,9 @@ export async function mcpRequest(request: Request) {
           }
           return { content: [{ type: 'text' as const, text: JSON.stringify(result) }], structuredContent: result }
         } catch (error) {
-          status = error instanceof IntegrationError ? error.status : 500
-          return { isError: true, content: [{ type: 'text' as const, text: JSON.stringify({ status, error: error instanceof IntegrationError ? error.code : 'internal_error', requestId }) }] }
+          const {code,...detail} = failureDetails(error,requestId)
+          status = detail.status
+          return { isError: true, content: [{ type: 'text' as const, text: JSON.stringify({ ...detail, error:code }) }] }
         }
       })
     }

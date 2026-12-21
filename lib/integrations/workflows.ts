@@ -1,3 +1,4 @@
+import {historyPage} from './history-page'
 import {findSameDayCareRecords} from '../bulk-care'
 import {measuredFields} from './fertilizer-measurements'
 import { visibleApplications } from '@/lib/protocols/plan-scope'
@@ -185,7 +186,7 @@ export async function executeWorkflow(db: Prisma.TransactionClient, context: Int
   return {status:'completed',previewId,completed,alreadyCompleted,recordIds}
 }
 export async function executeHistory(db: Prisma.TransactionClient, context: IntegrationContext, op: Operation, input: unknown) {
-  const data=schemas.activityQuery.parse(input),scope=await resourceWhere(context,op,db)
+  const data=schemas.historyQuery.parse(input),scope=await resourceWhere(context,op,db)
   const where={collectionId:data.collectionId,...(data.plantInstanceId?{id:data.plantInstanceId}:{}),AND:[scope.instance]}
   if(op.handler==='careQueue') {
     const plants=await db.plantInstance.findMany({where,select:{id:true},take:5001})
@@ -194,17 +195,23 @@ export async function executeHistory(db: Prisma.TransactionClient, context: Inte
     const ids=new Set(plants.map(p=>p.id)),result=await queue(db,context,data.collectionId)
     return {items:result.items.filter(i=>i.plantInstanceId&&ids.has(i.plantInstanceId)&&schemas.careTask.safeParse(i.taskType).success&&!i.condition&&!i.reminderId&&!i.bloomEventId).slice(data.offset,data.offset+data.limit).map(i=>({key:i.key,occurrence:careOccurrence(i),...careAvailability(i,result.timezone),plantInstanceId:i.plantInstanceId,taskType:i.taskType,dueAt:i.dueAt.toISOString(),reason:i.reason??null})),timezone:result.timezone,limitedToSupportedPlantTasks:true}
   }
-  const page={skip:data.offset,take:data.limit+1},relation={collectionId:data.collectionId,plantInstance:where}
+  const {after,paging:page,result}=await historyPage(db,context,op,data)
+  const relation={collectionId:data.collectionId,plantInstance:where}
   if(op.handler==='careHistory'){
-    const records=await db.plantCareEvent.findMany({where:relation,orderBy:[{performedAt:'desc'},{id:'asc'}],...page,
+    if(after&&!await db.plantCareEvent.findFirst({where:{...relation,id:after.id,performedAt:after.at},select:{id:true}}))return fail(409,'cursor_changed')
+    const boundary=after?{OR:[{performedAt:{lt:after.at}},{performedAt:after.at,id:{gt:after.id}}]}:{}
+    const records=await db.plantCareEvent.findMany({where:{...relation,...boundary},orderBy:[{performedAt:'desc'},{id:'asc'}],...page,
       select:{id:true,plantInstanceId:true,eventType:true,performedAt:true,notes:true}})
     const visible=records.slice(0,data.limit)
     const internal=await legacyOutputIds(db,data.collectionId,visible.filter(r=>r.notes).map(r=>r.id))
     const items=visible.map(r=>({...r,performedAt:r.performedAt.toISOString(),notes:internal.has(r.id)?null:r.notes}))
-    return {items,offset:data.offset,limit:data.limit,hasMore:records.length>data.limit}
+    return result(items,records.length>data.limit,r=>r.performedAt)
   }
-  const items=(await db.treatmentApplication.findMany({where:{...relation,...visibleApplications(context.user.id),voidedAt:null},orderBy:[{appliedAt:'desc'},{id:'asc'}],...page,select:{id:true,plantInstanceId:true,appliedAt:true,treatmentNameSnapshot:true,productNameSnapshot:true,doseAmount:true,doseUnit:true,waterVolumeMl:true,notes:true}})).map(r=>({id:r.id,plantInstanceId:r.plantInstanceId,appliedAt:r.appliedAt.toISOString(),treatmentName:r.treatmentNameSnapshot,productName:r.productNameSnapshot,doseAmount:r.doseAmount,doseUnit:r.doseUnit,waterVolumeMl:r.waterVolumeMl,notes:r.notes}))
-  return {items:items.slice(0,data.limit),offset:data.offset,limit:data.limit,hasMore:items.length>data.limit}
+  const authorized={...relation,...visibleApplications(context.user.id),voidedAt:null}
+  if(after&&!await db.treatmentApplication.findFirst({where:{...authorized,id:after.id,appliedAt:after.at},select:{id:true}}))return fail(409,'cursor_changed')
+  const boundary=after?{OR:[{appliedAt:{lt:after.at}},{appliedAt:after.at,id:{gt:after.id}}]}:{}
+  const items=(await db.treatmentApplication.findMany({where:{AND:[authorized,boundary]},orderBy:[{appliedAt:'desc'},{id:'asc'}],...page,select:{id:true,plantInstanceId:true,appliedAt:true,treatmentNameSnapshot:true,productNameSnapshot:true,doseAmount:true,doseUnit:true,waterVolumeMl:true,notes:true}})).map(r=>({id:r.id,plantInstanceId:r.plantInstanceId,appliedAt:r.appliedAt.toISOString(),treatmentName:r.treatmentNameSnapshot,productName:r.productNameSnapshot,doseAmount:r.doseAmount,doseUnit:r.doseUnit,waterVolumeMl:r.waterVolumeMl,notes:r.notes}))
+  return result(items.slice(0,data.limit),items.length>data.limit,r=>r.appliedAt)
 }
 
 export async function applyCareRecords(db:Prisma.TransactionClient,context:IntegrationContext,data:Care,actor:Awaited<ReturnType<typeof collectionContext>>,previewId:string){

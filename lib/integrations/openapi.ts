@@ -1,3 +1,4 @@
+import {contractGuide} from './guide'
 import { operations, operationMetadata } from './registry'
 import { publicBaseUrl } from './config'
 function withoutPathId(schema: Record<string, unknown>): Record<string, unknown> {
@@ -17,6 +18,7 @@ export function openApiDocument() {
     paths[op.path]??={}
     paths[op.path][op.method.toLowerCase()]={
       operationId:op.id,summary:op.displayName,description:op.description,
+      'x-axildb-guide':contractGuide(op,meta.inputSchema,meta.outputSchema),
       'x-axildb-permission':op.permission,'x-axildb-resource-scopes':op.supportedScopes,'x-axildb-dependencies':op.dependencies??[],
       'x-axildb-risk':op.riskLevel,'x-axildb-confirmation':op.confirmation??'none',
       'x-axildb-idempotency':op.accessType==='write'?'Required idempotencyKey in JSON or Idempotency-Key header; conflicting reuse returns 409. Receipts are bound to authorization and operation.':'Read-only; no effects.',
@@ -24,9 +26,9 @@ export function openApiDocument() {
       ...(op.method==='POST'?{requestBody:{required:true,content:{'application/json':{schema:op.path.includes('{id}')?withoutPathId(schema):schema}}}}:{}),
       responses: {
         '200': { description: 'Authorized result; inspect status for confirmation_required.', content: { 'application/json': { schema: meta.outputSchema } } },
-        ...Object.fromEntries([400,401,403,404,408,409,413,415,422,429,500,503].map(status => [status, {
-          description: 'Problem Details; title is the stable error code.',
-          content: { 'application/problem+json': { schema: { type: 'object', required: ['type','title','status','requestId'], properties: { type: { type: 'string' }, title: { type: 'string' }, status: { type: 'integer' }, requestId: { type: 'string' } } } } },
+        ...Object.fromEntries([400,401,403,404,408,409,410,413,415,422,429,500,503].map(status => [status, {
+          description: status === 410 ? 'Receipt expired. Reconcile the original result before considering a new action. The key remains reserved.' : 'Problem Details. The title is the stable error code. Repeat only the same body and key after an uncertain result.',
+          content: { 'application/problem+json': { schema: { type: 'object', required: ['type','title','status','requestId'], properties: { type: { type: 'string' }, title: { type: 'string' }, status: { type: 'integer' }, requestId: { type: 'string' }, stage: { type: 'string' }, retry: { type: 'string' }, retryAfterSeconds: { type:'integer' } } } } },
         }])),
       },
     }

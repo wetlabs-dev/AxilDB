@@ -6,6 +6,7 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 
 | Operation | REST | MCP | Related capabilities |
 |---|---|---|---|
+| account.permissions.explain | POST /api/v1/account/permissions/explain | account_permissions_explain | [core.access](capabilities/core.json), [core.search](capabilities/core.json) |
 | plants.labels.resolve | POST /api/v1/plants/labels/resolve | plants_labels_resolve | [core.scan](capabilities/core.json) |
 | account.preferences.read | POST /api/v1/account/preferences/read | account_preferences_read | [core.preferences](capabilities/core.json) |
 | account.preferences.edit.preview | POST /api/v1/account/preferences/edit/preview | account_preferences_edit_preview | [core.preference-edit](capabilities/core.json) |
@@ -125,7 +126,7 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 | botany.wishlist.preview | POST /api/v1/botany/wishlist/preview | botany_wishlist_preview | [collection.wishlist.status](capabilities/collection.json) |
 | botany.provisional.commit | POST /api/v1/botany/provisional/commit | botany_provisional_commit | [collection.definition.provisional](capabilities/collection.json) |
 | botany.provisional.preview | POST /api/v1/botany/provisional/preview | botany_provisional_preview | [collection.definition.provisional](capabilities/collection.json) |
-| care.accessions.query | POST /api/v1/care/accessions/query | care_accessions_query | [collection.accession.query](capabilities/collection.json), [health.issues.read](capabilities/health.json) |
+| care.accessions.query | POST /api/v1/care/accessions/query | care_accessions_query | [collection.accession.query](capabilities/collection.json), [core.search](capabilities/core.json), [health.issues.read](capabilities/health.json) |
 | intelligence.locations.preview | POST /api/v1/intelligence/locations/preview | intelligence_locations_preview | [collection.location.environment](capabilities/collection.json) |
 | intelligence.locations.commit | POST /api/v1/intelligence/locations/commit | intelligence_locations_commit | [collection.location.environment](capabilities/collection.json) |
 | botany.provenance.read | GET /api/v1/botany/provenance/read | botany_provenance_read | [collection.acquisition.read](capabilities/collection.json) |

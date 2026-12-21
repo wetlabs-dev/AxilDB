@@ -149,6 +149,8 @@ export async function fixture() {
       def,
       plant,
       prisma,
+      sdk,
+      request: (path: string, init:RequestInit) => restRequest(new Request(base + '/api/v1/' + path, {...init,headers}),path.split('?')[0].split('/')),
       call,
       draft,
       approve,

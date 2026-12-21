@@ -107,6 +107,24 @@ export async function labelLocations(
   })
 }
 
+export function reportRequirements(op:string, kind:string, hasPlants:boolean, input:Record<string,unknown>){
+  const simple = ['labels', 'inventory', 'exhibit'].includes(kind)
+  return new Set([
+    op,
+    'documents.report.preview',
+    ...sources[kind],
+    ...(hasPlants || (!simple && kind !== 'substrate-recipes') ? ['plants.instances.read'] : []),
+    ...(kind === 'labels' || kind === 'substrate-recipes' ? [] : ['plants.definitions.read']),
+    ...(input.includePhotos
+      ? ['media.timeline.read', 'media.image.read', 'botany.blooms.read']
+      : []),
+    ...(input.includePhotos && input.includeSourceIds
+      ? ['media.details.read', 'media.events.read']
+      : []),
+    ...(input.includeFinancial ? ['botany.purchases.read'] : []),
+  ])
+}
+
 export async function reportAccess(
   db: DB,
   ctx: IntegrationContext,
@@ -133,20 +151,7 @@ export async function reportAccess(
   )
     return fail(400, 'invalid_selection')
   const simple = ['labels', 'inventory', 'exhibit'].includes(kind)
-  const required = new Set([
-    op,
-    'documents.report.preview',
-    ...sources[kind],
-    ...(ids.length || (!simple && kind !== 'substrate-recipes') ? ['plants.instances.read'] : []),
-    ...(kind === 'labels' || kind === 'substrate-recipes' ? [] : ['plants.definitions.read']),
-    ...(input.includePhotos
-      ? ['media.timeline.read', 'media.image.read', 'botany.blooms.read']
-      : []),
-    ...(input.includePhotos && input.includeSourceIds
-      ? ['media.details.read', 'media.events.read']
-      : []),
-    ...(input.includeFinancial ? ['botany.purchases.read'] : []),
-  ])
+  const required = reportRequirements(op,kind,!!ids.length,input)
   for (const id of required) {
     const entry = operations.find((o) => o.id === id)
     if (!entry) return fail(403, 'operation_denied')

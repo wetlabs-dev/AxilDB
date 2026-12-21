@@ -2,6 +2,7 @@ import { filterAuthorizedCare } from '@/lib/protocols/authority'
 import {after} from 'next/server'
 import {scheduleDocuments} from './document-scheduler'
 import {drainDocument,queueAccess} from './artifacts'
+import {grantPlan} from './grant-plan'
 import {reportAccess} from './report-access'
 import {media} from './media'
 import {uploadOperation} from './upload-request'
@@ -45,6 +46,7 @@ export async function executeOperation(context: IntegrationContext, op: Operatio
 async function executeWithinTransaction(context: IntegrationContext, op: Operation, rawInput: unknown, db: Prisma.TransactionClient) {
   const parsed = op.inputSchema.safeParse(rawInput)
   if (!parsed.success) return fail(400, 'invalid_input')
+  if(op.handler==='grantPlan')return grantPlan(await liveContext(db,context),op,parsed.data)
   if(op.introduced==='v4'){
     try{return await configuration(db,await liveContext(db,context),op,parsed.data as Record<string,unknown>)}
     catch(error){if(error instanceof IntegrationError)throw error;return fail(409,'configuration_changed_or_unavailable')}

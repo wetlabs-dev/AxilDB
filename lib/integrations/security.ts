@@ -1,3 +1,4 @@
+import {failureDetails} from './retry'
 import { pruneMutationRecords } from './retention'
 import { randomUUID } from 'node:crypto'
 import { hashToken } from '@/lib/auth'
@@ -64,14 +65,14 @@ export async function recordActivity(context: IntegrationContext | undefined, re
   if (context && status < 400) await prisma.integrationAuthorization.updateMany({ where: { id: context.authorizationId }, data: { lastUsedAt: new Date() } })
 }
 export function problem(error: unknown, requestId = randomUUID()) {
-  const status = error instanceof IntegrationError ? error.status : 500
-  const code = error instanceof IntegrationError ? error.code : 'internal_error'
+  const {code,...detail}=failureDetails(error,requestId)
+  const {status}=detail
   const headers: Record<string, string> = { ...privateHeaders, 'Content-Type': 'application/problem+json', 'X-Request-ID': requestId }
   if (status === 401) {
     try { headers['WWW-Authenticate'] = `Bearer resource_metadata="${publicBaseUrl()}/.well-known/oauth-protected-resource/mcp", scope="axildb.read"` } catch { headers['WWW-Authenticate'] = 'Bearer' }
   }
   if (status === 429) headers['Retry-After'] = '60'
-  return Response.json({ type: 'about:blank', title: code, status, requestId }, { status, headers })
+  return Response.json({ type: 'about:blank', title: code, ...detail }, { status, headers })
 }
 export async function readBoundedJson(request: Request) {
   const max = boundedSetting('AXILDB_INTEGRATION_MAX_BODY_BYTES', 65536, 1024, 1048576)
