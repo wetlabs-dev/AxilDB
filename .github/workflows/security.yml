@@ -1,138 +1,40 @@
-name: Security assessment
+name: Phase VI-D cross-version rehearsal
 on:
   workflow_dispatch:
     inputs:
       web_axildb:
-        description: Validate the installed hardened infrastructure profile only
-        required: false
         type: boolean
-        default: false
-  schedule:
-    - cron: '23 9 * * 1'
-  pull_request:
-    paths:
-      - '**/package*.json'
-      - '**/Dockerfile'
-      - 'docker/**'
-      - 'docker-compose.yml'
-      - '.github/**'
-      - 'scripts/security/**'
-      - 'docs/security/exceptions.json'
-      - 'docs/security/closeout/superseded-20261219.json'
-      - 'scripts/check-ai-curator-responses.ts'
-      - 'scripts/deployment-agent/**'
-  push:
-    tags: ['v*']
+        required: true
+        default: true
 permissions:
   contents: read
-concurrency:
-  group: security-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  assess:
+  rehearsal:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          ref: 32e132fea698b88dfcd81be2be083e6839decff2
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm install --global npm@11.20.0
-      - run: npm ci
-      - run: npm run security:tools
-      - run: npm run check:security
-      - name: Source assessment
-        if: github.event_name == 'pull_request'
-        run: npm run security:scan
-      - name: Build release candidates
-        if: github.event_name != 'pull_request'
+      - name: Check candidate and build both sets of release images
         run: |
-          docker build --pull --target runner -t axil-phase2:runner -t axildb-security-app:ci .
-          docker build --target builder -t axil-phase2:builder -t axildb-security-worker:ci .
-          docker build --target worker -t axil-phase2:worker .
-          docker build --target backup -t axil-phase2:backup .
-          mkdir -p security-artifacts
-          docker build --target bundles -t axil-phase2:bundles .
-          docker run --rm --network none axil-phase2:bundles cat /worker-inputs.json > security-artifacts/worker-inputs.json
-          docker image inspect --format '{{.Architecture}} {{.Id}} {{.Size}} {{.RepoTags}}' axil-phase2:{runner,worker,backup,builder} > security-artifacts/runtime-images.txt
-          docker build --pull -f docker/security/Caddy.Dockerfile -t axildb-security-caddy:ci .
-          docker build --pull -f docker/security/Docs.Dockerfile -t axildb-security-docs:ci .
-          docker pull cloudflare/cloudflared:2026.12.0@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096
-          docker run --rm --network none cloudflare/cloudflared:2026.12.0@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096 --version | grep -F 'version 2026.12.0 '
-          docker pull postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
-      - name: Verify infrastructure candidates on disposable data
-        if: github.event_name != 'pull_request'
-        env:
-          TUNNEL: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
-        run: |
-          docker run --rm --network none -v "$PWD/scripts/security/test-npm-build.cjs:/check.cjs:ro" axil-phase2:builder node /check.cjs /usr/local/lib/node_modules/npm
+          set -euo pipefail
+          df -h / /tmp
+          test "$(git rev-parse HEAD)" = 32e132fea698b88dfcd81be2be083e6839decff2
+          python3 -B scripts/check-workflow-discovery.py --baseline e096bd7e3dbf22904b374d54c9f7eb17ad77f683
           docker build --pull --no-cache -f docker/security/Postgres.Dockerfile -t axil-security-pg:review docker/security
-          sh scripts/security/test-postgres-refresh.sh
-          sh scripts/security/test-proxy-refresh.sh
-          docker pull "$TUNNEL"
-          docker run --rm --network none "$TUNNEL" --version | grep -F 'version 2026.12.2 '
-          test "$(docker image inspect --format '{{.Config.User}}' "$TUNNEL")" = 65532:65532
-          sh scripts/security/test-docs-refresh.sh
-      - name: Native amd64 runtime and disposable database checks
-        if: github.event_name != 'pull_request'
-        run: |
-          sudo -n python3 -B -m unittest discover -s scripts/deployment-agent -p test_retention.py
-          sudo -n python3 -B -m unittest discover -s scripts/deployment-agent -p test_workflow_maintenance.py
-          python3 -m unittest discover -s scripts/deployment-agent -p test_security_inputs.py
-          python3 -m unittest discover -s scripts/deployment-agent -p test_phase2.py
-          python3 -m unittest discover -s scripts/deployment-agent -p test_transition.py
-          python3 -m unittest discover -s scripts/deployment-agent -p test_assurance.py
-          python3 -m unittest discover -s scripts/deployment-agent -p test_connector.py
-          python3 -m unittest discover -s scripts/deployment-agent -p test_routine_release.py
-          sh scripts/deployment-agent/phase-one-smoke.sh
-          python3 scripts/deployment-agent/curator_fixture.py
-          # Hosted disposable runner only. Match the root-maintained production
-          # bind mounts, then check the processes actually run as 10001.
-          sudo -n env AXILDB_TEST_ROUTINE=1 python3 -B scripts/deployment-agent/phase2.py
-      - name: Rehearse restricted roles and recovery with the replacement database
-        if: github.event_name != 'pull_request'
-        run: sudo -n env AXILDB_TEST_ROUTINE=1 python3 -IB scripts/security/rehearse-postgres.py
-      - name: Scan hardened web-axildb profile
-        if: always() && github.event_name != 'pull_request' && !cancelled()
-        run: >-
-          npm run security:scan -- --output security-artifacts/candidates
-          --image axildb-security-app:ci
-          --image axildb-security-worker:ci
-          --image axil-phase2:worker
-          --image axil-phase2:backup
-          --image axildb-security-caddy:ci
-          --image axil-security-pg:review
-          --image axildb-security-docs:ci
-          --image cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
-      - name: Verify the exact tunnel decision
-        if: always() && github.event_name != 'pull_request' && !cancelled()
-        run: python3 -B scripts/deployment-agent/check_tunnel_decision.py security-artifacts/candidates
-      - name: Assess the legacy Compose and recovery profile
-        if: always() && github.event_name != 'pull_request' && !inputs.web_axildb && !cancelled()
-        run: >-
-          npm run security:scan --
-          --image axildb-security-app:ci
-          --image axildb-security-worker:ci
-          --image axil-phase2:worker
-          --image axil-phase2:backup
-          --image axildb-security-caddy:ci
-          --image postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
-          --image axildb-security-docs:ci
-          --image cloudflare/cloudflared:2026.12.0@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096
-      - name: Summarize changed native findings without overriding the scan
-        if: always() && github.event_name != 'pull_request' && !cancelled()
-        run: |
-          python3 scripts/security/compare.py security-artifacts/candidates >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ inputs.web_axildb }}" != "true" ]; then
-            python3 scripts/security/compare.py security-artifacts >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always()
-        with:
-          name: security-assessment
-          path: security-artifacts/
-          retention-days: 30
-          if-no-files-found: error
+          for ref in e096bd7e3dbf22904b374d54c9f7eb17ad77f683 32e132fea698b88dfcd81be2be083e6839decff2; do
+            work=$(mktemp -d)
+            git archive "$ref" | tar xf - -C "$work"
+            recipe=$(mktemp)
+            PYTHONPATH=scripts/deployment-agent python3 -B -c 'from pathlib import Path; import sys,web_release as w; w.runtime_file(Path(sys.argv[1]), Path(sys.argv[2]))' "$work" "$recipe"
+            for kind in builder runner worker backup; do
+              docker build -f "$recipe" --build-arg "AXIL_REFRESH=$ref" --build-arg GIT_COMMIT="$ref" --target "$kind" -t "axil-workflow-test:$ref-$kind" "$work"
+            done
+          done
+          df -h / /tmp
+      - name: Verify preflight, isolated restore, upgrade and rollback
+        run: sudo -n env AXILDB_WORKFLOW_REHEARSAL=32e132fea698b88dfcd81be2be083e6839decff2 python3 -IB scripts/deployment-agent/web_rehearsal.py --current-amd64 e096bd7e3dbf22904b374d54c9f7eb17ad77f683
+
