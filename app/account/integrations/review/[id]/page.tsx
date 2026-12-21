@@ -7,7 +7,7 @@ import {loadChange} from '@/lib/integrations/configuration'
 import { loadRelationalPreview, relationalState } from '@/lib/integrations/relational'
 import { notFound, redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth'
-import { requireCollectionLogger } from '@/lib/collections'
+import { assertCollectionTwoFactorReady, requireCollectionLogger } from '@/lib/collections'
 import { prisma } from '@/lib/prisma'
 import type { applicationAttestation } from '@/lib/integrations/preparation'
 import { liveContext } from '@/lib/integrations/mutations'
@@ -34,8 +34,12 @@ async function approve(fd: FormData) {
   if(!denied&&(fd.get('completed')!=='on'||fd.get('warnings')!=='on'))throw new Error('Confirm the requested changes and review the warnings.')
   const row=await prisma.integrationMutationPreview.findFirst({where:{id,userId:user.id}})
   if(!row||row.operation==='documents.artifacts.queue'||row.operation==='media.upload.request')notFound()
-  const collection=await prisma.collection.findUniqueOrThrow({where:{id:row.collectionId}})
-  await requireCollectionLogger(collection.slug)
+  if (row.operation === 'account.preferences.edit.commit') {
+    await assertCollectionTwoFactorReady(user, 'GARDENER')
+  } else {
+    const collection=await prisma.collection.findUniqueOrThrow({where:{id:row.collectionId}})
+    await requireCollectionLogger(collection.slug)
+  }
   await prisma.$transaction(async db=>{
     await db.$queryRaw`SELECT "id" FROM "IntegrationMutationPreview" WHERE "id"=${id} FOR UPDATE`
     const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:row.authorizationId}})
@@ -75,7 +79,7 @@ async function approve(fd: FormData) {
     }
     }
     await db.integrationMutationPreview.update({where:{id},data:denied?{deniedAt:new Date(),approvedAt:null}:{approvedAt:new Date()}})
-    await db.auditLog.create({data:{userId:user.id,collectionId:row.collectionId,action:denied?'DENY':'APPROVE',entityType:'INTEGRATION_PREVIEW',entityId:id,metadata:evidence,summary:denied?'Denied external changes':'Approved exact external changes'}})
+    await db.auditLog.create({data:{userId:user.id,collectionId:row.operation==='account.preferences.edit.commit'?null:row.collectionId,action:denied?'DENY':'APPROVE',entityType:'INTEGRATION_PREVIEW',entityId:id,metadata:evidence,summary:denied?'Denied external changes':'Approved exact external changes'}})
   },{timeout:15000})
   redirect(`/account/integrations/review/${encodeURIComponent(id)}?approved=1`)
 }
@@ -85,8 +89,12 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
   if(!preview||preview.operation==='documents.artifacts.queue'||preview.operation==='media.upload.request')notFound()
   if(preview.operation.startsWith('protocols.')&&!await hasAuthority(prisma,
     {userId:user.id,collectionId:preview.collectionId},protocolReviewRole(preview.operation)))notFound()
-  const collection=await prisma.collection.findUniqueOrThrow({where:{id:preview.collectionId}})
-  await requireCollectionLogger(collection.slug)
+  if (preview.operation === 'account.preferences.edit.commit') {
+    await assertCollectionTwoFactorReady(user, 'GARDENER')
+  } else {
+    const collection=await prisma.collection.findUniqueOrThrow({where:{id:preview.collectionId}})
+    await requireCollectionLogger(collection.slug)
+  }
   // Stored previews do not remain a read channel after access or membership is revoked.
   await prisma.$transaction(async db=>{
     const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:preview.authorizationId}})
@@ -106,7 +114,7 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
     const migration=preview.operation==='protocols.migrate.commit'
     const available=!preview.consumedAt&&!preview.deniedAt&&preview.expiresAt>new Date()
     return <section className="mx-auto max-w-3xl space-y-5 break-words p-6">
-      <h1 className="text-2xl font-bold">{preparation?'Review treatment applications':migration?'Review protocol migration':review.purpose==='PHOTOS'?'Review photo changes':review.purpose==='EXHIBIT'?'Review temporary exhibit':review.purpose==='CONFIGURATION'?'Review collection changes':review.purpose==='RETIREMENT'?'Review accession retirement':review.purpose==='CULTIVAR'?'Review cultivar promotion':review.purpose==='PARENTAGE'?'Review parentage correction':review.purpose==='PROPAGATION'?'Review propagation and new accessions':review.purpose==='INSPECTION'?'Review inspection assignments':review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
+      <h1 className="text-2xl font-bold">{preview.operation==='account.preferences.edit.commit'?'Review personal settings':preparation?'Review treatment applications':migration?'Review protocol migration':review.purpose==='PHOTOS'?'Review photo changes':review.purpose==='EXHIBIT'?'Review temporary exhibit':review.purpose==='CONFIGURATION'?'Review collection changes':review.purpose==='RETIREMENT'?'Review accession retirement':review.purpose==='CULTIVAR'?'Review cultivar promotion':review.purpose==='PARENTAGE'?'Review parentage correction':review.purpose==='PROPAGATION'?'Review propagation and new accessions':review.purpose==='INSPECTION'?'Review inspection assignments':review.purpose==='MOVEMENT'?'Review plant movement':'Review recipe consolidation'}</h1>
       <p>Requested by {formatTypography(authorization?.client.name||'External integration')}. Approval permits only the exact changes below.</p>
       <p>Expires {formatDateTime(preview.expiresAt,timezone)}.</p>
       <h2 className="text-xl font-semibold">Proposed changes</h2><ul className="list-disc space-y-2 pl-5">{review.summary.map((line,i)=><li key={i}>

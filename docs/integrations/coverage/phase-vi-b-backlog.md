@@ -14,6 +14,8 @@ The [first release](phase-vi-b-01.md) addresses steps 0 and 1. Retain the origin
 
 [Release 8](phase-vi-b-08.md) addresses B-REC-05 through B-REC-09. See the capability records for scope, history and safety limits. Core preferences and other outstanding convenience features remain in step 5.
 
+[Release 9](phase-vi-b-09.md) addresses B-CORE-02 through B-CORE-05. The capability records retain limits on historical amendments, label resolution and calibration. Acquired pot size and hosted file verification remain open.
+
 ## Implementation order
 
 | Order | Workstream | Completion test |

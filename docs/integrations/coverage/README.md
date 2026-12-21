@@ -1,6 +1,8 @@
 # AxilDB integration coverage
 
-**Current reference for [Products & Recipes](phase-vi-b-08.md) against `3a49877`.** There are 509 registered operations across REST and MCP. We assessed 500 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+**Current reference for [Core Access](phase-vi-b-09.md) against `36b2698`.** There are 519 registered operations across REST and MCP. We assessed 500 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+
+[Phase VI-B release 9](phase-vi-b-09.md) adds personal preferences, historical observations, calibration evidence and printed plant label resolution.
 
 [Phase VI-B release 8](phase-vi-b-08.md) adds formulation evidence, treatment precautions and versioned substrate mixes. The [Wishlist and Pipeline](wishlist-redesign.md) release remains available.
 

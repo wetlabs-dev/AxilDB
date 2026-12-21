@@ -12,9 +12,22 @@ export const permissionGroups = [
         ids: ['site.info.read', 'account.profile.read'],
       },
       {
+        id: 'personal-preferences',
+        label: 'Calendar and display units',
+        ids: ['account.preferences.read','account.preferences.edit.preview','account.preferences.edit.commit'],
+      },
+      {
+        id:'printed-labels',label:'Printed plant labels',ids:['plants.labels.resolve'],
+      },
+      {
         id: 'collection-discovery',
         label: 'Collection discovery',
         ids: ['collections.list', 'collections.read'],
+      },
+      {
+        id: 'activity-and-history',
+        label: 'Activity and history',
+        ids: [],
       },
       {
         id: 'approval-status',

@@ -84,7 +84,7 @@ export async function fixture() {
     const reason = 'Reviewed fixture record'
     const exercised = new Set<string>()
     async function call(op: string, data: object, denied = false) {
-      const body = { collectionId, ...data }
+      const body = op.startsWith('account.preferences.') ? {...data} : { collectionId, ...data }
       const path = operations.find((o) => o.id === op)!.path.slice('/api/v1/'.length)
       const reply = await restRequest(
         new Request(base + '/api/v1/' + path, { method: 'POST', headers, body: JSON.stringify(body) }),

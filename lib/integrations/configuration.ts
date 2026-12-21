@@ -1,3 +1,5 @@
+import {selfAccess,selfScope,preferences,preparePreferences,resolveLabel} from './core-access'
+import {observationAccess} from './review-activity'
 import { feedbackAccess, linkImplementation } from './review-feedback'
 import { proposal } from './intelligence-contracts'
 import {cadenceActivities} from '../care-cadences'
@@ -64,6 +66,7 @@ type Change = ReturnType<(typeof _contracts)[number]['parse']>
 const opFor = (id: string) => operations.find((o) => o.id === id)!
 // Optional evidence must remain authorized on preview, browser review, commit and retry.
 async function sessionAccess(db:DB,ctx:IntegrationContext,op:Operation,input:unknown) {
+  if(op.id.startsWith('activity.observations.'))return observationAccess(db,ctx,op.id,input)
   if (op.id.startsWith('intelligence.recommendations.feedback.')) return feedbackAccess(db, ctx, input)
   if (!op.id.startsWith('health.session.')) return
   const {collectionId,photoId,treatmentId}=session.parse(input)
@@ -76,6 +79,7 @@ async function permission(
   op: Operation,
   c: string
 ) {
+  if(op.id.startsWith('account.preferences.'))return selfAccess(db,ctx,op,c)
   const spec=reviewSpec(op.id)
   const note=op.id.startsWith('collection.notes.')||spec?.role==='LOGGER'
   const actor = await collectionContext(db, ctx, c, note?'LOGGER':'GARDENER')
@@ -118,10 +122,11 @@ async function inspect(
   const p = opFor(op.id.replace(/commit$/, 'preview')).inputSchema.parse(
     params
   ) as Change
-  const { collectionId: c } = p
+  const c = op.id.startsWith('account.preferences.')?selfScope(ctx):p.collectionId
   const recommendationId =
     'recommendationId' in p ? p.recommendationId : undefined
   await permission(db, ctx, op, c)
+  if(op.id.startsWith('account.preferences.'))return {...await preparePreferences(db,ctx,p),p}
   if(op.handler==='recordChange'){
     const record=await prepareRecord(db,ctx,op.id,p)
     return {...record,p}
@@ -461,7 +466,7 @@ export async function loadChange(
       opFor('intelligence.recommendations.read'),
       row.collectionId
     )
-  if(p.collectionId!==row.collectionId)return fail(409,'preview_stale')
+  if((op.id.startsWith('account.preferences.')?selfScope(ctx):p.collectionId)!==row.collectionId)return fail(409,'preview_stale')
   if (verify) {
     const current = await inspect(db, ctx, op, p)
     if (current.hash !== row.stateHash) return fail(409, 'preview_stale')
@@ -607,8 +612,10 @@ export async function configuration(
   op: Operation,
   input: Record<string, unknown>
 ) {
-  const c = String(input.collectionId)
+  if(op.handler==='resolveLabel')return op.outputSchema.parse(await resolveLabel(db,ctx,op,input))
+  const c = op.id.startsWith('account.preferences.')?selfScope(ctx):String(input.collectionId)
   await permission(db, ctx, op, c)
+  if(op.id==='account.preferences.read')return preferences(db,ctx)
   if(op.id.endsWith('.preview'))await sessionAccess(db,ctx,op,input)
   if(op.handler==='recordRead')return op.outputSchema.parse(await readRecords(db,ctx,op.id,input))
   if (['locationTypes', 'wishlistList'].includes(op.handler))

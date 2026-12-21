@@ -179,13 +179,17 @@
     "native": [
       "app/account/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No current timezone or measurement preference projection for clients scheduling local dates.",
-    "authority": "Owner only. Keep delivery addresses private.",
+    "operations": [
+      "account.preferences.read"
+    ],
+    "coverage": "limited",
+    "detail": "Personal timezone and temperature and light units, site timezone and current local day boundaries. Other settings stay private.",
+    "authority": "Authorizing account only.",
     "evidence": [
       "app/account/page.tsx",
-      "lib/integrations/contracts.ts"
+      "lib/integrations/contracts.ts",
+      "lib/integrations/core-access.ts",
+      "scripts/check-integrations-core.ts"
     ],
     "backlog": [
       "B-CORE-02"
@@ -198,13 +202,18 @@
     "native": [
       "app/account/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No client operation to save timezone or unit choices. Changes affect other clients and calendar boundaries.",
-    "authority": "Owner, confirmed change.",
+    "operations": [
+      "account.preferences.edit.preview",
+      "account.preferences.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Approve a versioned, partial update with a before and after day comparison. No notification, site or other account settings.",
+    "authority": "Self only with MFA and browser approval.",
     "evidence": [
       "app/account/page.tsx",
-      "lib/integrations/registry.ts"
+      "lib/integrations/registry.ts",
+      "lib/integrations/core-access.ts",
+      "scripts/check-integrations-core.ts"
     ],
     "backlog": [
       "B-CORE-02"
@@ -221,14 +230,17 @@
     "operations": [
       "care.history.read",
       "treatments.history.read",
-      "protocols.history.read"
+      "protocols.history.read",
+      "activity.events.read"
     ],
-    "coverage": "partial",
-    "detail": "Bounded domain histories expose some changes. No cross-domain activity feed, change token or unified event drill-down.",
-    "authority": "Visible collection and related records only. No raw audit payload.",
+    "coverage": "limited",
+    "detail": "Keyset pages of selected accession, lifecycle, care, definition and location events. Manual text only for permitted audiences. No raw payloads, actor details, redacted content or general audit feed.",
+    "authority": "Active Logger or higher with MFA and collection-wide dependencies.",
     "evidence": [
       "app/activity/page.tsx",
-      "lib/integrations/service.ts"
+      "lib/integrations/service.ts",
+      "lib/integrations/review-activity.ts",
+      "scripts/check-integrations-core.ts"
     ],
     "backlog": [
       "B-CORE-03"
@@ -699,13 +711,17 @@
     "native": [
       "app/api/care/calibration/route.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No scoped projection of the definition’s calibration state and evidence summaries. Reading the native route can initialize state.",
-    "authority": "Active member or site administrator in native route. A new read should be side-effect free.",
+    "operations": [
+      "activity.calibration.read"
+    ],
+    "coverage": "limited",
+    "detail": "Read bounded interval statistics for one local definition and activity without initializing calibration. Insufficient or truncated evidence yields no statistics. No individual samples or provider output.",
+    "authority": "Active Logger or higher with MFA and all collection-wide evidence permissions.",
     "evidence": [
       "app/api/care/calibration/route.ts",
-      "lib/integrations/registry.ts"
+      "lib/integrations/registry.ts",
+      "lib/integrations/review-activity.ts",
+      "scripts/check-integrations-core.ts"
     ],
     "backlog": [
       "B-CORE-04"
@@ -769,13 +785,17 @@
     "native": [
       "app/api/qr/resolve/route.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No scoped payload resolver. Looking up a known plant ID does not resolve a printed code.",
-    "authority": "Session, origin and MFA checks precede private lookup. A future resolver must preserve these boundaries.",
+    "operations": [
+      "plants.labels.resolve"
+    ],
+    "coverage": "limited",
+    "detail": "Resolve private printed accession URLs and bare accession codes against current visibility. No location codes, exhibit links, inactive records or URL navigation.",
+    "authority": "Active membership and MFA with intersecting resolver and accession read scopes.",
     "evidence": [
       "app/api/qr/resolve/route.ts",
-      "lib/integrations/registry.ts"
+      "lib/integrations/registry.ts",
+      "lib/integrations/core-access.ts",
+      "scripts/check-integrations-core.ts"
     ],
     "backlog": [
       "B-CORE-05"
@@ -822,13 +842,18 @@
     "native": [
       "app/event-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No equivalent to manual date precision, event visibility and observation text. Keep separate from physical care.",
-    "authority": "Gardener, own collection, limited visibility.",
+    "operations": [
+      "activity.observations.add.preview",
+      "activity.observations.add.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Append a reported historical observation with audience and a local day or instant. Cannot complete care.",
+    "authority": "Gardener or higher with browser approval and observation confirmation.",
     "evidence": [
       "app/event-actions.ts",
-      "lib/events/emit.ts"
+      "lib/events/emit.ts",
+      "lib/integrations/review-activity.ts",
+      "scripts/check-integrations-core.ts"
     ],
     "backlog": [
       "B-CORE-03"
@@ -841,13 +866,18 @@
     "native": [
       "app/event-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No general scoped correction by event ID and reason. Domain-specific corrections cannot substitute.",
-    "authority": "Manager review and original event retention.",
+    "operations": [
+      "activity.observations.correct.preview",
+      "activity.observations.correct.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Append one reasoned amendment per visible manual observation. Preserve source, actor, date precision and audience. No redaction or automated event changes.",
+    "authority": "Manager with browser approval and access to the original.",
     "evidence": [
       "app/event-actions.ts",
-      "lib/events/emit.ts"
+      "lib/events/emit.ts",
+      "lib/integrations/review-activity.ts",
+      "scripts/check-integrations-core.ts"
     ],
     "backlog": [
       "B-CORE-03"

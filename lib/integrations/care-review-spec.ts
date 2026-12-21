@@ -22,6 +22,7 @@ export type Spec = {
     | 'care-queue-and-history'
     | 'recipes-and-scaling'
     | 'recipe-lifecycle'
+    | 'activity-and-history'
     | 'record-care'
     | 'care-settings-and-schedules'
     | 'reminders'

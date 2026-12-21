@@ -1,12 +1,13 @@
 'use server'
 
+import { dateInputValue, parseDateLocal, parseDateTimeLocal, timeZoneForPreference } from '@/lib/time'
 import { randomUUID } from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { audit, requireServerAdmin } from '@/lib/auth'
 import { collectionPath, requireCollectionGardener, requireCollectionManager } from '@/lib/collections'
 import { emitDomainEvent } from '@/lib/events/emit'
-import { canChooseManualVisibility } from '@/lib/events/visibility'
+import { appendObservation, appendCorrection } from '@/lib/events/manual-history'
 import { prisma } from '@/lib/prisma'
 
 const val = (fd: FormData, key: string) => String(fd.get(key) || '').trim()
@@ -14,42 +15,32 @@ const val = (fd: FormData, key: string) => String(fd.get(key) || '').trim()
 export async function addManualHistoricalEvent(fd: FormData) {
   const context = await requireCollectionGardener(val(fd, 'collectionSlug'))
   const plantInstanceId = val(fd, 'plantInstanceId')
-  const plant = await prisma.plantInstance.findFirstOrThrow({ where: { id: plantInstanceId, collectionId: context.collection.id }, select: { id: true, plantId: true } })
   const visibility = val(fd, 'visibility') || 'COLLECTION_MEMBER'
-  if (!canChooseManualVisibility(context.membership?.role, visibility)) throw new Error('That visibility is not available for this role.')
-  if (visibility === 'PUBLIC' && context.collection.visibility !== 'PUBLIC') throw new Error('Private collections cannot publish manual events.')
-  const occurredAt = new Date(val(fd, 'occurredAt'))
-  if (Number.isNaN(occurredAt.getTime())) throw new Error('A valid historical date and time is required.')
-  const id = randomUUID()
-  await prisma.$transaction((tx) => emitDomainEvent(tx, {
-    eventType: 'plant.historical_observation_added', collectionId: context.collection.id, aggregateId: plant.id,
-    actor: { id: context.user.id, role: context.user.role }, source: 'MANUAL', visibility, occurredAt,
-    idempotencyKey: `manual-history:${id}`, metadata: { manualEntry: true, dateOnly: val(fd, 'dateOnly') === 'on' },
-    payload: { subjectId: id, plantInstanceId: plant.id, plantId: plant.plantId, displayName: plant.plantId, title: val(fd, 'title') || 'Historical observation', summary: val(fd, 'description'), category: val(fd, 'category') || 'observation', context: val(fd, 'context') || undefined },
+  const timezone = timeZoneForPreference(await prisma.emailPreference.findUnique({where:{userId:context.user.id},select:{timezone:true}}))
+  const raw = val(fd, 'occurredAt')
+  const dateOnly = val(fd, 'dateOnly') === 'on'
+  const localDate = raw.slice(0, 10)
+  const occurredAt = dateOnly ? parseDateLocal(localDate, timezone) : parseDateTimeLocal(raw, timezone)
+  if (!occurredAt || !Number.isFinite(+occurredAt) || occurredAt > new Date() || dateInputValue(occurredAt, timezone) !== localDate)
+    throw new Error('A valid historical date and time is required.')
+  const saved = await prisma.$transaction(tx => appendObservation(tx, context, {
+    plantInstanceId, visibility, occurredAt, dateOnly, timezone, localDate: dateOnly ? localDate : undefined,
+    title: val(fd, 'title') || 'Historical observation', description: val(fd, 'description'),
+    category: val(fd, 'category') || 'observation', context: val(fd, 'context') || undefined,
   }))
-  await audit(context.user, 'CREATE', 'DOMAIN_EVENT', id, `Added manual historical entry for ${plant.plantId}`, { occurredAt, visibility }, context.collection.id)
-  revalidatePath(collectionPath(context.collection.slug, `/instances/${plant.id}`))
+  await audit(context.user, 'CREATE', 'DOMAIN_EVENT', saved.id, 'Added manual historical entry', { plantInstanceId, occurredAt, visibility }, context.collection.id)
+  revalidatePath(collectionPath(context.collection.slug, `/instances/${plantInstanceId}`))
   redirect(collectionPath(context.collection.slug, '/activity?manual=added'))
 }
 
 export async function correctDomainEvent(fd: FormData) {
   const context = await requireCollectionManager(val(fd, 'collectionSlug'))
   const eventId = val(fd, 'eventId')
-  const original = await prisma.domainEvent.findFirstOrThrow({ where: { id: eventId, collectionId: context.collection.id } })
-  const correctionId = randomUUID()
-  const correction = await prisma.$transaction(async (tx) => {
-    const created = await emitDomainEvent(tx, {
-      eventType: 'event.corrected', collectionId: context.collection.id, aggregateId: original.id,
-      actor: { id: context.user.id, role: context.user.role }, visibility: original.visibility as any,
-      idempotencyKey: `event-correction:${correctionId}`, causationId: original.id,
-      payload: { subjectId: correctionId, targetEventId: original.id, displayName: original.eventType, title: val(fd, 'title') || 'Event correction', summary: val(fd, 'reason'), correctedSummary: val(fd, 'correctedSummary') },
-    })
-    if (!created) throw new Error('Event engine is disabled.')
-    await tx.domainEvent.update({ where: { id: original.id }, data: { supersededByEventId: created.id } })
-    return created
-  })
-  await audit(context.user, 'CORRECT', 'DOMAIN_EVENT', original.id, `Corrected ${original.eventType}`, { correctionEventId: correction.id, reason: val(fd, 'reason') }, context.collection.id)
-  redirect(collectionPath(context.collection.slug, `/activity/${original.id}`))
+  const correction = await prisma.$transaction(tx => appendCorrection(tx, context, {
+    eventId, title: val(fd, 'title') || 'Event correction', reason: val(fd, 'reason'), correctedSummary: val(fd, 'correctedSummary'),
+  }))
+  await audit(context.user, 'CORRECT', 'DOMAIN_EVENT', eventId, 'Corrected historical event', { correctionEventId: correction.id, reason: val(fd, 'reason') }, context.collection.id)
+  redirect(collectionPath(context.collection.slug, `/activity/${eventId}`))
 }
 
 export async function redactDomainEvent(fd: FormData) {

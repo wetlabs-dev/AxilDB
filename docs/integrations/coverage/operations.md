@@ -6,6 +6,16 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 
 | Operation | REST | MCP | Related capabilities |
 |---|---|---|---|
+| plants.labels.resolve | POST /api/v1/plants/labels/resolve | plants_labels_resolve | [core.scan](capabilities/core.json) |
+| account.preferences.read | POST /api/v1/account/preferences/read | account_preferences_read | [core.preferences](capabilities/core.json) |
+| account.preferences.edit.preview | POST /api/v1/account/preferences/edit/preview | account_preferences_edit_preview | [core.preference-edit](capabilities/core.json) |
+| account.preferences.edit.commit | POST /api/v1/account/preferences/edit/commit | account_preferences_edit_commit | [core.preference-edit](capabilities/core.json) |
+| activity.calibration.read | POST /api/v1/activity/calibration/read | activity_calibration_read | [core.calibration](capabilities/core.json) |
+| activity.events.read | POST /api/v1/activity/events/read | activity_events_read | [core.activity](capabilities/core.json) |
+| activity.observations.add.preview | POST /api/v1/activity/observations/add/preview | activity_observations_add_preview | [core.events.add](capabilities/core.json) |
+| activity.observations.add.commit | POST /api/v1/activity/observations/add/commit | activity_observations_add_commit | [core.events.add](capabilities/core.json) |
+| activity.observations.correct.preview | POST /api/v1/activity/observations/correct/preview | activity_observations_correct_preview | [core.events.correct](capabilities/core.json) |
+| activity.observations.correct.commit | POST /api/v1/activity/observations/correct/commit | activity_observations_correct_commit | [core.events.correct](capabilities/core.json) |
 | site.info.read | GET /api/v1/info | get_server_info | [core.identity](capabilities/core.json) |
 | account.profile.read | GET /api/v1/me | get_current_user | [core.account](capabilities/core.json) |
 | collections.list | GET /api/v1/collections | list_collections | [core.list](capabilities/core.json) |
