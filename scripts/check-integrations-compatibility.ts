@@ -99,7 +99,7 @@ async function main() {
     const tools = (await client.listTools()).tools
     assert.equal(tools.length, ids.length)
     const doc = openApiDocument()
-    const snapshot: Record<string, string> = {}
+    const snapshot: { sha256: string; operation: string }[] = []
     for (const op of operations) {
       const tool = tools.find((t) => t.name === op.mcp.toolName)!
       const meta = operationMetadata(op)
@@ -131,7 +131,10 @@ async function main() {
         tool.inputSchema,
         tool.outputSchema,
       ])
-      snapshot[op.id] = createHash('sha256').update(JSON.stringify(wire)).digest('hex')
+      snapshot.push({
+        sha256: createHash('sha256').update(JSON.stringify(wire)).digest('hex'),
+        operation: op.id,
+      })
     }
     const dir = 'docs/integrations/coverage/'
     const file = dir + 'compatibility.json'
@@ -155,6 +158,7 @@ async function main() {
         )
       }
     }
+    snapshot.sort((a, b) => (a.operation < b.operation ? -1 : a.operation > b.operation ? 1 : 0))
     if (process.argv.includes('--snapshot')) writeFileSync(file, JSON.stringify(snapshot, null, 2) + '\n')
     assert.deepEqual(
       snapshot,
