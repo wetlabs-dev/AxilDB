@@ -7,8 +7,7 @@ import { hashToken } from '../lib/auth'
 import { prisma } from '../lib/prisma'
 import { validateGrants } from '../lib/integrations/authorization'
 import { operations } from '../lib/integrations/registry'
-import { restRequest } from '../lib/integrations/rest'
-import { mcpRequest } from '../lib/integrations/mcp'
+import { restRequest, mcpRequest } from './check-integrations-wire'
 
 const url = new URL(process.env.DATABASE_URL || '')
 assert.equal(url.host, '127.0.0.1:55445')
@@ -150,7 +149,7 @@ export async function fixture() {
       plant,
       prisma,
       sdk,
-      request: (path: string, init:RequestInit) => restRequest(new Request(base + '/api/v1/' + path, {...init,headers}),path.split('?')[0].split('/')),
+      request: (path: string, init:RequestInit) => restRequest(new Request(base + '/api/v1/' + path, {...init,headers:{...headers,...init.headers}}),path.split('?')[0].split('/')),
       call,
       draft,
       approve,

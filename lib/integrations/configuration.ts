@@ -11,7 +11,7 @@ import {reviewSpec} from './care-review-list'
 import {collectionRoleAtLeast} from '../roles'
 import {prepareRecord,readRecords} from './records'
 import { protocolReviewRole, protocolRead, changes, isProtocol, inspectProtocol, applyProtocol } from './protocols'
-import { authorize, reviewDigest } from '../protocols/store'
+import { authorize, hasAuthority, reviewDigest } from '../protocols/store'
 import { reviewWatering, correctWatering } from './watering-correction'
 import { reminderDeliveryState } from "../reminder-state"
 import {
@@ -68,6 +68,13 @@ type Change = ReturnType<(typeof _contracts)[number]['parse']>
 const opFor = (id: string) => operations.find((o) => o.id === id)!
 // Optional evidence must remain authorized on preview, browser review, commit and retry.
 async function sessionAccess(db:DB,ctx:IntegrationContext,op:Operation,input:unknown) {
+  // Check saved parameters too, before returning approval details or replaying a receipt.
+  const change = input as { collectionId: string; target?: string }
+  if (op.id.startsWith('care.watering.correction.') ||
+      (op.id.startsWith('care.schedule.') && change.target === 'DEFINITION')) {
+    if ((await collectionContext(db, ctx, change.collectionId, 'GARDENER')).role !== 'MANAGER')
+      return fail(403, 'manager_required')
+  }
   if (op.id.startsWith('botany.purchases.pot.edit.')) {
     const p = potChange.parse(input)
     const current = await acquiredPot(db, p.collectionId, p.plantInstanceId)
@@ -109,6 +116,9 @@ async function permission(
       if(actor.collection.status!=='ACTIVE'||!collectionRoleAtLeast(actor.membership.role,'LOGGER')||!(await db.userTwoFactor.findUnique({where:{userId:ctx.user.id}}))?.enabledAt)return fail(403,'membership_required')
     }else await authorize(db,{userId:ctx.user.id,collectionId:c},manager?'MANAGER':'GARDENER')
   }
+  if (/^(care\.plans|treatments\.regimen)\.(preview|commit)$/.test(op.id) &&
+      !await hasAuthority(db, { userId: ctx.user.id, collectionId: c }, 'GARDENER'))
+    return fail(403, 'membership_required')
   if(op.id.startsWith('protocols.')) await authorize(db,{userId:ctx.user.id,collectionId:c},
     protocolReviewRole(op.id))
   const pair = [
@@ -236,8 +246,6 @@ async function inspect(
     warnings[0] =
       'Records completed physical repotting and replaces the current substrate. Only approve work that actually happened.'
   } else if ('wateringEventId' in p) {
-    if ((await collectionContext(db, ctx, c, 'GARDENER')).role !== 'MANAGER')
-      return fail(403, 'manager_required')
     const review = await reviewWatering(db, ctx, p)
     state.push(review.state)
     summary.push(...review.summary)
@@ -292,11 +300,6 @@ async function inspect(
       summary.push(old.title + ' · previously due ' + old.dueAt.toISOString())
     }
   } else if ('target' in p) {
-    if (
-      p.target === 'DEFINITION' &&
-      (await collectionContext(db, ctx, c, 'GARDENER')).role !== 'MANAGER'
-    )
-      return fail(403, 'manager_required')
     const impact = await inspectSchedule(db, ctx.user.id, p)
     summary.push(...impact.summary)
     state.push(impact.state)

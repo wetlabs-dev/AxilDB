@@ -486,7 +486,8 @@ export async function recordBatchTreatmentApplicationsService(db: Prisma.Transac
     const pendingStep = chosen ? byStep.get(chosen) : undefined
     if(chosen && pendingStep?.plan.plantInstanceId !== plant.id) throw Error('The selected treatment step is no longer eligible for this accession and time.')
     const linked = explicitConditions ? explicitConditions.get(plant.id) : pendingStep?.plan.plantConditionId
-    const condition = pendingStep || explicitConditions
+    // Only an explicitly reviewed link can attribute an external treatment to a condition.
+    const condition = external || pendingStep || explicitConditions
       ? plant.conditions.find(item => item.collectionId === collection.id && item.id === linked)
       : plant.conditions.find(item => treatment.conditionTypes.some(type => type.conditionType === item.category))
     if(linked && !condition) throw Error('Review the linked plant condition before recording this application.')

@@ -11,8 +11,7 @@ import { randomUUID } from 'node:crypto'
 import { prisma } from '../lib/prisma'
 import { hashToken } from '../lib/auth'
 import { operations } from '../lib/integrations/registry'
-import { restRequest } from '../lib/integrations/rest'
-import { mcpRequest } from '../lib/integrations/mcp'
+import { restRequest, mcpRequest } from './check-integrations-wire'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
@@ -30,7 +29,7 @@ for (const key of [
   'AXILDB_INTEGRATION_CLIENT_RATE_LIMIT',
   'AXILDB_INTEGRATION_INCOMING_RATE_LIMIT',
 ])
-  process.env[key] = '100000'
+  process.env[key] = '10000'
 const base = process.env.NEXT_PUBLIC_APP_URL
 async function main() {
   const suffix = randomUUID(),
@@ -287,6 +286,7 @@ async function main() {
         name: 'media_image_read',
         arguments: image,
       })
+      assert.deepEqual(actual.structuredContent, await check('media/image/read', image))
       assert.equal(
         (actual.content as { type: string }[])[1]?.type,
         'image',

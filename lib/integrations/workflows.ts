@@ -121,14 +121,14 @@ export async function previewState(db: Prisma.TransactionClient, context: Integr
       if(conditionLinks&&applications._count&&!documentedInterval(treatment.minimumIntervalDays))
         return fail(422,'treatment_interval_required')
       const linked=conditionLinks?.get(plant.id)
-      const condition=conditionLinks ? conditions.find(c=>c.id===linked)
-        : conditions.find(c=>treatment.conditionTypes.some(t=>t.conditionType===c.category))
+      const condition=linked ? conditions.find(c=>c.id===linked) : undefined
       if(linked&&!condition)return fail(409,'review_linked_condition')
       const plantWarnings=treatmentSafetyWarnings({treatment,conditionCategory:condition?.category,applicableConditionTypes:treatment.conditionTypes.map(c=>c.conditionType),tagCautions:treatment.cautionTags.filter(c=>tags?.tags.some(t=>t.plantTagId===c.plantTagId)),activeBloom:!!blooms.length,activeQuarantine:!!quarantines.length,lastAppliedAt:applications._max.appliedAt??undefined,now:new Date(data.appliedAt)})
       if(plantWarnings.some(w=>w.severity==='BLOCKING')||(treatment.maximumApplications!=null&&applications._count>=treatment.maximumApplications))return fail(422,'treatment_safety_conflict')
       for(const warning of plantWarnings)warnings.push(`${plant.plantId}: ${warning.message}`)
       states.push({conditions,blooms,quarantines,tags,applications})
     }
+    if (!conditionLinks) warnings.push('This standalone treatment leaves plant conditions unlinked.')
     warnings.push(advancesRegimen
       ? 'Review the product label. Only the selected treatment steps and their dependent workflow stages can advance.'
       : 'These quantities are reported facts, not verified pesticide directions. No follow-ups or treatment plan steps will be changed.')

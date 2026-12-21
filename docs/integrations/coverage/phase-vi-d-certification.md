@@ -1,6 +1,8 @@
 # Phase VI-D · Certification gates
 
-This is a proposed test plan. Phase VI-A establishes the baseline. The four failing parity checks and the approval wording already prevent certification.
+Phase VI-A established the baseline. [VI-B’s first release](phase-vi-b-01.md) addressed the original blockers. Recheck them against the candidate.
+
+Local regression budgets, set before sampling, allow 3 s and 120 queries for the 5,000-plant queue and 1 s and 60 queries for a 100-member preview (warm p95, 20 reads after first observation). Allow 1.5 GiB peak process RSS and 64 MiB serialized results. Local HTTP should stay under 2 s p95 per transport and 30 s per request, excluding deliberate timeout fixtures. These limits apply to synthetic data on the test host.
 
 ## Release evidence
 

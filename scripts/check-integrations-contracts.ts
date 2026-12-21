@@ -8,6 +8,21 @@ import { quantityEvidence, exactSelection } from '../lib/integrations/care-evide
 import { openApiDocument } from '../lib/integrations/openapi'
 
 runFixture(async ({ user, collectionId, plant, def, auth, grants, prisma: db, sdk, request, call }) => {
+  const unused = await db.fertilizerRecipe.create({data:{collectionId,name:'Retirement sample',draft:true,active:false}})
+  for (const [name,path,args] of [
+    ['products.search','products',{kind:'FERTILIZER'}],
+    ['intelligence.sources.read','intelligence/sources/read',{}],
+    ['recipes.archive','recipes/'+unused.id+'/archive',{expectedUpdatedAt:unused.updatedAt.toISOString(),idempotencyKey:randomUUID()}],
+  ] as const) {
+    const post = name==='recipes.archive'
+    const body={ collectionId,...args }
+    const result=await request(path+(post?'':'?'+new URLSearchParams(body)),post?{method:'POST',body:JSON.stringify(body)}:{method:'GET'})
+    assert.equal(result.status,200,name)
+    const tool=operations.find(op=>op.id===name)!
+    const answer=await sdk.callTool({name:tool.mcp.toolName,arguments:post?{...body,id:unused.id}:body})
+    assert.deepEqual(answer.structuredContent,await result.json(),name)
+  }
+  assert((await db.fertilizerRecipe.findUniqueOrThrow({where:{id:unused.id}})).archivedAt)
   assert.equal(quantityEvidence(0, 'ML'), '0 mL')
   assert.equal(quantityEvidence(null, 'ML'), 'unknown')
   assert.throws(
@@ -198,6 +213,7 @@ runFixture(async ({ user, collectionId, plant, def, auth, grants, prisma: db, sd
     }
   }
   const type = await db.locationType.create({ data: { collectionId, name: 'Room', abbreviation: 'RM' } })
+  assert.equal((await call('locations.types.list',{})).items[0].id,type.id)
   const location = await db.location.create({
     data: { collectionId, locationTypeId: type.id, name: 'Fixture', code: 'ROOM' },
   })

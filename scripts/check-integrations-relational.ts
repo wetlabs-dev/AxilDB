@@ -3,8 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { prisma } from '../lib/prisma'
 import { hashToken } from '../lib/auth'
 import { operations } from '../lib/integrations/registry'
-import { restRequest } from '../lib/integrations/rest'
-import { mcpRequest } from '../lib/integrations/mcp'
+import { restRequest, mcpRequest } from './check-integrations-wire'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { scaleIngredients } from '../lib/recipe-scaling'
@@ -15,7 +14,7 @@ import { requestHash } from '../lib/integrations/mutations'
 const url=new URL(process.env.DATABASE_URL||'')
 assert(['localhost','127.0.0.1'].includes(url.hostname)&&url.port==='55445'&&url.pathname==='/axildb_integrations','Disposable test database required')
 process.env.NEXT_PUBLIC_APP_URL='https://axildb.example.test'
-for(const key of ['AXILDB_INTEGRATION_RATE_LIMIT','AXILDB_INTEGRATION_USER_RATE_LIMIT','AXILDB_INTEGRATION_CLIENT_RATE_LIMIT','AXILDB_INTEGRATION_INCOMING_RATE_LIMIT'])process.env[key]='100000'
+for(const key of ['AXILDB_INTEGRATION_RATE_LIMIT','AXILDB_INTEGRATION_USER_RATE_LIMIT','AXILDB_INTEGRATION_CLIENT_RATE_LIMIT','AXILDB_INTEGRATION_INCOMING_RATE_LIMIT'])process.env[key]='10000'
 const base=process.env.NEXT_PUBLIC_APP_URL
 async function main() {
   assert.equal(scaleIngredients({amount:1,unit:'L'},{amount:2,unit:'US_GAL'},[{productId:'x',amount:1,unit:'G'}])[0].amount,'7.57082357')

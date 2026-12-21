@@ -266,7 +266,14 @@ runFixture(
       plantInstanceIds: [a.id],
     })
     await approve(regimen.previewId)
-    const { id: preparationId } = await commit('treatments.regimen', regimen.previewId)
+    const confirm = { previewId: regimen.previewId, idempotencyKey: randomUUID() }
+    const { id: preparationId } = await call('treatments.regimen.commit', confirm)
+    const member = { collectionId, userId: user.id }
+    await prisma.user.update({ where: { id: user.id }, data: { role: 'SERVER_ADMIN' } })
+    await prisma.collectionMembership.updateMany({ where: member, data: { status: 'REMOVED' } })
+    await call('treatments.regimen.commit', confirm, true)
+    await prisma.collectionMembership.updateMany({ where: member, data: { status: 'ACTIVE' } })
+    await prisma.user.update({ where: { id: user.id }, data: { role: user.role } })
     const assessment = await plan(a.id)
     await reviewed('treatments.evaluate', {
       ...(await selection(a.id)),

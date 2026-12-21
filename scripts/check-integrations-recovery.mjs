@@ -65,6 +65,10 @@ try {
       expiresAt: new Date(Date.now() + 600000),
     },
   })
+  const tombstone = await db.integrationMutationReceipt.create({
+    data: { authorizationId: grant.id, operation: preview.operation, key: name,
+      requestHash: randomUUID(), result: { status: 'receipt_expired' } },
+  })
   const dump = docker('pg_dump', '-U', 'postgres', '-Fc', 'axildb_integrations')
   docker('createdb', '-U', 'postgres', name)
   created = true
@@ -115,6 +119,11 @@ try {
   assert.equal(row.tokenHash, null)
   assert.ok(row.revokedAt)
   assert.equal(row.needsReauthorization, true)
+  const saved = await restored.query(
+    'SELECT "requestHash",result FROM "IntegrationMutationReceipt" WHERE "authorizationId"=$1 AND operation=$2 AND key=$3',
+    [grant.id, preview.operation, name]
+  )
+  assert.deepEqual(saved.rows, [{ requestHash: tombstone.requestHash, result: tombstone.result }])
   const roleUrl = new URL(restoredUrl)
   roleUrl.username = 'axildb_oauth'
   roleUrl.password = secret.databasePassword

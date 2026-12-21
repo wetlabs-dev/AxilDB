@@ -99,6 +99,29 @@ async function main(){
       const result=await read()
       metrics[name+'Ms']=Math.round(performance.now()-start)
       metrics[name+'Queries']=queries
+      if (process.env.PROTOCOL_SCALE === '1' && ['queue','preview'].includes(name)) {
+        const bytes = Buffer.byteLength(JSON.stringify(result))
+        const samples:number[]=[]
+        if(name==='queue') assert(revisionReads<=2)
+        let maximum=queries
+        for(let i=0;i<20;i++){
+          queries=0
+          const before=performance.now()
+          const startReads=revisionReads
+          const next=await read()
+          if(name==='queue') assert(revisionReads-startReads<=2)
+          samples.push(Math.ceil(performance.now()-before))
+          maximum=Math.max(queries,maximum)
+          if(Array.isArray(result)) assert.equal((next as unknown[]).length,result.length)
+          else assert.equal((next as {count:number}).count,100)
+        }
+        samples.sort((a,b)=>a-b)
+        const rssKiB=process.resourceUsage().maxRSS
+        console.log('Certification scale',JSON.stringify({size,name,first:metrics[name+'Ms'],p50:samples[9],p95:samples[18],maximum,bytes,rssKiB}))
+        assert(samples[18]<=(name==='queue'?3000:1000))
+        assert(maximum<=(name==='queue'?120:60))
+        assert(bytes<=64*1024**2 && rssKiB<=1.5*1024**2)
+      }
       return result
     }
     const archive=await measure('archive',()=>dashboard(client,collectionId,userId,{tab:'history',sort:'accession'},'UTC',now))
@@ -127,7 +150,8 @@ async function main(){
     assert.equal(page.total,expected)
     assert.equal(page.accessions,size)
     assert.equal(page.rows.length,25)
-    const preview=await measure('preview',()=>transaction(client,db=>previewEnrollment(db,actor,'scale-test-'+size,{
+    let sampleNumber=0
+    const preview=await measure('preview',()=>transaction(client,db=>previewEnrollment(db,actor,'scale-test-'+size+'-'+sampleNumber++,{
       revisionId:protocols[2].revisionId,title:'Preview',targets:{by:'ACCESSION',ids:ids.slice(0,100)},values:{}},now)))
     assert.equal(preview.count,100)
     revisionReads=0
@@ -141,7 +165,7 @@ async function main(){
     assert.equal(tasks.length,expected)
     assert.equal(new Set(tasks.map(t=>t.key)).size,expected)
     assert.equal(new Set(tasks.map(t=>t.plantInstanceId)).size,size)
-    assert(revisionReads<=2)
+    if(process.env.PROTOCOL_SCALE !== '1') assert(revisionReads<=2)
     console.log('Workflow scale',JSON.stringify({...metrics,revisionReads}))
   }
   // Test each filter against the same known row, then change one value at

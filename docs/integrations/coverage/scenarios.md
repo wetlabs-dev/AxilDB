@@ -50,7 +50,7 @@ The outcome covers the entire requested journey, including the last verification
 
 ## I · Regimen for 68 plants
 
-**Release 4.** Review `treatments.safety.read` and enroll the exact set with `treatments.enroll.*`. Use `treatments.plans.read` and existing `treatments.preparation.*` for the actual shared application. Follow with `treatments.evaluate.*` when evidence is available.
+**Release 4.** Review `treatments.safety.read` and enroll the exact set with `treatments.enroll.*`. Use `treatments.plans.read` and `treatments.regimen.*` with each selected step and version for the actual application. Verify with `treatments.preparation.read`. Do not submit a second standalone preparation for the same work. Follow with `treatments.evaluate.*` when evidence is available.
 
 **Earlier assessment.** **Additional native intervention for the campaign.** `recipes.read` → `protocols.templates.read` → `care.plans.*` for an individual plan. Create the exact bulk regimen in AxilDB. Generic botanical enrollment is limited to 50 and rejects this kind. `protocols.progress.read` and `care.plans.read` resolve current enrollments and pending steps. Use `treatments.regimen.*` with the exact plant, step and version for each treated participant, then `treatments.preparation.read`. Repeat with 67 selected, inspect the omitted participant separately. Do not divide one preparation across fictitious batches. Check every measured amount and the number of unknown volumes before attesting. The 68-participant native exercise and the shared preparation and SDK component tests were separate. B-HLT-06.
 

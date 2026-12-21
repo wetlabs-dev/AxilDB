@@ -25,13 +25,13 @@ export async function restRequest(request: Request, segments: string[]) {
     if (!input || Array.isArray(input) || typeof input !== 'object') return fail(400, 'invalid_input')
     for (const [key, value] of params) {
       if (Object.hasOwn(input, key)) return fail(400, 'duplicate_parameter')
-      input[key] = value
+      Object.defineProperty(input, key, { value, enumerable: true, writable: true, configurable: true })
     }
     const pattern = op.path.slice('/api/v1/'.length).split('/')
     const idIndex = pattern.indexOf('{id}')
     if (idIndex >= 0) { if (Object.hasOwn(input, 'id')) return fail(400,'duplicate_parameter'); input.id = segments[idIndex] }
     const key = request.headers.get('Idempotency-Key')
-    if (key) { if (input.idempotencyKey && input.idempotencyKey !== key) return fail(400,'idempotency_key_mismatch'); input.idempotencyKey = key }
+    if (key !== null) { if (Object.hasOwn(input, 'idempotencyKey') && input.idempotencyKey !== key) return fail(400,'idempotency_key_mismatch'); input.idempotencyKey = key }
     const result = await executeOperation({...context,requestId}, op, input)
     await recordActivity(context, requestId, operation, 'REST', 200, start)
     return Response.json(result, { headers: { ...privateHeaders, 'X-Request-ID': requestId } })

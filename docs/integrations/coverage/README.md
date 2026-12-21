@@ -1,6 +1,6 @@
 # AxilDB integration coverage
 
-**Current reference for [Phase VI-C reviews and coordinated care](phase-vi-c-02.md) against `e7a04a4`.** There are 523 registered operations across REST and MCP. We assessed 500 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+**[Phase VI-D local certification](phase-vi-d-results.md)** builds on [coordinated care](phase-vi-c-02.md) at `e096bd7`. There are 523 registered operations across REST and MCP. We assessed 500 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
 
 [Phase VI-C release 1](phase-vi-c-01.md) introduced the grant planner, history cursors and retry guidance. [Compatibility checks](compatibility.md) now run on each native release.
 
@@ -39,15 +39,15 @@ First-party OAuth identifies the connection. The client ceiling, individual gran
 
 | Group | Examples available | Important limits |
 |---|---|---|
-| [Core Access](capabilities/core.json) | Identity and approval lookup | No general activity feed. Keep MFA, grants, server administration and backups in AxilDB. |
-| [Collection Management](../collection-management.md) | Search, reviewed acquisition and movement | Local identity and purchase corrections require review. Merges and hierarchy editing stay in AxilDB. |
-| [Care & Husbandry](../operations.md) | Queue, intervals and care recording | Up to 50 targets for routine previews. No complete quiet-day configuration. |
-| [Health & Treatments](../workflows.md) | Observations and single-product shared applications | Up to 100 participants. Review individual amounts before approval. Outcome correction is incomplete. |
-| [Botanical Lifecycle](../botanical-lifecycle.md) | Propagation, parentage, blooms and sports | Registration and historical corrections are restricted or incomplete. |
-| [Products & Recipes](../workflows.md) | Label analysis, private inventory, reviewed retirement, scaling and comparison | Send the entire formulation. Native fields exceed the external projection. |
-| [Intelligence & Research](../collection-intelligence.md) | Bounded reports and proposed recommendations | Some aggregates lack member lists. Provider controls stay private. |
-| [Media & Documentation](../visual-records.md) | Approved photos, reports and handoffs | Upload and publish in AxilDB. Select up to 20 targets per report. |
-| [Workflows & Automation](../workflows.md) | Enroll and review progression | Up to 50 in generic enrollment. Use AxilDB to author complex stages. |
+| [Core Access](capabilities/core.json) | Preferences, history and approval lookup | Keep MFA setup, grant administration and backups in AxilDB. |
+| [Collection Management](../collection-management.md) | Search, acquisition, movement, merges and location edits | Review the exact impact in AxilDB before consolidation. |
+| [Care & Husbandry](../operations.md) | Queue, intervals, Quiet Days and care recording | Up to 50 routine targets or 500 active plants in a definition cadence review. |
+| [Health & Treatments](../workflows.md) | Observations, treatments and corrections | Review the specific regimen steps. Distinguish batch totals from measured amounts per plant. |
+| [Botanical Lifecycle](../botanical-lifecycle.md) | Propagation, parentage, blooms and sports | Recording evidence never establishes formal registration. |
+| [Products & Recipes](phase-vi-b-08.md) | Review formulations, precautions and substrate versions | A successful validation does not verify the manufacturer’s directions. |
+| [Intelligence & Research](../collection-intelligence.md) | Reports, evidence and watch scheduling | Check the report limits. Provider controls stay private. |
+| [Media & Documentation](phase-vi-b-07.md) | Photos, reports and handoffs | Complete requested uploads in AxilDB. Hosted downloads remain unverified. |
+| [Workflows & Automation](phase-vi-b-05.md) | Draft, simulate, enroll and review progression | Up to 50 in generic enrollment. Use the regimen path for treatment steps. |
 
 ## How to use a record
 

@@ -8,8 +8,7 @@ import { hashToken } from '../lib/auth'
 import { prisma } from '../lib/prisma'
 import { validateGrants } from '../lib/integrations/authorization'
 import { operations } from '../lib/integrations/registry'
-import { restRequest } from '../lib/integrations/rest'
-import { mcpRequest } from '../lib/integrations/mcp'
+import { restRequest, mcpRequest } from './check-integrations-wire'
 
 const url = new URL(process.env.DATABASE_URL || '')
 assert.equal(url.host, '127.0.0.1:55445')

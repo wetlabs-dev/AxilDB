@@ -74,6 +74,24 @@ export function problem(error: unknown, requestId = randomUUID()) {
   if (status === 429) headers['Retry-After'] = '60'
   return Response.json({ type: 'about:blank', title: code, ...detail }, { status, headers })
 }
+// JSON.parse keeps only the last member. Scan the already validated JSON
+// tokens so duplicate (including escaped) keys cannot change an approved input.
+function uniqueMembers(raw: string) {
+  const objects: Set<string>[] = []
+  for (const token of raw.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}]/g)) {
+    const value = token[0]
+    if (value === '{') objects.push(new Set())
+    else if (value === '}') objects.pop()
+    else if (value.endsWith(':')) {
+      const key = JSON.parse(value.slice(0, -1)) as string
+      const current = objects[objects.length - 1]
+      if (current.has(key)) return false
+      current.add(key)
+    }
+  }
+  return true
+}
+
 export async function readBoundedJson(request: Request) {
   const max = boundedSetting('AXILDB_INTEGRATION_MAX_BODY_BYTES', 65536, 1024, 1048576)
   if (!request.headers.get('content-type')?.startsWith('application/json')) return fail(415, 'json_required')
@@ -93,7 +111,12 @@ export async function readBoundedJson(request: Request) {
       if (size > max) { await reader.cancel(); return fail(413, 'request_too_large') }
       chunks.push(part.value)
     }
-    try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown } catch { return fail(400, 'invalid_json') }
+    try {
+      const raw = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
+      const value: unknown = JSON.parse(raw)
+      if (!uniqueMembers(raw)) throw Error()
+      return value
+    } catch { return fail(400, 'invalid_json') }
   } finally { clearTimeout(timeout); reader.releaseLock() }
 }
 

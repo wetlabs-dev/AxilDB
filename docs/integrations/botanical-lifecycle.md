@@ -39,7 +39,7 @@ History pages default to 20 records and cap at 50 with offset up to 10,000. Supp
 
 ## Remaining work
 
-The propagation contract derives child type and begins at PENDING. Native notes, later date corrections, sport reversion and the optional registration number on promotion are absent. Bloom updates cannot rewrite historical intervals or clear counts. Approved bloom images are available separately through `media.timeline.read`. The [findings](coverage/gaps-health.md) distinguish these gaps from proposed product features. No separate pollination-attempt, pollen-stock, harvested seed-lot or accession dormancy transition was identified. Do not infer any from parent links or husbandry guidance.
+For the expanded `lifecycle.*` operations, see [botanical records](coverage/phase-vi-b-05.md). The original `botany.*` propagation contract derives child type and begins at PENDING. Native notes, later date corrections, sport reversion and the optional registration number on promotion are absent. Bloom updates cannot rewrite historical intervals or clear counts. Approved bloom images are available separately through `media.timeline.read`. The [findings](coverage/gaps-health.md) distinguish these gaps from proposed product features. No separate pollination-attempt, pollen-stock, harvested seed-lot or accession dormancy transition was identified. Do not infer any from parent links or husbandry guidance.
 
 ## Historical validation and release boundary
 

@@ -98,7 +98,7 @@ Effective access is the intersection of enabled deployment and database policy, 
 - **Collection:** selected collections and their eligible resources, including future additions.
 - **Location:** selected locations; descendants only with explicit `includeDescendants`. Traversal is bounded to 32 levels and 5,000 locations. Accession collection and selected location collection must agree. Moving a plant immediately changes location-scoped access.
 - **Resource:** selected accession IDs; current collection access is still required.
-- **Self:** minimal account context and integration info.
+- **Self** includes account context, personal preferences, tool prerequisites and approval status for the connection.
 - **Global:** validated, collection-independent botanical definitions only. It never implies access to referring accessions.
 
 A permission can have multiple scope entries; scopes union within that permission, then intersect with current user access. Different permissions can have entirely different scope sets. Global and collection-owned definitions remain distinct. Parent location IDs are redacted if excluded by the location operation’s scope. Related collection/location/definition IDs on accessions require their respective read grants; otherwise they are null. Canonical collection-qualified links are returned only when collection context is authorized. These original accession summaries omit notes, photos, lineage, prices, credentials, email and private provenance. Dedicated operations expose additional fields subject to their own checks.

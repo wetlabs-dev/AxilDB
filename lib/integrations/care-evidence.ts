@@ -67,8 +67,8 @@ export function recordingSummary(
   } else {
     summary.push(
       'Treatment application · ' + data.appliedAt + ' · ' + data.applicationMethod,
-      'Dose · ' + quantityEvidence(data.doseAmount, data.doseUnit),
-      'Water volume · ' + quantityEvidence(data.waterVolumeMl, 'mL')
+      'Batch dose · ' + quantityEvidence(data.doseAmount, data.doseUnit),
+      'Batch water volume · ' + quantityEvidence(data.waterVolumeMl, 'mL')
     )
   }
   if (recipeName) summary.push('Recipe · ' + recipeName)

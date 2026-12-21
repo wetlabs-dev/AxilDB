@@ -12,8 +12,7 @@ import { randomUUID } from 'node:crypto'
 import { prisma } from '../lib/prisma'
 import { hashToken } from '../lib/auth'
 import { operations } from '../lib/integrations/registry'
-import { restRequest } from '../lib/integrations/rest'
-import { mcpRequest } from '../lib/integrations/mcp'
+import { restRequest, mcpRequest } from './check-integrations-wire'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
@@ -651,6 +650,14 @@ async function main() {
     assert.equal(await prisma.treatmentPlan.count({where:{plantInstanceId:single.id}}),0)
     const saved=await check('care/plans/commit',planRequest)
     assert.deepEqual(await check('care/plans/commit',planRequest),saved)
+    assert.deepEqual((await sdk.callTool({name:'care_plans_commit',arguments:planRequest})).structuredContent,saved)
+    await prisma.user.update({where:{id:user.id},data:{role:'SERVER_ADMIN'}})
+    const planMember={collectionId,userId:user.id}
+    await prisma.collectionMembership.updateMany({where:planMember,data:{status:'REMOVED'}})
+    await check('care/plans/commit',planRequest,403)
+    assert((await sdk.callTool({name:'care_plans_commit',arguments:planRequest})).isError)
+    await prisma.collectionMembership.updateMany({where:planMember,data:{status:'ACTIVE'}})
+    await prisma.user.update({where:{id:user.id},data:{role:user.role}})
     const linked=await prisma.treatmentPlan.findUniqueOrThrow({where:{id:saved.id},include:{protocolEnrollment:true,steps:true}})
     assert.equal(linked.protocolEnrollment?.revisionId,customRevision.id)
     const activation=await prisma.protocolHistory.findFirstOrThrow({where:{collectionId,

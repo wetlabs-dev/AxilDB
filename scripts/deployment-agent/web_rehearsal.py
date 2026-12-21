@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+import os
 import secrets
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -18,6 +19,8 @@ def check_release_images(release):
                       for kind, tag in release['tags'].items()}
     web.check_images(release)
     for kind, image in release['ids'].items():
+        require(web.run('docker','run','--rm','--network','none',image,'cat','/app/REVISION')
+                == release['revision'], 'Fixture revision mismatch for '+kind)
         web.verify_packages(kind, image)
         print(release['revision'], kind, image)
 
@@ -88,17 +91,21 @@ def main(root, current=False):
         current=True
         revision='c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7'
         prefix='axil-operations-old:'
-    replacement=sys.argv[1:]==['--workflows-amd64','--replacement-db']
+    # A post-migration installation must start with the 163-table schema.
+    baseline = sys.argv[2] if len(sys.argv)==3 and sys.argv[1]=='--current-amd64' else None
+    if sys.argv[1:2]==['--current-amd64']:
+        require(baseline is not None and web.SHA.fullmatch(baseline) and baseline != REVISION, 'Expected a different baseline commit')
+    replacement=baseline is not None or sys.argv[1:]==['--workflows-amd64','--replacement-db']
     amd64=replacement or sys.argv[1:]==['--workflows-amd64']
     protocols=amd64 or sys.argv[1:]==['--workflows']
     if protocols:
         current=True
-        revision='a06d2c1bb892ec3596aca3c267992ff26d0c073b'
+        revision=baseline or 'a06d2c1bb892ec3596aca3c267992ff26d0c073b'
         prefix='axil-workflows-old:'
     if amd64:
         require(REVISION != 'unknown', 'Set AXILDB_WORKFLOW_REHEARSAL to the candidate commit')
         prefix='axil-workflow-test:'+revision+'-'
-    count=153 if current else 149
+    count=163 if baseline else 153 if current else 149
     old=dict(revision=revision,tags={k:prefix+k for k in ('runner','worker','backup')})
     new=dict(protocols=protocols,revision=REVISION if protocols else 'unknown',tags={k:(PREFIX if protocols else 'axil-phase2:')+k for k in old['tags']})
     if amd64:
@@ -107,14 +114,21 @@ def main(root, current=False):
     folder=root/('axilp2'+secrets.token_hex(8))
     folder.mkdir()
     generate(folder/'credentials')
-    for p in (folder/'credentials').iterdir():
-        p.chmod(0o444)
+    if os.getuid()!=0:
+        for p in (folder/'credentials').iterdir():
+            p.chmod(0o444)
     for name in ['hold','media/uploads','media/labels','media/backups']:
         path=folder/name
         path.mkdir(parents=True,exist_ok=True)
-        path.chmod(0o777)
+        if os.getuid()==0:
+            os.chown(path,10001,10001)
+        else:
+            path.chmod(0o777)
+    (folder/'media/backups/.migration').mkdir(mode=0o755)
     for name in ['labels','uploads']:
-        (folder/'media'/name/'fixture').write_text('preserved')
+        sample = folder/'media'/name/'fixture'
+        sample.write_text('preserved')
+        sample.chmod(0o644)
     config=compose_model(folder,old['tags'],revision)
     if replacement:
         # Change only the disposable source. The restore must select the
@@ -165,7 +179,7 @@ node scripts/oauth/provision.mjs'''])
             database_image = recovery_database(dict(source=dict(images=dict(db=expected))), db)
             print('Verified recovery database', database_image)
         drill(isolated,folder/'media/backups/web-test',old['tags'],revision,before.splitlines()[0],
-              expected_tables=153 if current else 149,
+              expected_tables=count,
               exercise=rehearsal,database_image=database_image)
         require(schema(db)==count and query(db,OAUTH)==before,'Rehearsal changed source')
         if not current:

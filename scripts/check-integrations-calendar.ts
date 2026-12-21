@@ -286,11 +286,16 @@ runFixture(
     await change({ kind: 'remove', id: (await calendar()).items[0].id })
     assert.equal(await count(), 6)
     const wateringEventId = result.results[0].eventId
-    await reviewed('care.watering.correction', {
-      plantInstanceId,
-      wateringEventId,
-      correctedDate: date(-1),
-    })
+    const correctionInput = { plantInstanceId, wateringEventId, correctedDate: date(-1),
+      idempotencyKey: randomUUID(), reason: 'Fixture correction' }
+    const { previewId: correctionId } = await call('care.watering.correction.preview', correctionInput)
+    await approve(correctionId)
+    const confirmation = { previewId: correctionId, idempotencyKey: randomUUID() }
+    await call('care.watering.correction.commit', confirmation)
+    await prisma.collectionMembership.update({ where: { id: member.id }, data: { role: 'GARDENER' } })
+    await call('care.watering.correction.preview', correctionInput, true)
+    await call('care.watering.correction.commit', confirmation, true)
+    await prisma.collectionMembership.update({ where: { id: member.id }, data: { role: 'MANAGER' } })
     const correction = (await history()).items.find(
       (i: { id: string }) => i.id === wateringEventId
     ).amendments[0]

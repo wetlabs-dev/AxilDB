@@ -34,8 +34,8 @@ runFixture(
     const op = 'care.cadence.impact'
     const edit = async (data: object) => {
       const p = await call('care.schedule.preview', {
-        ...data,
         idempotencyKey: randomUUID(),
+        ...data,
       })
       await approve(p.previewId)
       return p.previewId
@@ -106,6 +106,16 @@ runFixture(
           instanceType: 'MOTHER',
         })),
       })
+    const input = { ...definition, change: 'SET', interval: 6, unit: 'DAY', idempotencyKey: randomUUID() }
+    const previewId = await edit(input)
+    const confirmation = { previewId, idempotencyKey: randomUUID() }
+    await call('care.schedule.commit', confirmation)
+    const where = { collectionId, userId: user.id }
+    await prisma.collectionMembership.updateMany({ where, data: { role: 'GARDENER' } })
+    await call('care.schedule.preview', input, true)
+    await call('care.schedule.commit', confirmation, true)
+    await prisma.collectionMembership.updateMany({ where, data: { role: 'MANAGER' } })
+    await schedule({ ...definition, change: 'CLEAR' })
     await add(50)
     const page = await call(op, { ...definition, limit: 50 })
     assert.equal(page.total, 51)
