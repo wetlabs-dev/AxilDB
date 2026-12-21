@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VI-B release 8](coverage/phase-vi-b-08.md) adds 47 default-denied permissions for fertilizer guidance, recorded evidence, treatment safety, substrate versions and ranked preferences.
+
 [Phase VI-B release 7](coverage/phase-vi-b-07.md) adds photo requests, evidence review, mixed labels, domain exports, saved document recovery and private handoffs. All 21 new permissions start disabled.
 
 [Phase VI-B release 6](coverage/phase-vi-b-06.md) adds report members, research tracking, recommendation feedback and personal schedules. All 16 new permissions start disabled.

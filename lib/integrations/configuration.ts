@@ -680,7 +680,7 @@ export async function configuration(
     }
     const previewId = String(input.previewId)
     await db.$queryRaw`SELECT id FROM "IntegrationMutationPreview" WHERE id=${previewId} FOR UPDATE`
-    if (op.handler === 'preparationWrite'||['treatments.batch.commit','treatments.steps.apply.commit','treatments.void.commit'].includes(op.id))
+    if (reviewSpec(op.id)?.domain === 'formulation' || op.handler === 'preparationWrite'||['treatments.batch.commit','treatments.steps.apply.commit','treatments.void.commit'].includes(op.id))
       await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${
         c + ':catalog'
       },0))`

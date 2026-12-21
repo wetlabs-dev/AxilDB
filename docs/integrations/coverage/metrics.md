@@ -6,13 +6,13 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 500 | 415 | 46 | 324 | 26 | 18 | 1 | 78 | 7 | 11.1% | 89.2% | 6.3% | 4.3% | 0.2% |
+| All | 500 | 415 | 46 | 344 | 17 | 7 | 1 | 78 | 7 | 11.1% | 94.0% | 4.1% | 1.7% | 0.2% |
 | [Core Access](capabilities/core.json) | 48 | 16 | 1 | 6 | 3 | 6 | 0 | 29 | 3 | 6.3% | 43.8% | 18.8% | 37.5% | 0.0% |
 | [Collection Management](capabilities/collection.json) | 65 | 60 | 0 | 50 | 10 | 0 | 0 | 5 | 0 | 0.0% | 83.3% | 16.7% | 0.0% | 0.0% |
 | [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 56 | 1 | 1 | 0 | 1 | 1 | 7.9% | 96.8% | 1.6% | 1.6% | 0.0% |
 | [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 61 | 0 | 0 | 0 | 2 | 0 | 14.1% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Botanical Lifecycle](capabilities/lifecycle.json) | 27 | 24 | 3 | 21 | 0 | 0 | 0 | 2 | 1 | 12.5% | 100.0% | 0.0% | 0.0% | 0.0% |
-| [Products & Recipes](capabilities/recipes.json) | 44 | 43 | 2 | 21 | 9 | 11 | 0 | 1 | 0 | 4.7% | 53.5% | 20.9% | 25.6% | 0.0% |
+| [Products & Recipes](capabilities/recipes.json) | 44 | 43 | 2 | 41 | 0 | 0 | 0 | 1 | 0 | 4.7% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Intelligence & Research](capabilities/intelligence.json) | 45 | 27 | 4 | 21 | 2 | 0 | 0 | 18 | 0 | 14.8% | 92.6% | 7.4% | 0.0% | 0.0% |
 | [Media & Documentation](capabilities/media.json) | 75 | 60 | 13 | 45 | 1 | 0 | 1 | 13 | 2 | 21.7% | 96.7% | 1.7% | 0.0% | 1.7% |
 | [Workflows & Automation](capabilities/workflows.json) | 58 | 51 | 8 | 43 | 0 | 0 | 0 | 7 | 0 | 15.7% | 100.0% | 0.0% | 0.0% | 0.0% |
@@ -26,11 +26,11 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | Care & Husbandry | 82 | 82 | 17 | 65 |
 | Health & Treatments | 74 | 74 | 19 | 55 |
 | Botanical Lifecycle | 34 | 34 | 10 | 24 |
-| Products & Recipes | 26 | 26 | 11 | 15 |
+| Products & Recipes | 73 | 73 | 18 | 55 |
 | Intelligence & Research | 33 | 33 | 23 | 10 |
 | Media & Documentation | 44 | 44 | 21 | 23 |
 | Workflows & Automation | 52 | 52 | 14 | 38 |
-| All | 462 | 462 | 147 | 315 |
+| All | 509 | 509 | 154 | 355 |
 
 ## By domain
 
@@ -77,10 +77,10 @@ Each line belongs to the group in its first column.
 | Botanical Lifecycle · Propagation | 7 | 6 | 2 | 4 | 0 | 0 | 0 | 1 | 0 | 33.3% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Botanical Lifecycle · Sport history | 4 | 4 | 0 | 4 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Products & Recipes · Fertilizer lifecycle | 6 | 6 | 2 | 4 | 0 | 0 | 0 | 0 | 0 | 33.3% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Products & Recipes · Formulations | 14 | 14 | 0 | 5 | 7 | 2 | 0 | 0 | 0 | 0.0% | 35.7% | 50.0% | 14.3% | 0.0% |
+| Products & Recipes · Formulations | 14 | 14 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Products & Recipes · Products | 11 | 10 | 0 | 10 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Products & Recipes · Substrate formulations | 12 | 12 | 0 | 2 | 1 | 9 | 0 | 0 | 0 | 0.0% | 16.7% | 8.3% | 75.0% | 0.0% |
-| Products & Recipes · Treatment recipes | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0.0% | 0.0% | 100.0% | 0.0% | 0.0% |
+| Products & Recipes · Substrate formulations | 12 | 12 | 0 | 12 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Products & Recipes · Treatment recipes | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Intelligence & Research · AI assistance | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | — | — | — | — | — |
 | Intelligence & Research · Collection analysis | 13 | 13 | 1 | 12 | 0 | 0 | 0 | 0 | 0 | 7.7% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Intelligence & Research · Collection watches | 5 | 5 | 1 | 4 | 0 | 0 | 0 | 0 | 0 | 20.0% | 100.0% | 0.0% | 0.0% | 0.0% |

@@ -1,3 +1,4 @@
+import { substrateRevision } from '@/lib/substrate-lifecycle'
 import Link from 'next/link'
 import { Archive, Calculator, Layers3, Plus, Sprout } from 'lucide-react'
 import {
@@ -70,8 +71,8 @@ export default async function SubstratesPage({ searchParams }: { searchParams: P
     prisma.substrateRecipe.findMany({
       where: { collectionId: context.collection.id },
       include: {
-        activeVersion: { include: { components: { include: { component: true }, orderBy: { sortOrder: 'asc' } }, _count: { select: { currentAssignments: true, recommendations: true, newHistory: true } } } },
-        versions: { include: { components: { include: { component: true }, orderBy: { sortOrder: 'asc' } }, _count: { select: { currentAssignments: true, recommendations: true, newHistory: true } } }, orderBy: { versionNumber: 'desc' } },
+        activeVersion: { include: { components: { include: { component: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }, _count: { select: { currentAssignments: true, recommendations: true, newHistory: true } } } },
+        versions: { include: { components: { include: { component: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }, _count: { select: { currentAssignments: true, recommendations: true, newHistory: true } } }, orderBy: { versionNumber: 'desc' } },
       },
       orderBy: [{ archivedAt: 'asc' }, { name: 'asc' }],
     }),
@@ -111,8 +112,8 @@ export default async function SubstratesPage({ searchParams }: { searchParams: P
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3"><span><strong>v{version.versionNumber}</strong> · {substrateLabel(version.status)} · {Number(version.totalPercent)}%<span className="ml-2 text-xs text-[var(--ax-muted)]">{version._count.currentAssignments} plants · {version._count.recommendations} recommendations</span></span><span className="text-xs font-semibold">Open</span></summary>
                 <div className="grid gap-4 border-t border-[color:var(--ax-border)] p-3">
                   <SubstrateCompositionBar items={version.components} mode="full" />
-                  {version.status === 'DRAFT' ? <SubstrateRecipeEditor collectionSlug={context.collection.slug} components={activeComponents} recipe={recipe} version={version} /> : <p className="rounded-md border border-[#d6dfc9] bg-[#f4f8ed] p-3 text-sm">Published formulation. Its composition is immutable; create a new version to make changes.</p>}
-                  {version.status === 'DRAFT' && <form action={activateSubstrateRecipeVersion}><input type="hidden" name="collectionSlug" value={context.collection.slug} /><input type="hidden" name="substrateRecipeVersionId" value={version.id} /><button className="rounded-md bg-[#2f6b45] px-3 py-2 text-sm font-semibold text-white">Activate v{version.versionNumber}</button></form>}
+                  {version.status === 'DRAFT' ? <SubstrateRecipeEditor collectionSlug={context.collection.slug} components={activeComponents} key={substrateRevision(recipe, version)} recipe={recipe} version={version} expectedRevision={substrateRevision(recipe, version)} /> : <p className="rounded-md border border-[#d6dfc9] bg-[#f4f8ed] p-3 text-sm">Published formulation. Its composition is immutable; create a new version to make changes.</p>}
+                  {version.status === 'DRAFT' && <form action={activateSubstrateRecipeVersion}><input type="hidden" name="expectedRevision" value={substrateRevision(recipe, version)} /><input type="hidden" name="collectionSlug" value={context.collection.slug} /><input type="hidden" name="substrateRecipeVersionId" value={version.id} /><button className="rounded-md bg-[#2f6b45] px-3 py-2 text-sm font-semibold text-white">Activate v{version.versionNumber}</button></form>}
                   <details><summary className="cursor-pointer text-sm font-semibold"><Calculator className="mr-1 inline h-4 w-4" />Batch calculator</summary><div className="mt-2"><SubstrateBatchCalculator components={version.components.map((row) => ({ name: row.component.name, percentByVolume: row.percentByVolume, component: row.component }))} /></div></details>
                 </div>
               </details>)}

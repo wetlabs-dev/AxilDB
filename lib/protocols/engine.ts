@@ -1,3 +1,4 @@
+import { rankedSubstrate } from '../substrate-recommendations'
 import { maxActiveSettings } from './definition'
 import { destinationConflict,destinationHold } from './destinations'
 import { evidenceAttention, openMatches } from './evidence-review'
@@ -129,7 +130,7 @@ async function resolveSubstrate(db:DB,collectionId:string,plantDefinitionId:stri
     where:{collectionId,plantDefinitionId,suitability:'RECOMMENDED',
       recipeVersion:{collectionId,status:'ACTIVE',activeForRecipe:{collectionId,archivedAt:null},recipe:{collectionId,archivedAt:null}}},
     orderBy:[{rank:'asc'},{id:'asc'}],take:2,select:{rank:true,substrateRecipeVersionId:true}})
-  const substrate=options.length&&options[0].rank!==options[1]?.rank?options[0].substrateRecipeVersionId:null
+  const substrate=rankedSubstrate(options).workflowVersionId
   const reason=!substrate?substrateHold:pinned&&pinned!==substrate?changedSubstrateHold:null
   return {substrate,pinned,reason}
 }

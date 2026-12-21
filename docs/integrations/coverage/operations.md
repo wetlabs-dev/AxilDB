@@ -240,8 +240,8 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 | health.quarantine.commit | POST /api/v1/health/quarantine/commit | health_quarantine_commit | [health.quarantine.start](capabilities/health.json), [health.quarantine.update](capabilities/health.json), [health.quarantine.release](capabilities/health.json), [health.quarantine.cancel](capabilities/health.json) |
 | health.transitions.read | POST /api/v1/health/transitions/read | health_transitions_read | [health.conditions.read](capabilities/health.json), [health.quarantine.read](capabilities/health.json) |
 | treatments.safety.read | POST /api/v1/treatments/safety/read | treatments_safety_read | [health.recipes.select](capabilities/health.json), [health.applications.review](capabilities/health.json) |
-| treatments.batches.read | POST /api/v1/treatments/batches/read | treatments_batches_read | [health.preparations.read](capabilities/health.json) |
-| treatments.applications.read | POST /api/v1/treatments/applications/read | treatments_applications_read | [health.applications.history](capabilities/health.json), [health.applications.report](capabilities/health.json) |
+| treatments.batches.read | POST /api/v1/treatments/batches/read | treatments_batches_read | [health.preparations.read](capabilities/health.json), [recipes.formula.snapshot](capabilities/recipes.json) |
+| treatments.applications.read | POST /api/v1/treatments/applications/read | treatments_applications_read | [health.applications.history](capabilities/health.json), [health.applications.report](capabilities/health.json), [recipes.formula.snapshot](capabilities/recipes.json) |
 | treatments.plans.read | POST /api/v1/treatments/plans/read | treatments_plans_read | [health.plans.read](capabilities/health.json) |
 | treatments.batch.preview | POST /api/v1/treatments/batch/preview | treatments_batch_preview | [health.applications.record](capabilities/health.json), [health.applications.batch](capabilities/health.json), [health.preparations.measure](capabilities/health.json) |
 | treatments.batch.commit | POST /api/v1/treatments/batch/commit | treatments_batch_commit | [health.applications.record](capabilities/health.json), [health.applications.batch](capabilities/health.json), [health.preparations.measure](capabilities/health.json) |
@@ -338,6 +338,53 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 
 | Operation | REST | MCP | Related capabilities |
 |---|---|---|---|
+| recipes.formula.history | POST /api/v1/recipes/formula/history | recipes_formula_history | [recipes.formula.snapshot](capabilities/recipes.json) |
+| recipes.preferences.read | POST /api/v1/recipes/preferences/read | recipes_preferences_read | [recipes.substrate.recommend](capabilities/recipes.json) |
+| recipes.preferences.add.preview | POST /api/v1/recipes/preferences/add/preview | recipes_preferences_add_preview | [recipes.substrate.preference](capabilities/recipes.json) |
+| recipes.preferences.add.commit | POST /api/v1/recipes/preferences/add/commit | recipes_preferences_add_commit | [recipes.substrate.preference](capabilities/recipes.json) |
+| recipes.preferences.edit.preview | POST /api/v1/recipes/preferences/edit/preview | recipes_preferences_edit_preview | [recipes.substrate.preference](capabilities/recipes.json) |
+| recipes.preferences.edit.commit | POST /api/v1/recipes/preferences/edit/commit | recipes_preferences_edit_commit | [recipes.substrate.preference](capabilities/recipes.json) |
+| recipes.preferences.remove.preview | POST /api/v1/recipes/preferences/remove/preview | recipes_preferences_remove_preview | [recipes.substrate.preference](capabilities/recipes.json) |
+| recipes.preferences.remove.commit | POST /api/v1/recipes/preferences/remove/commit | recipes_preferences_remove_commit | [recipes.substrate.preference](capabilities/recipes.json) |
+| recipes.preferences.accept.preview | POST /api/v1/recipes/preferences/accept/preview | recipes_preferences_accept_preview | [recipes.substrate.preference](capabilities/recipes.json) |
+| recipes.preferences.accept.commit | POST /api/v1/recipes/preferences/accept/commit | recipes_preferences_accept_commit | [recipes.substrate.preference](capabilities/recipes.json) |
+| recipes.formula.read | POST /api/v1/recipes/formula/read | recipes_formula_read | [recipes.formula.read](capabilities/recipes.json) |
+| recipes.formula.create.preview | POST /api/v1/recipes/formula/create/preview | recipes_formula_create_preview | [recipes.formula.create](capabilities/recipes.json), [recipes.formula.draft](capabilities/recipes.json) |
+| recipes.formula.create.commit | POST /api/v1/recipes/formula/create/commit | recipes_formula_create_commit | [recipes.formula.create](capabilities/recipes.json), [recipes.formula.draft](capabilities/recipes.json) |
+| recipes.formula.patch.preview | POST /api/v1/recipes/formula/patch/preview | recipes_formula_patch_preview | [recipes.formula.edit](capabilities/recipes.json) |
+| recipes.formula.patch.commit | POST /api/v1/recipes/formula/patch/commit | recipes_formula_patch_commit | [recipes.formula.edit](capabilities/recipes.json) |
+| recipes.formula.deactivate.preview | POST /api/v1/recipes/formula/deactivate/preview | recipes_formula_deactivate_preview | [recipes.formula.draft](capabilities/recipes.json) |
+| recipes.formula.deactivate.commit | POST /api/v1/recipes/formula/deactivate/commit | recipes_formula_deactivate_commit | [recipes.formula.draft](capabilities/recipes.json) |
+| recipes.safety.read | POST /api/v1/recipes/safety/read | recipes_safety_read | [recipes.treatment.recipe-read](capabilities/recipes.json), [recipes.treatment.safety](capabilities/recipes.json) |
+| recipes.safety.create.preview | POST /api/v1/recipes/safety/create/preview | recipes_safety_create_preview | [recipes.treatment.recipe-create](capabilities/recipes.json), [recipes.treatment.safety](capabilities/recipes.json) |
+| recipes.safety.create.commit | POST /api/v1/recipes/safety/create/commit | recipes_safety_create_commit | [recipes.treatment.recipe-create](capabilities/recipes.json), [recipes.treatment.safety](capabilities/recipes.json) |
+| recipes.safety.edit.preview | POST /api/v1/recipes/safety/edit/preview | recipes_safety_edit_preview | [recipes.treatment.recipe-edit](capabilities/recipes.json), [recipes.treatment.safety](capabilities/recipes.json) |
+| recipes.safety.edit.commit | POST /api/v1/recipes/safety/edit/commit | recipes_safety_edit_commit | [recipes.treatment.recipe-edit](capabilities/recipes.json), [recipes.treatment.safety](capabilities/recipes.json) |
+| recipes.safety.starters.preview | POST /api/v1/recipes/safety/starters/preview | recipes_safety_starters_preview | [recipes.treatment.starters](capabilities/recipes.json) |
+| recipes.safety.starters.commit | POST /api/v1/recipes/safety/starters/commit | recipes_safety_starters_commit | [recipes.treatment.starters](capabilities/recipes.json) |
+| recipes.mix.components | POST /api/v1/recipes/mix/components | recipes_mix_components | [recipes.substrate.list](capabilities/recipes.json) |
+| recipes.mix.list | POST /api/v1/recipes/mix/list | recipes_mix_list | [recipes.substrate.list](capabilities/recipes.json) |
+| recipes.mix.read | POST /api/v1/recipes/mix/read | recipes_mix_read | [recipes.substrate.list](capabilities/recipes.json) |
+| recipes.mix.component.create.preview | POST /api/v1/recipes/mix/component/create/preview | recipes_mix_component_create_preview | [recipes.substrate.component](capabilities/recipes.json) |
+| recipes.mix.component.create.commit | POST /api/v1/recipes/mix/component/create/commit | recipes_mix_component_create_commit | [recipes.substrate.component](capabilities/recipes.json) |
+| recipes.mix.component.edit.preview | POST /api/v1/recipes/mix/component/edit/preview | recipes_mix_component_edit_preview | [recipes.substrate.component](capabilities/recipes.json) |
+| recipes.mix.component.edit.commit | POST /api/v1/recipes/mix/component/edit/commit | recipes_mix_component_edit_commit | [recipes.substrate.component](capabilities/recipes.json) |
+| recipes.mix.component.status.preview | POST /api/v1/recipes/mix/component/status/preview | recipes_mix_component_status_preview | [recipes.substrate.component-status](capabilities/recipes.json) |
+| recipes.mix.component.status.commit | POST /api/v1/recipes/mix/component/status/commit | recipes_mix_component_status_commit | [recipes.substrate.component-status](capabilities/recipes.json) |
+| recipes.mix.create.preview | POST /api/v1/recipes/mix/create/preview | recipes_mix_create_preview | [recipes.substrate.create](capabilities/recipes.json) |
+| recipes.mix.create.commit | POST /api/v1/recipes/mix/create/commit | recipes_mix_create_commit | [recipes.substrate.create](capabilities/recipes.json) |
+| recipes.mix.edit.preview | POST /api/v1/recipes/mix/edit/preview | recipes_mix_edit_preview | [recipes.substrate.edit](capabilities/recipes.json) |
+| recipes.mix.edit.commit | POST /api/v1/recipes/mix/edit/commit | recipes_mix_edit_commit | [recipes.substrate.edit](capabilities/recipes.json) |
+| recipes.mix.revise.preview | POST /api/v1/recipes/mix/revise/preview | recipes_mix_revise_preview | [recipes.substrate.revise](capabilities/recipes.json) |
+| recipes.mix.revise.commit | POST /api/v1/recipes/mix/revise/commit | recipes_mix_revise_commit | [recipes.substrate.revise](capabilities/recipes.json) |
+| recipes.mix.draft.preview | POST /api/v1/recipes/mix/draft/preview | recipes_mix_draft_preview | [recipes.substrate.edit](capabilities/recipes.json) |
+| recipes.mix.draft.commit | POST /api/v1/recipes/mix/draft/commit | recipes_mix_draft_commit | [recipes.substrate.edit](capabilities/recipes.json) |
+| recipes.mix.activate.preview | POST /api/v1/recipes/mix/activate/preview | recipes_mix_activate_preview | [recipes.substrate.activate](capabilities/recipes.json) |
+| recipes.mix.activate.commit | POST /api/v1/recipes/mix/activate/commit | recipes_mix_activate_commit | [recipes.substrate.activate](capabilities/recipes.json) |
+| recipes.mix.archive.preview | POST /api/v1/recipes/mix/archive/preview | recipes_mix_archive_preview | [recipes.substrate.archive](capabilities/recipes.json) |
+| recipes.mix.archive.commit | POST /api/v1/recipes/mix/archive/commit | recipes_mix_archive_commit | [recipes.substrate.archive](capabilities/recipes.json) |
+| recipes.mix.restore.preview | POST /api/v1/recipes/mix/restore/preview | recipes_mix_restore_preview | [recipes.substrate.restore](capabilities/recipes.json) |
+| recipes.mix.restore.commit | POST /api/v1/recipes/mix/restore/commit | recipes_mix_restore_commit | [recipes.substrate.restore](capabilities/recipes.json) |
 | products.inventory.read | POST /api/v1/products/inventory/read | products_inventory_read | [recipes.treatment.read](capabilities/recipes.json), [recipes.treatment.create](capabilities/recipes.json), [recipes.treatment.edit](capabilities/recipes.json) |
 | products.inventory.edit.preview | POST /api/v1/products/inventory/edit/preview | products_inventory_edit_preview | [recipes.treatment.create](capabilities/recipes.json), [recipes.treatment.edit](capabilities/recipes.json) |
 | products.inventory.edit.commit | POST /api/v1/products/inventory/edit/commit | products_inventory_edit_commit | [recipes.treatment.create](capabilities/recipes.json), [recipes.treatment.edit](capabilities/recipes.json) |
@@ -360,7 +407,7 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 | recipes.usage.read | GET /api/v1/recipes/{id}/usage | recipes_usage_read | [recipes.formula.read](capabilities/recipes.json), [recipes.formula.usage](capabilities/recipes.json) |
 | recipes.compare | POST /api/v1/recipes/compare | recipes_compare | [recipes.formula.compare](capabilities/recipes.json) |
 | recipes.archive | POST /api/v1/recipes/{id}/archive | recipes_archive | [recipes.formula.archive](capabilities/recipes.json) |
-| recipes.activate | POST /api/v1/recipes/{id}/activate | recipes_activate | [recipes.formula.activate](capabilities/recipes.json) |
+| recipes.activate | POST /api/v1/recipes/{id}/activate | recipes_activate | [recipes.formula.draft](capabilities/recipes.json), [recipes.formula.activate](capabilities/recipes.json) |
 | recipes.restore | POST /api/v1/recipes/{id}/restore | recipes_restore | [recipes.formula.restore](capabilities/recipes.json) |
 | recipes.consolidate.preview | POST /api/v1/recipes/consolidate/preview | recipes_consolidate_preview | [recipes.formula.consolidate](capabilities/recipes.json) |
 | recipes.consolidate.commit | POST /api/v1/recipes/consolidate/commit | recipes_consolidate_commit | [recipes.formula.consolidate](capabilities/recipes.json) |

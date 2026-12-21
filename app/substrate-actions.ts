@@ -6,6 +6,7 @@ import { audit } from '@/lib/auth'
 import { collectionPath, requireCollectionGardener, requireCollectionLogger, requireCollectionManager } from '@/lib/collections'
 import { emitDomainEvent } from '@/lib/events/emit'
 import { prisma } from '@/lib/prisma'
+import { saveSubstrateComponent, updateSubstrateFamily, copySubstrateVersion, createSubstrateFamily, publishSubstrateDraft, replaceSubstrateDraft } from '@/lib/substrate-lifecycle'
 import {
   percentTotal,
   setPlantSubstrate,
@@ -17,7 +18,6 @@ import {
   substrateQualitativeValues,
   substrateSlug,
   substrateSuitabilities,
-  validRecipeTotal,
 } from '@/lib/substrates'
 import { substrateDisplayPatterns, substrateVisualDefaults } from '@/lib/substrate-visuals'
 
@@ -39,12 +39,6 @@ function recipeRows(fd: FormData) {
   if (new Set(rows.map((row) => row.substrateComponentId)).size !== rows.length) throw new Error('Each substrate component may appear only once per recipe version.')
   if (rows.some((row) => !Number.isFinite(row.percentByVolume) || row.percentByVolume <= 0 || row.percentByVolume > 100)) throw new Error('Each component percentage must be greater than 0 and no more than 100.')
   return rows
-}
-
-async function validateRows(collectionId: string, rows: ReturnType<typeof recipeRows>) {
-  if (!rows.length) throw new Error('Add at least one substrate component.')
-  const count = await prisma.substrateComponent.count({ where: { collectionId, active: true, id: { in: rows.map((row) => row.substrateComponentId) } } })
-  if (count !== rows.length) throw new Error('One or more substrate components are unavailable in this collection.')
 }
 
 function componentData(fd: FormData, fallbackName?: string) {
@@ -80,15 +74,8 @@ function componentData(fd: FormData, fallbackName?: string) {
 export async function createSubstrateComponent(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(val(fd, 'collectionSlug'))
   const data = componentData(fd)
-  const component = await prisma.$transaction(async (tx) => {
-    const created = await tx.substrateComponent.create({ data: { collectionId: collection.id, createdByUserId: user.id, ...data } })
-    await emitDomainEvent(tx, {
-      eventType: 'substrate.component_created', collectionId: collection.id, aggregateId: created.id,
-      actor: { id: user.id, role: user.role }, idempotencyKey: `substrate-component:${created.id}:created`,
-      payload: { subjectId: created.id, recordId: created.id, recordType: 'SubstrateComponent', displayName: created.name, category: created.category },
-    })
-    return created
-  })
+  const component = await prisma.$transaction(tx =>
+    saveSubstrateComponent(tx, collection.id, { id: user.id, role: user.role }, null, data))
   await audit(user, 'CREATE', 'SUBSTRATE_COMPONENT', component.id, `Created substrate component ${component.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/substrates'))
 }
@@ -97,15 +84,8 @@ export async function updateSubstrateComponent(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(val(fd, 'collectionSlug'))
   const id = val(fd, 'substrateComponentId')
   const existing = await prisma.substrateComponent.findFirstOrThrow({ where: { id, collectionId: collection.id } })
-  const updated = await prisma.$transaction(async (tx) => {
-    const result = await tx.substrateComponent.update({ where: { id }, data: componentData(fd, existing.name) })
-    await emitDomainEvent(tx, {
-      eventType: 'substrate.component_updated', collectionId: collection.id, aggregateId: id,
-      actor: { id: user.id, role: user.role }, idempotencyKey: `substrate-component:${id}:updated:${result.updatedAt.toISOString()}`,
-      payload: { subjectId: id, recordId: id, recordType: 'SubstrateComponent', displayName: result.name, category: result.category },
-    })
-    return result
-  })
+  const updated = await prisma.$transaction(tx =>
+    saveSubstrateComponent(tx, collection.id, { id: user.id, role: user.role }, existing, componentData(fd, existing.name)))
   await audit(user, 'UPDATE', 'SUBSTRATE_COMPONENT', id, `Updated substrate component ${updated.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/substrates'))
 }
@@ -115,14 +95,8 @@ export async function toggleSubstrateComponentArchive(fd: FormData) {
   const id = val(fd, 'substrateComponentId')
   const component = await prisma.substrateComponent.findFirstOrThrow({ where: { id, collectionId: collection.id } })
   const active = !component.active
-  await prisma.$transaction(async (tx) => {
-    const updated = await tx.substrateComponent.update({ where: { id }, data: { active, archivedAt: active ? null : new Date() } })
-    await emitDomainEvent(tx, {
-      eventType: active ? 'substrate.component_updated' : 'substrate.component_archived', collectionId: collection.id, aggregateId: id,
-      actor: { id: user.id, role: user.role }, idempotencyKey: `substrate-component:${id}:${active ? 'restored' : 'archived'}:${updated.updatedAt.toISOString()}`,
-      payload: { subjectId: id, recordId: id, recordType: 'SubstrateComponent', displayName: updated.name },
-    })
-  })
+  await prisma.$transaction(tx =>
+    saveSubstrateComponent(tx, collection.id, { id: user.id, role: user.role }, component, { active }))
   await audit(user, 'UPDATE', 'SUBSTRATE_COMPONENT', id, `${active ? 'Restored' : 'Archived'} substrate component ${component.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/substrates'))
 }
@@ -132,43 +106,13 @@ export async function createSubstrateRecipe(fd: FormData) {
   const name = val(fd, 'name')
   if (!name) throw new Error('Recipe name is required.')
   const rows = recipeRows(fd)
-  await validateRows(collection.id, rows)
   const total = percentTotal(rows)
   const activate = val(fd, 'status') === 'ACTIVE'
-  if (activate && !validRecipeTotal(total)) throw new Error(`Active recipes must total exactly 100%. Current total: ${total}%.`)
-  const recipe = await prisma.$transaction(async (tx) => {
-    const family = await tx.substrateRecipe.create({ data: {
-      collectionId: collection.id,
-      name,
-      slug: substrateSlug(name),
-      description: nullable(fd, 'description'),
-      intendedUse: nullable(fd, 'intendedUse'),
-      createdByUserId: user.id,
-    } })
-    const version = await tx.substrateRecipeVersion.create({ data: {
-      collectionId: collection.id,
-      substrateRecipeId: family.id,
-      versionNumber: 1,
-      changeSummary: nullable(fd, 'changeSummary') || 'Initial formulation',
-      notes: nullable(fd, 'notes'),
-      totalPercent: total,
-      status: activate ? 'ACTIVE' : 'DRAFT',
-      createdByUserId: user.id,
-      components: { create: rows.map((row) => ({ collectionId: collection.id, ...row })) },
-    } })
-    if (activate) await tx.substrateRecipe.update({ where: { id: family.id }, data: { activeVersionId: version.id } })
-    await emitDomainEvent(tx, {
-      eventType: 'substrate.recipe_created', collectionId: collection.id, aggregateId: family.id,
-      actor: { id: user.id, role: user.role }, idempotencyKey: `substrate-recipe:${family.id}:created`,
-      payload: { subjectId: family.id, recordId: version.id, recordType: 'SubstrateRecipeVersion', displayName: `${family.name} v1`, status: version.status, totalPercent: total },
-    })
-    if (activate) await emitDomainEvent(tx, {
-      eventType: 'substrate.recipe_version_activated', collectionId: collection.id, aggregateId: family.id,
-      actor: { id: user.id, role: user.role }, idempotencyKey: `substrate-recipe:${family.id}:v1:activated`,
-      payload: { subjectId: family.id, recordId: version.id, recordType: 'SubstrateRecipeVersion', displayName: `${family.name} v1`, versionNumber: 1 },
-    })
-    return { family, version }
-  })
+  const recipe = await prisma.$transaction(tx => createSubstrateFamily(tx, collection.id, { id: user.id, role: user.role }, {
+    name, description: nullable(fd, 'description'), intendedUse: nullable(fd, 'intendedUse'),
+  }, {
+    components: rows, changeSummary: nullable(fd, 'changeSummary') || 'Initial formulation', notes: nullable(fd, 'notes'),
+  }, activate), { isolationLevel: 'Serializable' })
   await audit(user, 'CREATE', 'SUBSTRATE_RECIPE', recipe.family.id, `Created substrate recipe ${recipe.family.name} v1`, { status: recipe.version.status, total }, collection.id)
   redirect(collectionPath(collection.slug, `/substrates?recipe=${recipe.family.id}`))
 }
@@ -178,7 +122,9 @@ export async function updateSubstrateRecipeFamily(fd: FormData) {
   const id = val(fd, 'substrateRecipeId')
   const recipe = await prisma.substrateRecipe.findFirstOrThrow({ where: { id, collectionId: collection.id } })
   const name = val(fd, 'name') || recipe.name
-  const updated = await prisma.substrateRecipe.update({ where: { id }, data: { name, slug: substrateSlug(name), description: nullable(fd, 'description'), intendedUse: nullable(fd, 'intendedUse') } })
+  const updated = await updateSubstrateFamily(prisma, recipe, { id: user.id, role: user.role }, {
+    name, slug: substrateSlug(name), description: nullable(fd, 'description'), intendedUse: nullable(fd, 'intendedUse'),
+  })
   await audit(user, 'UPDATE', 'SUBSTRATE_RECIPE', id, `Updated substrate recipe ${updated.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/substrates'))
 }
@@ -189,15 +135,10 @@ export async function saveSubstrateRecipeDraft(fd: FormData) {
   const existing = await prisma.substrateRecipeVersion.findFirstOrThrow({ where: { id, collectionId: collection.id }, include: { recipe: true } })
   if (existing.status !== 'DRAFT') throw new Error('Published substrate recipe versions are immutable. Create a new version instead.')
   const rows = recipeRows(fd)
-  await validateRows(collection.id, rows)
   const total = percentTotal(rows)
-  await prisma.$transaction(async (tx) => {
-    await tx.substrateRecipeComponent.deleteMany({ where: { substrateRecipeVersionId: id } })
-    await tx.substrateRecipeVersion.update({ where: { id }, data: {
-      changeSummary: nullable(fd, 'changeSummary'), notes: nullable(fd, 'notes'), totalPercent: total,
-      components: { create: rows.map((row) => ({ collectionId: collection.id, ...row })) },
-    } })
-  })
+  await prisma.$transaction(tx => replaceSubstrateDraft(tx, collection.id, id, val(fd, 'expectedRevision'), {
+    changeSummary: nullable(fd, 'changeSummary'), notes: nullable(fd, 'notes'), components: rows,
+  }, true), { isolationLevel: 'Serializable' })
   await audit(user, 'UPDATE', 'SUBSTRATE_RECIPE_VERSION', id, `Updated draft ${existing.recipe.name} v${existing.versionNumber}`, { total }, collection.id)
   revalidatePath(collectionPath(collection.slug, '/substrates'))
 }
@@ -205,25 +146,15 @@ export async function saveSubstrateRecipeDraft(fd: FormData) {
 export async function createSubstrateRecipeVersion(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(val(fd, 'collectionSlug'))
   const recipeId = val(fd, 'substrateRecipeId')
-  const recipe = await prisma.substrateRecipe.findFirstOrThrow({ where: { id: recipeId, collectionId: collection.id }, include: { versions: { orderBy: { versionNumber: 'desc' }, take: 1 } } })
-  const sourceVersionId = val(fd, 'sourceVersionId') || recipe.activeVersionId || recipe.versions[0]?.id
-  if (!sourceVersionId) throw new Error('No recipe version is available to copy.')
-  const source = await prisma.substrateRecipeVersion.findFirstOrThrow({ where: { id: sourceVersionId, collectionId: collection.id, substrateRecipeId: recipe.id }, include: { components: { orderBy: { sortOrder: 'asc' } } } })
-  const nextNumber = (recipe.versions[0]?.versionNumber || 0) + 1
-  const created = await prisma.$transaction(async (tx) => {
-    const version = await tx.substrateRecipeVersion.create({ data: {
-      collectionId: collection.id, substrateRecipeId: recipe.id, versionNumber: nextNumber,
-      changeSummary: nullable(fd, 'changeSummary') || `Copied from v${source.versionNumber}`,
-      notes: source.notes, totalPercent: source.totalPercent, status: 'DRAFT', createdByUserId: user.id,
-      components: { create: source.components.map((row) => ({ collectionId: collection.id, substrateComponentId: row.substrateComponentId, percentByVolume: row.percentByVolume, sortOrder: row.sortOrder, notes: row.notes })) },
-    } })
-    await emitDomainEvent(tx, {
-      eventType: 'substrate.recipe_version_created', collectionId: collection.id, aggregateId: recipe.id,
-      actor: { id: user.id, role: user.role }, idempotencyKey: `substrate-recipe:${recipe.id}:v${nextNumber}:created`,
-      payload: { subjectId: recipe.id, recordId: version.id, recordType: 'SubstrateRecipeVersion', displayName: `${recipe.name} v${nextNumber}`, sourceVersion: source.versionNumber },
-    })
-    return version
-  })
+  const { recipe, created, nextNumber } = await prisma.$transaction(async tx => {
+    const recipe = await tx.substrateRecipe.findFirstOrThrow({ where: { id: recipeId, collectionId: collection.id }, include: { versions: { where: { collectionId: collection.id }, orderBy: { versionNumber: 'desc' }, take: 1 } } })
+    const sourceVersionId = val(fd, 'sourceVersionId') || recipe.activeVersionId || recipe.versions[0]?.id
+    if (!sourceVersionId) throw new Error('No recipe version is available to copy.')
+    const source = await tx.substrateRecipeVersion.findFirstOrThrow({ where: { id: sourceVersionId, collectionId: collection.id, substrateRecipeId: recipe.id }, include: { components: { include: { component: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } } })
+    const nextNumber = (recipe.versions[0]?.versionNumber || 0) + 1
+    const created = await copySubstrateVersion(tx, recipe, { id: user.id, role: user.role }, source, nextNumber, nullable(fd, 'changeSummary') || `Copied from v${source.versionNumber}`)
+    return { recipe, created, nextNumber }
+  }, { isolationLevel: 'Serializable' })
   await audit(user, 'CREATE', 'SUBSTRATE_RECIPE_VERSION', created.id, `Created ${recipe.name} v${nextNumber}`, undefined, collection.id)
   redirect(collectionPath(collection.slug, `/substrates?recipe=${recipe.id}&version=${created.id}`))
 }
@@ -231,20 +162,10 @@ export async function createSubstrateRecipeVersion(fd: FormData) {
 export async function activateSubstrateRecipeVersion(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(val(fd, 'collectionSlug'))
   const id = val(fd, 'substrateRecipeVersionId')
-  const version = await prisma.substrateRecipeVersion.findFirstOrThrow({ where: { id, collectionId: collection.id }, include: { recipe: true, components: true } })
-  const total = percentTotal(version.components)
-  if (!validRecipeTotal(total)) throw new Error(`Active recipes must total exactly 100%. Current total: ${total}%.`)
-  await prisma.$transaction(async (tx) => {
-    await tx.substrateRecipeVersion.updateMany({ where: { substrateRecipeId: version.substrateRecipeId, status: 'ACTIVE', NOT: { id } }, data: { status: 'SUPERSEDED', supersededAt: new Date() } })
-    await tx.substrateRecipeVersion.update({ where: { id }, data: { status: 'ACTIVE', supersededAt: null, totalPercent: total } })
-    await tx.substrateRecipe.update({ where: { id: version.substrateRecipeId }, data: { activeVersionId: id } })
-    await emitDomainEvent(tx, {
-      eventType: 'substrate.recipe_version_activated', collectionId: collection.id, aggregateId: version.substrateRecipeId,
-      actor: { id: user.id, role: user.role }, idempotencyKey: `substrate-recipe:${version.substrateRecipeId}:v${version.versionNumber}:activated`,
-      payload: { subjectId: version.substrateRecipeId, recordId: id, recordType: 'SubstrateRecipeVersion', displayName: `${version.recipe.name} v${version.versionNumber}`, versionNumber: version.versionNumber },
-    })
-  })
-  await audit(user, 'ACTIVATE', 'SUBSTRATE_RECIPE_VERSION', id, `Activated ${version.recipe.name} v${version.versionNumber}`, undefined, collection.id)
+  const { version, family } = await prisma.$transaction(tx =>
+    publishSubstrateDraft(tx, collection.id, { id: user.id, role: user.role }, id, val(fd, 'expectedRevision')),
+    { isolationLevel: 'Serializable' })
+  await audit(user, 'ACTIVATE', 'SUBSTRATE_RECIPE_VERSION', id, `Activated ${family.name} v${version.versionNumber}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/substrates'))
 }
 
@@ -253,14 +174,8 @@ export async function toggleSubstrateRecipeArchive(fd: FormData) {
   const id = val(fd, 'substrateRecipeId')
   const recipe = await prisma.substrateRecipe.findFirstOrThrow({ where: { id, collectionId: collection.id } })
   const archivedAt = recipe.archivedAt ? null : new Date()
-  await prisma.$transaction(async (tx) => {
-    await tx.substrateRecipe.update({ where: { id }, data: { archivedAt } })
-    await emitDomainEvent(tx, {
-      eventType: 'substrate.recipe_archived', collectionId: collection.id, aggregateId: id,
-      actor: { id: user.id, role: user.role }, idempotencyKey: `substrate-recipe:${id}:${archivedAt ? 'archived' : 'restored'}:${Date.now()}`,
-      payload: { subjectId: id, recordId: id, recordType: 'SubstrateRecipe', displayName: recipe.name, archived: Boolean(archivedAt) },
-    })
-  })
+  await prisma.$transaction(tx => updateSubstrateFamily(tx, recipe, { id: user.id, role: user.role }, { archivedAt }),
+    { isolationLevel: 'Serializable' })
   await audit(user, 'UPDATE', 'SUBSTRATE_RECIPE', id, `${archivedAt ? 'Archived' : 'Restored'} substrate recipe ${recipe.name}`, undefined, collection.id)
   revalidatePath(collectionPath(collection.slug, '/substrates'))
 }

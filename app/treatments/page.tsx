@@ -19,9 +19,14 @@ function Checklist({ name, values, selected = [] }: { name: string; values: read
 }
 
 function TreatmentForm({ collectionSlug, treatment, products, tags }: { collectionSlug: string; treatment?: any; products: any[]; tags: any[] }) {
+  const links = new Map<string, number>(treatment?.products.map((link: any) => [link.treatmentProductId,link.sortOrder]))
+  const choices = products.filter(p => p.active || links.has(p.id)).sort((a,b) => (links.get(a.id) ?? Infinity) - (links.get(b.id) ?? Infinity))
+  const savedPpe: string[] = Array.isArray(treatment?.ppeRequirementsJson) ? treatment.ppeRequirementsJson : []
+  const ppe = [...new Set([...savedPpe, 'GLOVES', 'EYE_PROTECTION', 'RESPIRATOR', 'PROTECTIVE_CLOTHING'])]
+  const sources = Array.isArray(treatment?.sourceUrlsJson) && treatment.sourceUrlsJson.length ? treatment.sourceUrlsJson : ['']
   return <form action={saveTreatmentDefinition} className="grid gap-3 md:grid-cols-3">
     <input type="hidden" name="collectionSlug" value={collectionSlug} />
-    {treatment && <input type="hidden" name="id" value={treatment.id} />}
+    {treatment && <><input type="hidden" name="id" value={treatment.id} /><input type="hidden" name="expectedUpdatedAt" value={treatment.updatedAt.toISOString()} /></>}
     <Field label="Treatment name" name="name" required defaultValue={treatment?.name} />
     <Select label="Category" name="category" defaultValue={treatment?.category || 'OTHER'}>{treatmentCategories.map((item) => <option key={item} value={item}>{labelizeTreatment(item)}</option>)}</Select>
     <Select label="Application method" name="applicationMethod" defaultValue={treatment?.applicationMethod || ''}><option value="">Not specified</option>{treatmentApplicationMethods.map((item) => <option key={item} value={item}>{labelizeTreatment(item)}</option>)}</Select>
@@ -40,20 +45,32 @@ function TreatmentForm({ collectionSlug, treatment, products, tags }: { collecti
     <Field label="Outcome follow-up (days)" name="defaultFollowUpDays" type="number" min="1" max="365" defaultValue={treatment?.defaultFollowUpDays} />
     <Field label="Maximum applications" name="maximumApplications" type="number" min="1" max="100" defaultValue={treatment?.maximumApplications} />
     <Field label="Re-entry interval (hours)" name="reentryIntervalHours" type="number" min="0" max="720" defaultValue={treatment?.reentryIntervalHours} />
-    <Select label="Pet safety" name="petSafety" defaultValue={treatment?.petSafety || 'UNKNOWN'}>{treatmentPetSafety.map((item) => <option key={item} value={item}>{labelizeTreatment(item)}</option>)}</Select>
+    <Select label="Pet safety" name="petSafety" defaultValue={treatment ? treatment.petSafety ?? '' : 'UNKNOWN'}><option value="">Not specified</option>{treatmentPetSafety.map((item) => <option key={item} value={item}>{labelizeTreatment(item)}</option>)}</Select>
     <Select label="Indoor use" name="indoorUseAllowed" defaultValue={treatment?.indoorUseAllowed == null ? '' : String(treatment.indoorUseAllowed)}><option value="">Not specified</option><option value="true">Allowed</option><option value="false">Not allowed</option></Select>
-    <div className="md:col-span-3"><div className="mb-2 flex flex-wrap items-end justify-between gap-2"><p className="text-sm font-medium">Applicable condition types</p><Select label="Suitability for selected types" name="conditionSuitability" defaultValue={treatment?.conditionTypes?.[0]?.suitability || 'POSSIBLE'}>{treatmentSuitability.map((item) => <option key={item} value={item}>{labelizeTreatment(item)}</option>)}</Select></div><Checklist name="conditionTypes" values={treatmentConditionTypes} selected={treatment?.conditionTypes?.map((item: any) => item.conditionType)} /></div>
-    {products.length > 0 && <div className="md:col-span-3"><p className="mb-1 text-sm font-medium">Linked products and recipe amounts</p><div className="grid gap-2">{products.map((product) => { const link = treatment?.products?.find((item: any) => item.productId === product.id); return <div key={product.id} className="grid gap-2 rounded-md border border-stone-200 bg-white/60 p-2 text-xs sm:grid-cols-[minmax(12rem,1fr)_7rem_7rem_minmax(10rem,1fr)]"><label className="inline-flex items-center gap-1.5 font-medium"><input type="checkbox" name="productIds" value={product.id} defaultChecked={Boolean(link)} />{product.name}</label><input className="rounded border border-stone-300 px-2 py-1" name={`productAmount:${product.id}`} type="number" min="0" step="any" defaultValue={link?.amount ?? ''} placeholder="Amount" /><input className="rounded border border-stone-300 px-2 py-1" name={`productUnit:${product.id}`} defaultValue={link?.unit ?? ''} placeholder="Unit" /><input className="rounded border border-stone-300 px-2 py-1" name={`productRole:${product.id}`} defaultValue={link?.role ?? ''} placeholder="Role" /></div>})}</div></div>}
+    <fieldset className="md:col-span-3"><legend className="mb-2 font-medium">Applicable condition types</legend>
+      <div className="grid gap-2 md:grid-cols-2">{treatmentConditionTypes.map(type => {
+        const prior = treatment?.conditionTypes.find((item: any) => item.conditionType === type)
+        return <div key={type} className="flex flex-wrap items-center gap-2">
+          <label className="flex flex-1 items-center gap-2 text-sm"><input type="checkbox" name="conditionTypes" value={type} defaultChecked={Boolean(prior)} />{labelizeTreatment(type)}</label>
+          <select className="rounded border border-stone-300 p-1 text-sm" name={`conditionSuitability:${type}`} aria-label={`${labelizeTreatment(type)} suitability`} defaultValue={prior?.suitability ?? 'POSSIBLE'}>
+            {treatmentSuitability.map(item => <option key={item} value={item}>{labelizeTreatment(item)}</option>)}
+          </select>
+          {prior?.notes && <p className="w-full text-sm">{formatTypography(prior.notes)}</p>}
+        </div>
+      })}</div>
+    </fieldset>
+    {choices.length > 0 && <div className="md:col-span-3"><p className="mb-1 text-sm font-medium">Linked products and recipe amounts</p><div className="grid gap-2">{choices.map((product) => { const link = treatment?.products?.find((item: any) => item.treatmentProductId === product.id); return <div key={product.id} className="grid gap-2 rounded-md border border-stone-200 bg-white/60 p-2 text-xs sm:grid-cols-[minmax(12rem,1fr)_7rem_7rem_minmax(10rem,1fr)]"><label className="inline-flex items-center gap-1.5 font-medium"><input type="checkbox" name="productIds" value={product.id} defaultChecked={Boolean(link)} />{product.name}</label><input className="rounded border border-stone-300 px-2 py-1" name={`productAmount:${product.id}`} type="number" min="0" step="any" defaultValue={link?.amount ?? ''} placeholder="Amount" /><input className="rounded border border-stone-300 px-2 py-1" name={`productUnit:${product.id}`} defaultValue={link?.unit ?? ''} placeholder="Unit" /><input className="rounded border border-stone-300 px-2 py-1" name={`productRole:${product.id}`} defaultValue={link?.role ?? ''} placeholder="Role" /></div>})}</div></div>}
+    {treatment?.cautionTags.map((item: any) => <p className="md:col-span-3 text-sm" key={item.id}>{labelizeTreatment(item.severity)} · {formatTypography(item.warningText)}</p>)}
     {tags.length > 0 && <div className="md:col-span-3"><p className="mb-1 text-sm font-medium">Plant tag cautions</p><div className="flex flex-wrap gap-2">{tags.map((tag) => <label key={tag.id} className="inline-flex items-center gap-1.5 rounded-md border border-stone-200 bg-white/60 px-2 py-1 text-xs"><input type="checkbox" name="cautionTagIds" value={tag.id} defaultChecked={treatment?.cautionTags?.some((item: any) => item.plantTagId === tag.id)} />{tag.name}</label>)}</div></div>}
-    <div className="md:col-span-3"><p className="mb-1 text-sm font-medium">PPE</p><Checklist name="ppeRequirements" values={['GLOVES', 'EYE_PROTECTION', 'RESPIRATOR', 'PROTECTIVE_CLOTHING']} selected={Array.isArray(treatment?.ppeRequirementsJson) ? treatment.ppeRequirementsJson : []} /></div>
+    <div className="md:col-span-3"><p className="mb-1 text-sm font-medium">PPE</p><Checklist name="ppeRequirements" values={ppe} selected={savedPpe} /></div>
     <div className="flex flex-wrap gap-3 text-sm font-medium md:col-span-3">
       {[['requiresQuarantine', 'Requires quarantine'], ['ventilationRequired', 'Ventilation required'], ['outdoorApplicationPreferred', 'Outdoor application preferred'], ['keepAwayAquaticSystems', 'Keep away from aquatic systems'], ['avoidBlooms', 'Avoid blooms'], ['avoidHeat', 'Avoid heat'], ['avoidDirectLight', 'Avoid direct light']].map(([name, label]) => <label key={name} className="inline-flex items-center gap-2"><input type="checkbox" name={name} defaultChecked={Boolean(treatment?.[name])} />{label}</label>)}
     </div>
-    <Field label="Minimum temperature (C)" name="temperatureMinC" type="number" step="any" defaultValue={treatment?.temperatureMinC} /><Field label="Maximum temperature (C)" name="temperatureMaxC" type="number" step="any" defaultValue={treatment?.temperatureMaxC} />
+    <Field label="Minimum temperature (°C)" name="temperatureMinC" type="number" step="any" defaultValue={treatment?.temperatureMinC} /><Field label="Maximum temperature (°C)" name="temperatureMaxC" type="number" step="any" defaultValue={treatment?.temperatureMaxC} />
     <TextArea label="Safety notes" name="safetyNotes" defaultValue={treatment?.safetyNotes} />
     <TextArea label="Contraindications" name="contraindications" defaultValue={treatment?.contraindications} />
     <TextArea label="Incompatibilities" name="incompatibilities" defaultValue={treatment?.incompatibilities} /><TextArea label="Precautions" name="precautions" defaultValue={treatment?.precautions} /><TextArea label="Disposal notes" name="disposalNotes" defaultValue={treatment?.disposalNotes} />
-    <Field label="Authoritative source URL" name="sourceUrls" type="url" defaultValue={Array.isArray(treatment?.sourceUrlsJson) ? treatment.sourceUrlsJson[0] : ''} />
+    {sources.map((source: string, index: number) => <Field key={index} label="Authoritative source URL" name="sourceUrls" type="url" defaultValue={source} />)}
     <Button className="w-fit self-end">{treatment ? 'Save treatment' : 'Create treatment'}</Button>
   </form>
 }
@@ -106,7 +123,7 @@ export default async function TreatmentsPage({ searchParams }: { searchParams: P
         <Card><h3 className="font-serif text-2xl font-semibold">Untreated condition baseline</h3><p className="mt-1 text-sm text-stone-600">A descriptive comparison of conditions with no linked treatment plan. This is not a controlled study.</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{untreatedByCategory.slice(0, 12).map((item) => <div key={item.category} className="rounded-md border border-stone-200 bg-white/60 p-3 text-sm"><p className="font-semibold">{labelizeTreatment(item.category)}</p><p className="text-xs text-stone-600">{item.resolved}/{item.count} resolved · {item.rate}% observed resolution</p></div>)}{untreatedByCategory.length === 0 && <p className="text-sm text-stone-600">No untreated condition history is available yet.</p>}</div></Card>
       </div>
       <div className="space-y-4">
-        <Card><h3 className="font-serif text-2xl font-semibold">{selectedTreatment ? `Edit ${selectedTreatment.name}` : 'Create treatment'}</h3><div className="mt-3"><TreatmentForm collectionSlug={collection.slug} treatment={selectedTreatment} products={products.filter((item) => item.active)} tags={tags} /></div></Card>
+        <Card><h3 className="font-serif text-2xl font-semibold">{selectedTreatment ? `Edit ${selectedTreatment.name}` : 'Create treatment'}</h3><div className="mt-3"><TreatmentForm collectionSlug={collection.slug} treatment={selectedTreatment} products={products} tags={tags} /></div></Card>
         {mayEnroll && <Card id="start-plan"><h3 className="font-serif text-2xl font-semibold">Start a plan</h3>
           <p>Choose a published treatment schedule. Review the recipe, projected dates and safety checks before activation.</p>
           {protocols.length?<form action={collectionPath(collection.slug,'/workflows/enroll')} className="mt-3 grid gap-3">

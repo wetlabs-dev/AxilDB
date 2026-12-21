@@ -178,41 +178,63 @@ export async function createFertilizerRecipeService(db: Prisma.TransactionClient
   return recipe
 }
 
-export async function updateFertilizerRecipeService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData) {
+type FormulaPatch = {
+  fields: ReadonlySet<string>
+  ingredients?: readonly { productId: string; notes?: string | null }[]
+  ingredientNotes?: readonly { productId: string; notes: string | null }[]
+}
+export async function updateFertilizerRecipeService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData, patch?: FormulaPatch) {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collection.id + ':catalog'}, 0))`
   const id = val(fd, 'fertilizerRecipeId')!
   const recipe = await db.fertilizerRecipe.findFirstOrThrow({ where: { id, collectionId: collection.id } })
+  if (recipe.archivedAt) throw new Error('Restore this recipe before editing it.')
+  const replaceProducts = !patch || patch.ingredients !== undefined
   const productRows = recipeProductRows(fd)
   const validProductCount = productRows.length
     ? await db.fertilizerProduct.count({ where: { collectionId: collection.id, id: { in: productRows.map((row) => row.productId) } } })
     : 0
   if (validProductCount !== productRows.length) throw new Error('One or more fertilizer products are not in this collection.')
-  if (recipe.archivedAt) throw new Error('Restore this recipe before editing it.')
+  if (patch?.ingredients) {
+    // Link notes follow the retained product, regardless of its new position.
+    const prior = await db.fertilizerRecipeProduct.findMany({ where: { recipeId: id }, select: { productId: true, notes: true } })
+    for (const item of productRows) {
+      if (patch.ingredients.find(p => p.productId === item.productId)?.notes === undefined)
+        item.notes = prior.find(p => p.productId === item.productId)?.notes ?? null
+    }
+  }
   const updated = await withinTransaction(db, async (tx) => {
-    await tx.fertilizerRecipeProduct.deleteMany({ where: { recipeId: id } })
+    if (replaceProducts) await tx.fertilizerRecipeProduct.deleteMany({ where: { recipeId: id } })
+    for (const {productId, notes} of patch?.ingredientNotes ?? []) {
+      await tx.fertilizerRecipeProduct.update({where:{recipeId_productId:{recipeId:id,productId}},data:{notes}})
+    }
+    const fields = {
+      name: val(fd, 'name') || recipe.name,
+      description: val(fd, 'description') || null,
+      declaredNpk: val(fd, 'declaredNpk') || null,
+      calculatedNpk: val(fd, 'calculatedNpk') || null,
+      applicationMethod: val(fd, 'applicationMethod') || 'ROOT_DRENCH',
+      dilutionInstructions: val(fd, 'dilutionInstructions') || null,
+      doseAmount: val(fd, 'doseAmount') || null,
+      doseUnit: val(fd, 'doseUnit') || null,
+      waterVolume: val(fd, 'waterVolume') || null,
+      waterVolumeUnit: val(fd, 'waterVolumeUnit') || null,
+      strengthLabel: val(fd, 'strengthLabel') || null,
+      frequencyDays: clearableInt(fd, 'frequencyDays'),
+      frequencyNotes: val(fd, 'frequencyNotes') || null,
+      seasonalNotes: val(fd, 'seasonalNotes') || null,
+      safetyNotes: val(fd, 'safetyNotes') || null,
+      notes: val(fd, 'notes') || null,
+      active: checkedValue(fd, 'active', true),
+      draft: checkedValue(fd, 'draft', false),
+    }
     const result = await tx.fertilizerRecipe.update({
-      where: { id },
+      where: { id, collectionId: collection.id, updatedAt: recipe.updatedAt },
       data: {
-        name: val(fd, 'name') || recipe.name,
-        description: val(fd, 'description') || null,
-        declaredNpk: val(fd, 'declaredNpk') || null,
-        calculatedNpk: val(fd, 'calculatedNpk') || null,
-        applicationMethod: val(fd, 'applicationMethod') || 'ROOT_DRENCH',
-        dilutionInstructions: val(fd, 'dilutionInstructions') || null,
-        doseAmount: val(fd, 'doseAmount') || null,
-        doseUnit: val(fd, 'doseUnit') || null,
-        waterVolume: val(fd, 'waterVolume') || null,
-        waterVolumeUnit: val(fd, 'waterVolumeUnit') || null,
-        strengthLabel: val(fd, 'strengthLabel') || null,
-        frequencyDays: clearableInt(fd, 'frequencyDays'),
-        frequencyNotes: val(fd, 'frequencyNotes') || null,
-        seasonalNotes: val(fd, 'seasonalNotes') || null,
-        safetyNotes: val(fd, 'safetyNotes') || null,
-        notes: val(fd, 'notes') || null,
-        active: checkedValue(fd, 'active', true),
-        draft: checkedValue(fd, 'draft', false),
-        products: { create: productRows },
-      } as any,
+        ...(patch ? Object.fromEntries(Object.entries(fields).filter(([key]) => patch.fields.has(key))) : fields),
+        ...(replaceProducts ? { products: { create: productRows } } : {}),
+        // Advance the recipe version even for a change confined to its ingredient links.
+        updatedAt: new Date(Math.max(Date.now(), recipe.updatedAt.getTime() + 1)),
+      },
     })
     await emitDomainEvent(tx, {
       eventType: 'fertilizer.recipe_updated', collectionId: collection.id, aggregateId: id, actor: { id: user.id, role: user.role },
@@ -223,6 +245,96 @@ export async function updateFertilizerRecipeService(db: Prisma.TransactionClient
   return updated
 }
 
+type TreatmentFields = Omit<Prisma.TreatmentDefinitionUncheckedCreateInput,
+  'id' | 'collectionId' | 'createdByUserId' | 'createdAt' | 'updatedAt' | 'active' | 'archivedAt' |
+  'products' | 'conditionTypes' | 'cautionTags' | 'planSteps' | 'applications' | 'applicationBatches'>
+type TreatmentLinks = {
+  retainHiddenCautions?: boolean
+  conditions?: { conditionType: string; suitability: string; notes?: string | null }[]
+  ingredients?: { productId: string; amount: number | null; unit: string | null; role?: string | null; notes?: string | null }[]
+  cautions?: { plantTagId: string; severity?: string; warningText?: string; defaultWarning?: string }[]
+}
+
+// All callers validate scoped references first and use a transaction. Omitted lists remain
+// untouched. Retained links keep their identity, creation date and any omitted evidence.
+export async function writeTreatmentDefinition(db: Prisma.TransactionClient, { user, collection }: CatalogContext,
+  target: { id: string; updatedAt?: Date } | null, fields: TreatmentFields, links: TreatmentLinks) {
+  const collectionId = collection.id
+  const treatment = target
+    ? await db.treatmentDefinition.update({
+      where: { ...target, collectionId },
+      data: { ...fields, updatedAt: new Date(Math.max(Date.now(), (target.updatedAt?.getTime() ?? 0) + 1)) },
+    })
+    : await db.treatmentDefinition.create({ data: { ...fields, collectionId, createdByUserId: user.id } })
+  const treatmentDefinitionId = treatment.id
+  const scope = { collectionId, treatmentDefinitionId }
+  if (links.conditions) {
+    await db.treatmentConditionType.deleteMany({ where: { ...scope, conditionType: { notIn: links.conditions.map(c => c.conditionType) } } })
+    for (const {conditionType, ...data} of links.conditions)
+      await db.treatmentConditionType.upsert({
+        where: { treatmentDefinitionId_conditionType: { treatmentDefinitionId, conditionType }, collectionId },
+        create: { ...scope, conditionType, ...data }, update: data,
+      })
+  }
+  if (links.ingredients) {
+    await db.treatmentDefinitionProduct.deleteMany({ where: { ...scope, treatmentProductId: { notIn: links.ingredients.map(i => i.productId) } } })
+    for (const [sortOrder, {productId: treatmentProductId, ...data}] of links.ingredients.entries())
+      await db.treatmentDefinitionProduct.upsert({
+        where: { treatmentDefinitionId_treatmentProductId: { treatmentDefinitionId, treatmentProductId }, collectionId },
+        create: { ...scope, treatmentProductId, sortOrder, ...data }, update: { sortOrder, ...data },
+      })
+  }
+  if (links.cautions) {
+    // The native picker only lists active tags. Do not infer removal of an invisible caution.
+    await db.treatmentTagCaution.deleteMany({ where: {
+      ...scope, plantTagId: { notIn: links.cautions.map(c => c.plantTagId) },
+      ...(links.retainHiddenCautions ? { plantTag: { active: true, collectionId } } : {}),
+    } })
+    for (const {plantTagId, warningText, severity, defaultWarning} of links.cautions) {
+      if (!warningText && !defaultWarning) throw Error('A tag caution requires a warning.')
+      await db.treatmentTagCaution.upsert({
+        where: { treatmentDefinitionId_plantTagId: { treatmentDefinitionId, plantTagId }, collectionId },
+        create: { ...scope, plantTagId, warningText: warningText ?? defaultWarning!, severity },
+        update: { warningText, severity },
+      })
+    }
+  }
+  await emitDomainEvent(db, { eventType: target ? 'treatment.definition_updated' : 'treatment.definition_created', collectionId: collection.id, aggregateId: treatment.id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-definition:${treatment.id}:${treatment.updatedAt.toISOString()}`, payload: { subjectId: treatment.id, displayName: treatment.name, category: treatment.category } })
+  return treatment
+}
+
+const starters = [
+    { name: 'Mosquito Bits tea', category: 'BIOLOGICAL', applicationMethod: 'SOIL_DRENCH', targetArea: 'SOIL_MEDIA', targetSummary: 'Review-required biological treatment template for fungus gnats.', conditionType: 'PESTS' },
+    { name: 'Yellow sticky trap', category: 'PHYSICAL_BARRIER', applicationMethod: 'TRAP', targetArea: 'LOCATION_ENVIRONMENT', targetSummary: 'Monitoring and supportive physical trap template.', conditionType: 'PESTS' },
+    { name: 'Manual pest removal', category: 'MECHANICAL', applicationMethod: 'MANUAL_REMOVAL', targetArea: 'FOLIAGE', targetSummary: 'Manual removal template; adapt to the plant and pest.', conditionType: 'PESTS' },
+    { name: 'Increased airflow', category: 'ENVIRONMENTAL', applicationMethod: 'ENVIRONMENTAL_ADJUSTMENT', targetArea: 'LOCATION_ENVIRONMENT', targetSummary: 'Environmental adjustment template.', conditionType: 'FUNGAL' },
+    { name: 'Isolation / quarantine', category: 'ISOLATION', applicationMethod: 'ISOLATION', targetArea: 'WHOLE_PLANT', targetSummary: 'Isolation template with no automatic move.', conditionType: 'OTHER' },
+  ]
+
+export async function prepareStarterTreatments(db: Prisma.TransactionClient, actor: CatalogContext) {
+  const collectionId = actor.collection.id
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collectionId + ':catalog'}, 0))`
+  const templates = starters.map(({conditionType, ...fields}) => ({
+    fields: { ...fields, slug: treatmentSlug(fields.name), safetyNotes: 'Review the actual product label and collection context before use.' },
+    conditions: [{ conditionType, suitability: 'POSSIBLE' }],
+  }))
+  const existing = await db.treatmentDefinition.findMany({
+    where: { collectionId, slug: { in: templates.map(t => t.fields.slug) } },
+    select: { id: true, slug: true, name: true, updatedAt: true }, orderBy: { id: 'asc' },
+  })
+  // A matching slug may belong to a custom definition. Never append a condition to it.
+  const missing = templates.filter(t => !existing.some(e => e.slug === t.fields.slug))
+  return {
+    existing, missing,
+    async save() {
+      const created = []
+      for (const {fields, conditions} of missing)
+        created.push(await writeTreatmentDefinition(db, actor, null, fields, {conditions}))
+      return created
+    },
+  }
+}
+
 export async function saveTreatmentDefinitionService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData, patch?: Record<string, unknown>) {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collection.id + ':catalog'}, 0))`
   const id = value(fd, 'id') || null
@@ -230,11 +342,23 @@ export async function saveTreatmentDefinitionService(db: Prisma.TransactionClien
   const slug = treatmentSlug(name)
   const category = allowed(value(fd, 'category'), treatmentCategories)
   if (!name || !slug || !category) throw new Error('Enter a treatment name and category.')
+  const expected = typeof patch?.expectedUpdatedAt === 'string' ? patch.expectedUpdatedAt : value(fd, 'expectedUpdatedAt')
+  if (id && expected && !await db.treatmentDefinition.findFirst({ where: { id, collectionId: collection.id, updatedAt: new Date(expected) } }))
+    throw new Error('The treatment changed. Reload before editing.')
   const conditionTypes = selected(fd, 'conditionTypes').filter((item) => treatmentConditionTypes.includes(item as typeof treatmentConditionTypes[number]))
   const productIds = selected(fd, 'productIds')
   const tagCautionIds = selected(fd, 'cautionTagIds')
   const ppeRequirements = selected(fd, 'ppeRequirements').slice(0, 12)
-  const validProducts = await db.treatmentProduct.findMany({ where: { id: { in: productIds }, collectionId: collection.id }, select: { id: true } })
+  const validProducts = await db.treatmentProduct.findMany({
+    where: {
+      id: { in: productIds }, collectionId: collection.id,
+      OR: [
+        { active: true, archivedAt: null },
+        ...(id && !patch ? [{ treatments: { some: { treatmentDefinitionId: id, collectionId: collection.id } } }] : []),
+      ],
+    },
+    select: { id: true },
+  })
   const validTags = await db.plantTag.findMany({ where: { id: { in: tagCautionIds }, collectionId: collection.id, active: true }, select: { id: true, name: true } })
   if (validProducts.length !== productIds.length || validTags.length !== tagCautionIds.length) throw new Error('A selected product or caution tag is not available in this collection.')
   const duplicate = await db.treatmentDefinition.findFirst({ where: { collectionId: collection.id, slug, ...(id ? { NOT: { id } } : {}) } })
@@ -257,29 +381,28 @@ export async function saveTreatmentDefinitionService(db: Prisma.TransactionClien
     incompatibilities: optional(fd, 'incompatibilities'), precautions: optional(fd, 'precautions'), disposalNotes: optional(fd, 'disposalNotes'),
     sourceUrlsJson: json(selected(fd, 'sourceUrls').slice(0, 10)),
   }
-  // Integration writes replace the formulation, never unrelated native safety fields.
   const changes = patch ? {
-    name, slug, defaultWaterVolumeMl:data.defaultWaterVolumeMl,
-    ...Object.fromEntries((['category','description','instructions','safetyNotes','applicationMethod',
-      'minimumIntervalDays','maximumApplications'] as const).filter(key=>Object.hasOwn(patch,key))
-      .map(key=>[key,data[key]])),
-    ...(Object.hasOwn(patch,'sourceUrls')?{sourceUrlsJson:data.sourceUrlsJson}:{}),
+    name, slug, category, defaultWaterVolumeMl: data.defaultWaterVolumeMl,
+    ...Object.fromEntries((['description','instructions','applicationMethod'] as const)
+      .filter(key => Object.hasOwn(patch,key)).map(key=>[key,data[key]])),
+    ...(Object.hasOwn(patch,'sourceUrls') ? {sourceUrlsJson:data.sourceUrlsJson} : {}),
   } : data
-  const saved = await withinTransaction(db, async (tx) => {
-    const treatment = id
-      ? await tx.treatmentDefinition.update({ where: { id, collectionId: collection.id }, data: changes })
-      : await tx.treatmentDefinition.create({ data: { collectionId: collection.id, createdByUserId: user.id, ...data } })
-    if (!patch) await tx.treatmentConditionType.deleteMany({ where: { treatmentDefinitionId: treatment.id } })
-    await tx.treatmentDefinitionProduct.deleteMany({ where: { treatmentDefinitionId: treatment.id } })
-    if (!patch) await tx.treatmentTagCaution.deleteMany({ where: { treatmentDefinitionId: treatment.id } })
-    const suitability = allowed(value(fd, 'conditionSuitability'), treatmentSuitability) || 'POSSIBLE'
-    if (!patch && conditionTypes.length) await tx.treatmentConditionType.createMany({ data: conditionTypes.map((conditionType) => ({ collectionId: collection.id, treatmentDefinitionId: treatment.id, conditionType, suitability })) })
-    if (validProducts.length) await tx.treatmentDefinitionProduct.createMany({ data: productIds.map((productId, sortOrder) => ({ collectionId: collection.id, treatmentDefinitionId: treatment.id, treatmentProductId: productId, sortOrder, amount: number(fd, `productAmount:${productId}`), unit: optional(fd, `productUnit:${productId}`, 40), role: optional(fd, `productRole:${productId}`, 120), notes: optional(fd, `productNotes:${productId}`) })) })
-    if (!patch && validTags.length) await tx.treatmentTagCaution.createMany({ data: validTags.map((tag) => ({ collectionId: collection.id, treatmentDefinitionId: treatment.id, plantTagId: tag.id, warningText: `Use extra caution for plants tagged ${tag.name}.` })) })
-    await emitDomainEvent(tx, { eventType: id ? 'treatment.definition_updated' : 'treatment.definition_created', collectionId: collection.id, aggregateId: treatment.id, actor: { id: user.id, role: user.role }, idempotencyKey: `treatment-definition:${treatment.id}:${treatment.updatedAt.toISOString()}`, payload: { subjectId: treatment.id, displayName: treatment.name, category: treatment.category } })
-    return treatment
+  const defaultSuitability = allowed(value(fd, 'conditionSuitability'), treatmentSuitability) || 'POSSIBLE'
+  return writeTreatmentDefinition(db, {user, collection}, id ? {id, updatedAt: expected ? new Date(expected) : undefined} : null, changes, {
+    retainHiddenCautions: true,
+    conditions: patch ? undefined : conditionTypes.map(conditionType => ({
+      conditionType,
+      suitability: allowed(value(fd, `conditionSuitability:${conditionType}`), treatmentSuitability) || defaultSuitability,
+    })),
+    ingredients: productIds.map(productId => ({
+      productId, amount: number(fd, `productAmount:${productId}`), unit: optional(fd, `productUnit:${productId}`, 40),
+      role: fd.has(`productRole:${productId}`) ? optional(fd, `productRole:${productId}`, 120) : undefined,
+      notes: fd.has(`productNotes:${productId}`) ? optional(fd, `productNotes:${productId}`) : undefined,
+    })),
+    cautions: patch ? undefined : validTags.map(tag => ({
+      plantTagId: tag.id, defaultWarning: `Use extra caution for plants tagged ${tag.name}.`,
+    })),
   })
-  return saved
 }
 
 export async function saveTreatmentProductService(db: Prisma.TransactionClient, { user, collection }: CatalogContext, fd: FormData, publicPatch?:ReadonlySet<string>) {

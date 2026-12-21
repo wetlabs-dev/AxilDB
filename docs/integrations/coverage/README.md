@@ -1,6 +1,8 @@
 # AxilDB integration coverage
 
-**Current reference for [Wishlist and Pipeline](wishlist-redesign.md) against `9d704e1`.** There are 462 registered operations across REST and MCP. We assessed 500 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+**Current reference for [Products & Recipes](phase-vi-b-08.md) against `3a49877`.** There are 509 registered operations across REST and MCP. We assessed 500 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+
+[Phase VI-B release 8](phase-vi-b-08.md) adds formulation evidence, treatment precautions and versioned substrate mixes. The [Wishlist and Pipeline](wishlist-redesign.md) release remains available.
 
 [Phase VI-B release 7](phase-vi-b-07.md) adds photo requests, evidence review, mixed labels, domain exports, saved document recovery and private handoffs. All 21 new permissions start disabled.
 

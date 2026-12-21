@@ -2,6 +2,7 @@ import { recipeAvailability } from '@/lib/recipe-availability'
 import type { Prisma } from '@prisma/client'
 import { fertilizerNutrientFields, createFertilizerProductService, updateFertilizerProductService, createFertilizerRecipeService, updateFertilizerRecipeService, saveTreatmentProductService, saveTreatmentDefinitionService } from '@/lib/catalog-service'
 import { scaleIngredients, waterMl } from '@/lib/recipe-scaling'
+import { collectionRoleAtLeast } from '../roles'
 import { treatmentApplicationMethods, treatmentSlug } from '@/lib/treatments'
 import { operations, type Operation } from './registry'
 import { fail } from './contracts'
@@ -21,7 +22,7 @@ export async function readRecipe(db: Prisma.TransactionClient, collectionId: str
     return { id:row.id,collectionId,kind,name:row.name,description:row.description,...recipeAvailability(row),archivedAt:row.archivedAt?.toISOString()??null,supersededById:row.supersededById,updatedAt:row.updatedAt.toISOString(),referenceWater:reference.success?reference.data:null, ingredients:row.products.map(p=>({productId:p.productId,name:p.product.name,amount:p.amount&&Number.isFinite(Number(p.amount))?Number(p.amount):null,unit:p.unit,active:p.product.active})),instructions:row.dilutionInstructions,safetyNotes:row.safetyNotes,labelVerified:false as const }
   }
   const row = await db.treatmentDefinition.findFirst({ where: { id,collectionId }, include: { products: { include:{product:true},orderBy:{sortOrder:'asc'} } } })
-  if (!row || row.products.some(p=>p.product.collectionId!==collectionId)) return fail(404,'resource_not_found')
+  if (!row || row.products.some(p=>p.collectionId!==collectionId || p.product.collectionId!==collectionId)) return fail(404,'resource_not_found')
   return {id:row.id,collectionId,kind,name:row.name,description:row.description,...recipeAvailability(row),archivedAt:row.archivedAt?.toISOString()??null,supersededById:null,updatedAt:row.updatedAt.toISOString(),referenceWater:row.defaultWaterVolumeMl&&row.defaultWaterVolumeMl>0?{amount:row.defaultWaterVolumeMl,unit:'ML' as const}:null,ingredients:row.products.map(p=>({productId:p.treatmentProductId,name:p.product.name,amount:p.amount,unit:p.unit,active:p.product.active,role:p.role,notes:p.notes})),category:row.category,sourceUrls:Array.isArray(row.sourceUrlsJson)?row.sourceUrlsJson.filter((v):v is string=>typeof v==='string'):[],instructions:row.instructions,safetyNotes:row.safetyNotes,labelVerified:false as const}
 }
 export function validateRecipe(recipe: Awaited<ReturnType<typeof readRecipe>>, options: { ignoreLifecycle?: boolean } = {}) {
@@ -84,23 +85,40 @@ export async function executeCatalog(db: Prisma.TransactionClient, context: Inte
     const update=op.handler==='recipeUpdate'?schemas.recipeUpdate.parse(input):null
     const data=update??schemas.recipeCreate.parse(input),actor=await collectionContext(db,context,data.collectionId,'GARDENER')
     if(new Set(data.ingredients.map(p=>p.productId)).size!==data.ingredients.length)return fail(400,'duplicate_ingredient')
+    if(data.kind==='FERTILIZER'&&data.ingredients.some(item=>'productRole' in item))return fail(400,'invalid_product_role')
     if(data.kind==='FERTILIZER'&&data.sourceUrls?.length)return fail(422,'recipe_source_urls_unsupported_use_product_provenance')
     const method=data.applicationMethod||(data.kind==='FERTILIZER'?'ROOT_DRENCH':'OTHER')
     if (!(data.kind==='FERTILIZER'?['ROOT_DRENCH','FOLIAR','TOP_DRESS','SLOW_RELEASE','RESERVOIR','OTHER']:treatmentApplicationMethods as readonly string[]).includes(method))return fail(400,'invalid_application_method')
     await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${data.collectionId + ':catalog'}, 0))`
-    const existing=update?(data.kind==='FERTILIZER'?await db.fertilizerRecipe.findFirst({where:{id:update.id,collectionId:data.collectionId}}):await db.treatmentDefinition.findFirst({where:{id:update.id,collectionId:data.collectionId},include:{products:true}})):null
+    const existing=update?(data.kind==='FERTILIZER'?await db.fertilizerRecipe.findFirst({where:{id:update.id,collectionId:data.collectionId}}):await db.treatmentDefinition.findFirst({where:{id:update.id,collectionId:data.collectionId},include:{products:{take:51,include:{product:{select:{collectionId:true}}}}}})):null
     if(update&&(!existing||existing.updatedAt.toISOString()!==update.expectedUpdatedAt))return fail(409,'version_conflict')
+    if(existing&&data.kind==='FERTILIZER'){
+      if(existing.archivedAt)return fail(409,'recipe_archived')
+      if(await db.fertilizerRecipeProduct.findFirst({where:{recipeId:existing.id,product:{collectionId:{not:data.collectionId}}},select:{id:true}}))
+        return fail(404,'ingredient_unavailable')
+    }
     const ids=data.ingredients.map(p=>p.productId)
-    const count=data.kind==='FERTILIZER'?await db.fertilizerProduct.count({where:{id:{in:ids},collectionId:data.collectionId,active:true}}):await db.treatmentProduct.count({where:{id:{in:ids},collectionId:data.collectionId,active:true}})
+    const count=data.kind==='FERTILIZER'?await db.fertilizerProduct.count({where:{id:{in:ids},collectionId:data.collectionId,active:true}}):await db.treatmentProduct.count({where:{id:{in:ids},collectionId:data.collectionId,active:true,archivedAt:null}})
     if(count!==ids.length)return fail(404,'ingredient_unavailable')
     const duplicate=data.kind==='FERTILIZER'?await db.fertilizerRecipe.findFirst({where:{collectionId:data.collectionId,name:{equals:data.name,mode:'insensitive'}}}):await db.treatmentDefinition.findFirst({where:{collectionId:data.collectionId,slug:treatmentSlug(data.name)}})
     if(duplicate&&duplicate.id!==update?.id)return fail(409,'duplicate_candidate')
     const treatment=existing && 'sourceUrlsJson' in existing ? existing : null
+    // The unreviewed replacement endpoint cannot alter safety restrictions or
+    // product roles. Clients may still echo existing values without changing them.
+    if(treatment) {
+      if(!treatment.active || treatment.archivedAt)return fail(409,'treatment_inactive')
+      if(treatment.products.length>50 || treatment.products.some(p=>p.collectionId!==data.collectionId || p.product.collectionId!==data.collectionId))return fail(409,'review_treatment_references')
+      if((['minimumIntervalDays','maximumApplications','safetyNotes'] as const)
+        .some(key=>Object.hasOwn(data,key) && data[key]!==treatment[key]))
+        return fail(409,'treatment_safety_review_required')
+      if(await db.treatmentPlanStep.count({where:{treatmentDefinitionId:treatment.id,plan:{status:{in:['ACTIVE','PAUSED']}}}}))
+        return fail(409,'treatment_safety_review_required')
+    }
     const clear=treatment && data.sourceUrls?.length===0
     if(update?.confirmClearSources && !clear)return fail(400,'invalid_source_confirmation')
     if(clear && Array.isArray(treatment.sourceUrlsJson) && treatment.sourceUrlsJson.length){
       if(!update?.confirmClearSources)return fail(409,'confirm_source_removal')
-      if(actor.role!=='MANAGER')return fail(403,'manager_required')
+      if(!collectionRoleAtLeast(actor.membership?.role,'MANAGER'))return fail(403,'manager_required')
     }
     const fd=form({...existing,...(update?{id:update.id,fertilizerRecipeId:update.id}:{}),name:data.name,description:data.description,category:data.category,applicationMethod:method,instructions:data.instructions,dilutionInstructions:data.instructions,safetyNotes:data.safetyNotes,waterVolume:data.referenceWater.amount,waterVolumeUnit:data.referenceWater.unit,defaultWaterVolumeMl:waterMl(data.referenceWater).toString(),minimumIntervalDays:data.minimumIntervalDays,maximumApplications:data.maximumApplications})
     if(existing) {
@@ -117,10 +135,16 @@ export async function executeCatalog(db: Prisma.TransactionClient, context: Inte
     for(const item of data.ingredients) {
       fd.append('recipeProductId',item.productId);fd.append('recipeProductAmount',String(item.amount));fd.append('recipeProductUnit',item.unit);fd.append('recipeProductNotes',item.notes||'')
       fd.append('productIds',item.productId);fd.set(`productAmount:${item.productId}`,String(item.amount));fd.set(`productUnit:${item.productId}`,item.unit);const prior=treatment?.products.find(p=>p.treatmentProductId===item.productId)
-      fd.set(`productNotes:${item.productId}`,item.notes??prior?.notes??'')
-      if(prior?.role)fd.set(`productRole:${item.productId}`,prior.role)
+      if(item.notes!==undefined)fd.set(`productNotes:${item.productId}`,item.notes??'')
+      if(item.productRole!==undefined && item.productRole!==(prior?.role??null))
+        return fail(409,'treatment_safety_review_required')
     }
-    const row=data.kind==='FERTILIZER'?(update?await updateFertilizerRecipeService(db,actor,fd):await createFertilizerRecipeService(db,actor,fd)):await saveTreatmentDefinitionService(db,actor,fd,update??undefined)
+    const row=data.kind==='FERTILIZER'?(update?await updateFertilizerRecipeService(db,actor,fd,{
+      fields:new Set(['name','waterVolume','waterVolumeUnit',
+        ...['description','applicationMethod','safetyNotes'].filter(key=>Object.hasOwn(data,key)),
+        ...(data.instructions!==undefined?['dilutionInstructions']:[])]),
+      ingredients:data.ingredients,
+    }):await createFertilizerRecipeService(db,actor,fd)):await saveTreatmentDefinitionService(db,actor,fd,update??undefined)
     return {status:'completed',id:row.id,collectionId:data.collectionId,kind:data.kind}
   }
   if (['recipe','recipeScale','recipeValidate'].includes(op.handler)) {

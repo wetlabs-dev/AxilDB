@@ -10,7 +10,7 @@ import { voidRegimenApplication } from '@/lib/protocols/void-application'
 import { finishTreatmentStep, saveTreatmentStep, saveApplicationOutcome, amendApplication, amendAssessment } from '@/lib/treatment-history'
 import { recordRegimenApplication } from '@/lib/protocols/applications'
 import { skippedStep } from '../lib/treatment-step'
-import { saveTreatmentDefinitionService, saveTreatmentProductService, recordBatchTreatmentApplicationsService } from '@/lib/catalog-service'
+import { prepareStarterTreatments, saveTreatmentDefinitionService, saveTreatmentProductService, recordBatchTreatmentApplicationsService } from '@/lib/catalog-service'
 
 import { Prisma } from '@prisma/client'
 import { revalidatePath } from 'next/cache'
@@ -33,7 +33,6 @@ import {
   treatmentSafetyWarnings,
   treatmentStepTypes,
   treatmentSuitability,
-  treatmentSlug,
   treatmentSnapshot,
   treatmentTargetAreas,
   addTreatmentDays,
@@ -346,17 +345,10 @@ export async function recordBatchTreatmentApplications(fd: FormData) {
 
 export async function ensureStarterTreatments(fd: FormData) {
   const { user, collection } = await requireCollectionGardener(value(fd, 'collectionSlug'))
-  const starters = [
-    { name: 'Mosquito Bits tea', category: 'BIOLOGICAL', applicationMethod: 'SOIL_DRENCH', targetArea: 'SOIL_MEDIA', targetSummary: 'Review-required biological treatment template for fungus gnats.', conditionType: 'PESTS' },
-    { name: 'Yellow sticky trap', category: 'PHYSICAL_BARRIER', applicationMethod: 'TRAP', targetArea: 'LOCATION_ENVIRONMENT', targetSummary: 'Monitoring and supportive physical trap template.', conditionType: 'PESTS' },
-    { name: 'Manual pest removal', category: 'MECHANICAL', applicationMethod: 'MANUAL_REMOVAL', targetArea: 'FOLIAGE', targetSummary: 'Manual removal template; adapt to the plant and pest.', conditionType: 'PESTS' },
-    { name: 'Increased airflow', category: 'ENVIRONMENTAL', applicationMethod: 'ENVIRONMENTAL_ADJUSTMENT', targetArea: 'LOCATION_ENVIRONMENT', targetSummary: 'Environmental adjustment template.', conditionType: 'FUNGAL' },
-    { name: 'Isolation / quarantine', category: 'ISOLATION', applicationMethod: 'ISOLATION', targetArea: 'WHOLE_PLANT', targetSummary: 'Isolation template with no automatic move.', conditionType: 'OTHER' },
-  ]
-  for (const starter of starters) {
-    const saved = await prisma.treatmentDefinition.upsert({ where: { collectionId_slug: { collectionId: collection.id, slug: treatmentSlug(starter.name) } }, update: {}, create: { collectionId: collection.id, createdByUserId: user.id, name: starter.name, slug: treatmentSlug(starter.name), category: starter.category, applicationMethod: starter.applicationMethod, targetArea: starter.targetArea, targetSummary: starter.targetSummary, safetyNotes: 'Review the actual product label and collection context before use.' } })
-    await prisma.treatmentConditionType.upsert({ where: { treatmentDefinitionId_conditionType: { treatmentDefinitionId: saved.id, conditionType: starter.conditionType } }, update: {}, create: { collectionId: collection.id, treatmentDefinitionId: saved.id, conditionType: starter.conditionType, suitability: 'POSSIBLE' } })
-  }
-  await audit(user, 'CREATE', 'TREATMENT_STARTERS', collection.id, 'Ensured starter treatment templates', { count: starters.length }, collection.id)
+  const created = await prisma.$transaction(async db => {
+    const proposal = await prepareStarterTreatments(db, { user, collection })
+    return proposal.save()
+  })
+  await audit(user, 'CREATE', 'TREATMENT_STARTERS', collection.id, 'Ensured starter treatment templates', { count: created.length }, collection.id)
   revalidatePath(collectionPath(collection.slug, '/treatments'))
 }

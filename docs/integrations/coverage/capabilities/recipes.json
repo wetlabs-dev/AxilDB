@@ -311,15 +311,19 @@
     ],
     "operations": [
       "recipes.read",
-      "recipes.usage.read"
+      "recipes.usage.read",
+      "recipes.formula.read"
     ],
-    "coverage": "partial",
-    "detail": "Lifecycle, reference water, ingredients with amounts, units and active state, instructions and safety notes. Usage adds guidance. No ingredient notes, declared or calculated NPK, strength, application method or complete dose data in detail.",
-    "authority": "Recipe and product reads in collection. Usage adds whole-collection graph grants.",
+    "coverage": "limited",
+    "detail": "Read label and schedule guidance, NPK, dose, reference water, availability and up to 100 ingredient links including notes.",
+    "authority": "Active Logger or higher with MFA and all collection-wide read dependencies.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
-      "lib/catalog-service.ts"
+      "lib/catalog-service.ts",
+      "lib/integrations/formula-records.ts",
+      "lib/integrations/formula-contracts.ts",
+      "scripts/check-integrations-formula.ts"
     ],
     "backlog": [
       "B-REC-05"
@@ -333,15 +337,20 @@
       "app/actions.ts#createFertilizerRecipe"
     ],
     "operations": [
-      "recipes.create"
+      "recipes.create",
+      "recipes.formula.create.preview",
+      "recipes.formula.create.commit"
     ],
-    "coverage": "partial",
-    "detail": "Name, description, 1–20 distinct active products, positive amounts, notes, units, reference water, application method, dilution instructions and safety notes. No strength, dose, NPK, seasonal or frequency fields. Rejects nonempty sourceUrls. Treatment category or limits do not configure a fertilizer.",
-    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "coverage": "limited",
+    "detail": "Create an inactive draft with at most 20 ingredients. Publish separately. The original creation route remains available for complete recipes.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
-      "lib/catalog-service.ts"
+      "lib/catalog-service.ts",
+      "lib/integrations/formula-records.ts",
+      "lib/integrations/formula-contracts.ts",
+      "scripts/check-integrations-formula.ts"
     ],
     "backlog": [
       "B-REC-05"
@@ -355,15 +364,20 @@
       "app/actions.ts#updateFertilizerRecipe"
     ],
     "operations": [
-      "recipes.update"
+      "recipes.update",
+      "recipes.formula.patch.preview",
+      "recipes.formula.patch.commit"
     ],
-    "coverage": "partial",
-    "detail": "Requires version, name, reference water and full ingredients. No empty list. Draft retained, archived recipes rejected. Product rows are recreated, so missing ingredient notes can be lost even though absent from read. No historical reconstruction.",
-    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "coverage": "limited",
+    "detail": "Patch named fields. Retained ingredients keep omitted notes. Lists replace in order, with at most 20 products. Pending care and oversize dependency sets block review.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
-      "lib/catalog-service.ts"
+      "lib/catalog-service.ts",
+      "lib/integrations/formula-records.ts",
+      "lib/integrations/formula-contracts.ts",
+      "scripts/check-integrations-formula.ts"
     ],
     "backlog": [
       "B-REC-05"
@@ -377,14 +391,23 @@
       "app/actions.ts#createFertilizerRecipe",
       "app/actions.ts#updateFertilizerRecipe"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native active and draft flags are not writable by recipe creation or update. Archival and activation have different consequences.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "recipes.formula.create.preview",
+      "recipes.formula.create.commit",
+      "recipes.formula.deactivate.preview",
+      "recipes.formula.deactivate.commit",
+      "recipes.activate"
+    ],
+    "coverage": "limited",
+    "detail": "Empty drafts allowed. Separate reviewed deactivation blocks scheduled defaults and pending care. Reassign explicitly before retrying. Existing activation has its own checks.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
-      "lib/catalog-service.ts"
+      "lib/catalog-service.ts",
+      "lib/integrations/formula-records.ts",
+      "lib/integrations/formula-contracts.ts",
+      "scripts/check-integrations-formula.ts"
     ],
     "backlog": [
       "B-REC-05"
@@ -398,15 +421,19 @@
       "app/treatments/page.tsx"
     ],
     "operations": [
-      "recipes.read"
+      "recipes.read",
+      "recipes.safety.read"
     ],
-    "coverage": "partial",
-    "detail": "Core ingredients, reference water in ML, instructions and safetyNotes. Missing category, application method, limits, sources, PPE, caution tags, condition suitability, repeat policy and detailed hazards. Null reference means unknown.",
-    "authority": "Visible collection with required catalog grants. Read only.",
+    "coverage": "limited",
+    "detail": "Read label guidance, known precautions, roles, condition links and tagged cautions. Up to 50 products and 100 tags.",
+    "authority": "Active Logger or higher with MFA and all collection-wide read dependencies.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
-      "lib/catalog-service.ts"
+      "lib/catalog-service.ts",
+      "lib/integrations/treatment-formulas.ts",
+      "lib/integrations/treatment-formula-contracts.ts",
+      "scripts/check-integrations-treatment-formulas.ts"
     ],
     "backlog": [
       "B-REC-06"
@@ -421,15 +448,20 @@
       "app/treatments/page.tsx"
     ],
     "operations": [
-      "recipes.create"
+      "recipes.create",
+      "recipes.safety.create.preview",
+      "recipes.safety.create.commit"
     ],
-    "coverage": "partial",
-    "detail": "Provides ingredients, reference water converted to mL, instructions, category, method, safetyNotes, ≤10 source URLs, minimum interval 1–365 days and maximum applications 1–10,000. Cannot set full targeting, dose, repeat defaults or applicability.",
-    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write.",
+    "coverage": "limited",
+    "detail": "Author stored guidance and explicit associations with up to 20 active ingredient links, 11 condition types and 50 cautions. Label accuracy requires human review.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
-      "lib/catalog-service.ts"
+      "lib/catalog-service.ts",
+      "lib/integrations/treatment-formulas.ts",
+      "lib/integrations/treatment-formula-contracts.ts",
+      "scripts/check-integrations-treatment-formulas.ts"
     ],
     "backlog": [
       "B-REC-06"
@@ -443,17 +475,22 @@
       "app/treatment-actions.ts"
     ],
     "operations": [
-      "recipes.update"
+      "recipes.update",
+      "recipes.safety.edit.preview",
+      "recipes.safety.edit.commit"
     ],
-    "coverage": "partial",
-    "detail": "Replace the ordered formulation with expectedUpdatedAt. Omission preserves category, sources, safety fields, applicability, retained ingredient roles and notes. Clear existing sources only with an explicit empty list, confirmClearSources and Manager authority. Ingredient roles remain read-only.",
-    "authority": "Gardener with MFA and collection-wide dependencies. Direct idempotent write. Manager required to clear saved sources.",
+    "coverage": "limited",
+    "detail": "Omitted fields survive. Approval binds linked plans, tags and ingredients. Inactive or archived definitions, hidden dependencies, more than 100 plans or 250 linked steps block editing. Clearing saved sources requires Manager confirmation.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "lib/integrations/service.ts",
       "lib/integrations/catalog.ts",
       "lib/integrations/workflow-contracts.ts",
       "lib/catalog-service.ts",
-      "scripts/check-integrations-parity.ts"
+      "scripts/check-integrations-parity.ts",
+      "lib/integrations/treatment-formulas.ts",
+      "lib/integrations/treatment-formula-contracts.ts",
+      "scripts/check-integrations-treatment-formulas.ts"
     ],
     "backlog": [
       "B-REC-01",
@@ -468,14 +505,23 @@
       "app/treatment-actions.ts",
       "app/treatments/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No general editor for PPE, precaution, disposal, contraindication, incompatibility, quarantine, reentry, pet safety, ventilation, indoor, aquatic, heat, blooms, light or temperature rules, condition suitability or tag cautions. Safety prose and downstream warnings are insufficient.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "recipes.safety.read",
+      "recipes.safety.create.preview",
+      "recipes.safety.create.commit",
+      "recipes.safety.edit.preview",
+      "recipes.safety.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Review environmental limits, temperature units, protective equipment, hazards, interval limits, conditions, disposal and cautions. Recording a warning does not enforce it in every downstream workflow.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "lib/catalog-service.ts",
       "lib/treatments.ts",
-      "lib/integrations/workflow-contracts.ts"
+      "lib/integrations/workflow-contracts.ts",
+      "lib/integrations/treatment-formulas.ts",
+      "lib/integrations/treatment-formula-contracts.ts",
+      "scripts/check-integrations-treatment-formulas.ts"
     ],
     "backlog": [
       "B-REC-06"
@@ -583,16 +629,23 @@
     "operations": [
       "care.history.read",
       "treatments.history.read",
-      "treatments.preparation.read"
+      "treatments.preparation.read",
+      "recipes.formula.history",
+      "treatments.applications.read",
+      "treatments.batches.read"
     ],
-    "coverage": "partial",
-    "detail": "Care projection omits recipe snapshots. Treatment history returns selected applied values and preparation has separate shared quantities. Neither yields all stored product and safety snapshots. Older events without snapshots remain unknown.",
-    "authority": "History scope per plant. Preparation requires collection and dependency grants.",
+    "coverage": "limited",
+    "detail": "Lookup by accession and fertilizer event. Return only recorded formulation fields. Missing evidence stays unavailable. Application history keeps shared quantities in separately authorized batches and preparations.",
+    "authority": "Active Logger or higher with MFA and all collection-wide read dependencies. Separate product and treatment preparation permissions apply.",
     "evidence": [
       "lib/integrations/workflows.ts",
       "lib/integrations/preparation.ts",
       "lib/care-queue-mutations.ts",
-      "lib/catalog-service.ts"
+      "lib/catalog-service.ts",
+      "scripts/check-integrations-preferences.ts",
+      "lib/integrations/formulation-evidence.ts",
+      "lib/integrations/review-therapy-history.ts",
+      "scripts/check-integrations-therapy.ts"
     ],
     "backlog": [
       "B-REC-07"
@@ -733,14 +786,22 @@
       "app/substrate-actions.ts"
     ],
     "operations": [
-      "substrates.list"
+      "substrates.list",
+      "recipes.mix.list",
+      "recipes.mix.read",
+      "recipes.mix.components"
     ],
     "coverage": "limited",
-    "detail": "Nonarchived families with active version only. Name then ID, ≤50 per page, offset ≤5,000. Family ID, name, version ID and number. No draft or past recipe content.",
-    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "detail": "Browse family versions, archived entries and components in pages of 50. Inspect a version with up to 50 scoped ingredient rows.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies.",
     "evidence": [
       "lib/integrations/operations-care.ts",
-      "lib/integrations/audit-contracts.ts"
+      "lib/integrations/audit-contracts.ts",
+      "lib/substrate-lifecycle.ts",
+      "lib/integrations/mix-records.ts",
+      "lib/integrations/mix-contracts.ts",
+      "scripts/check-integrations-mixes.ts",
+      "components/SubstrateRecipeEditor.tsx"
     ],
     "backlog": [
       "B-REC-08"
@@ -775,14 +836,24 @@
       "app/substrates/page.tsx",
       "app/substrate-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No component directory or edit of component attributes. Scaling returns display names without reusable component IDs.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "recipes.mix.component.create.preview",
+      "recipes.mix.component.create.commit",
+      "recipes.mix.component.edit.preview",
+      "recipes.mix.component.edit.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Review component descriptions, physical properties and appearance. Omitted fields survive. Existing references are checked.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "lib/substrates.ts",
       "lib/substrate-recommendations.ts",
-      "scripts/check-substrates.ts"
+      "scripts/check-substrates.ts",
+      "lib/substrate-lifecycle.ts",
+      "lib/integrations/mix-records.ts",
+      "lib/integrations/mix-contracts.ts",
+      "scripts/check-integrations-mixes.ts",
+      "components/SubstrateRecipeEditor.tsx"
     ],
     "backlog": [
       "B-REC-08"
@@ -796,14 +867,22 @@
       "app/substrates/page.tsx",
       "app/substrate-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native toggle retains linked recipe history. No external eligibility management.",
-    "authority": "Native manager or higher. No external grant.",
+    "operations": [
+      "recipes.mix.component.status.preview",
+      "recipes.mix.component.status.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Archive or restore a component with reviewed dependency checks. Retain formulation links.",
+    "authority": "Manager with MFA, collection-wide dependencies and browser approval.",
     "evidence": [
       "lib/substrates.ts",
       "lib/substrate-recommendations.ts",
-      "scripts/check-substrates.ts"
+      "scripts/check-substrates.ts",
+      "lib/substrate-lifecycle.ts",
+      "lib/integrations/mix-records.ts",
+      "lib/integrations/mix-contracts.ts",
+      "scripts/check-integrations-mixes.ts",
+      "components/SubstrateRecipeEditor.tsx"
     ],
     "backlog": [
       "B-REC-08"
@@ -817,14 +896,22 @@
       "app/substrates/page.tsx",
       "app/substrate-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No name, description, initial version or ordered percentage composition editor. Catalog kind excludes substrate.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "recipes.mix.create.preview",
+      "recipes.mix.create.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Create a family with a complete draft of up to 50 scoped rows. Partial draft entry remains in the browser.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "lib/substrates.ts",
       "lib/substrate-recommendations.ts",
-      "scripts/check-substrates.ts"
+      "scripts/check-substrates.ts",
+      "lib/substrate-lifecycle.ts",
+      "lib/integrations/mix-records.ts",
+      "lib/integrations/mix-contracts.ts",
+      "scripts/check-integrations-mixes.ts",
+      "components/SubstrateRecipeEditor.tsx"
     ],
     "backlog": [
       "B-REC-08"
@@ -838,14 +925,24 @@
       "app/substrates/page.tsx",
       "app/substrate-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No family metadata or draft component, order, percentage and notes changes.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "recipes.mix.edit.preview",
+      "recipes.mix.edit.commit",
+      "recipes.mix.draft.preview",
+      "recipes.mix.draft.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Patch family details or an exact draft revision. Require valid totals and distinct active components for composition edits.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "lib/substrates.ts",
       "lib/substrate-recommendations.ts",
-      "scripts/check-substrates.ts"
+      "scripts/check-substrates.ts",
+      "lib/substrate-lifecycle.ts",
+      "lib/integrations/mix-records.ts",
+      "lib/integrations/mix-contracts.ts",
+      "scripts/check-integrations-mixes.ts",
+      "components/SubstrateRecipeEditor.tsx"
     ],
     "backlog": [
       "B-REC-08"
@@ -859,14 +956,22 @@
       "app/substrates/page.tsx",
       "app/substrate-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No sourceVersionId or changeSummary command. Keep prior versions and recorded use immutable.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "recipes.mix.revise.preview",
+      "recipes.mix.revise.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Copy a scoped composition to a draft. Historical versions remain intact.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "lib/substrates.ts",
       "lib/substrate-recommendations.ts",
-      "scripts/check-substrates.ts"
+      "scripts/check-substrates.ts",
+      "lib/substrate-lifecycle.ts",
+      "lib/integrations/mix-records.ts",
+      "lib/integrations/mix-contracts.ts",
+      "scripts/check-integrations-mixes.ts",
+      "components/SubstrateRecipeEditor.tsx"
     ],
     "backlog": [
       "B-REC-08"
@@ -880,14 +985,22 @@
       "app/substrates/page.tsx",
       "app/substrate-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No validation and activation transition. Publication does not itself repot or replace an accession’s substrate.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "recipes.mix.activate.preview",
+      "recipes.mix.activate.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Publish the exact reviewed draft after checking its family, total and components. Supersede the prior version without repointing plant assignments.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "lib/substrates.ts",
       "lib/substrate-recommendations.ts",
-      "scripts/check-substrates.ts"
+      "scripts/check-substrates.ts",
+      "lib/substrate-lifecycle.ts",
+      "lib/integrations/mix-records.ts",
+      "lib/integrations/mix-contracts.ts",
+      "scripts/check-integrations-mixes.ts",
+      "components/SubstrateRecipeEditor.tsx"
     ],
     "backlog": [
       "B-REC-08"
@@ -901,14 +1014,22 @@
       "app/substrates/page.tsx",
       "app/substrate-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No retirement toggle for a substrate family. Historical version IDs must still resolve.",
-    "authority": "Native manager or higher. No external grant.",
+    "operations": [
+      "recipes.mix.archive.preview",
+      "recipes.mix.archive.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Archive a family without removing historical references. Bounded to 100 versions.",
+    "authority": "Manager with MFA, collection-wide dependencies and browser approval.",
     "evidence": [
       "lib/substrates.ts",
       "lib/substrate-recommendations.ts",
-      "scripts/check-substrates.ts"
+      "scripts/check-substrates.ts",
+      "lib/substrate-lifecycle.ts",
+      "lib/integrations/mix-records.ts",
+      "lib/integrations/mix-contracts.ts",
+      "scripts/check-integrations-mixes.ts",
+      "components/SubstrateRecipeEditor.tsx"
     ],
     "backlog": [
       "B-REC-08"
@@ -922,14 +1043,22 @@
       "app/substrates/page.tsx",
       "app/substrate-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No family reactivation or revalidation of referenced components.",
-    "authority": "Native manager or higher. No external grant.",
+    "operations": [
+      "recipes.mix.restore.preview",
+      "recipes.mix.restore.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Review and restore an archived family after validating its current composition. Existing assignments stay unchanged.",
+    "authority": "Manager with MFA, collection-wide dependencies and browser approval.",
     "evidence": [
       "lib/substrates.ts",
       "lib/substrate-recommendations.ts",
-      "scripts/check-substrates.ts"
+      "scripts/check-substrates.ts",
+      "lib/substrate-lifecycle.ts",
+      "lib/integrations/mix-records.ts",
+      "lib/integrations/mix-contracts.ts",
+      "scripts/check-integrations-mixes.ts",
+      "components/SubstrateRecipeEditor.tsx"
     ],
     "backlog": [
       "B-REC-08"
@@ -944,14 +1073,18 @@
       "app/substrate-actions.ts"
     ],
     "operations": [
-      "substrates.history.read"
+      "substrates.history.read",
+      "recipes.preferences.read"
     ],
-    "coverage": "partial",
-    "detail": "Only through active accession. Up to 50 choices with version ID, rank and suitability. No notes, recommendation source or direct lookup for a definition without plants. Ties need review.",
-    "authority": "Gardener with MFA and collection-wide dependencies. Read only.",
+    "coverage": "limited",
+    "detail": "Read up to 100 scoped preferences even without a current plant. Includes rank, suitability, source, notes, confidence, version currency and tied Workflow choices.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies.",
     "evidence": [
       "lib/integrations/repot.ts",
-      "lib/substrate-recommendations.ts"
+      "lib/substrate-recommendations.ts",
+      "lib/integrations/substrate-preferences.ts",
+      "lib/integrations/preference-contracts.ts",
+      "scripts/check-integrations-preferences.ts"
     ],
     "backlog": [
       "B-REC-09"
@@ -965,14 +1098,26 @@
       "app/substrates/page.tsx",
       "app/substrate-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No add, change, remove or reviewed suggestion import for version, rank, suitability, notes and source. Preference edits are administrative only.",
-    "authority": "Native gardener or higher. No external grant.",
+    "operations": [
+      "recipes.preferences.add.preview",
+      "recipes.preferences.add.commit",
+      "recipes.preferences.edit.preview",
+      "recipes.preferences.edit.commit",
+      "recipes.preferences.remove.preview",
+      "recipes.preferences.remove.commit",
+      "recipes.preferences.accept.preview",
+      "recipes.preferences.accept.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Add, rerank, clear notes, remove or accept up to four explicit external suggestions. Protect assigned substrate and pinned versions. No automatic Curator approval or bulk replacement.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "lib/substrates.ts",
       "lib/substrate-recommendations.ts",
-      "scripts/check-substrates.ts"
+      "scripts/check-substrates.ts",
+      "lib/integrations/substrate-preferences.ts",
+      "lib/integrations/preference-contracts.ts",
+      "scripts/check-integrations-preferences.ts"
     ],
     "backlog": [
       "B-REC-09"
@@ -987,14 +1132,19 @@
       "app/treatment-actions.ts#ensureStarterTreatments"
     ],
     "operations": [
-      "recipes.create"
+      "recipes.create",
+      "recipes.safety.starters.preview",
+      "recipes.safety.starters.commit"
     ],
-    "coverage": "partial",
-    "detail": "Manual formulation entry cannot initialize the five curated templates with their possible condition links.",
-    "authority": "Gardener or higher. Protect existing custom definitions on repeat.",
+    "coverage": "limited",
+    "detail": "Preview and add only missing starter slugs. Keep matching custom definitions and condition associations unchanged.",
+    "authority": "Active Gardener or higher with MFA and all collection-wide dependencies. Reviewed writes require explicit browser approval.",
     "evidence": [
       "app/treatment-actions.ts",
-      "lib/integrations/catalog.ts"
+      "lib/integrations/catalog.ts",
+      "lib/integrations/treatment-formulas.ts",
+      "lib/integrations/treatment-formula-contracts.ts",
+      "scripts/check-integrations-treatment-formulas.ts"
     ],
     "backlog": [
       "B-REC-06"

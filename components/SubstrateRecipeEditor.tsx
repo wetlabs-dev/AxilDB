@@ -47,7 +47,8 @@ function SortableRow({ row, components, onChange, onRemove }: {
   )
 }
 
-export function SubstrateRecipeEditor({ collectionSlug, components, recipe, version }: {
+export function SubstrateRecipeEditor({ collectionSlug, components, recipe, version, expectedRevision }: {
+  expectedRevision?: string
   collectionSlug: string
   components: ComponentOption[]
   recipe?: { id: string; name: string; description?: string | null; intendedUse?: string | null }
@@ -77,6 +78,7 @@ export function SubstrateRecipeEditor({ collectionSlug, components, recipe, vers
   return (
     <form action={action} className="grid gap-3">
       <input type="hidden" name="collectionSlug" value={collectionSlug} />
+      {version && <input type="hidden" name="expectedRevision" value={expectedRevision} />}
       {version && <input type="hidden" name="substrateRecipeVersionId" value={version.id} />}
       {!version && <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-sm font-semibold">Recipe name<input className={control} name="name" defaultValue={recipe?.name || ''} required /></label>

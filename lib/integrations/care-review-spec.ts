@@ -20,6 +20,8 @@ export type Spec = {
   role: 'LOGGER' | 'GARDENER' | 'MANAGER'
   group:
     | 'care-queue-and-history'
+    | 'recipes-and-scaling'
+    | 'recipe-lifecycle'
     | 'record-care'
     | 'care-settings-and-schedules'
     | 'reminders'

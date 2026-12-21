@@ -85,3 +85,9 @@ export function normalizeAndRankSubstrateRecommendations(
       reason: item.reason,
     }))
 }
+
+// Callers supply current RECOMMENDED versions ordered by rank. A tie needs human review.
+export function rankedSubstrate(options: readonly {rank: number; substrateRecipeVersionId: string}[]) {
+  const topRankTied = options.length > 1 && options[0].rank === options[1].rank
+  return {topRankTied, workflowVersionId: topRankTied ? null : options[0]?.substrateRecipeVersionId ?? null}
+}

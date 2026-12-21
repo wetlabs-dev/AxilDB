@@ -90,7 +90,7 @@ export const operations: readonly Operation[] = [
    const read=!!spec.output,commit=id.endsWith('.commit')
    const title=read?spec.label:(commit?'Confirm ':'Preview ')+spec.label
    const description=spec.role+' access and linked permissions required. '+(read?'Read only.':'Request only explicit changes. Review in AxilDB before committing. Never infer physical events.')
-   const category = ['gallery','handoffs'].includes(spec.domain) ? 'Visual records'
+   const category = spec.domain==='formulation' ? 'Recipes' : ['gallery','handoffs'].includes(spec.domain) ? 'Visual records'
      : spec.id.startsWith('intelligence.') ? 'Collection intelligence'
      : spec.domain==='lifecycle' ? 'Botanical lifecycle'
      : ['designer','campaigns','obligations'].includes(spec.domain) ? 'Workflows'
