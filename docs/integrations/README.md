@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VI-B release 7](coverage/phase-vi-b-07.md) adds photo requests, evidence review, mixed labels, domain exports, saved document recovery and private handoffs. All 21 new permissions start disabled.
+
 [Phase VI-B release 6](coverage/phase-vi-b-06.md) adds report members, research tracking, recommendation feedback and personal schedules. All 16 new permissions start disabled.
 
 [Phase VI-B release 5](coverage/phase-vi-b-05.md) covers botanical records, lineage, Workflow authoring, campaigns and progression. Existing protocol editors need the new draft and reference read permissions.

@@ -1,6 +1,8 @@
 # AxilDB integration coverage
 
-**Current reference for source revision `78f38f1`.** There are 438 registered operations across REST and MCP. We assessed 499 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+**Current reference for source revision `1aa5832`.** There are 459 registered operations across REST and MCP. We assessed 499 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+
+[Phase VI-B release 7](phase-vi-b-07.md) adds photo requests, evidence review, mixed labels, domain exports, saved document recovery and private handoffs. All 21 new permissions start disabled.
 
 [Phase VI-B release 6](phase-vi-b-06.md) adds report members, research tracking, recommendation feedback and personal schedules. All 16 new permissions start disabled.
 
@@ -36,7 +38,7 @@ First-party OAuth identifies the connection. The client ceiling, individual gran
 | [Botanical Lifecycle](../botanical-lifecycle.md) | Propagation, parentage, blooms and sports | Registration and historical corrections are restricted or incomplete. |
 | [Products & Recipes](../workflows.md) | Label analysis, private inventory, reviewed retirement, scaling and comparison | Send the entire formulation. Native fields exceed the external projection. |
 | [Intelligence & Research](../collection-intelligence.md) | Bounded reports and proposed recommendations | Some aggregates lack member lists. Provider controls stay private. |
-| [Media & Documentation](../visual-records.md) | Approved photos and private reports | Upload in the browser. Select up to 20 plants per report. |
+| [Media & Documentation](../visual-records.md) | Approved photos, reports and handoffs | Upload and publish in AxilDB. Select up to 20 targets per report. |
 | [Workflows & Automation](../workflows.md) | Enroll and review progression | Up to 50 in generic enrollment. Use AxilDB to author complex stages. |
 
 ## How to use a record

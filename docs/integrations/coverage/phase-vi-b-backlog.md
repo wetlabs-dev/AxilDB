@@ -10,6 +10,8 @@ The [first release](phase-vi-b-01.md) addresses steps 0 and 1. Retain the origin
 
 [Release 6](phase-vi-b-06.md) addresses B-INT-02 through B-INT-06. Paid research remains limited to the existing approved path. Legacy implementation links may lack durable targets.
 
+[Release 7](phase-vi-b-07.md) addresses B-MED-02 and B-MED-04 through 12 with the limits in the capability records. B-MED-03 remains pending for a disposable hosted client. Direct transfer, disclosure edits and exhibit publication stay outside integration writes.
+
 ## Implementation order
 
 | Order | Workstream | Completion test |

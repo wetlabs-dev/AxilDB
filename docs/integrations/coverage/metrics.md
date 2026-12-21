@@ -6,7 +6,7 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 499 | 416 | 46 | 298 | 33 | 38 | 1 | 76 | 7 | 11.1% | 82.7% | 7.9% | 9.1% | 0.2% |
+| All | 499 | 414 | 46 | 323 | 26 | 18 | 1 | 78 | 7 | 11.1% | 89.1% | 6.3% | 4.3% | 0.2% |
 | [Core Access](capabilities/core.json) | 48 | 16 | 1 | 6 | 3 | 6 | 0 | 29 | 3 | 6.3% | 43.8% | 18.8% | 37.5% | 0.0% |
 | [Collection Management](capabilities/collection.json) | 64 | 59 | 0 | 49 | 10 | 0 | 0 | 5 | 0 | 0.0% | 83.1% | 16.9% | 0.0% | 0.0% |
 | [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 56 | 1 | 1 | 0 | 1 | 1 | 7.9% | 96.8% | 1.6% | 1.6% | 0.0% |
@@ -14,7 +14,7 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | [Botanical Lifecycle](capabilities/lifecycle.json) | 27 | 24 | 3 | 21 | 0 | 0 | 0 | 2 | 1 | 12.5% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Products & Recipes](capabilities/recipes.json) | 44 | 43 | 2 | 21 | 9 | 11 | 0 | 1 | 0 | 4.7% | 53.5% | 20.9% | 25.6% | 0.0% |
 | [Intelligence & Research](capabilities/intelligence.json) | 45 | 27 | 4 | 21 | 2 | 0 | 0 | 18 | 0 | 14.8% | 92.6% | 7.4% | 0.0% | 0.0% |
-| [Media & Documentation](capabilities/media.json) | 75 | 62 | 13 | 20 | 8 | 20 | 1 | 11 | 2 | 21.0% | 53.2% | 12.9% | 32.3% | 1.6% |
+| [Media & Documentation](capabilities/media.json) | 75 | 60 | 13 | 45 | 1 | 0 | 1 | 13 | 2 | 21.7% | 96.7% | 1.7% | 0.0% | 1.7% |
 | [Workflows & Automation](capabilities/workflows.json) | 58 | 51 | 8 | 43 | 0 | 0 | 0 | 7 | 0 | 15.7% | 100.0% | 0.0% | 0.0% | 0.0% |
 
 ## Registered operations
@@ -28,9 +28,9 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | Botanical Lifecycle | 34 | 34 | 10 | 24 |
 | Products & Recipes | 26 | 26 | 11 | 15 |
 | Intelligence & Research | 33 | 33 | 23 | 10 |
-| Media & Documentation | 23 | 23 | 14 | 9 |
+| Media & Documentation | 44 | 44 | 21 | 23 |
 | Workflows & Automation | 52 | 52 | 14 | 38 |
-| All | 438 | 438 | 139 | 299 |
+| All | 459 | 459 | 146 | 313 |
 
 ## By domain
 
@@ -86,13 +86,13 @@ Each line belongs to the group in its first column.
 | Intelligence & Research · Collection watches | 5 | 5 | 1 | 4 | 0 | 0 | 0 | 0 | 0 | 20.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Intelligence & Research · Curator research | 9 | 5 | 1 | 3 | 1 | 0 | 0 | 4 | 0 | 20.0% | 80.0% | 20.0% | 0.0% | 0.0% |
 | Intelligence & Research · Recommendation review | 9 | 4 | 1 | 2 | 1 | 0 | 0 | 5 | 0 | 25.0% | 75.0% | 25.0% | 0.0% | 0.0% |
-| Media & Documentation · Care documents | 9 | 5 | 0 | 0 | 2 | 3 | 0 | 4 | 0 | 0.0% | 0.0% | 40.0% | 60.0% | 0.0% |
-| Media & Documentation · Collection exhibits | 8 | 6 | 0 | 0 | 0 | 6 | 0 | 2 | 0 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
-| Media & Documentation · Private reports | 19 | 18 | 4 | 6 | 1 | 7 | 0 | 0 | 1 | 22.2% | 55.6% | 5.6% | 38.9% | 0.0% |
-| Media & Documentation · Reviewed documentation | 10 | 9 | 1 | 5 | 1 | 2 | 0 | 1 | 0 | 11.1% | 66.7% | 11.1% | 22.2% | 0.0% |
+| Media & Documentation · Care documents | 9 | 5 | 0 | 5 | 0 | 0 | 0 | 4 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Media & Documentation · Collection exhibits | 8 | 4 | 0 | 4 | 0 | 0 | 0 | 4 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Media & Documentation · Private reports | 19 | 18 | 4 | 14 | 0 | 0 | 0 | 0 | 1 | 22.2% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Media & Documentation · Reviewed documentation | 10 | 9 | 1 | 8 | 0 | 0 | 0 | 1 | 0 | 11.1% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Media & Documentation · Saved documents | 9 | 8 | 3 | 5 | 0 | 0 | 0 | 0 | 1 | 37.5% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Media & Documentation · Temporary sharing | 4 | 3 | 3 | 0 | 0 | 0 | 0 | 1 | 0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Media & Documentation · Visual records | 16 | 13 | 2 | 4 | 4 | 2 | 1 | 3 | 0 | 15.4% | 46.2% | 30.8% | 15.4% | 7.7% |
+| Media & Documentation · Visual records | 16 | 13 | 2 | 9 | 1 | 0 | 1 | 3 | 0 | 15.4% | 84.6% | 7.7% | 0.0% | 7.7% |
 | Workflows & Automation · Enrollment | 5 | 5 | 1 | 4 | 0 | 0 | 0 | 0 | 0 | 20.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Workflows & Automation · Progress | 15 | 14 | 4 | 10 | 0 | 0 | 0 | 1 | 0 | 28.6% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Workflows & Automation · Protocol editor | 10 | 10 | 0 | 10 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |

@@ -7,15 +7,18 @@
       "app/gallery/page.tsx"
     ],
     "operations": [
-      "media.search"
+      "media.search",
+      "gallery.search"
     ],
-    "coverage": "partial",
-    "detail": "Approved unflagged unarchived specimens only. Optional exact accession, caption substring and upload window with inclusive from and exclusive until. Newest first, 1–40 items, offset ≤10,000. No global bloom, type, plant-code sort or definition gallery.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "coverage": "limited",
+    "detail": "Approved specimen, bloom and definition images by exact owner. Follow upload or accession cursors. Archive refers to documentation. The chronological timeline remains accession based.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/media.ts",
       "lib/integrations/media-contracts.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-02"
@@ -29,15 +32,18 @@
       "app/instances/[id]/page.tsx"
     ],
     "operations": [
-      "media.timeline.read"
+      "media.timeline.read",
+      "gallery.search"
     ],
     "coverage": "limited",
-    "detail": "Returns IDs, entity, uploadedAt, caption, cover, more and uploadPage. Same time window, caption and paging limits with asc or desc upload order. No capture date, definition images or raw files.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "detail": "Approved specimen, bloom and definition images by exact owner. Follow upload or accession cursors. Archive refers to documentation. The chronological timeline remains accession based.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/media.ts",
       "lib/integrations/media-contracts.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-02"
@@ -51,16 +57,19 @@
       "app/gallery/page.tsx"
     ],
     "operations": [
-      "media.image.read"
+      "media.image.read",
+      "gallery.image.read"
     ],
     "coverage": "limited",
-    "detail": "Timeline-eligible photoId and accession yield metadata-stripped JPEG within 256, 960 or 1,800 pixels and 3,000,000 bytes. REST returns base64, byte count, MIME and checksum. MCP adds image content. Busy and missing files fail closed.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "detail": "Exact owner and approved, active documentation required for a resized JPEG. No originals. Hosted delivery awaits client testing.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/media.ts",
       "lib/integrations/media-contracts.ts",
       "lib/integrations/mcp.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-03"
@@ -117,17 +126,24 @@
     "domain": "Visual records",
     "name": "Upload new specimen, bloom or definition evidence",
     "native": [
-      "app/api/photos/route.ts"
+      "app/api/photos/route.ts",
+      "app/account/integrations/upload/[id]/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native logger submits a local file up to 25 MiB, target, caption, source, framing and optional upload ID. Server re-encodes and queues moderation. uploadPage is only a browser handoff. No REST byte ingest, URL fetch or supported MCP attachment import.",
-    "authority": "Native logger. Gardener for representative selection. No external ingest grant.",
+    "operations": [
+      "media.upload.request",
+      "media.upload.withdraw",
+      "media.upload.status"
+    ],
+    "coverage": "partial",
+    "detail": "One active accession and one signed-in file selection per request. No direct binary transfer or remote fetch. Bloom and definition uploads use the native page.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/media.ts",
       "lib/integrations/media-contracts.ts",
       "lib/photo-upload.ts",
-      "lib/image-moderation.ts"
+      "lib/image-moderation.ts",
+      "lib/integrations/upload-request.ts",
+      "scripts/check-integrations-uploads.ts"
     ],
     "backlog": [
       "B-MED-04"
@@ -158,15 +174,20 @@
     "native": [
       "app/server/image-moderation/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Web queue tracks pending, review and resolution. A missing timeline image gives no safe distinction between pending, removed, archived and inaccessible.",
-    "authority": "No external status permission. Native review depends on uploader or administrator.",
+    "operations": [
+      "media.upload.request",
+      "media.upload.status"
+    ],
+    "coverage": "limited",
+    "detail": "Only the requesting connection sees coarse state for seven days after submission. Only approved evidence returns an ID. No rejection details.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/media.ts",
       "lib/integrations/media-contracts.ts",
       "lib/image-moderation.ts",
-      "scripts/process-image-moderation.ts"
+      "scripts/process-image-moderation.ts",
+      "lib/integrations/upload-request.ts",
+      "scripts/check-integrations-uploads.ts"
     ],
     "backlog": [
       "B-MED-04"
@@ -216,16 +237,20 @@
       "app/gallery/page.tsx"
     ],
     "operations": [
-      "media.details.read"
+      "media.details.read",
+      "gallery.history.read",
+      "gallery.search"
     ],
-    "coverage": "partial",
-    "detail": "By ID, including integration-archived approved specimens. Returns reviewed or unknown capture source, upload time, details and nullable typed provider analysis. Caption and cover require timeline. Native source credit, URL, framing and type flag are absent.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "coverage": "limited",
+    "detail": "Archived documentation is discoverable. New integration revisions include reason, prior and new values and a private audit actor. Caption and metadata edits remain uploader-only. Cover changes require explicit impact review. No reconstruction of old edits.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/media.ts",
       "lib/integrations/media-contracts.ts",
       "lib/integrations/photo-details.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-05"
@@ -239,16 +264,20 @@
       "app/actions.ts#updatePhotoCaption"
     ],
     "operations": [
-      "media.caption.update"
+      "media.caption.update",
+      "gallery.history.read",
+      "gallery.search"
     ],
-    "coverage": "partial",
-    "detail": "Requires exact expectedCaption including null. Replaces with trimmed 1–800 characters or null. Stale or inaccessible returns conflict. Browser lets gardeners edit others’ captions and explicitly audits previous and new values. External receipt and audit hashes cannot reconstruct them.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own timeline upload, keyed write without additional approval.",
+    "coverage": "limited",
+    "detail": "Archived documentation is discoverable. New integration revisions include reason, prior and new values and a private audit actor. Caption and metadata edits remain uploader-only. Cover changes require explicit impact review. No reconstruction of old edits.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/media.ts",
       "lib/integrations/media-contracts.ts",
       "lib/integrations/mutations.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-05"
@@ -263,16 +292,20 @@
     ],
     "operations": [
       "media.metadata.preview",
-      "media.metadata.commit"
+      "media.metadata.commit",
+      "gallery.history.read",
+      "gallery.search"
     ],
     "coverage": "limited",
-    "detail": "1–12 unique photo edits, default accession or per-edit plantInstanceId. Omission preserves, null clears, source ≤500 and caption ≤800 characters. No sourceUrl patch. Commit rechecks reviewed state atomically. No dedicated historical revision or reason read.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes.",
+    "detail": "Archived documentation is discoverable. New integration revisions include reason, prior and new values and a private audit actor. Caption and metadata edits remain uploader-only. Cover changes require explicit impact review. No reconstruction of old edits.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/photo-review.ts",
       "lib/integrations/media-contracts.ts",
       "prisma/schema.prisma",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-05"
@@ -287,15 +320,19 @@
     ],
     "operations": [
       "media.metadata.preview",
-      "media.metadata.commit"
+      "media.metadata.commit",
+      "gallery.history.read",
+      "gallery.search"
     ],
     "coverage": "limited",
-    "detail": "details accepts capturedAt in UTC, category, alt, attribution and description. Omit to preserve or send null to clear. Timestamp is a reviewed claim independent of upload time. Mutable note replaces prior data, without a versioned correction history.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes. Requires details and event sources.",
+    "detail": "Archived documentation is discoverable. New integration revisions include reason, prior and new values and a private audit actor. Caption and metadata edits remain uploader-only. Cover changes require explicit impact review. No reconstruction of old edits.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/photo-review.ts",
       "lib/integrations/media-contracts.ts",
-      "lib/integrations/photo-details.ts"
+      "lib/integrations/photo-details.ts",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-05"
@@ -311,15 +348,19 @@
     ],
     "operations": [
       "media.metadata.preview",
-      "media.metadata.commit"
+      "media.metadata.commit",
+      "gallery.history.read",
+      "gallery.search"
     ],
-    "coverage": "partial",
-    "detail": "One cover true per plant. Include current cover with an editable field. No standalone false. Replacing another contributor’s cover cannot satisfy ownership of the complete selection. Native gardener can choose across contributors.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes.",
+    "coverage": "limited",
+    "detail": "Archived documentation is discoverable. New integration revisions include reason, prior and new values and a private audit actor. Caption and metadata edits remain uploader-only. Cover changes require explicit impact review. No reconstruction of old edits.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/photo-review.ts",
       "lib/integrations/media-contracts.ts",
-      "lib/specimen-photos.ts"
+      "lib/specimen-photos.ts",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-05"
@@ -332,14 +373,21 @@
     "native": [
       "app/actions.ts#updatePhotoFraming"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Photo retains cropX, cropY, cropWidth, cropHeight, focalX and focalY. No framing fields in external edits or derivative requests.",
-    "authority": "Browser gardener only.",
+    "operations": [
+      "gallery.framing.edit.preview",
+      "gallery.framing.edit.commit",
+      "gallery.history.read",
+      "gallery.search"
+    ],
+    "coverage": "limited",
+    "detail": "Review all crop and focal fields against the current photo version. Cross-contributor framing requires the separate reviewed grant.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/photo-review.ts",
       "lib/integrations/media-contracts.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-05"
@@ -353,14 +401,21 @@
       "app/actions.ts#setTypePhoto",
       "app/actions.ts#setPlantDefinitionTypeImageFromInstancePhoto"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native changes isType among siblings or reuses or creates a definition photo. External cover selection has neither effect.",
-    "authority": "Browser gardener only.",
+    "operations": [
+      "gallery.type.choose.preview",
+      "gallery.type.choose.commit",
+      "gallery.history.read",
+      "gallery.search"
+    ],
+    "coverage": "limited",
+    "detail": "Select an approved specimen across sibling accessions after impact review. Preserve covers and separate definition files. Copying a file remains native.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/photo-review.ts",
       "lib/integrations/media-contracts.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-05"
@@ -375,16 +430,20 @@
     ],
     "operations": [
       "media.metadata.preview",
-      "media.metadata.commit"
+      "media.metadata.commit",
+      "gallery.history.read",
+      "gallery.search"
     ],
     "coverage": "limited",
-    "detail": "details.archived true excludes images from search, timeline, new evidence, reports and saved downloads. Replace a current cover first. Native galleries and underlying files remain. No archived list.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes. Requires details and sources.",
+    "detail": "Archived documentation is discoverable. New integration revisions include reason, prior and new values and a private audit actor. Caption and metadata edits remain uploader-only. Cover changes require explicit impact review. No reconstruction of old edits.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/photo-review.ts",
       "lib/integrations/media-contracts.ts",
       "lib/integrations/media.ts",
-      "lib/integrations/artifacts.ts"
+      "lib/integrations/artifacts.ts",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-05"
@@ -399,15 +458,19 @@
     ],
     "operations": [
       "media.metadata.preview",
-      "media.metadata.commit"
+      "media.metadata.commit",
+      "gallery.history.read",
+      "gallery.search"
     ],
     "coverage": "limited",
-    "detail": "Set details.archived false for a known photoId. Omission preserves the flag. Safe-photo and ownership checks still apply. Restoration is difficult after losing the ID.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes. Requires details and sources.",
+    "detail": "Archived documentation is discoverable. New integration revisions include reason, prior and new values and a private audit actor. Caption and metadata edits remain uploader-only. Cover changes require explicit impact review. No reconstruction of old edits.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/photo-review.ts",
       "lib/integrations/media-contracts.ts",
-      "lib/integrations/photo-details.ts"
+      "lib/integrations/photo-details.ts",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-05"
@@ -440,15 +503,18 @@
     ],
     "operations": [
       "media.metadata.preview",
-      "media.metadata.commit"
+      "media.metadata.commit",
+      "gallery.evidence.read"
     ],
     "coverage": "limited",
-    "detail": "One details.event kind and ID per specimen note, validated against issue, bloom, care, treatment or propagation. No transfer of ownership. Treatment matching checks association without a void filter. Preserve distinction from verified historical evidence.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. Own approved active specimen uploads, preview and commit with browser approval within ten minutes. Requires details and all linked source reads.",
+    "detail": "Page explicit links, bloom uploads, issue observations, workflow evidence and suggestions separately. Check validity, truncation and archive flags. Suggestions confer no factual status. Voided treatment targets cannot be newly linked.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/photo-review.ts",
       "lib/integrations/media-contracts.ts",
-      "lib/integrations/photo-details.ts"
+      "lib/integrations/photo-details.ts",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-06"
@@ -483,16 +549,19 @@
       "app/instances/[id]/page.tsx"
     ],
     "operations": [
-      "media.events.read"
+      "media.events.read",
+      "gallery.evidence.read"
     ],
-    "coverage": "partial",
-    "detail": "Explicit documentation links only, paged newest first. Native bloom uploads appear in timeline and issue observations may independently reference a photo. No combined gallery of these sources.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "coverage": "limited",
+    "detail": "Page explicit links, bloom uploads, issue observations, workflow evidence and suggestions separately. Check validity, truncation and archive flags. Suggestions confer no factual status. Voided treatment targets cannot be newly linked.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/media.ts",
       "lib/integrations/media-contracts.ts",
       "lib/integrations/photo-details.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-06"
@@ -506,15 +575,18 @@
       "app/instances/[id]/page.tsx"
     ],
     "operations": [
-      "media.audit.read"
+      "media.audit.read",
+      "gallery.evidence.read"
     ],
     "coverage": "limited",
-    "detail": "missingOnly filters after paging by plant ID. Follow nextOffset even on empty pages. Checks up to 20 unresolved issues and 50 observations each plus reviewed issue links. At most 2,000 specimen photos per page. Suggestions never count.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "detail": "Page explicit links, bloom uploads, issue observations, workflow evidence and suggestions separately. Check validity, truncation and archive flags. Suggestions confer no factual status. Voided treatment targets cannot be newly linked.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/media.ts",
       "lib/integrations/media-contracts.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-06"
@@ -548,15 +620,18 @@
       "app/instances/[id]/page.tsx"
     ],
     "operations": [
-      "media.suggestions.read"
+      "media.suggestions.read",
+      "gallery.evidence.read"
     ],
     "coverage": "limited",
-    "detail": "Latest 20 notes only. Revalidates links, omits inaccessible or malformed evidence and returns timestamp and suggestion text. No historical cursor or reviewer status.",
-    "authority": "Gardener with MFA, collection or site scope and dependent reads. No approval.",
+    "detail": "Page explicit links, bloom uploads, issue observations, workflow evidence and suggestions separately. Check validity, truncation and archive flags. Suggestions confer no factual status. Voided treatment targets cannot be newly linked.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/media.ts",
       "lib/integrations/media-contracts.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-gallery.ts",
+      "scripts/check-integrations-gallery.ts"
     ],
     "backlog": [
       "B-MED-06"
@@ -642,13 +717,14 @@
       "documents.report.generate"
     ],
     "coverage": "limited",
-    "detail": "Shared renderer supports fixed, sheet and brother-dk-2210, portrait or landscape. Default fixed landscape. Up to 20 specified accessions ordered by internal ID. No all or added-date sort.",
-    "authority": "Gardener, MFA and preview, generation and instance read covering every ID. Location or resource scopes possible.",
+    "detail": "Up to 20 explicit accessions and locations combined. Review exact order and paths. Require location access to all ancestors, plant access to each accession and separate report scope. No target expansion.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
       "lib/label-render.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-07"
@@ -661,14 +737,18 @@
     "native": [
       "app/api/labels/bulk/route.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native target locations or both renders location code, name, type, hierarchy and QR. Private labels require plantInstanceIds only.",
-    "authority": "Native public or active membership check. No external location label operation.",
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "Up to 20 explicit accessions and locations combined. Review exact order and paths. Require location access to all ancestors, plant access to each accession and separate report scope. No target expansion.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "lib/label-render.ts"
+      "lib/label-render.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-07"
@@ -726,13 +806,14 @@
       "documents.report.preview",
       "documents.report.generate"
     ],
-    "coverage": "partial",
-    "detail": "Instance type, status, acquisition date, care event types, issue status and category, nonvoid treatment names, bloom starts, propagation method and outcome and one-hop relationships. No source chain, event IDs, quantities or correction provenance.",
-    "authority": "Gardener with MFA, collection scope and source reads. Definition, history, issues, treatments, provenance, lineage, propagation and blooms required.",
+    "coverage": "limited",
+    "detail": "Bounded histories expose source manifests and category limits, with optional identifiers and UTC ranges. Event-specific captions require a current link. Recent uploads alone prove no association. Unknown or incomplete history stays incomplete.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-09"
@@ -750,12 +831,13 @@
       "documents.report.generate"
     ],
     "coverage": "limited",
-    "detail": "Newest first, historyLimit 1–100 per category, default 20. since inclusive and until exclusive UTC filter care performance, issue creation and nonvoid treatment application. No notes, doses, observation timeline or outcome details.",
-    "authority": "Gardener with MFA, collection scope and source reads. Definition, care, issues and treatment history.",
+    "detail": "Bounded histories expose source manifests and category limits, with optional identifiers and UTC ranges. Event-specific captions require a current link. Recent uploads alone prove no association. Unknown or incomplete history stays incomplete.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "lib/integrations/media-contracts.ts"
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-09"
@@ -773,12 +855,13 @@
       "documents.report.generate"
     ],
     "coverage": "limited",
-    "detail": "Recent method, date and success plus one-hop recorded relationships. historyLimit applies but since and until are rejected for this kind. No per-event evidence captions.",
-    "authority": "Gardener with MFA, collection scope and source reads. Definition, lineage and propagation reads.",
+    "detail": "Bounded histories expose source manifests and category limits, with optional identifiers and UTC ranges. Event-specific captions require a current link. Recent uploads alone prove no association. Unknown or incomplete history stays incomplete.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "lib/integrations/botanical.ts"
+      "lib/integrations/botanical.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-09"
@@ -796,13 +879,14 @@
       "documents.report.generate"
     ],
     "coverage": "limited",
-    "detail": "Both directions, depth 1–6 default 3. Includes recorded roles and methods, marks truncated graphs and falls back to arrows for long labels. No inference of missing parents.",
-    "authority": "Gardener with MFA, collection scope and source reads. Definition and lineage read.",
+    "detail": "Bounded histories expose source manifests and category limits, with optional identifiers and UTC ranges. Event-specific captions require a current link. Recent uploads alone prove no association. Unknown or incomplete history stays incomplete.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
       "lib/integrations/botanical.ts",
-      "lib/lineage.ts"
+      "lib/lineage.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-09"
@@ -820,12 +904,13 @@
       "documents.report.generate"
     ],
     "coverage": "limited",
-    "detail": "Dossier, propagation, health or sitter for up to four plants. Up to three recent approved specimen images each, one for sitter. Independent of history range. Upload dates and selection cannot establish event-specific evidence.",
-    "authority": "Gardener with MFA, collection scope and source reads. Kind sources plus timeline, image and bloom reads.",
+    "detail": "Bounded histories expose source manifests and category limits, with optional identifiers and UTC ranges. Event-specific captions require a current link. Recent uploads alone prove no association. Unknown or incomplete history stays incomplete.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-09"
@@ -859,14 +944,18 @@
     "native": [
       "app/api/exports/plant-definitions/route.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native identity, completeness and unit-aware guidance columns exceed the four instance inventory fields.",
-    "authority": "Native gardener. No dedicated external export permission.",
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "Review the projected plant-definitions CSV columns for up to 20 exact records. Omit private notes. Prices require explicit inclusion and purchase access. No bulk all-record or wishlist PDF mode.",
+    "authority": "Gardener with active membership, MFA and each source permission.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "lib/integrations/media-contracts.ts"
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-08"
@@ -879,14 +968,18 @@
     "native": [
       "app/api/exports/acquisition-provenance/route.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native acquisition IDs, prices, currency and source relationships are absent from inventory and dossiers.",
-    "authority": "Native gardener. No dedicated external export permission.",
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "Review the projected acquisition-provenance CSV columns for up to 20 exact records. Omit private notes. Prices require explicit inclusion and purchase access. No bulk all-record or wishlist PDF mode.",
+    "authority": "Manager with active membership, MFA and each source permission.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "lib/integrations/media-contracts.ts"
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-08"
@@ -899,14 +992,18 @@
     "native": [
       "app/api/exports/wishlist/route.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native member and public projections differ by settings. Inventory cannot represent unacquired entries.",
-    "authority": "Native visibility and public settings apply. No external export.",
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "Review the projected wishlist CSV columns for up to 20 exact records. Omit private notes. Prices require explicit inclusion and purchase access. No bulk all-record or wishlist PDF mode.",
+    "authority": "Manager with active membership, MFA and each source permission.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "lib/integrations/media-contracts.ts"
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-08"
@@ -919,14 +1016,18 @@
     "native": [
       "app/api/exports/plant-substrates/route.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native optional substrate mode, current state, changes, location and recommended recipe composition have no report kind.",
-    "authority": "Native gardener. No dedicated external export permission.",
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "Review the projected plant-substrates CSV columns for up to 20 exact records. Omit private notes. Prices require explicit inclusion and purchase access. No bulk all-record or wishlist PDF mode.",
+    "authority": "Gardener with active membership, MFA and each source permission.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "lib/integrations/media-contracts.ts"
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-08"
@@ -939,14 +1040,18 @@
     "native": [
       "app/api/exports/substrate-recipes/route.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native recipe versions and ordered component rows have no report kind.",
-    "authority": "Native gardener. No dedicated external export permission.",
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "Review the projected substrate-recipes CSV columns for up to 20 exact records. Omit private notes. Prices require explicit inclusion and purchase access. No bulk all-record or wishlist PDF mode.",
+    "authority": "Gardener with active membership, MFA and each source permission.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "lib/integrations/media-contracts.ts"
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-08"
@@ -959,14 +1064,18 @@
     "native": [
       "app/api/exports/treatments/route.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native nonvoid CSV includes application ID, product, dose, water, strength, method, adverse reaction and latest outcome. Health PDF supplies only application time and name.",
-    "authority": "Native gardener. No dedicated external export permission.",
+    "operations": [
+      "documents.report.preview",
+      "documents.report.generate"
+    ],
+    "coverage": "limited",
+    "detail": "Review the projected treatments CSV columns for up to 20 exact records. Omit private notes. Prices require explicit inclusion and purchase access. No bulk all-record or wishlist PDF mode.",
+    "authority": "Gardener with active membership, MFA and each source permission.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "lib/integrations/media-contracts.ts"
+      "lib/integrations/media-contracts.ts",
+      "scripts/check-integrations-exports.ts"
     ],
     "backlog": [
       "B-MED-08"
@@ -982,16 +1091,21 @@
     ],
     "operations": [
       "documents.report.preview",
-      "documents.report.generate"
+      "documents.report.generate",
+      "documents.checklists.create.preview",
+      "documents.checklists.create.commit",
+      "documents.checklists.read"
     ],
-    "coverage": "partial",
-    "detail": "care renders all populated effective sections with override indicators and recent history. Native section selection, title, instructions and saved draft are unavailable.",
-    "authority": "Gardener with MFA, collection scope and source reads. History, definitions and care profiles required. Native creation starts at logger.",
+    "coverage": "limited",
+    "detail": "Choose active plants, sections and instructions. Private weekly checklists accept selected scheduled task types and undated custom items. Sitter PDF stays separate. Recipient links, notes and contact data stay in AxilDB.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/care-sheets.ts",
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "app/api/care-sheets/[id]/pdf/route.ts"
+      "app/api/care-sheets/[id]/pdf/route.ts",
+      "lib/integrations/review-handoffs.ts",
+      "scripts/check-integrations-handoffs.ts"
     ],
     "backlog": [
       "B-MED-10"
@@ -1005,15 +1119,21 @@
       "app/care-sheets/new/page.tsx",
       "app/actions.ts#createCareSheet"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native WEEKLY_CHECKLIST selects queue tasks, stores individual rows and supports a date window. A sitter projection has no saved tasks.",
-    "authority": "Native logger. No external checklist permission.",
+    "operations": [
+      "documents.checklists.create.preview",
+      "documents.checklists.create.commit",
+      "documents.checklists.read"
+    ],
+    "coverage": "limited",
+    "detail": "Choose active plants, sections and instructions. Private weekly checklists accept selected scheduled task types and undated custom items. Sitter PDF stays separate. Recipient links, notes and contact data stay in AxilDB.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/care-sheets.ts",
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-handoffs.ts",
+      "scripts/check-integrations-handoffs.ts"
     ],
     "backlog": [
       "B-MED-10"
@@ -1029,16 +1149,21 @@
     ],
     "operations": [
       "documents.report.preview",
-      "documents.report.generate"
+      "documents.report.generate",
+      "documents.checklists.create.preview",
+      "documents.checklists.create.commit",
+      "documents.checklists.read"
     ],
-    "coverage": "partial",
-    "detail": "Local from and through within today through day 20, exact accessions, optional locationIds guard and excludeTasks. Lists projected dates, task codes and conflicts. No custom instructions, emergency contact or completion settings.",
-    "authority": "Gardener with MFA, collection scope and source reads. Definitions, queue and locations.",
+    "coverage": "limited",
+    "detail": "Choose active plants, sections and instructions. Private weekly checklists accept selected scheduled task types and undated custom items. Sitter PDF stays separate. Recipient links, notes and contact data stay in AxilDB.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/care-sheets.ts",
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "lib/care-calendar.ts"
+      "lib/care-calendar.ts",
+      "lib/integrations/review-handoffs.ts",
+      "scripts/check-integrations-handoffs.ts"
     ],
     "backlog": [
       "B-MED-10"
@@ -1071,15 +1196,19 @@
     "native": [
       "app/care-sheets/[id]/page.tsx"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Native drafts, active or revoked sheets and task states are separate from the private document library. No external redacted session status.",
-    "authority": "Native collection access only.",
+    "operations": [
+      "documents.checklists.read"
+    ],
+    "coverage": "limited",
+    "detail": "Page by collection and optional ID for mode, lifecycle, dates, task counts and effective link status. No contact information or bearer tokens.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/care-sheets.ts",
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-handoffs.ts",
+      "scripts/check-integrations-handoffs.ts"
     ],
     "backlog": [
       "B-MED-10"
@@ -1132,15 +1261,21 @@
     "native": [
       "app/actions.ts#revokeCareSheet"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Manager sets REVOKED to end bearer access. Temporary exhibit revocation cannot withdraw a care sheet.",
-    "authority": "Native manager only.",
+    "operations": [
+      "documents.checklists.revoke.preview",
+      "documents.checklists.revoke.commit",
+      "documents.checklists.read"
+    ],
+    "coverage": "limited",
+    "detail": "Review the exact active sheet version before revocation. Existing care events and tasks survive.",
+    "authority": "Manager with MFA, matching sheet and planning grants.",
     "evidence": [
       "lib/care-sheets.ts",
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
-      "prisma/schema.prisma"
+      "prisma/schema.prisma",
+      "lib/integrations/review-handoffs.ts",
+      "scripts/check-integrations-handoffs.ts"
     ],
     "backlog": [
       "B-MED-10"
@@ -1173,15 +1308,18 @@
       "app/account/integrations/documents/page.tsx"
     ],
     "operations": [
-      "documents.artifacts.queue"
+      "documents.artifacts.queue",
+      "documents.artifacts.read",
+      "documents.artifacts.list"
     ],
     "coverage": "limited",
-    "detail": "Exact generation input and new key store parameters and hash for seven days. Thirty unexpired requests per collection, including cancelled jobs. Stale input can queue then fail at render.",
-    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "detail": "Owner and connection cursor pages with filtered options, failure advice and predecessor ID. Regenerate with the same options and fresh preview. Web process polls while running. Seven-day expiry, 30 unexpired jobs per collection.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/artifacts.ts",
       "lib/integrations/media-contracts.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "scripts/check-integrations-documents.ts"
     ],
     "backlog": [
       "B-MED-11"
@@ -1195,15 +1333,18 @@
       "app/account/integrations/documents/page.tsx"
     ],
     "operations": [
-      "documents.artifacts.list"
+      "documents.artifacts.list",
+      "documents.artifacts.read",
+      "documents.artifacts.queue"
     ],
     "coverage": "limited",
-    "detail": "Latest 20 for this grant before access filtering, including expired rows pending pruning. Browser starts with user’s latest 20 unexpired across grants. No cursor.",
-    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "detail": "Owner and connection cursor pages with filtered options, failure advice and predecessor ID. Regenerate with the same options and fresh preview. Web process polls while running. Seven-day expiry, 30 unexpired jobs per collection.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/artifacts.ts",
       "lib/integrations/media-contracts.ts",
-      "lib/integrations/document-browser.ts"
+      "lib/integrations/document-browser.ts",
+      "scripts/check-integrations-documents.ts"
     ],
     "backlog": [
       "B-MED-11"
@@ -1217,15 +1358,18 @@
       "app/account/integrations/documents/page.tsx"
     ],
     "operations": [
-      "documents.artifacts.read"
+      "documents.artifacts.read",
+      "documents.artifacts.list",
+      "documents.artifacts.queue"
     ],
     "coverage": "limited",
-    "detail": "By artifactId returns queued, completed, failed, cancelled or expired, selection, kind, timestamps, previewHash and nullable size and SHA-256. No options, full source manifest, progress or failure code.",
-    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "detail": "Owner and connection cursor pages with filtered options, failure advice and predecessor ID. Regenerate with the same options and fresh preview. Web process polls while running. Seven-day expiry, 30 unexpired jobs per collection.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/artifacts.ts",
       "lib/integrations/media-contracts.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "scripts/check-integrations-documents.ts"
     ],
     "backlog": [
       "B-MED-11"
@@ -1281,15 +1425,17 @@
     ],
     "operations": [
       "documents.artifacts.read",
-      "documents.artifacts.list"
+      "documents.artifacts.list",
+      "documents.artifacts.queue"
     ],
     "coverage": "limited",
-    "detail": "Successful artifact operations schedule one post-response render. A skipped lock protects the oldest available job. Transaction loss leaves work queued until a later trigger. No independent periodic drain.",
-    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "detail": "Owner and connection cursor pages with filtered options, failure advice and predecessor ID. Regenerate with the same options and fresh preview. Web process polls while running. Seven-day expiry, 30 unexpired jobs per collection.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/artifacts.ts",
       "lib/integrations/media-contracts.ts",
-      "lib/integrations/service.ts"
+      "lib/integrations/service.ts",
+      "scripts/check-integrations-documents.ts"
     ],
     "backlog": [
       "B-MED-11"
@@ -1304,15 +1450,18 @@
     ],
     "operations": [
       "documents.report.preview",
-      "documents.artifacts.queue"
+      "documents.artifacts.queue",
+      "documents.artifacts.read",
+      "documents.artifacts.list"
     ],
     "coverage": "limited",
-    "detail": "Supply original choices manually and obtain a fresh hash and key. Creates another request. Failed jobs have no retry transition or source-version link.",
-    "authority": "Gardener with MFA, collection scope and source reads. Own authorization only, queue, report and live source permissions rechecked.",
+    "detail": "Owner and connection cursor pages with filtered options, failure advice and predecessor ID. Regenerate with the same options and fresh preview. Web process polls while running. Seven-day expiry, 30 unexpired jobs per collection.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/integrations/artifacts.ts",
       "lib/integrations/media-contracts.ts",
-      "scripts/check-integrations-media.ts"
+      "scripts/check-integrations-media.ts",
+      "scripts/check-integrations-documents.ts"
     ],
     "backlog": [
       "B-MED-11"
@@ -1442,14 +1591,18 @@
       "app/exhibits/[id]/page.tsx",
       "app/exhibit-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No catalog of drafts, statuses, selections or publication expiry.",
-    "authority": "Native gardener. No external collection exhibit grant.",
+    "operations": [
+      "documents.exhibits.read"
+    ],
+    "coverage": "limited",
+    "detail": "Page redacted lifecycle and link status, without URLs, tokens or subscriber records.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/exhibits.ts",
       "prisma/schema.prisma",
-      "lib/integrations/exhibit.ts"
+      "lib/integrations/exhibit.ts",
+      "lib/integrations/review-handoffs.ts",
+      "scripts/check-integrations-handoffs.ts"
     ],
     "backlog": [
       "B-MED-12"
@@ -1463,14 +1616,20 @@
       "app/exhibits/[id]/page.tsx",
       "app/exhibit-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Title, slug, access mode and expiry belong to the persistent exhibit model. Temporary reports create no draft.",
-    "authority": "Native gardener. No external collection exhibit grant.",
+    "operations": [
+      "documents.exhibits.draft.preview",
+      "documents.exhibits.draft.commit",
+      "documents.exhibits.read"
+    ],
+    "coverage": "limited",
+    "detail": "Review an exact ordered selection of up to 20 active accessions in a private draft. Wishlist selection and later changes stay in AxilDB.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/exhibits.ts",
       "prisma/schema.prisma",
-      "lib/integrations/exhibit.ts"
+      "lib/integrations/exhibit.ts",
+      "lib/integrations/review-handoffs.ts",
+      "scripts/check-integrations-handoffs.ts"
     ],
     "backlog": [
       "B-MED-12"
@@ -1484,14 +1643,20 @@
       "app/exhibits/[id]/page.tsx",
       "app/exhibit-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "No add, remove, reorder, featured flag, custom caption or wishlist selection.",
-    "authority": "Native gardener. No external collection exhibit grant.",
+    "operations": [
+      "documents.exhibits.draft.preview",
+      "documents.exhibits.draft.commit",
+      "documents.exhibits.read"
+    ],
+    "coverage": "limited",
+    "detail": "Review an exact ordered selection of up to 20 active accessions in a private draft. Wishlist selection and later changes stay in AxilDB.",
+    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
     "evidence": [
       "lib/exhibits.ts",
       "prisma/schema.prisma",
-      "lib/integrations/exhibit.ts"
+      "lib/integrations/exhibit.ts",
+      "lib/integrations/review-handoffs.ts",
+      "scripts/check-integrations-handoffs.ts"
     ],
     "backlog": [
       "B-MED-12"
@@ -1506,13 +1671,15 @@
       "app/exhibit-actions.ts"
     ],
     "operations": [],
-    "coverage": "missing",
-    "detail": "Cover, image modes, taxonomy, lineage, location, notes and care disclosure flags have no equivalent in names-only shares.",
-    "authority": "Native gardener. No external collection exhibit grant.",
+    "coverage": "excluded",
+    "detail": "Optional disclosures start disabled and the draft is unlisted. Publication and changes to what visitors can see require direct human control in AxilDB.",
+    "authority": "Native exhibit manager only.",
     "evidence": [
       "lib/exhibits.ts",
       "prisma/schema.prisma",
-      "lib/integrations/exhibit.ts"
+      "lib/integrations/exhibit.ts",
+      "lib/integrations/review-handoffs.ts",
+      "scripts/check-integrations-handoffs.ts"
     ],
     "backlog": [
       "B-MED-12"
@@ -1527,13 +1694,15 @@
       "app/exhibit-actions.ts"
     ],
     "operations": [],
-    "coverage": "missing",
-    "detail": "Public and unlisted publication, printable pages and PDFs are separate from temporary links.",
-    "authority": "Native manager. No external publication control.",
+    "coverage": "excluded",
+    "detail": "Optional disclosures start disabled and the draft is unlisted. Publication and changes to what visitors can see require direct human control in AxilDB.",
+    "authority": "Native exhibit manager only.",
     "evidence": [
       "lib/exhibits.ts",
       "prisma/schema.prisma",
-      "lib/integrations/exhibit.ts"
+      "lib/integrations/exhibit.ts",
+      "lib/integrations/review-handoffs.ts",
+      "scripts/check-integrations-handoffs.ts"
     ],
     "backlog": [
       "B-MED-12"
@@ -1547,14 +1716,20 @@
       "app/exhibits/[id]/page.tsx",
       "app/exhibit-actions.ts"
     ],
-    "operations": [],
-    "coverage": "missing",
-    "detail": "Revocation of one temporary preview cannot withdraw a collection publication or rotate an unlisted token.",
-    "authority": "Native manager. No external publication control.",
+    "operations": [
+      "documents.exhibits.withdraw.preview",
+      "documents.exhibits.withdraw.commit",
+      "documents.exhibits.read"
+    ],
+    "coverage": "limited",
+    "detail": "Withdraw the exact publication after review. Preserve local revocation markers when restoring the database. A whole-machine restore returns the marker state to the captured time.",
+    "authority": "Manager with MFA and exhibit and source grants.",
     "evidence": [
       "lib/exhibits.ts",
       "prisma/schema.prisma",
-      "lib/integrations/exhibit.ts"
+      "lib/integrations/exhibit.ts",
+      "lib/integrations/review-handoffs.ts",
+      "scripts/check-integrations-handoffs.ts"
     ],
     "backlog": [
       "B-MED-12"

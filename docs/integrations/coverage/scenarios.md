@@ -98,15 +98,15 @@ The outcome covers the entire requested journey, including the last verification
 
 ## R · Visual evidence
 
-**Documented limitations.** `media.search` → `media.timeline.read` → `media.image.read` → `media.compare.read` → `media.suggestions.create` → `media.suggestions.read`. Confirm in the native review where required. Use `media.metadata.*` only for supported existing associations. Hosted rendering, upload and observation-specific evidence are distinct. Local media fixture, B-MED-03–06.
+**Documented limitations.** `media.search` → `media.timeline.read` → `media.image.read` → `media.compare.read` → `media.suggestions.create` → `media.suggestions.read`. Confirm in the native review where required. Use `media.metadata.*` only for supported existing associations. Hosted rendering, upload and observation-specific evidence are distinct. Local media fixture, B-MED-03–06. Use `media.upload.request` and sign in to select one file. Poll `media.upload.status`. Use `gallery.search` and `gallery.evidence.read` to distinguish current event links from suggestions. Use `gallery.history.read` for integration edits.
 
 ## S · Private dossier
 
-**Documented limitations.** `documents.report.preview` → `documents.artifacts.queue` → `documents.artifacts.read` → `documents.artifacts.download`. Include collection-wide `plants.definitions.read` and dossier source grants from `lib/integrations/report-access.ts` and `documents.report.generate`. Adding photographs requires timeline, image and bloom reads. Recheck access and manifest. A seven-day job can be regenerated with a new preview. No permanent archive. Media tests, B-MED-09, B-MED-11.
+**Documented limitations.** `documents.report.preview` → `documents.artifacts.queue` → `documents.artifacts.read` → `documents.artifacts.download`. Include collection-wide `plants.definitions.read` and dossier source grants from `lib/integrations/report-access.ts` and `documents.report.generate`. Adding photographs requires timeline, image and bloom reads. Recheck access and manifest. A seven-day job can be regenerated with a new preview. No permanent archive. Media tests, B-MED-09, B-MED-11. Use `documents.artifacts.list` with its cursor. For another version, preview the returned options and submit the new hash with the predecessor ID.
 
 ## T · Plant sitter
 
-**Partially executable.** `documents.report.preview` → `documents.report.generate` for sitter with collection-wide `plants.definitions.read`, `care.queue.read` and `locations.read`. Up to 20 plants and local today through day 20. Check projected items against `care.tasks.read` and `protocols.progress.read`. Conditional transitions cannot be promised. No complete interactive care handoff with temporary requirements through this report. Source and media tests, B-MED-10.
+**Partially executable.** `documents.report.preview` → `documents.report.generate` for sitter with collection-wide `plants.definitions.read`, `care.queue.read` and `locations.read`. Up to 20 plants and local today through day 20. Check projected items against `care.tasks.read` and `protocols.progress.read`. Conditional transitions cannot be promised. No complete interactive care handoff with temporary requirements through this report. Source and media tests, B-MED-10. For a private checklist, use `documents.checklists.create.preview`, approve in AxilDB and call `documents.checklists.create.commit`. Check `documents.checklists.read`. Leave recipient access in the browser. For a separate persistent exhibit use `documents.exhibits.draft.preview` and `documents.exhibits.draft.commit` after human review. Verify the draft using `documents.exhibits.read`.
 
 ## U · Correct a past care event
 
