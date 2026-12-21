@@ -1,5 +1,7 @@
 'use server'
 
+import { auditIntent, claimIntent, validBudget } from '@/lib/acquisition-audit'
+import { dateInputValue, parseDateLocal } from '@/lib/time'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
@@ -16,14 +18,22 @@ import { setPlantSubstrate, substrateModes } from '@/lib/substrates'
 
 const val = (fd: FormData, key: string) => String(fd.get(key) || '').trim() || undefined
 const clearableVal = (fd: FormData, key: string) => fd.has(key) ? val(fd, key) || null : undefined
-const date = (value?: string) => value ? new Date(value) : undefined
+function date(value?: string) {
+  if (!value) return undefined
+  const parsed = parseDateLocal(value)
+  if (!parsed || dateInputValue(parsed) !== value || parsed > new Date()) throw new Error('Check the recorded date.')
+  return parsed
+}
 const dec = (value?: string) => value ? value : undefined
 const boundedInt = (value: string | undefined, fallback: number, min: number, max: number) => {
   const parsed = Number(value)
   if (!Number.isFinite(parsed)) return fallback
   return Math.max(min, Math.min(max, Math.floor(parsed)))
 }
-const back = (fd: FormData, fallback: string) => val(fd, 'back') || fallback
+const back = (fd: FormData, fallback: string) => {
+  const path = val(fd, 'back')
+  return path?.startsWith(fallback.split('?')[0] + '?') ? path : fallback
+}
 
 const acquisitionStatuses = new Set<AcquisitionStatus>([
   'RESEARCHING',
@@ -79,9 +89,8 @@ async function preferredProvenanceFromForm(collectionId: string, fd: FormData) {
   if (sellers.length !== sellerIds.length || storefronts.length !== storefrontIds.length || distributors.length !== distributorIds.length) {
     throw new Error('One or more preferred provenance records are outside this collection.')
   }
-  const sellersWithStorefronts = new Set(storefronts.map((storefront) => storefront.sellerId))
   const preferredSellers = [
-    ...sellers.filter((seller) => !sellersWithStorefronts.has(seller.id)).map((seller) => ({ sellerId: seller.id, sellerStorefrontId: null as string | null })),
+    ...sellers.map((seller) => ({ sellerId: seller.id, sellerStorefrontId: null as string | null })),
     ...storefronts.map((storefront) => ({ sellerId: storefront.sellerId, sellerStorefrontId: storefront.id })),
   ]
   return { preferredSellers, preferredDistributorIds: distributors.map((item) => item.id) }
@@ -99,6 +108,8 @@ export async function createAcquisitionTarget(fd: FormData) {
   }
   const preferred = await preferredProvenanceFromForm(collection.id, fd)
 
+  if (!validBudget(val(fd, 'idealPurchasePrice'), val(fd, 'maximumPurchasePrice')))
+    redirect(collectionPath(collection.slug, '/acquisitions?error=budget'))
   const created = await prisma.$transaction(async (tx) => {
     const definition = await tx.plantDefinition.create({
       data: {
@@ -141,9 +152,9 @@ export async function createAcquisitionTarget(fd: FormData) {
       actor: { id: user.id, role: user.role }, idempotencyKey: `wishlist:${definition.id}:added`,
       payload: { subjectId: definition.id, displayName: plantName(definition), status, priority },
     })
+    await auditIntent(tx, user, collection.id, null, definition, 'pipeline', {}, preferred)
     return definition
   })
-  await audit(user, 'CREATE', 'PLANT_DEFINITION', created.id, `Added acquisition target ${plantName(created)}`, { acquisitionStatus: status }, collection.id)
   revalidatePath(collectionPath(collection.slug, '/acquisitions'))
   redirect(collectionPath(collection.slug, `/acquisitions?definition=${created.id}`))
 }
@@ -153,32 +164,54 @@ export async function updateAcquisitionIntent(fd: FormData) {
   const id = val(fd, 'plantDefinitionId')!
   const existing = await scopedDefinition(collection.id, id)
   const status = statusValue(val(fd, 'acquisitionStatus'))
-  const priority = boundedInt(val(fd, 'acquisitionPriority'), 3, 1, 5)
+  const reject = (error: string) => redirect(collectionPath(collection.slug, `/acquisitions?definition=${id}&error=${error}`))
+  const priority = val(fd, 'acquisitionPriority') ? Number(val(fd, 'acquisitionPriority')) : null
+  if (['acquisitionStatus','acquisitionPriority','desiredLocationId','desiredSpecimenSize','idealPurchasePrice',
+       'maximumPurchasePrice','acquisitionResearchSummary','acquisitionInterestNotes','preferredVendors'].some(key => fd.getAll(key).length !== 1)
+      || (val(fd, 'acquisitionStatus') && !status) || (priority !== null && (!Number.isInteger(priority) || priority < 1 || priority > 5))) reject('invalid')
+  if (!validBudget(val(fd, 'idealPurchasePrice'), val(fd, 'maximumPurchasePrice'))) reject('budget')
   const desiredLocationId = clearableVal(fd, 'desiredLocationId')
   if (desiredLocationId) {
     await prisma.location.findFirstOrThrow({ where: { id: desiredLocationId, collectionId: collection.id, status: 'ACTIVE' }, select: { id: true } })
   }
   const preferred = await preferredProvenanceFromForm(collection.id, fd)
 
-  const updated = await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async (tx) => {
+    if (!await claimIntent(tx, collection.id, existing, val(fd, 'expectedUpdatedAt'))) reject('stale')
+    const where = { collectionId: collection.id, plantDefinitionId: id }
+    const old = {
+      preferredSellers: await tx.plantDefinitionPreferredSeller.findMany({ where, select: { sellerId: true, sellerStorefrontId: true }, orderBy: { sortOrder: 'asc' } }),
+      preferredDistributorIds: (await tx.plantDefinitionPreferredDistributor.findMany({ where, select: { distributorId: true }, orderBy: { sortOrder: 'asc' } })).map(d => d.distributorId),
+    }
     const definition = await tx.plantDefinition.update({
-      where: { id },
+      where: { id, collectionId: collection.id },
       data: {
         acquisitionStatus: status,
         acquisitionPriority: priority,
         acquisitionInterestNotes: clearableVal(fd, 'acquisitionInterestNotes'),
         desiredSpecimenSize: clearableVal(fd, 'desiredSpecimenSize'),
-        idealPurchasePrice: dec(val(fd, 'idealPurchasePrice')) as any,
-        maximumPurchasePrice: dec(val(fd, 'maximumPurchasePrice')) as any,
+        idealPurchasePrice: clearableVal(fd, 'idealPurchasePrice'),
+        maximumPurchasePrice: clearableVal(fd, 'maximumPurchasePrice'),
         desiredLocationId,
         preferredVendorsJson: (jsonList(val(fd, 'preferredVendors')) || null) as any,
         acquisitionResearchSummary: clearableVal(fd, 'acquisitionResearchSummary'),
       },
     })
-    await tx.plantDefinitionPreferredSeller.deleteMany({ where: { plantDefinitionId: id } })
-    await tx.plantDefinitionPreferredDistributor.deleteMany({ where: { plantDefinitionId: id } })
-    if (preferred.preferredSellers.length) await tx.plantDefinitionPreferredSeller.createMany({ data: preferred.preferredSellers.map((item, sortOrder) => ({ collectionId: collection.id, plantDefinitionId: id, sellerId: item.sellerId, sellerStorefrontId: item.sellerStorefrontId, sortOrder })) })
-    if (preferred.preferredDistributorIds.length) await tx.plantDefinitionPreferredDistributor.createMany({ data: preferred.preferredDistributorIds.map((distributorId, sortOrder) => ({ collectionId: collection.id, plantDefinitionId: id, distributorId, sortOrder })) })
+    const editLinks = fd.get('provenancePresent') === 'yes'
+    // Multi-select controls submit in display order. Preserve stored links and
+    // provenance ordering on edits to unrelated acquisition fields.
+    const linkSet = (links: typeof preferred) => JSON.stringify([
+      links.preferredSellers.map(({sellerId, sellerStorefrontId}) => JSON.stringify([sellerId, sellerStorefrontId])).sort(),
+      [...links.preferredDistributorIds].sort(),
+    ])
+    const changedLinks = editLinks && linkSet(old) !== linkSet(preferred)
+    if (changedLinks) {
+      await tx.plantDefinitionPreferredSeller.deleteMany({ where })
+      await tx.plantDefinitionPreferredDistributor.deleteMany({ where })
+      if (preferred.preferredSellers.length) await tx.plantDefinitionPreferredSeller.createMany({ data: preferred.preferredSellers.map((item, sortOrder) => ({ collectionId: collection.id, plantDefinitionId: id, sellerId: item.sellerId, sellerStorefrontId: item.sellerStorefrontId, sortOrder })) })
+      if (preferred.preferredDistributorIds.length) await tx.plantDefinitionPreferredDistributor.createMany({ data: preferred.preferredDistributorIds.map((distributorId, sortOrder) => ({ collectionId: collection.id, plantDefinitionId: id, distributorId, sortOrder })) })
+    }
+    await auditIntent(tx, user, collection.id, existing, definition, 'pipeline', old, changedLinks ? preferred : old)
     await emitDomainEvent(tx, {
       eventType: 'acquisition.intent_updated',
       collectionId: collection.id,
@@ -199,9 +232,8 @@ export async function updateAcquisitionIntent(fd: FormData) {
       idempotencyKey: `wishlist:${id}:status:${definition.updatedAt.toISOString()}`,
       payload: { subjectId: id, displayName: plantName(definition), previousStatus: existing.acquisitionStatus, status },
     })
-    return definition
   })
-  await audit(user, 'UPDATE', 'PLANT_DEFINITION', id, `Updated acquisition intent for ${plantName(updated)}`, { acquisitionStatus: status, priority }, collection.id)
+  revalidatePath(collectionPath(collection.slug, '/wishlist'))
   revalidatePath(collectionPath(collection.slug, '/acquisitions'))
   redirect(back(fd, collectionPath(collection.slug, `/acquisitions?definition=${id}`)))
 }
@@ -295,7 +327,8 @@ export async function createPlantObservation(fd: FormData) {
         displayName: plantName(definition),
         title: 'Plant observed',
         vendor: created.vendor,
-        price: created.observedPrice,
+        price: created.observedPrice?.toString() ?? null,
+        currency: created.currency,
         summary: created.notes || created.vendor || undefined,
       },
     })
@@ -310,7 +343,11 @@ export async function createPlantAcquisitionRecord(fd: FormData) {
   const { user, collection } = await requireCollectionLogger(val(fd, 'collectionSlug'))
   const plantDefinitionId = val(fd, 'plantDefinitionId')!
   const definition = await scopedDefinition(collection.id, plantDefinitionId)
-  const acquiredAt = date(val(fd, 'acquiredAt')) || new Date()
+  const reject = (error: string) => redirect(collectionPath(collection.slug, `/acquisitions?definition=${plantDefinitionId}&error=${error}`))
+  const acquiredAt = date(val(fd, 'acquiredAt')) ?? reject('invalid')
+  if (fd.get('confirmAcquisition') !== 'yes' || !['1', '0'].includes(String(fd.get('createInstances')))
+    || !fulfillmentChoices.has(fd.get('fulfillmentChoice') as AcquisitionFulfillmentChoice)
+    || !/^([1-9]|[1-4][0-9]|50)$/.test(String(fd.get('quantity'))) || !validBudget(null, val(fd, 'price'))) reject('invalid')
   const quantity = boundedInt(val(fd, 'quantity'), 1, 1, 50)
   const createInstances = val(fd, 'createInstances') !== '0'
   const instanceType = plantInstanceTypeValue(val(fd, 'instanceType'))
@@ -318,7 +355,7 @@ export async function createPlantAcquisitionRecord(fd: FormData) {
   const germinatedAt = date(val(fd, 'germinatedAt'))
   const cormStartedAt = date(val(fd, 'cormStartedAt'))
   const deflaskedAt = date(val(fd, 'deflaskedAt'))
-  const initialLocationId = clearableVal(fd, 'initialLocationId') || definition.desiredLocationId || null
+  const initialLocationId = clearableVal(fd, 'initialLocationId') || null
   const location = initialLocationId
     ? await prisma.location.findFirstOrThrow({ where: { id: initialLocationId, collectionId: collection.id, status: 'ACTIVE' } })
     : null
@@ -339,6 +376,7 @@ export async function createPlantAcquisitionRecord(fd: FormData) {
   const substrateMode = substrateModes.includes(val(fd, 'substrateMode') as any) ? val(fd, 'substrateMode')! : 'RECEIVED_SUBSTRATE'
 
   const result = await prisma.$transaction(async (tx) => {
+    if (!await claimIntent(tx, collection.id, definition, val(fd, 'expectedUpdatedAt'))) reject('stale')
     const record = await tx.plantAcquisitionRecord.create({
       data: {
         collectionId: collection.id,
@@ -447,7 +485,8 @@ export async function createPlantAcquisitionRecord(fd: FormData) {
         ? 'ACTIVELY_SEEKING'
         : definition.acquisitionStatus
     if (nextStatus !== definition.acquisitionStatus) {
-      await tx.plantDefinition.update({ where: { id: plantDefinitionId }, data: { acquisitionStatus: nextStatus } })
+      const updated = await tx.plantDefinition.update({ where: { id: plantDefinitionId, collectionId: collection.id }, data: { acquisitionStatus: nextStatus } })
+      await auditIntent(tx, user, collection.id, definition, updated, 'acquisition')
     }
 
     await emitDomainEvent(tx, {
@@ -538,6 +577,7 @@ export async function savePlantInstanceAcquisition(fd: FormData) {
 export async function createAcquisitionBatch(fd: FormData) {
   const { user, collection } = await requireCollectionLogger(val(fd, 'collectionSlug'))
   const definitionIds = Array.from(new Set(fd.getAll('definitionId').map(String).filter(Boolean)))
+  if (definitionIds.length > 50) throw new Error('Review at most 50 targets at once.')
   if (!definitionIds.length) throw new Error('Select at least one wishlist definition.')
   const idempotencyKey = val(fd, 'idempotencyKey')
   if (!idempotencyKey) throw new Error('This acquisition review has expired. Reload it and try again.')
@@ -549,7 +589,7 @@ export async function createAcquisitionBatch(fd: FormData) {
 
   const definitions = await prisma.plantDefinition.findMany({
     where: { collectionId: collection.id, id: { in: definitionIds } },
-    select: { id: true, genus: true, species: true, cultivarName: true, desiredLocationId: true },
+    orderBy: { id: 'asc' },
   })
   if (definitions.length !== definitionIds.length) throw new Error('One or more selected definitions are unavailable in this collection.')
   const distributorId = clearableVal(fd, 'distributorId')
@@ -568,6 +608,10 @@ export async function createAcquisitionBatch(fd: FormData) {
   const locationById = new Map(validLocations.map((location) => [location.id, location]))
 
   const result = await prisma.$transaction(async (tx) => {
+    for (const definition of definitions) {
+      if (!definition.acquisitionStatus || !await claimIntent(tx, collection.id, definition, val(fd, `expectedUpdatedAt:${definition.id}`)))
+        redirect(collectionPath(collection.slug, '/acquisitions?error=stale'))
+    }
     const batch = await tx.acquisitionBatch.create({ data: {
       collectionId: collection.id,
       distributorId: distributor?.id || null,
@@ -597,7 +641,7 @@ export async function createAcquisitionBatch(fd: FormData) {
       const quantity = boundedInt(val(fd, `quantity:${definition.id}`), 1, 1, 50)
       const createInstances = fd.get(`createInstances:${definition.id}`) === 'on'
       const fulfillmentChoice = fulfillmentValue(val(fd, `fulfillmentChoice:${definition.id}`))
-      const locationId = clearableVal(fd, `initialLocationId:${definition.id}`) || definition.desiredLocationId
+      const locationId = clearableVal(fd, `initialLocationId:${definition.id}`)
       const location = locationId ? locationById.get(locationId) || null : null
       const item = await tx.acquisitionBatchItem.create({ data: {
         acquisitionBatchId: batch.id,
@@ -661,7 +705,10 @@ export async function createAcquisitionBatch(fd: FormData) {
         }
       }
       const nextStatus = fulfillmentChoice === 'FULFILLED' ? 'FULFILLED' : fulfillmentChoice === 'REPEAT_PURCHASE' ? 'ACTIVELY_SEEKING' : undefined
-      if (nextStatus) await tx.plantDefinition.update({ where: { id: definition.id }, data: { acquisitionStatus: nextStatus } })
+      if (nextStatus) {
+        const updated = await tx.plantDefinition.update({ where: { id: definition.id, collectionId: collection.id }, data: { acquisitionStatus: nextStatus } })
+        await auditIntent(tx, user, collection.id, definition, updated, 'acquisition-batch')
+      }
     }
     await tx.acquisitionBatch.update({ where: { id: batch.id }, data: { status: 'COMPLETED' } })
     await emitDomainEvent(tx, {
@@ -692,10 +739,11 @@ export async function addIdentificationToWishlist(fd: FormData) {
   }
   const previousStatus = definition.acquisitionStatus
   await prisma.$transaction(async (tx) => {
-    await tx.plantDefinition.update({ where: { id: definition.id }, data: {
+    const updated = await tx.plantDefinition.update({ where: { id: definition.id, collectionId: collection.id, updatedAt: definition.updatedAt }, data: {
       acquisitionStatus: 'WISHLIST',
       acquisitionPriority: definition.acquisitionPriority || 3,
     } })
+    await auditIntent(tx, user, collection.id, definition, updated, 'identification')
     await emitDomainEvent(tx, {
       eventType: previousStatus ? 'wishlist.status_changed' : 'wishlist.added', collectionId: collection.id, aggregateId: definition.id,
       actor: { id: user.id, role: user.role }, idempotencyKey: `wishlist:${definition.id}:identification:${log.id}`,

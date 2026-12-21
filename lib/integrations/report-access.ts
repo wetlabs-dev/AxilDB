@@ -188,6 +188,8 @@ export async function reportAccess(
       (kind === 'wishlist' &&
         !canBrowseWishlist({
           acquisitionVisibility: collection.acquisitionVisibility,
+          membershipRole: role,
+          collectionVisibility: collection.visibility,
           userRole: user.role,
           membershipStatus: membership?.status,
         }))

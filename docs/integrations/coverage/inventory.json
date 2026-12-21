@@ -101,17 +101,17 @@
     },
     {
       "path": "app/acquisitions/bulk/page.tsx",
-      "prefix": "",
-      "domain": "Other application surfaces",
-      "status": "see-capabilities",
-      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
+      "prefix": "acquisitions/",
+      "domain": "Acquisitions",
+      "status": "partial",
+      "reason": "Target criteria, provenance, sightings and fulfillment have bounded contracts. Receipts and bulk acquisition remain native."
     },
     {
       "path": "app/acquisitions/page.tsx",
-      "prefix": "",
-      "domain": "Other application surfaces",
-      "status": "see-capabilities",
-      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
+      "prefix": "acquisitions/",
+      "domain": "Acquisitions",
+      "status": "partial",
+      "reason": "Target criteria, provenance, sightings and fulfillment have bounded contracts. Receipts and bulk acquisition remain native."
     },
     {
       "path": "app/actions.ts",
@@ -1248,11 +1248,18 @@
       "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
+      "path": "app/wishlist-quick-actions.ts",
+      "prefix": "wishlist",
+      "domain": "Acquisitions",
+      "status": "partial",
+      "reason": "Private reviewed summary edits and draft requests. Final Quick Add and printable layouts remain native."
+    },
+    {
       "path": "app/wishlist/page.tsx",
-      "prefix": "",
-      "domain": "Other application surfaces",
-      "status": "see-capabilities",
-      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
+      "prefix": "wishlist",
+      "domain": "Acquisitions",
+      "status": "partial",
+      "reason": "Private reviewed summary edits and draft requests. Final Quick Add and printable layouts remain native."
     },
     {
       "path": "app/workflow-actions.ts",
@@ -42459,6 +42466,379 @@
       }
     },
     {
+      "id": "collection.wishlist.draft.read",
+      "permission": "collection.wishlist.draft.read",
+      "displayName": "Read your Wishlist research draft",
+      "description": "Check your own job ID and sources. Suggestions are unverified. Complete identification and entry review in Wishlist.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/collection/wishlist/draft/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "collection_wishlist_draft_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordRead",
+      "dependencies": [
+        "collection.wishlist.read",
+        "botany.wishlist.list"
+      ],
+      "presentation": {
+        "group": "collection",
+        "capability": "wishlist"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "identity": {
+                    "type": "string",
+                    "maxLength": 180
+                  },
+                  "alternatives": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 180
+                    }
+                  },
+                  "aliases": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 180
+                    }
+                  },
+                  "confidence": {
+                    "type": "string",
+                    "enum": [
+                      "probable",
+                      "ambiguous",
+                      "unresolved",
+                      "trade name"
+                    ]
+                  },
+                  "guidance": {
+                    "type": "string",
+                    "maxLength": 1500
+                  },
+                  "sources": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 500
+                    }
+                  }
+                },
+                "required": [
+                  "identity",
+                  "alternatives",
+                  "aliases",
+                  "confidence",
+                  "guidance",
+                  "sources"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "completedAt",
+          "proposal"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "collection.wishlist.draft.preview",
+      "permission": "collection.wishlist.draft.preview",
+      "displayName": "Review a Wishlist research request",
+      "description": "With explicit permission, preview sending the plant name for metered research. No plant is created.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/collection/wishlist/draft/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "collection_wishlist_draft_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "collection.wishlist.read",
+        "collection.wishlist.draft.read",
+        "botany.wishlist.list"
+      ],
+      "presentation": {
+        "group": "collection",
+        "capability": "wishlist"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Plant name only. After review this is sent to the configured research provider."
+          },
+          "maximum": {
+            "description": "Optional budget for the private review. Never sent to the provider.",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consentToResearch": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "name",
+          "consentToResearch"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "collection.wishlist.draft.commit",
+      "permission": "collection.wishlist.draft.commit",
+      "displayName": "Queue approved Wishlist research",
+      "description": "Queue only the approved request. Read the returned job ID for progress. Review the draft in AxilDB before adding a target.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/collection/wishlist/draft/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "structural",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "collection_wishlist_draft_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "collection.wishlist.read",
+        "collection.wishlist.draft.read",
+        "botany.wishlist.list"
+      ],
+      "presentation": {
+        "group": "collection",
+        "capability": "wishlist"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "collection.wishlist.read",
       "permission": "collection.wishlist.read",
       "displayName": "Read private purchase intentions, research and observations",
@@ -42567,6 +42947,12 @@
             ]
           },
           "acquisitionInterestNotes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acquisitionResearchSummary": {
             "type": [
               "string",
               "null"
@@ -42695,6 +43081,7 @@
           "desiredLocationId",
           "desiredSpecimenSize",
           "acquisitionInterestNotes",
+          "acquisitionResearchSummary",
           "preferredSellers",
           "research",
           "observations"
@@ -42705,7 +43092,7 @@
     {
       "id": "collection.wishlist.edit.preview",
       "permission": "collection.wishlist.edit.preview",
-      "displayName": "Preview a request to edit a wish, budget or preferred sellers",
+      "displayName": "Preview a request to edit a wish, summary, budget or preferred sellers",
       "description": "Only for an explicit request. Review exact changes in AxilDB. Never infer facts.",
       "category": "Collection administration",
       "method": "POST",
@@ -42863,6 +43250,19 @@
                   }
                 ]
               },
+              "acquisitionResearchSummary": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Summary shown on the target. May appear on a shared wishlist. Send null with confirmClear to remove it. Separate from dated research."
+              },
               "preferredSellers": {
                 "maxItems": 25,
                 "type": "array",
@@ -42957,7 +43357,7 @@
     {
       "id": "collection.wishlist.edit.commit",
       "permission": "collection.wishlist.edit.commit",
-      "displayName": "Confirm an approved request to edit a wish, budget or preferred sellers",
+      "displayName": "Confirm an approved request to edit a wish, summary, budget or preferred sellers",
       "description": "Only for an explicit request. Review exact changes in AxilDB. Never infer facts.",
       "category": "Collection administration",
       "method": "POST",

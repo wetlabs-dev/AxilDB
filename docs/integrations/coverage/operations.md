@@ -64,6 +64,9 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 | collection.directory.status.commit | POST /api/v1/collection/directory/status/commit | collection_directory_status_commit | [collection.provenance.archive](capabilities/collection.json) |
 | collection.directory.merge.preview | POST /api/v1/collection/directory/merge/preview | collection_directory_merge_preview | [collection.provenance.merge](capabilities/collection.json) |
 | collection.directory.merge.commit | POST /api/v1/collection/directory/merge/commit | collection_directory_merge_commit | [collection.provenance.merge](capabilities/collection.json) |
+| collection.wishlist.draft.read | POST /api/v1/collection/wishlist/draft/read | collection_wishlist_draft_read | [collection.wishlist.quick-add](capabilities/collection.json) |
+| collection.wishlist.draft.preview | POST /api/v1/collection/wishlist/draft/preview | collection_wishlist_draft_preview | [collection.wishlist.quick-add](capabilities/collection.json) |
+| collection.wishlist.draft.commit | POST /api/v1/collection/wishlist/draft/commit | collection_wishlist_draft_commit | [collection.wishlist.quick-add](capabilities/collection.json) |
 | collection.wishlist.read | POST /api/v1/collection/wishlist/read | collection_wishlist_read | [collection.wishlist.list](capabilities/collection.json), [collection.wishlist.status](capabilities/collection.json), [collection.wishlist.details](capabilities/collection.json) |
 | collection.wishlist.edit.preview | POST /api/v1/collection/wishlist/edit/preview | collection_wishlist_edit_preview | [collection.wishlist.status](capabilities/collection.json), [collection.wishlist.details](capabilities/collection.json) |
 | collection.wishlist.edit.commit | POST /api/v1/collection/wishlist/edit/commit | collection_wishlist_edit_commit | [collection.wishlist.status](capabilities/collection.json), [collection.wishlist.details](capabilities/collection.json) |

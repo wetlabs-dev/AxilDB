@@ -1,3 +1,4 @@
+import { auditIntent } from '../acquisition-audit'
 import { normalizeProvenanceName, validateCommerceSelection } from '../provenance'
 import { fail } from './contracts'
 import { version, type Proposal, day, zone } from './record-review'
@@ -39,6 +40,7 @@ export async function wishlist(db: DB, input: unknown) {
     desiredLocationId,
     desiredSpecimenSize,
     acquisitionInterestNotes,
+    acquisitionResearchSummary: def.acquisitionResearchSummary,
     idealPurchasePrice: def.idealPurchasePrice?.toString() ?? null,
     maximumPurchasePrice: def.maximumPurchasePrice?.toString() ?? null,
     preferredSellers: sellers.map(({ sellerId, sellerStorefrontId }) => ({ sellerId, sellerStorefrontId })),
@@ -99,11 +101,12 @@ async function wishChange(db: DB, ctx: Context, op: string, input: unknown): Pro
           purchase: record.id,
           previous: state.def.acquisitionStatus,
         })
-        return db.plantDefinition.update({
-          where,
+        const updated = await db.plantDefinition.update({
+          where: { ...where, updatedAt: state.def.updatedAt },
           data: { acquisitionStatus: 'FULFILLED' },
-          select: { id: true },
         })
+        await auditIntent(db, ctx.user, collectionId, state.def, updated, op, {}, {}, previewId)
+        return { id: updated.id }
       },
     }
   }
@@ -175,8 +178,11 @@ async function wishChange(db: DB, ctx: Context, op: string, input: unknown): Pro
   return {
     state: [state, location, chosen],
     summary,
-    warnings: ['Wishlist visibility follows collection settings. No purchase is recorded.'],
-    save: async () => {
+    warnings: ['Wishlist visibility follows collection settings. No purchase is recorded.',
+      ...('acquisitionResearchSummary' in fields ? [fields.acquisitionResearchSummary === null
+        ? 'Remove the summary only. Dated research entries remain.'
+        : 'The summary may appear on a shared wishlist. Check for private information.'] : [])],
+    save: async (previewId) => {
       if (preferredSellers) {
         await db.plantDefinitionPreferredSeller.deleteMany({ where: key })
         if (preferredSellers.length)
@@ -184,11 +190,14 @@ async function wishChange(db: DB, ctx: Context, op: string, input: unknown): Pro
             data: preferredSellers.map((entry, sortOrder) => ({ ...entry, sortOrder, ...key })),
           })
       }
-      return db.plantDefinition.update({
-        where,
+      const saved = await db.plantDefinition.update({
+        where: { ...where, updatedAt: state.def.updatedAt },
         data: { ...fields, updatedAt: new Date() },
-        select: { id: true },
       })
+      const previous = state.sellers.map(({ sellerId, sellerStorefrontId }) => ({ sellerId, sellerStorefrontId }))
+      await auditIntent(db, ctx.user, collectionId, state.def, saved, op,
+        { preferredSellers: previous }, { preferredSellers }, previewId)
+      return { id: saved.id }
     },
   }
 }

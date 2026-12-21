@@ -207,6 +207,11 @@ const price = z
   .regex(/^(0|[1-9][0-9]{0,8})(\.[0-9]{1,2})?$/)
   .nullable()
 const preference = z.strictObject({ sellerId: id, sellerStorefrontId: id.nullable() })
+export const requestDraft = change.extend({
+  name: name.describe('Plant name only. After review this is sent to the configured research provider.'),
+  maximum: price.optional().describe('Optional budget for the private review. Never sent to the provider.'),
+  consentToResearch: z.literal(true),
+})
 export const wishResult = z.strictObject({
   ...stamp,
   acquisitionStatus: opt,
@@ -216,6 +221,7 @@ export const wishResult = z.strictObject({
   desiredLocationId: opt,
   desiredSpecimenSize: opt,
   acquisitionInterestNotes: opt,
+  acquisitionResearchSummary: opt,
   preferredSellers: z.array(preference),
   research: z.array(
     z.strictObject({ id, title: str, body: str, sourceCitation: opt, urls: z.array(str), occurredAt: str })
@@ -236,6 +242,7 @@ export const wish = patch.extend({
       desiredLocationId: id.nullable(),
       desiredSpecimenSize: name.nullable(),
       acquisitionInterestNotes: text.nullable(),
+      acquisitionResearchSummary: text.nullable().describe('Summary shown on the target. May appear on a shared wishlist. Send null with confirmClear to remove it. Separate from dated research.'),
       preferredSellers: z.array(preference).max(25),
     })
     .partial(),

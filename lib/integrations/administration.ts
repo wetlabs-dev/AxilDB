@@ -1,3 +1,4 @@
+import { auditIntent } from '../acquisition-audit'
 import type { Prisma } from '@prisma/client'
 import type { IntegrationContext } from './authorization'
 import { generatePlantId } from '../plant-id'
@@ -154,6 +155,7 @@ export async function inspectAdmin(db: DB, userId: string, p: Input) {
     ],
   }
 }
+
 export async function applyAdmin(db: DB, ctx: IntegrationContext, p: Input) {
   const { collectionId } = p
   const actor = { id: ctx.user.id, role: ctx.user.role }
@@ -223,6 +225,7 @@ export async function applyAdmin(db: DB, ctx: IntegrationContext, p: Input) {
       where: { id: plantDefinitionId, collectionId },
       data: { acquisitionStatus: status },
     })
+    await auditIntent(db, ctx.user, collectionId, definition, d, 'botany.wishlist')
     const previousStatus = definition.acquisitionStatus
     const eventType = !previousStatus
       ? 'wishlist.added'

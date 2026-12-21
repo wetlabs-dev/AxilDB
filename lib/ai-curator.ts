@@ -1,3 +1,5 @@
+import { wishJob, wishInstruction, wishProposal, decodeInput } from './wishlist-draft'
+import { isServerAdminRole, collectionRoleAtLeast } from './roles'
 import { reviewedResearchReason } from './curator-research'
 import { enqueueCalibrationBatch, runCalibrationJob } from '@/lib/cadence-calibration'
 import { consolidationContext, husbandryLinkTarget, validCompatibilityAssessment, lockHusbandryGraph, validateHusbandryLinkProposal, husbandryFingerprint, criticalGuideConflicts } from '@/lib/husbandry-consolidation'
@@ -12,7 +14,7 @@ import { createHash, randomUUID } from 'crypto'
 import { Prisma, PrismaClient } from '@prisma/client'
 import { evaluatePlantDefinitionCompletenessBatch, isUsableRepresentativeImagePhoto, UNUSABLE_REPRESENTATIVE_IMAGE_STATUSES, type CompletenessCategoryKey, type PlantDefinitionCompleteness } from '@/lib/plant-definition-completeness'
 import { tokenUsage } from '@/lib/ai-usage'
-import { aiUsageCostDollars, estimateAiCostDollars } from '@/lib/ai-pricing'
+import { aiUsageCostDollars, estimateAiCostDollars, WEB_SEARCH_CALL_DOLLARS } from '@/lib/ai-pricing'
 import { backgroundServiceHealth } from '@/lib/background-services'
 import { environmentalHusbandryFields, husbandryFieldNames, husbandrySummaryChoices, isHusbandrySummaryChoiceField, type HusbandrySummaryField } from '@/lib/husbandry'
 import { plantName } from '@/lib/utils'
@@ -1157,6 +1159,7 @@ async function resolveSatisfiedImageHumanBlocks(prisma: PrismaClient) {
 function curatorTargetInstructions(targetField?: string | null) {
   if (targetField === 'cadenceCalibration') return 'Interpret supplied deterministic statistics only. Treat issueSummary as observational context only. Never diagnose or confirm an issue. Flag worsening trends for human review. Do not calculate, invent or replace observations or the proposed interval. Assess botanical plausibility, incomplete logging, seasonality and safety. Return suggestedValue { supportChange: boolean }; return false for doubtful permanent changes. Explain limits in reasoning. No private identifiers are supplied. Confidence is not used to override deterministic evidence quality.'
   switch (targetField) {
+    case 'wishlistQuickAdd': return wishInstruction
     case 'careCadences':
       return cadenceResearchInstructions + ' suggestedValue must be { careCadenceRecommendations: ' + JSON.stringify(cadenceRecommendationShape) + ' }.'
     case 'references':
@@ -1194,6 +1197,9 @@ async function callCuratorModel(settings: any, job: any, currentValue: unknown) 
       model: settings.model,
       max_output_tokens: Number(settings.maxTokens),
       text: curatorResponseFormat,
+      ...(job.jobType === wishJob ? {
+        tools: [{ type: 'web_search' }], include: ['web_search_call.action.sources'], max_tool_calls: 2,
+      } : {}),
       reasoning: settings.reasoningEffort ? { effort: settings.reasoningEffort } : undefined,
       instructions: [
         'You are AI Curator for AxilDB, a botanical collection database.',
@@ -1223,7 +1229,7 @@ async function callCuratorModel(settings: any, job: any, currentValue: unknown) 
             phase: job.phase,
             jobType: job.jobType,
             targetField: job.targetField,
-            reason: job.reason,
+            reason: job.jobType === wishJob ? undefined : job.reason,
             context: currentValue,
           }),
         }],
@@ -1357,7 +1363,7 @@ async function claimNextJob(prisma: PrismaClient, workerId: string) {
   return prisma.aiCuratorJob.findUnique({ where: { id: job.id } })
 }
 
-async function processJob(prisma: PrismaClient, settings: any, job: any) {
+export async function processClaimedCuratorJob(prisma: PrismaClient, settings: any, job: any) {
   if (job.targetField === 'images' && await hasUsableRepresentativeImageForJob(prisma, job)) {
     await skipSatisfiedImageJob(prisma, job.id)
     return { status: 'SKIPPED' as const, cost: 0 }
@@ -1372,7 +1378,7 @@ async function processJob(prisma: PrismaClient, settings: any, job: any) {
   }
   if (!process.env.OPENAI_API_KEY && job.jobType !== 'CADENCE_CALIBRATION') {
     await prisma.aiCuratorJob.update({
-      where: { id: job.id },
+      where: { id: job.id, status: 'RUNNING', claimedBy: job.claimedBy },
       data: {
         status: 'DEFERRED',
         blockingReason: 'OPENAI_API_KEY is not configured for AI Curator.',
@@ -1405,7 +1411,17 @@ async function processJob(prisma: PrismaClient, settings: any, job: any) {
       await prisma.aiCuratorJob.updateMany({where:{id:job.id,status:'COMPLETED'},data:{actualCostDollars:(attemptCost || 0).toFixed(6)}})
       return {...result,cost:attemptCost || 0}
     }
-    const currentValue = await currentValueForJob(prisma, job)
+    const draft = job.jobType === wishJob ? decodeInput(job.reason) : null
+    if (job.jobType === wishJob) {
+      const user = job.targetEntityId && await prisma.user.findFirst({ where: { id: job.targetEntityId, disabledAt: null }, select: { role: true } })
+      const membership = user && await prisma.collectionMembership.findFirst({ where: { userId: job.targetEntityId, collectionId: job.collectionId, status: 'ACTIVE' }, select: { role: true } })
+      if (!draft || !user || !(isServerAdminRole(user.role) || collectionRoleAtLeast(membership?.role, draft.minimum)) ||
+          !await prisma.aiCuratorJob.count({ where: { id: job.id, status: 'RUNNING', claimedBy: job.claimedBy, expiresAt:{gt:new Date()}, collection:{status:'ACTIVE',aiFeaturesEnabled:true,aiCuratorEnabled:true} } })) {
+        await prisma.aiCuratorJob.updateMany({ where: { id: job.id, status: 'RUNNING', claimedBy: job.claimedBy }, data: { status: 'CANCELLED' } })
+        return { status: 'SKIPPED' as const, cost: 0 }
+      }
+    }
+    const currentValue = draft ? { suppliedName: draft.name } : await currentValueForJob(prisma, job)
     if (job.targetField === husbandryLinkTarget && !(currentValue as any)?.consolidation?.candidates?.length) {
       await prisma.aiCuratorJob.updateMany({where:{id:job.id,status:'RUNNING',claimedBy:job.claimedBy},data:{status:'SKIPPED',completedAt:new Date(),resultSummary:'No stable, sufficiently complete and compatible source candidates; retained independent husbandry.'}})
       return {status:'SKIPPED' as const,cost:0}
@@ -1416,7 +1432,7 @@ async function processJob(prisma: PrismaClient, settings: any, job: any) {
     }
     const { payload } = await callCuratorModel(settings, job, currentValue)
     const usage = tokenUsage(payload)
-    const hasUsage = Boolean((usage.inputTokens || 0) + (usage.outputTokens || 0))
+    const hasUsage = Boolean((usage.inputTokens || 0) + (usage.outputTokens || 0) + usage.webSearchCalls)
     const actualCost = hasUsage ? aiUsageCostDollars(usage, settings.model) : null
     attemptCost = actualCost
     const usageEvent = await prisma.aiUsageEvent.create({
@@ -1437,11 +1453,20 @@ async function processJob(prisma: PrismaClient, settings: any, job: any) {
     })
     usageId = usageEvent.id
     const result = parseCuratorResponse(payload, Number(settings.maxTokens))
+    if (job.jobType === wishJob) {
+      const proposal = wishProposal(payload, result.suggestedValue)
+      const saved = await prisma.aiCuratorJob.updateMany({
+        where: { id: job.id, status: 'RUNNING', claimedBy: job.claimedBy },
+        data: { status: 'COMPLETED', completedAt: new Date(), actualCostDollars: actualCost, resultSummary: JSON.stringify(proposal) },
+      })
+      if (saved.count) await prisma.aiUsageEvent.update({ where: { id: usageId }, data: { success: true, error: null } })
+      return { status: 'COMPLETED' as const, cost: actualCost ?? dollars(job.estimatedCostDollars) }
+    }
     const suggestion = await createSuggestionFromResult(prisma, settings, job, currentValue, result, actualCost)
     await prisma.aiUsageEvent.update({ where: { id: usageId }, data: { success: true, error: null } })
     return { status: suggestion ? 'COMPLETED' as const : 'SKIPPED' as const, cost: actualCost || dollars(job.estimatedCostDollars) }
   } catch (error) {
-    const rawMessage = error instanceof Error ? error.message : String(error)
+    const rawMessage = job.jobType === wishJob ? 'Wishlist research failed. Review provider availability or use manual entry.' : error instanceof Error ? error.message : String(error)
     const message = isCuratorHistoryConflict(rawMessage) ? 'Unique constraint failed on AiCuratorJob_active_scope_key; terminal job history blocked completion.' : rawMessage
     if (usageId) await prisma.aiUsageEvent.update({ where: { id: usageId }, data: { success: false, error: message.slice(0, 800) } })
     const responseError = error instanceof CuratorResponseError ? error : null
@@ -1471,7 +1496,18 @@ async function processJob(prisma: PrismaClient, settings: any, job: any) {
   }
 }
 
-async function budgetSnapshot(prisma: PrismaClient, settings: any) {
+// Allow for two web searches as well as model input and output. Recheck against
+// the current configuration at execution, including reduced hard limits.
+export function wishlistEstimate(settings: {model:string, maxTokens:number}) {
+  return estimateAiCostDollars(20_000, settings.maxTokens, settings.model) + 2 * WEB_SEARCH_CALL_DOLLARS
+}
+export function withinWishBudget(settings: {model:string, maxTokens:number, hardLimitPercent:number}, budget: Awaited<ReturnType<typeof budgetSnapshot>>) {
+  const limit = Math.max(0, Math.min(settings.hardLimitPercent, 100)) / 100
+  const remaining = Math.min(budget.dailyBudget * limit - budget.todaySpend, budget.monthlyBudget * limit - budget.monthSpend)
+  return !budget.hardStop && wishlistEstimate(settings) <= remaining
+}
+
+export async function budgetSnapshot(prisma: Prisma.TransactionClient, settings: any) {
   const [today, month, failedToday, failedMonth] = await Promise.all([
     prisma.aiCuratorJob.findMany({
       where: { completedAt: { gte: startOfLocalDay() } },
@@ -1526,6 +1562,10 @@ async function processAiCuratorWakeLocked(prisma: PrismaClient) {
   // The advisory lock serializes wakes; stale leases restore interrupted work.
   if (!settings.enabled) return { status: 'STOPPED' as const, processed: 0, created: 0, summary: 'AI Curator is disabled.' }
 
+  await prisma.aiCuratorJob.updateMany({
+    where: { jobType: wishJob, status: 'RUNNING', claimedAt: { lt: new Date(Date.now() - 600_000) } },
+    data: { status: 'FAILED', completedAt: new Date(), resultSummary: 'Interrupted research. Use manual entry.' },
+  })
   await recoverCadenceResearchLeases(prisma)
   const expired = await expireAiCuratorWork(prisma)
   const releasedTaxonomyBlocks = await releaseLegacyTaxonomyHumanBlocks(prisma)
@@ -1550,7 +1590,14 @@ async function processAiCuratorWakeLocked(prisma: PrismaClient) {
     }
     const job = await claimNextJob(prisma, workerId)
     if (!job) break
-    const result = await processJob(prisma, settings, job)
+    if (job.jobType === wishJob && !withinWishBudget(settings, budget)) {
+      await prisma.aiCuratorJob.updateMany({ where: { id: job.id, status: 'RUNNING', claimedBy: workerId },
+        data: { status: 'DEFERRED', blockingReason: 'Insufficient remaining research budget.', nextRetryAt: addDays(new Date(), 1) } })
+      processed += 1
+      deferred += 1
+      continue
+    }
+    const result = await processClaimedCuratorJob(prisma, settings, job)
     processed += 1
     spent += result.cost
     if (result.status === 'COMPLETED') completed += 1
@@ -1590,13 +1637,13 @@ export async function aiCuratorDashboard(prisma: PrismaClient) {
     prisma.aiCuratorJob.count({ where: { status: 'COMPLETED', completedAt: { gte: today } } }),
     prisma.aiCuratorJob.count({ where: { status: 'COMPLETED', completedAt: { gte: week } } }),
     prisma.aiCuratorJob.findMany({
-      where: { status: 'WAITING_FOR_HUMAN' },
+      where: { status: 'WAITING_FOR_HUMAN', jobType: { not: wishJob } },
       orderBy: [{ priority: 'desc' }, { updatedAt: 'desc' }],
       take: 8,
       include: { collection: { select: { name: true, slug: true } }, plantDefinition: { include: { husbandryGuide: { select: { sourcePlantDefinitionId: true } } } } },
     }),
     prisma.aiCuratorJob.findFirst({
-      where: { status: 'RUNNING' },
+      where: { status: 'RUNNING', jobType: { not: wishJob } },
       orderBy: { claimedAt: 'desc' },
       include: { collection: { select: { name: true, slug: true } }, plantDefinition: { include: { husbandryGuide: { select: { sourcePlantDefinitionId: true } } } } },
     }),
@@ -1607,7 +1654,7 @@ export async function aiCuratorDashboard(prisma: PrismaClient) {
       select: { blockingReason: true, updatedAt: true },
     }),
     prisma.aiCuratorJob.findMany({
-      where: { status: 'COMPLETED', resultSummary: { not: null } },
+      where: { status: 'COMPLETED', jobType: { not: wishJob }, resultSummary: { not: null } },
       orderBy: { completedAt: 'desc' },
       take: 8,
       include: { collection: { select: { name: true } }, plantDefinition: true },

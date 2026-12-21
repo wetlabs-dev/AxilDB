@@ -109,6 +109,9 @@ export const permissionGroups = [
         label: 'Wishlist',
         ids: [
           'collection.wishlist.read',
+          'collection.wishlist.draft.read',
+          'collection.wishlist.draft.preview',
+          'collection.wishlist.draft.commit',
           'collection.wishlist.edit.preview',
           'collection.wishlist.edit.commit',
           'collection.wishlist.research.preview',

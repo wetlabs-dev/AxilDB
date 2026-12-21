@@ -72,13 +72,13 @@ export default async function EditPlant({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ uploadError?: string }>
+  searchParams: Promise<{ uploadError?: string; intentError?: string }>
 }) {
   const { collection, role, user } = await requireCollectionAdmin()
   const canManageImages = isServerAdminRole(user.role) || collectionRoleAtLeast(role, 'MANAGER')
   const unitPreferences = await getUserUnitPreferences(prisma, user.id)
   const { id } = await params
-  const { uploadError } = await searchParams
+  const { uploadError, intentError } = await searchParams
   const [plant, bodies, typePhotos, definitionSuggestionRows, guideSourceOptions, mergeTargetOptions, fertilizerRecipes, locations, activeTags] = await Promise.all([
     prisma.plantDefinition.findFirstOrThrow({
       where: { id, collectionId: collection.id },
@@ -188,11 +188,13 @@ export default async function EditPlant({
   const magicFillOpportunityCount = completeness.criticalMissing.length + completeness.recommendedNextActions.length
 
   return (
-    <div data-definition-editor className="definition-editor space-y-6">
+    <div key={plant.id + plant.updatedAt.toISOString()} data-definition-editor className="definition-editor space-y-6">
+      {intentError && <p role="alert" className="rounded-lg border p-3">{intentError === 'stale' ? 'This definition changed. Nothing was saved. Review the current values before editing again.' : 'Check the prices. Use nonnegative amounts and keep the ideal price within the maximum.'}</p>}
       <PlantDefinitionEditorHeader formId="plant-definition-form" identity={{ genus: plant.genus, species: plant.species, hybridNotation: plant.hybridNotation, cultivarName: plant.cultivarName, provisionalTaxon: plant.provisionalTaxon, identificationStatus: plant.identificationStatus }} />
       <Card id="definition-fields">
         <h2 className="mb-4 font-serif text-2xl font-semibold">Plant Definition</h2>
         <form id="plant-definition-form" action={updatePlantDefinition} className="grid max-w-6xl gap-x-3 gap-y-2 lg:grid-cols-4">
+          <input type="hidden" name="expectedUpdatedAt" value={plant.updatedAt.toISOString()} />
           <SuggestionDatalist id="definition-genus-suggestions" suggestions={definitionSuggestions.genus} />
           <SuggestionDatalist id="definition-species-suggestions" suggestions={definitionSuggestions.species} />
           <SuggestionDatalist id="definition-hybrid-notation-suggestions" suggestions={definitionSuggestions.hybridNotation} />
@@ -303,6 +305,9 @@ export default async function EditPlant({
               Desired location
               <select form="plant-definition-form" className={selectClass} name="desiredLocationId" defaultValue={plant.desiredLocationId || ''}>
                 <option value="">No desired location</option>
+                {plant.desiredLocationId && !locationNodes.some(location => location.id === plant.desiredLocationId) && (
+                  <option value={plant.desiredLocationId}>Keep existing inactive location</option>
+                )}
                 {locationNodes.map((location) => (
                   <option key={location.id} value={location.id}>{location.code} · {locationPath(location.id, locationNodes)}</option>
                 ))}

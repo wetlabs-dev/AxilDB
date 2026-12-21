@@ -6,9 +6,9 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 499 | 414 | 46 | 323 | 26 | 18 | 1 | 78 | 7 | 11.1% | 89.1% | 6.3% | 4.3% | 0.2% |
+| All | 500 | 415 | 46 | 324 | 26 | 18 | 1 | 78 | 7 | 11.1% | 89.2% | 6.3% | 4.3% | 0.2% |
 | [Core Access](capabilities/core.json) | 48 | 16 | 1 | 6 | 3 | 6 | 0 | 29 | 3 | 6.3% | 43.8% | 18.8% | 37.5% | 0.0% |
-| [Collection Management](capabilities/collection.json) | 64 | 59 | 0 | 49 | 10 | 0 | 0 | 5 | 0 | 0.0% | 83.1% | 16.9% | 0.0% | 0.0% |
+| [Collection Management](capabilities/collection.json) | 65 | 60 | 0 | 50 | 10 | 0 | 0 | 5 | 0 | 0.0% | 83.3% | 16.7% | 0.0% | 0.0% |
 | [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 56 | 1 | 1 | 0 | 1 | 1 | 7.9% | 96.8% | 1.6% | 1.6% | 0.0% |
 | [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 61 | 0 | 0 | 0 | 2 | 0 | 14.1% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Botanical Lifecycle](capabilities/lifecycle.json) | 27 | 24 | 3 | 21 | 0 | 0 | 0 | 2 | 1 | 12.5% | 100.0% | 0.0% | 0.0% | 0.0% |
@@ -22,7 +22,7 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | Group | REST | MCP | Read | Write |
 |---|---:|---:|---:|---:|
 | Core Access | 5 | 5 | 5 | 0 |
-| Collection Management | 109 | 109 | 26 | 83 |
+| Collection Management | 112 | 112 | 27 | 85 |
 | Care & Husbandry | 82 | 82 | 17 | 65 |
 | Health & Treatments | 74 | 74 | 19 | 55 |
 | Botanical Lifecycle | 34 | 34 | 10 | 24 |
@@ -30,7 +30,7 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | Intelligence & Research | 33 | 33 | 23 | 10 |
 | Media & Documentation | 44 | 44 | 21 | 23 |
 | Workflows & Automation | 52 | 52 | 14 | 38 |
-| All | 459 | 459 | 146 | 313 |
+| All | 462 | 462 | 147 | 315 |
 
 ## By domain
 
@@ -45,7 +45,7 @@ Each line belongs to the group in its first column.
 | Core Access · Trusted boundaries | 27 | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | — | — | — | — | — |
 | Collection Management · Accessions | 14 | 13 | 0 | 11 | 2 | 0 | 0 | 1 | 0 | 0.0% | 84.6% | 15.4% | 0.0% | 0.0% |
 | Collection Management · Acquisition provenance | 2 | 1 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 0.0% | 0.0% | 100.0% | 0.0% | 0.0% |
-| Collection Management · Acquisitions | 12 | 12 | 0 | 9 | 3 | 0 | 0 | 0 | 0 | 0.0% | 75.0% | 25.0% | 0.0% | 0.0% |
+| Collection Management · Acquisitions | 13 | 13 | 0 | 10 | 3 | 0 | 0 | 0 | 0 | 0.0% | 76.9% | 23.1% | 0.0% | 0.0% |
 | Collection Management · Locations | 14 | 14 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Collection Management · Taxonomy | 18 | 16 | 0 | 12 | 4 | 0 | 0 | 2 | 0 | 0.0% | 75.0% | 25.0% | 0.0% | 0.0% |
 | Collection Management · Transfers | 4 | 3 | 0 | 3 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |

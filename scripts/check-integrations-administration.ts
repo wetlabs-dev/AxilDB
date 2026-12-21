@@ -377,6 +377,39 @@ async function assess() {
       kind: 'DISTRIBUTOR',
       active: true,
     })
+    // This isolated database has no worker. Queue a real request but never call a provider.
+    const settings = await prisma.aiCuratorSettings.findUnique({ where:{id:'global'} })
+    const provider = process.env.OPENAI_API_KEY
+    try {
+      process.env.OPENAI_API_KEY = 'fixture'
+      await prisma.collection.update({ where:{id:collectionId}, data:{aiFeaturesEnabled:true,aiCuratorEnabled:true} })
+      await prisma.aiCuratorSettings.upsert({ where:{id:'global'}, create:{id:'global', enabled:true}, update:{enabled:true} })
+      const draftOp = 'collection.wishlist.draft'
+      const input = { name:'Synthetic blue', maximum:'35', consentToResearch:true }
+      await draft(draftOp, { ...input, consentToResearch:false }, true)
+      delete process.env.OPENAI_API_KEY
+      await draft(draftOp, input, true)
+      process.env.OPENAI_API_KEY = 'fixture'
+      const request = await draft(draftOp, input)
+      await commit(draftOp, request.previewId, true)
+      await approve(request.previewId)
+      const {id} = await commit(draftOp, request.previewId)
+      assert.equal((await reviewed(draftOp, input)).id, id)
+      const result = await call(draftOp + '.read', {id})
+      assert.equal(result.status,'QUEUED')
+      assert.equal(result.proposal,null)
+      const proposal = { identity:'Candidate', alternatives:['A','B'], aliases:[], confidence:'ambiguous', guidance:'Unverified', sources:['https://example.test/fixture'] }
+      await prisma.aiCuratorJob.update({ where:{id},data:{status:'COMPLETED',completedAt:new Date(),resultSummary:JSON.stringify(proposal)} })
+      assert.deepEqual((await call(draftOp + '.read',{id})).proposal,proposal)
+      await prisma.aiCuratorJob.update({ where:{id},data:{targetEntityId:'different-owner'} })
+      await call(draftOp + '.read', {id}, true)
+      assert.equal(await prisma.plantDefinition.count({where:{collectionId, provisionalTaxon:input.name}}),0)
+    } finally {
+      if (provider === undefined) delete process.env.OPENAI_API_KEY
+      else process.env.OPENAI_API_KEY = provider
+      if (settings) await prisma.aiCuratorSettings.update({ where:{id:'global'}, data:{enabled:settings.enabled} })
+      else await prisma.aiCuratorSettings.deleteMany({where:{id:'global'}})
+    }
     const wish = await makeDef('nova')
     const seller = await prisma.seller.create({
       data: { collectionId, name: 'Seller', normalizedName: 'seller', kind: 'PERSON' },
@@ -391,12 +424,27 @@ async function assess() {
         acquisitionStatus: 'WISHLIST',
         idealPurchasePrice: '0',
         maximumPurchasePrice: '10',
+        acquisitionResearchSummary: 'Provisional identification',
         preferredSellers: [{ sellerId: seller.id, sellerStorefrontId: channel.id }],
       },
     })
     const wanted = await call('collection.wishlist.read', { id: wish.id })
     assert.equal(wanted.idealPurchasePrice, '0')
-    const item = { id: wish.id, expectedUpdatedAt: wanted.updatedAt }
+    assert.equal(wanted.acquisitionResearchSummary, 'Provisional identification')
+    const clear = { id: wish.id, expectedUpdatedAt: wanted.updatedAt, fields: { acquisitionResearchSummary: null } }
+    await draft('collection.wishlist.edit', clear, true)
+    await reviewed('collection.wishlist.edit', { ...clear, confirmClear: true })
+    await draft('collection.wishlist.edit', { ...clear, confirmClear: true }, true)
+    const cleared = await call('collection.wishlist.read', { id: wish.id })
+    assert.equal(cleared.acquisitionResearchSummary, null)
+    assert.equal(cleared.maximumPurchasePrice, '10')
+    assert.deepEqual(cleared.preferredSellers, wanted.preferredSellers)
+    const intentAudit = await prisma.auditLog.findFirstOrThrow({
+      where: { collectionId, entityId: wish.id, entityType: 'PLANT_DEFINITION', action:'UPDATE' },
+      orderBy: { createdAt:'desc' },
+    })
+    assert.deepEqual(JSON.parse(intentAudit.metadata!).changes, { acquisitionResearchSummary: { before:'Provisional identification', after:null } })
+    const item = { id: wish.id, expectedUpdatedAt: cleared.updatedAt }
     await reviewed('collection.wishlist.research', {
       ...item,
       date: '2025-01-01',

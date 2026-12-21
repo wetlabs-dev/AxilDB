@@ -997,13 +997,15 @@
       "documents.report.generate"
     ],
     "coverage": "limited",
-    "detail": "Review the projected wishlist CSV columns for up to 20 exact records. Omit private notes. Prices require explicit inclusion and purchase access. No bulk all-record or wishlist PDF mode.",
+    "detail": "Integrations preview and export up to 20 exact wishlist records to CSV with no private notes. Prices require explicit inclusion and purchase access. Filtered or selected catalog and checklist PDFs remain native.",
     "authority": "Manager with active membership, MFA and each source permission.",
     "evidence": [
       "lib/integrations/reports.ts",
       "lib/integrations/report-access.ts",
       "lib/integrations/media-contracts.ts",
-      "scripts/check-integrations-exports.ts"
+      "scripts/check-integrations-exports.ts",
+      "lib/wishlist-pdf.ts",
+      "scripts/check-wishlist-catalog.ts"
     ],
     "backlog": [
       "B-MED-08"

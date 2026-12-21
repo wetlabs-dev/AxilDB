@@ -7,7 +7,7 @@ import { Button, Card, Field, Select, TextArea } from '@/components/ui'
 import { collectionPath, requireCollectionLogger } from '@/lib/collections'
 import { locationPath } from '@/lib/locations'
 import { prisma } from '@/lib/prisma'
-import { formatDate, formatDateTime } from '@/lib/time'
+import { formatDate, formatDateTime, dateInputValue } from '@/lib/time'
 
 import { LocationCompatibilitySelect } from '@/components/LocationCompatibilitySelect'
 import { DistributorFields } from '@/components/DistributorFields'
@@ -38,6 +38,7 @@ export default async function BulkAcquisitionPage({ searchParams }: {
   }
 
   const definitionIds = Array.from(new Set((Array.isArray(sp.definition) ? sp.definition : sp.definition ? [sp.definition] : []).filter(Boolean)))
+  if (definitionIds.length > 50) throw new Error('Select up to 50 targets per acquisition.')
   const [definitions, locations, distributors, sellers, recentBatches] = await Promise.all([
     prisma.plantDefinition.findMany({ where: { collectionId: context.collection.id, id: { in: definitionIds }, acquisitionStatus: { not: null } }, include: { desiredLocation: true }, orderBy: { genus: 'asc' } }),
     prisma.location.findMany({ where: { collectionId: context.collection.id, status: 'ACTIVE' }, include: { locationType: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
@@ -51,11 +52,11 @@ export default async function BulkAcquisitionPage({ searchParams }: {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="font-serif text-3xl font-semibold">Bulk Acquisition</h1><p className="mt-1 text-sm text-stone-600">Review shared order details and each wishlist outcome before creating records.</p></div><Link className="rounded-md border border-stone-300 px-3 py-2 text-sm font-semibold" href={collectionPath(context.collection.slug, '/wishlist')}>Select wishlist plants</Link></div>
       {definitions.length > 0 ? (
-        <form action={createAcquisitionBatch} className="grid gap-5">
+        <form key={definitions.map(d => d.id + d.updatedAt.toISOString()).join(',')} action={createAcquisitionBatch} className="grid gap-5">
           <input type="hidden" name="collectionSlug" value={context.collection.slug} />
           <input type="hidden" name="idempotencyKey" value={randomUUID()} />
           <Card className="grid gap-3 md:grid-cols-4">
-            <Field label="Acquisition date" name="acquisitionDate" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required />
+            <Field label="Acquisition date" name="acquisitionDate" type="date" defaultValue={dateInputValue(new Date())} required />
             <Field label="Order / receipt number" name="orderNumber" />
             <div className="md:col-span-2"><DistributorFields distributors={distributors} sellers={sellers} /></div>
             <Field label="Currency" name="currency" defaultValue="USD" />
@@ -68,17 +69,18 @@ export default async function BulkAcquisitionPage({ searchParams }: {
           <div className="grid gap-3">
             {definitions.map((definition) => (
               <Card key={definition.id} className="relative grid gap-3 md:grid-cols-4">
-                <input type="hidden" name="definitionId" value={definition.id} />
+                <input type="hidden" name={`expectedUpdatedAt:${definition.id}`} value={definition.updatedAt.toISOString()} />
+                <input type="hidden" name="definitionId"  value={definition.id} />
                 <div className="md:col-span-4"><p className="text-xs font-bold uppercase tracking-wide text-[#2f6b45]">Acquisition item</p><h2 className="font-serif text-xl font-semibold">{<BotanicalName value={definition} />}</h2></div>
                 <Field label="Quantity" name={`quantity:${definition.id}`} type="number" min="1" max="50" defaultValue="1" />
                 <Field label="Unit price" name={`unitPrice:${definition.id}`} type="number" step="0.01" />
-                <Field label="Specimen size" name={`specimenSize:${definition.id}`} defaultValue={definition.desiredSpecimenSize} />
+                <Field label="Specimen size" name={`specimenSize:${definition.id}`} placeholder={definition.desiredSpecimenSize ? 'Desired · ' + definition.desiredSpecimenSize : ''} />
                 <Field label="Pot size" name={`potSize:${definition.id}`} />
                 <PlantInstanceTypeSelect name={`instanceType:${definition.id}`} defaultValue="MOTHER" />
                 <Field label="Acquisition label" help="The label supplied with these specimens. It is copied to each created instance for this item." name={`acquisitionLabel:${definition.id}`} wrapperClassName="md:col-span-2" />
                 <LocationCompatibilitySelect collectionSlug={context.collection.slug} name={`initialLocationId:${definition.id}`} label="Initial location" defaultValue={definition.desiredLocationId || ''} plantDefinitionId={definition.id} locations={locations.map((location) => ({ id: location.id, label: `${location.code} · ${locationPath(location.id, nodes)}` }))} />
                 <Select label="Wishlist outcome" name={`fulfillmentChoice:${definition.id}`} defaultValue="FULFILLED"><option value="FULFILLED">Mark fulfilled</option><option value="KEEP_ACTIVE">Keep current status</option><option value="REPEAT_PURCHASE">Keep actively seeking</option></Select>
-                <label className="flex items-center gap-2 self-end rounded-md border border-stone-200 bg-white/55 px-3 py-2 text-sm"><input type="checkbox" name={`createInstances:${definition.id}`} defaultChecked /> Create specimen records</label>
+                <label className="flex items-center gap-2 self-end rounded-md border border-stone-200 bg-white/55 px-3 py-2 text-sm"><input type="checkbox" name={`createInstances:${definition.id}`} /> Create specimen records for plants already received</label>
                 <TextArea label="Item notes" name={`notes:${definition.id}`} wrapperClassName="md:col-span-4" />
               </Card>
             ))}

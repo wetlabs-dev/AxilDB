@@ -16,6 +16,7 @@ import { selectSpecimenCover, framePhoto, specimenTypeImpact, applySpecimenType 
 
 import { redirect } from 'next/navigation'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
+import { auditIntent, claimIntent, validBudget } from '@/lib/acquisition-audit'
 import { revalidatePath } from 'next/cache'
 import { unlink } from 'fs/promises'
 import path from 'path'
@@ -1567,7 +1568,12 @@ export async function createLocalCopyFromValidatedDefinition(fd: FormData) {
 export async function updatePlantDefinition(fd: FormData) {
   const { user, collection } = await requireCollectionAdmin(await collectionSlug(fd))
   const id = val(fd, 'id')!
-  await prisma.plantDefinition.findFirstOrThrow({ where: { id, collectionId: collection.id }, select: { id: true } })
+  const previous = await prisma.plantDefinition.findFirstOrThrow({ where: { id, collectionId: collection.id } })
+  const desiredLocationId = val(fd, 'desiredLocationId')
+  if (desiredLocationId && desiredLocationId !== previous.desiredLocationId)
+    await prisma.location.findFirstOrThrow({ where: { id: desiredLocationId, collectionId: collection.id, status: 'ACTIVE' }, select: { id: true } })
+  if (!validBudget(val(fd, 'idealPurchasePrice'), val(fd, 'maximumPurchasePrice')))
+    redirect(collectionPath(collection.slug, `/plants/${id}/edit?intentError=budget`))
 
   const cultivarName = clearableVal(fd, 'cultivarName')
   const identity = normalizePlantDefinitionIdentity({ genus: val(fd, 'genus'), species: speciesVal(fd), cultivarName, provisionalTaxon: val(fd, 'provisionalTaxon') })
@@ -1577,7 +1583,9 @@ export async function updatePlantDefinition(fd: FormData) {
   const validTags = requestedTagIds.length ? await prisma.plantTag.findMany({ where: { id: { in: requestedTagIds }, collectionId: collection.id, active: true }, select: { id: true } }) : []
   if (validTags.length !== requestedTagIds.length) throw new Error('One or more selected tags are unavailable in this collection.')
   const definition = await prisma.$transaction(async (tx) => {
-    const updated = await tx.plantDefinition.update({ where: { id }, data: {
+    if (!await claimIntent(tx, collection.id, previous, val(fd, 'expectedUpdatedAt')))
+      redirect(collectionPath(collection.slug, `/plants/${id}/edit?intentError=stale`))
+    const updated = await tx.plantDefinition.update({ where: { id, collectionId: collection.id }, data: {
       genus: identity.genus,
       species: identity.species,
       hybridNotation: clearableVal(fd, 'hybridNotation'),
@@ -1627,6 +1635,7 @@ export async function updatePlantDefinition(fd: FormData) {
       })
     }
     await reconcileTaxonomicAuthorityMatches(tx, id, collection.id, taxonomicAuthoritySelection)
+    await auditIntent(tx, user, collection.id, previous, updated, 'definition-editor')
     return updated
   })
   await audit(user, 'UPDATE', 'PLANT_DEFINITION', id, `Updated plant definition ${plantName(definition)}`, undefined, collection.id)

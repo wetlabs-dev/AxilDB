@@ -1,6 +1,6 @@
 # AxilDB integration coverage
 
-**Current reference for source revision `1aa5832`.** There are 459 registered operations across REST and MCP. We assessed 499 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
+**Current reference for [Wishlist and Pipeline](wishlist-redesign.md) against `9d704e1`.** There are 462 registered operations across REST and MCP. We assessed 500 capabilities, including native actions that should remain private. [Read the assessment](phase-vi-a-assessment.md) for historical maturity and workflow limits and [metrics](metrics.md) for current rates. A connection only sees the subset its grants permit.
 
 [Phase VI-B release 7](phase-vi-b-07.md) adds photo requests, evidence review, mixed labels, domain exports, saved document recovery and private handoffs. All 21 new permissions start disabled.
 

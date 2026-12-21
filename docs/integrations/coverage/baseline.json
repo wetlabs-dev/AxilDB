@@ -1,8 +1,8 @@
 {
-  "source": "1aa5832488ac2042e2a7e0fec00e893a0a6504fe",
-  "observedReadyRevision": "bcec2a008321a7c69a967bad12ff31c6ed61aba0",
-  "reviewDate": "2026-12-20",
+  "source": "9d704e12974e608d37f08b0aa09a7f9cb157039e",
+  "observedReadyRevision": "9d704e12974e608d37f08b0aa09a7f9cb157039e",
+  "reviewDate": "2026-12-21",
   "scope": "capabilities/*.json",
-  "evidence": "phase-vi-b-07.md",
+  "evidence": "wishlist-redesign.md",
   "transports": "operations contains registry IDs shared by REST and MCP. See detail and the assessment for transport differences."
 }

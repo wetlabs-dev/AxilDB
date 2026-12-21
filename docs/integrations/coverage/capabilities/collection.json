@@ -595,18 +595,43 @@
       "collection.wishlist.edit.commit"
     ],
     "coverage": "limited",
-    "detail": "Manager intent, budget, size, interest and seller preferences. Clearing requires explicit confirmation. Fulfillment has a separate evidence check.",
+    "detail": "Edit private criteria and the separate, potentially shareable acquisitionResearchSummary with a version and signed-in approval. Explicit null and confirmClear remove a summary. Audit changes atomically. Dated research and fulfillment remain separate.",
     "authority": "Manager for the administration operations. Active membership, MFA and collection scope for the operation and its dependencies. Changes require both grants and signed-in approval.",
     "evidence": [
       "lib/integrations/administration.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/provenance.ts",
       "lib/integrations/collection-commerce.ts",
-      "scripts/check-integrations-administration.ts"
+      "scripts/check-integrations-administration.ts",
+      "lib/acquisition-audit.ts"
     ],
     "backlog": [
       "B-COL-06"
     ]
+  },
+  {
+    "id": "collection.wishlist.quick-add",
+    "domain": "Acquisitions",
+    "name": "Request and read a private research draft",
+    "native": [
+      "app/wishlist/page.tsx",
+      "app/wishlist-quick-actions.ts"
+    ],
+    "operations": [
+      "collection.wishlist.draft.read",
+      "collection.wishlist.draft.preview",
+      "collection.wishlist.draft.commit"
+    ],
+    "coverage": "limited",
+    "detail": "Send only the supplied name for optional metered research after explicit consent and approval. Read only your own draft within its collection. Review suggestions, resolve duplicates, add a photo and finalize Quick Add in the browser.",
+    "authority": "Manager for the administration operations. Active membership, MFA and collection scope for the operation and its dependencies. Changes require both grants and signed-in approval.",
+    "evidence": [
+      "lib/wishlist-queue.ts",
+      "lib/wishlist-draft.ts",
+      "scripts/check-integrations-administration.ts",
+      "scripts/check-wishlist-quick-add.ts"
+    ],
+    "backlog": []
   },
   {
     "id": "collection.wishlist.research",

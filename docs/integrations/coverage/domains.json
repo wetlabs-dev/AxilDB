@@ -24,5 +24,7 @@
   {"prefix":"server/","domain":"Server administration","status":"excluded","reason":"Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."},
   {"prefix":"api/integrations/","domain":"Integration browser management","status":"web-only-by-design","reason":"Session-authenticated management endpoints cannot be used as external tools."},
   {"prefix":"api/","domain":"Existing application APIs","status":"not-an-external-contract","reason":"Browser/internal endpoints are not automatically exposed by MCP; domain gaps are tracked in the review."},
+  {"prefix":"wishlist","domain":"Acquisitions","status":"partial","reason":"Private reviewed summary edits and draft requests. Final Quick Add and printable layouts remain native."},
+  {"prefix":"acquisitions/","domain":"Acquisitions","status":"partial","reason":"Target criteria, provenance, sightings and fulfillment have bounded contracts. Receipts and bulk acquisition remain native."},
   {"prefix":"","domain":"Other application surfaces","status":"see-capabilities","reason":"Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."}
 ]

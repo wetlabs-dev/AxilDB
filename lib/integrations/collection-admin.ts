@@ -1,3 +1,5 @@
+import { readWishlistDraft, wishInput } from '../wishlist-draft'
+import { queueWishlistResearch } from '../wishlist-queue'
 import { fail } from './contracts'
 import { legacyOutputIds } from '../protocols/legacy-outputs'
 import { guardAccessions } from '../protocols/retention'
@@ -69,6 +71,10 @@ const places = /^collection\.(movement|locations)\./
 export async function readAdministration(db: DB, ctx: Context, op: string, input: unknown) {
   if (op === 'collection.transfer.history') return history(db, input)
   if (places.test(op)) return readPlaces(db, op, input)
+  if (op === 'collection.wishlist.draft.read') {
+    const { collectionId, id } = s.lookup.parse(input)
+    return (await readWishlistDraft(db, collectionId, ctx.user.id, id)) ?? fail(404, 'draft_unavailable')
+  }
   if (op === 'collection.wishlist.read') return wishlist(db, input)
   if (op === 'collection.profile.read') {
     const row = await db.collection.findUniqueOrThrow({
@@ -93,6 +99,28 @@ export async function reviewAdministration(
   createDefinition: (db: DB, ctx: Context, p: ReturnType<typeof definition.parse>) => Promise<Proposal>
 ): Promise<Proposal> {
   if (places.test(op)) return changePlace(db, ctx, op, input)
+  if (op === 'collection.wishlist.draft') {
+    const { collectionId, name, maximum } = s.requestDraft.parse(input)
+    const request = wishInput.parse({ name, maximum: maximum ?? '' })
+    const config = await db.aiCuratorSettings.findUnique({ where: { id: 'global' }, select: { enabled: true, updatedAt: true } })
+    if (!config?.enabled || !process.env.OPENAI_API_KEY || !await db.collection.count({
+      where: { id: collectionId, status: 'ACTIVE', aiFeaturesEnabled: true, aiCuratorEnabled: true },
+    })) return fail(409, 'research_unavailable')
+    return {
+      state: [request, config.updatedAt.toISOString()],
+      summary: ['Request a private Wishlist draft for ' + name],
+      warnings: ['The configured provider may charge for researching this name on the web. Only the name is shared. Final creation requires a separate review in Wishlist.'],
+      save: async () => {
+        try {
+          return await queueWishlistResearch(db, collectionId, ctx.user.id, request)
+        } catch (error) {
+          if (error instanceof Error && /^(AI provider unavailable|AI Curator is disabled|Research budget unavailable|Hourly research limit reached)/.test(error.message))
+            return fail(409, 'research_unavailable')
+          throw error
+        }
+      },
+    }
+  }
   if (op.startsWith('collection.transfer.')) return transfer(db, ctx, op, input)
   if (/^collection\.(directory|wishlist)\./.test(op)) return commerce(db, ctx, op, input)
   if (['collection.accessions.merge', 'collection.definitions.merge'].includes(op))

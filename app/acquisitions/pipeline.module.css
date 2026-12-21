@@ -1,0 +1,57 @@
+.layout {
+  display: grid;
+  align-items: start;
+  gap: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.layout > * {
+  min-width: 0;
+}
+.layout :is(input, select, textarea, label, fieldset) {
+  min-width: 0;
+  max-width: 100%;
+}
+.layout fieldset > div:has([name='sourceId']) {
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+}
+.layout summary {
+  min-height: 2.75rem;
+  align-content: center;
+}
+.layout details[open] > summary {
+  margin-bottom: 0.75rem;
+}
+.layout :is(a, summary, button):focus-visible {
+  outline: 2px solid var(--ax-focus);
+  outline-offset: -2px;
+}
+.layout :is([id="target"], [id="targets"], section, article) {
+  scroll-margin-top: 6rem;
+}
+@media (min-width: 75rem) and (min-height: 38rem) {
+  .layout {
+    grid-template-columns: minmax(18rem, 28%) minmax(0, 1fr);
+  }
+  .layout > aside {
+    position: sticky;
+    top: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 2.5rem);
+  }
+  .targets {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+  .mobile {
+    display: none;
+  }
+}
+@media (max-width: 74.999rem), (max-height: 37.999rem) {
+  .layout[data-selected='true'] > aside:not(:target) {
+    display: none;
+  }
+  .layout[data-selected='false'] > .workspace {
+    display: none;
+  }
+}
