@@ -76,7 +76,7 @@ WATCH_SQL = ('prisma/migrations/20261221180000_wishlist_watch/migration.sql',
              'prisma/migrations/20261222160000_curator_catalog_read/migration.sql')
 WATCH_INPUTS = {
     WATCH_SQL[3]: 'c7bcc4288a9da76677925fd1ad8831b56c9e4fb6d0b6bb23298bbc7a27bf80c4',
-    RELEASE: '2130d1f6c006c24d774c3a6911c53617e8e09ab5b14dc33b9c3873586d6b39e3',
+    RELEASE: '72b4288b35dbb6c99c1944f3ae7959ae4faa60ad416cfbdeaf6706baf4b466d4',
     LIB+'workflow_release.py': '51887541904a5641e8f127db0dea540a1c70340457f95589a753816cc11f18c7',
     LIB+'watch_release.py': '6ae30b002dd2bb9f60ffdf82f8d82e27a00d085f300435871474b98c05ecbd94',
     'docker/phase2/roles.sql': '9d15c86e32b8afb47c4c57cc8019f95147c5df11e17d5fc6fbc89041e66b5cca',

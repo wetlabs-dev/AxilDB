@@ -52,6 +52,29 @@ class SecurityInputs(TestCase):
         with self.assertRaises(RuntimeError):
             w.prepare_inputs(d,self.pin,'incoming')
 
+    def test_dependency_refresh(self):
+        for name in w.DEPENDENCY_BLOBS:
+            (self.repo/name).write_text('old lock')
+        previous=self.commit()
+        for name in w.DEPENDENCY_BLOBS:
+            (self.repo/name).write_bytes((w.ROOT/name).read_bytes())
+        updated=self.commit()
+        with patch.object(w,'SECURITY_RELEASE',previous):
+            w.check_security_transition(previous,updated)
+            with self.assertRaises(RuntimeError):
+                w.check_security_transition(updated,previous)
+            for name in w.DEPENDENCY_BLOBS:
+                (self.repo/name).write_text('changed')
+                bad=self.commit()
+                with self.assertRaises(RuntimeError):
+                    w.check_security_transition(previous,bad)
+                with self.assertRaises(RuntimeError):
+                    w.check_security_transition(bad,updated)
+                with self.assertRaises(RuntimeError):
+                    w.prepare_inputs(self.repo,previous,'recovery',bad)
+                w.prepare_inputs(self.repo,previous,'recovery',updated)
+                self.assertEqual(w.digest(self.repo/name),w.BUILD_INPUTS[name])
+
     def test_link_is_rejected(self):
         outside=self.folder/'original'
         outside.write_text('untouched')
