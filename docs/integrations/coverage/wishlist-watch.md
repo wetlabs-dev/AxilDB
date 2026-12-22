@@ -9,3 +9,11 @@ The existing missing-cadence and Wishlist draft previews require a supported Cur
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | All | 504 | 418 | 46 | 356 | 15 | 0 | 1 | 79 | 7 | 11.0% | 96.2% | 3.6% | 0.0% | 0.2% |
+
+## Scheduled eligibility
+
+The server administrator sets the minimum rating and sees aggregate eligibility and estimated costs in the authenticated browser. These cross-collection settings and counts are excluded from REST and MCP. Existing collection-scoped requests remain explicit manual checks. They may include lower-rated or unrated plants, subject to the same permissions, approval, consent, rate limit and budget. The threshold never controls access to listings, observations or personal review state.
+
+## Project models
+
+Project discovery and model selection are browser-only server administration. REST and MCP grants cannot read project inventory, keys or server model preferences, or change them. The existing cadence approval includes the resolved model in its state. The draft approval binds the settings revision. Wishlist Watch approval binds the research plan and personal terms. A rating exclusion disables automatic scheduling and suppresses the next date while preserving authorized manual requests, listings and review history.

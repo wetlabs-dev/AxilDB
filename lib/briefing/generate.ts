@@ -1,3 +1,4 @@
+import { modelFor } from '../task-models'
 import { CreditPaused, currentCreditPause, checkInteractiveCredits, providerFetch } from '../ai-credits'
 import {
   AwaitingResponse,
@@ -152,7 +153,7 @@ export async function generateBriefing(
   }
 
   if (!input.force) return fallbackBriefing(input.source)
-  const model = process.env.OPENAI_BRIEFING_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL
+  const model = await modelFor(prisma, 'briefingNow', process.env.OPENAI_BRIEFING_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL)
 
   try {
     const requestBody = (maxOutputTokens: number) => ({
@@ -345,7 +346,7 @@ export async function processBriefings(db: PrismaClient) {
       )
         throw new DeferredBlocked()
       const body = {
-        model: 'gpt-6-luna',
+        model: await modelFor(db, 'briefing'),
         instructions,
         input: briefingInput(row.structuredJson),
         max_output_tokens: limits.tokens,
@@ -359,6 +360,7 @@ export async function processBriefings(db: PrismaClient) {
             where: { collectionId, feature: 'AI_COLLECTION_BRIEFING', activeKey: { not: null } },
           })
           if (
+            (await modelFor(tx, 'briefing')) !== body.model ||
             !(await authorized(tx, id, collectionId, userId, sourceHash)) ||
             pending + (await dailyUsage(tx, collectionId)) >= limits.daily ||
             (await tx.deferredAiRequest.count({

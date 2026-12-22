@@ -2,6 +2,7 @@ import { access, opportunities, review, currentSelect } from '../wishlist-watch/
 import {
   fresh,
   eligible,
+  scheduledTarget,
   settings,
   nextCheck,
   policy,
@@ -93,12 +94,13 @@ export async function readWatch(db: DB, ctx: Context, input: unknown) {
   })
   const seen = new Set(receipts.map((r) => r.eventId)),
     live = new Map(all.map((r) => [r.listingId, r]))
-  const enabled = !!allowed && s.enabled && eligible(p)
+  const activeTarget = !!allowed && s.enabled && eligible(p)
+  const enabled = activeTarget && scheduledTarget(p, s)
   return {
     id,
     updatedAt: p.updatedAt.toISOString(),
     enabled,
-    manual: enabled && s.manual && !limitation(s, openAI),
+    manual: activeTarget && s.manual && !limitation(s, openAI),
     defaultDays: s.days,
     policy: policy(p),
     job,

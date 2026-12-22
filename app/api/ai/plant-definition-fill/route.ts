@@ -1,3 +1,4 @@
+import { modelFor } from '@/lib/task-models'
 import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { ResourceSlots } from '@/lib/image-processing'
 import { canEditInCollection } from '@/lib/collections'
@@ -179,7 +180,7 @@ async function generate(req: Request) {
   }
 
   const originalName = acceptedPlantName({ genus, species: species || null, hybridNotation, cultivarName })
-  const model = process.env.OPENAI_MAGIC_FILL_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL
+  const model = await modelFor(prisma, 'definitionFill', process.env.OPENAI_MAGIC_FILL_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL)
   const prompt = {
     task: 'Fill plant definition fields for a horticultural accession database.',
     originalInput: { genus, species: species || null, hybridNotation, cultivarName },

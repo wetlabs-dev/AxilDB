@@ -1,3 +1,4 @@
+import type { Cohort, Sample } from './forecast'
 import { CreditPaused, currentCreditPause } from '../ai-credits'
 import { randomUUID } from 'node:crypto'
 import { Prisma, type PlantDefinition, type PrismaClient, type WatchJob } from '@prisma/client'
@@ -11,6 +12,7 @@ import {
   blockedSeller,
   day,
   eligible,
+  scheduledTarget,
   hash,
   nextCheck,
   policy,
@@ -190,18 +192,35 @@ export async function requestChecks(
   }
   return jobs
 }
+const candidateSource = Prisma.sql`FROM "PlantDefinition" p JOIN "Collection" c ON c.id=p."collectionId"
+ WHERE c.status='ACTIVE' AND c."aiFeaturesEnabled" AND c."aiCuratorEnabled" AND NOT p."isValidated"
+ AND p."acquisitionStatus" IN ('WISHLIST','RESEARCHING','ACTIVELY_SEEKING')
+ AND COALESCE(p."watchPolicy"->>'mode','ACTIVE')='ACTIVE'
+`
+export async function schedulePreview(db: DB, now = new Date()) {
+  const [rows, samples] = await Promise.all([
+    db.$queryRaw<Cohort[]>`SELECT COALESCE(p."acquisitionPriority",0) AS rating,
+      (p."watchPolicy"->>'days')::int AS days, COUNT(*)::int AS count
+      ${candidateSource} GROUP BY 1,2`,
+    db.$queryRaw<Sample[]>`SELECT plan->>'model' AS model, plan->>'window' AS "window",
+      AVG("costMicros")::float8 AS mean, COUNT(*)::int AS count FROM "WatchJob"
+      WHERE state='COMPLETED' AND "requestedBy" IS NULL AND "reservedMicros"=0
+      AND "finishedAt" BETWEEN ${new Date(+now - 90 * day)} AND ${now}
+      AND "costMicros">0 AND usage->>'inputTokens' IS NOT NULL AND usage->>'outputTokens' IS NOT NULL
+      GROUP BY 1,2`,
+  ])
+  return { rows, samples }
+}
 function isDue(p: PlantDefinition, s: Settings, now: Date) {
   const next = nextCheck(p, s)
-  return eligible(p) && (!p.watchRetryAt || p.watchRetryAt <= now) && (!next || next <= now)
+  return scheduledTarget(p, s) && (!p.watchRetryAt || p.watchRetryAt <= now) && (!next || next <= now)
 }
 async function schedule(db: DB, s: Settings, now: Date) {
   // Sort oldest attempts first. Priority breaks ties, including initial backlog.
   const rows = await db.$queryRaw<
     { id: string }[]
-  >`SELECT p.id FROM "PlantDefinition" p JOIN "Collection" c ON c.id=p."collectionId"
- WHERE c.status='ACTIVE' AND c."aiFeaturesEnabled" AND c."aiCuratorEnabled" AND NOT p."isValidated"
- AND p."acquisitionStatus" IN ('WISHLIST','RESEARCHING','ACTIVELY_SEEKING')
- AND COALESCE(p."watchPolicy"->>'mode','ACTIVE')='ACTIVE'
+  >`SELECT p.id ${candidateSource}
+ AND (${s.minimumRating}::int = 0 OR p."acquisitionPriority" >= ${s.minimumRating}::int)
  AND (p."watchRetryAt" IS NULL OR p."watchRetryAt"<=${now})
  AND (p."watchLastSuccess" IS NULL OR p."watchLastSuccess" + (COALESCE((p."watchPolicy"->>'days')::int,${s.days}) * interval '1 day') <= ${now} + interval '2 hours')
  AND NOT EXISTS(SELECT 1 FROM "WatchJob" j WHERE j."activeKey"=p.id)
@@ -422,7 +441,7 @@ async function claim(db: DB, provider: ResearchProvider, now: Date, lane: 'poll'
   const j = waiting ?? (await schedule(db, s, now))
   if (!j) return
   const p = await permitted(db, j, s)
-  if (!p) {
+  if (!p || (!j.requestedBy && !scheduledTarget(p, s))) {
     await db.watchJob.update({
       where: { id: j.id },
       data: { state: 'CANCELLED', finishedAt: now, activeKey: null },

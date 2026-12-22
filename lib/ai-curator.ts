@@ -1,3 +1,4 @@
+import { curatorTask, resolveModel } from './task-models'
 import { fertilizerInstructions, fertilizerPlan, followUp, reconcileFertilizers } from './fertilizer-research'
 import { CreditPaused, currentCreditPause, exhausted as creditExhausted } from './ai-credits'
 import { wishJob, wishInstruction, wishProposal, decodeInput } from './wishlist-draft'
@@ -444,6 +445,7 @@ async function hasDuplicateWork(prisma: PrismaClient, input: CuratorJobInput, re
 export async function enqueueAiCuratorJob(prisma: PrismaClient, input: CuratorJobInput) {
   if (input.targetField === 'images') return null
   const settings = await ensureAiCuratorSettings(prisma)
+  const model = resolveModel(settings, curatorTask(input))
   const scope = curatorJobScope(input)
   if (input.targetField === husbandryLinkTarget && !input.manualBoost && await prisma.aiCuratorJob.findFirst({where:{collectionId:input.collectionId,plantDefinitionId:input.plantDefinitionId,dataHash:input.dataHash,targetField:husbandryLinkTarget,status:{in:['COMPLETED','SKIPPED']}}})) return null
   if (await hasDuplicateWork(prisma, input, Number(settings.rejectedSuggestionCooldownDays || 90))) return null
@@ -460,9 +462,9 @@ export async function enqueueAiCuratorJob(prisma: PrismaClient, input: CuratorJo
         reason: input.reason,
         priority: input.priority,
         dataHash: input.dataHash,
-        estimatedCostDollars: estimatedJobCost(settings.model, scope.targetField).toFixed(6),
+        estimatedCostDollars: estimatedJobCost(model, scope.targetField).toFixed(6),
         maxAttempts: settings.maxAttempts,
-        model: settings.model,
+        model,
         promptVersion: settings.promptVersion,
         expiresAt: suggestionExpiry(settings),
       },
@@ -474,7 +476,7 @@ export async function enqueueAiCuratorJob(prisma: PrismaClient, input: CuratorJo
 }
 
 function jobsForCompleteness(collectionId: string, definition: any, completeness: PlantDefinitionCompleteness, settings: any, manualBoost = false): CuratorJobInput[] {
-  const estimatedCostDollars = estimatedJobCost(settings.model)
+  const estimatedCostDollars = estimatedJobCost(resolveModel(settings, 'definition'))
   if (completeness.overallScore >= 90 && !completeness.provisional) {
     return [{
       collectionId,
@@ -506,7 +508,7 @@ function jobsForCompleteness(collectionId: string, definition: any, completeness
       completenessScore: completeness.overallScore,
       category,
       instanceCount: definition._count?.instances || 0,
-      estimatedCostDollars,
+      estimatedCostDollars: category === 'fertilizer' ? estimatedJobCost(resolveModel(settings,'fertilizer')) : estimatedCostDollars,
       manualBoost,
     }),
     dataHash: hashPayload({ id: definition.id, updatedAt: definition.updatedAt, category, score: completeness.overallScore }),
@@ -685,7 +687,7 @@ export async function enqueueReadinessCuratorJobs(prisma: PrismaClient, options:
         jobType: 'COLLECTION_STEWARDSHIP_REVIEW',
         targetField: 'stewardship',
         reason: 'Look for collection-wide opportunities to link, merge, standardize, or clean up botanical records.',
-        priority: curatorPriorityScore({ completenessScore: average, category: 'stewardship', estimatedCostDollars: estimatedJobCost(settings.model) }),
+        priority: curatorPriorityScore({ completenessScore: average, category: 'stewardship', estimatedCostDollars: estimatedJobCost(resolveModel(settings, 'stewardship')) }),
         dataHash: hashPayload({ collectionId: collection.id, updatedAt: collection.updatedAt, phase: 'stewardship' }),
       })
       if (job) created += 1
@@ -1116,7 +1118,7 @@ async function curatorResponse(prisma: PrismaClient, settings: any, job: any, va
     feature: 'AI_CURATOR', subject: job.id, collectionId: job.collectionId, claim: job.claimedBy,
   }, body, async (tx, reserve) => {
     const live = await tx.aiCuratorSettings.findUniqueOrThrow({ where: { id: SETTINGS_ID } })
-    if (!live.enabled || !live.deferredCurator || live.model !== settings.model ||
+    if (!live.enabled || !live.deferredCurator || resolveModel(live, curatorTask(job)) !== settings.model ||
         live.maxTokens !== settings.maxTokens || !deferredModels.includes(live.model) ||
         !['none', 'low', 'medium', 'high', 'xhigh', 'max'].includes(live.reasoningEffort))
       throw new DeferredBlocked('Review the deferred model, reasoning and temporary storage settings.')
@@ -1130,7 +1132,7 @@ async function curatorResponse(prisma: PrismaClient, settings: any, job: any, va
     if (!await tx.aiCuratorJob.updateMany({
       where: { id: job.id, status: 'RUNNING', claimedBy: job.claimedBy, collectionId: job.collectionId,
         collection: { status: 'ACTIVE', aiFeaturesEnabled: true, aiCuratorEnabled: true } },
-      data: { model: live.model, claimedAt: null, resultSummary: 'Awaiting eight-hour background research.' },
+      data: { model: settings.model, claimedAt: null, resultSummary: 'Awaiting eight-hour background research.' },
     }).then(x => x.count)) throw new DeferredBlocked('Research permission or claim changed.')
   })
   if (!result.usageId || result.row.fingerprint !== fingerprint(body) || result.row.collectionId !== job.collectionId ||
@@ -1311,6 +1313,8 @@ export async function processClaimedCuratorJob(prisma: PrismaClient, settings: a
   let usageId: string | undefined
   let attemptCost: number | null = null
   try {
+    // Reconciliation must use the original provider model even after an administrator changes the default.
+    settings = { ...settings, model: delivered?.row.model ?? resolveModel(settings, curatorTask(job)) }
     if (job.jobType === 'CADENCE_CALIBRATION') {
       const result = await runCalibrationJob(prisma, job, process.env.OPENAI_API_KEY ? async evidence => {
         const result = await curatorResponse(prisma, settings, { ...job, targetField: 'cadenceCalibration' }, evidence, delivered)
@@ -1428,7 +1432,7 @@ export async function processClaimedCuratorJob(prisma: PrismaClient, settings: a
 // Allow for two web searches as well as model input and output. Recheck against
 // the current configuration at execution, including reduced hard limits.
 export function wishlistEstimate(settings: {model:string, maxTokens:number}) {
-  return estimateAiCostDollars(20_000, settings.maxTokens, settings.model) + 2 * WEB_SEARCH_CALL_DOLLARS
+  return estimateAiCostDollars(20_000, settings.maxTokens, resolveModel(settings, 'draft')) + 2 * WEB_SEARCH_CALL_DOLLARS
 }
 export function withinWishBudget(settings: {model:string, maxTokens:number, hardLimitPercent:number}, budget: Awaited<ReturnType<typeof budgetSnapshot>>) {
   const limit = Math.max(0, Math.min(settings.hardLimitPercent, 100)) / 100
@@ -1744,7 +1748,7 @@ export async function enqueueCadenceResearch(prisma: PrismaClient, options: { co
       // Re-read after lock to avoid duplicate work from a simultaneous completed request.
       const latest = await tx.plantDefinition.findUniqueOrThrow({ where: { id: d.id }, include: researchDefinitionInclude })
       if (!missingActivities(latest, options.explicit).length) return 0
-      await tx.aiCuratorJob.create({ data: { collectionId: d.collectionId!, plantDefinitionId: d.id, phase: 'ENRICHMENT', jobType: options.source === 'AI_RESEARCH' ? 'CADENCE_RESEARCH' : 'CADENCE_BULK_RESEARCH', targetEntityType: 'PLANT_DEFINITION', targetEntityId: d.id, targetField: 'careCadences', priority: 1000, reason: options.explicit ? 'Explicit re-research' : 'Research missing care cadences', estimatedCostDollars: estimatedJobCost(settings.model).toFixed(6), maxAttempts: settings.maxAttempts, model: settings.model, promptVersion: settings.promptVersion } })
+      await tx.aiCuratorJob.create({ data: { collectionId: d.collectionId!, plantDefinitionId: d.id, phase: 'ENRICHMENT', jobType: options.source === 'AI_RESEARCH' ? 'CADENCE_RESEARCH' : 'CADENCE_BULK_RESEARCH', targetEntityType: 'PLANT_DEFINITION', targetEntityId: d.id, targetField: 'careCadences', priority: 1000, reason: options.explicit ? 'Explicit re-research' : 'Research missing care cadences', estimatedCostDollars: estimatedJobCost(resolveModel(settings, 'cadence')).toFixed(6), maxAttempts: settings.maxAttempts, model: resolveModel(settings, 'cadence'), promptVersion: settings.promptVersion } })
       return 1
     })
     created += result
@@ -1764,5 +1768,5 @@ export async function queueReviewedResearch(tx:Prisma.TransactionClient,collecti
  if (!(Number(settings.dailyBudgetDollars)>0 && Number(settings.monthlyBudgetDollars)>0)) throw Error('Research budget unavailable')
  const d=await tx.plantDefinition.findFirstOrThrow({where:{id:definitionId,collectionId,collection:{aiFeaturesEnabled:true,aiCuratorEnabled:true,status:'ACTIVE'}},include:researchDefinitionInclude})
  if(!missingActivities(d,false).length||await tx.aiCuratorJob.findFirst({where:{collectionId,plantDefinitionId:definitionId,targetField:'careCadences',OR:[{status:{in:ACTIVE_JOB_STATUSES}},{createdAt:{gte:new Date(Date.now()-86400000)}}]}}))throw Error('Research unavailable or already requested')
- return tx.aiCuratorJob.create({ data: { collectionId: d.collectionId!, plantDefinitionId: d.id, phase: 'ENRICHMENT', jobType: 'CADENCE_RESEARCH', targetEntityType: 'PLANT_DEFINITION', targetEntityId: d.id, targetField: 'careCadences', priority: 1000, reason: reviewedResearchReason, estimatedCostDollars: estimatedJobCost(settings.model).toFixed(6), maxAttempts: settings.maxAttempts, model: settings.model, promptVersion: settings.promptVersion } })
+ return tx.aiCuratorJob.create({ data: { collectionId: d.collectionId!, plantDefinitionId: d.id, phase: 'ENRICHMENT', jobType: 'CADENCE_RESEARCH', targetEntityType: 'PLANT_DEFINITION', targetEntityId: d.id, targetField: 'careCadences', priority: 1000, reason: reviewedResearchReason, estimatedCostDollars: estimatedJobCost(resolveModel(settings, 'cadence')).toFixed(6), maxAttempts: settings.maxAttempts, model: resolveModel(settings, 'cadence'), promptVersion: settings.promptVersion } })
 }

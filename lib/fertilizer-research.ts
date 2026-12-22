@@ -1,3 +1,4 @@
+import { compatible, resolveModel } from '@/lib/task-models'
 import { Prisma, type PrismaClient } from '@prisma/client'
 import { z } from 'zod'
 import { estimateAiCostDollars } from './ai-pricing'
@@ -34,7 +35,7 @@ const enabled={status:'ACTIVE',aiFeaturesEnabled:true,aiCuratorEnabled:true} as 
 export async function queueFertilizerWork(tx:Tx,definitionId:string,collectionId:string,proposalId?:string) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(186104, 1)`
   const settings=await tx.aiCuratorSettings.findUnique({where:{id:'global'}})
-  if(!settings?.enabled) return false
+  if(!settings?.enabled || !settings.deferredCurator || !compatible('service').includes(settings.model)) return false
   const scope={plantDefinitionId:definitionId,collectionId}
   const d=await tx.plantDefinition.findFirst({where:{id:definitionId,collectionId,collection:enabled,
     careCadences:{none:{activity:fertilizer}}},select:{husbandryGuide:{select:{fertilizerRecipe:true}}}})
@@ -59,8 +60,8 @@ export async function queueFertilizerWork(tx:Tx,definitionId:string,collectionId
     ...scope,targetField,phase:'ENRICHMENT',jobType:assigned?'CADENCE_RESEARCH':'ENRICH_FERTILIZER',
     priority:1000,targetEntityType:'PLANT_DEFINITION',targetEntityId:definitionId,dataHash:key,
     reason:assigned?followUp:'Fertilizing cadence requires a compatible recipe.',
-    estimatedCostDollars:estimateAiCostDollars(1800,800,settings.model).toFixed(6),
-    maxAttempts:settings.maxAttempts,model:settings.model,promptVersion:settings.promptVersion
+    estimatedCostDollars:estimateAiCostDollars(1800,800,resolveModel(settings, assigned ? 'cadence' : 'fertilizer')).toFixed(6),
+    maxAttempts:settings.maxAttempts,model:resolveModel(settings, assigned ? 'cadence' : 'fertilizer'),promptVersion:settings.promptVersion
   }]})
   return result.count===1
 }

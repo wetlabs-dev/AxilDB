@@ -1,3 +1,4 @@
+import { forecast, meetsRating } from '../lib/wishlist-watch/forecast'
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import { PrismaClient } from '@prisma/client'
@@ -19,7 +20,7 @@ import {
   estimatedMicros,
   type ResearchProvider,
 } from '../lib/wishlist-watch/provider'
-import { budget, requestChecks, runWatch, template } from '../lib/wishlist-watch/worker'
+import { budget, requestChecks, runWatch, schedulePreview, template } from '../lib/wishlist-watch/worker'
 import { manualLead, opportunities, review, reviewAll, reviewSnapshot } from '../lib/wishlist-watch/listings'
 import { saveDigest, sendWatchDigests } from '../lib/wishlist-watch/digest'
 import { preserveWatchHistory } from '../lib/accession-deletion'
@@ -294,6 +295,15 @@ async function main() {
     ).data?.broadPerformed,
     false
   )
+  assert.equal(config.minimumRating, 0)
+  for (const n of [-1, 1.5, 6]) assert(!adminSchema.safeParse({ minimumRating: n }).success)
+  const priorities = [null, 1, 2, 3, 4, 5]
+  assert.deepEqual(priorities.filter(r => meetsRating(r, 0)), priorities)
+  assert.deepEqual(priorities.filter(r => meetsRating(r, 4)), [4, 5])
+  assert.deepEqual(priorities.filter(r => meetsRating(r, 5)), [5])
+  const cohorts = [{ rating: 4, days: null, count: 2 }, { rating: 5, days: 6, count: 1 }]
+  assert.equal(forecast(cohorts, 4, 3).estimate, null)
+  assert.equal(forecast(cohorts, 4, 3, { model: config.model, window: config.window, mean: 10000, count: 2 }).estimate, 0.25)
   const run = () => runWatch(db, provider, () => now)
   const advance = (n: number) => {
     now = new Date(+now + n)
@@ -309,6 +319,7 @@ async function main() {
     assert.equal(await run(), 'COMPLETED')
   }
   assert.equal(await run(), 'PENDING')
+  assert.equal((await schedulePreview(db, now)).samples.length, 0)
   const j = await db.watchJob.findUniqueOrThrow({ where: { activeKey: p.id } })
   assert(j.providerId && j.reservedMicros > 0)
   assert.equal(await run(), 'IDLE')
@@ -319,6 +330,9 @@ async function main() {
   } finally {
     await restarted.$disconnect()
   }
+  const preview = await schedulePreview(db, now)
+  assert.equal(preview.samples[0].mean, 20085)
+  assert.equal(forecast(preview.rows, 0, 3).selected, 1)
   assert.equal(submits, 1)
   assert.equal(polls, 1)
   assert.equal((await get()).watchLastSuccess?.getTime(), +now)
@@ -442,7 +456,18 @@ async function main() {
   assert.equal(await run(), 'IDLE')
   assert.equal((await db.watchJob.findUniqueOrThrow({ where: { activeKey: p.id } })).state, 'BUDGET')
   assert.equal((await unread()).length, 2)
+  const priorSubmits = submits
+  await configure({ ...config, minimumRating: 4 })
+  await db.plantDefinition.update({ where: { id: p.id }, data: { acquisitionPriority: 3 } })
+  assert.equal(forecast((await schedulePreview(db, now)).rows, 4, 3).selected, 0)
+  assert.equal((await unread()).length, 2)
   advance(13 * 3600000)
+  assert.equal(await run(), 'IDLE')
+  assert.equal(await db.watchJob.count({ where: { activeKey: p.id } }), 0)
+  assert.equal(await run(), 'IDLE')
+  assert.equal(submits, priorSubmits)
+  await db.plantDefinition.update({ where: { id: p.id }, data: { acquisitionPriority: 4 } })
+  assert.equal(forecast((await schedulePreview(db, now)).rows, 4, 3).selected, 1)
   assert.equal((await unread()).length, 0)
   await configure(config)
   assert.equal(await run(), 'PENDING')
@@ -572,7 +597,7 @@ async function main() {
   })
   const before = await budget(db, config, now)
   const limit = Math.ceil((before.spent + provider.reserve(template(config))) / 1e4) / 100
-  await configure({ ...config, budget: limit })
+  await configure({ ...config, budget: limit, minimumRating: 5 })
   await db.$transaction((tx) =>
     requestChecks(
       tx,

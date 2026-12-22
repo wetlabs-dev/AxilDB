@@ -85,6 +85,12 @@ export async function checkWatch({
   await draft(watch + '.request', { ...current, consentToResearch: true }, true)
   process.env.OPENAI_API_KEY = 'offline-test-no-network'
   try {
+    await db.aiCuratorSettings.update({ where: { id: 'global' }, data: { wishlistWatch: { ...config, minimumRating: 5 } } })
+    const excluded = await call(read, { id })
+    assert.equal(excluded.enabled, false)
+    assert.equal(excluded.manual, true)
+    assert.equal(excluded.nextCheck, null)
+    assert.equal(excluded.listings.length, 1)
     const stale = await draft(watch + '.request', { ...current, consentToResearch: true })
     await approve(stale.previewId)
     await db.aiCuratorSettings.update({

@@ -1,3 +1,4 @@
+import { resolveModel } from '@/lib/task-models'
 import {prepareDigest,readDigest} from './wishlist-watch'
 import {selfAccess,selfScope,preferences,preparePreferences,resolveLabel} from './core-access'
 import {observationAccess} from './review-activity'
@@ -440,7 +441,7 @@ async function inspect(
       return fail(409, 'research_disabled')
     state.push(
       d,
-      settings.model, settings.deferredCurator, settings.maxTokens, settings.reasoningEffort, settings.hardLimitPercent,
+      resolveModel(settings, 'cadence'), settings.deferredCurator, settings.maxTokens, settings.reasoningEffort, settings.hardLimitPercent,
       settings.dailyBudgetDollars,
       settings.monthlyBudgetDollars
     )

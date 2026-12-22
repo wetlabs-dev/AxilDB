@@ -1,3 +1,4 @@
+import { resolveModel } from '@/lib/task-models'
 import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { budgetSnapshot, withinWishBudget, wishlistEstimate } from '@/lib/ai-curator'
@@ -77,7 +78,7 @@ export async function queueWishlistResearch(
       expiresAt: new Date(Date.now() + 7 * 86400000),
       maxAttempts: 1,
       estimatedCostDollars: estimate.toFixed(6),
-      model: settings.model,
+      model: resolveModel(settings, 'draft'),
       promptVersion: settings.promptVersion,
     },
   })

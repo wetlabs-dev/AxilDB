@@ -241,7 +241,33 @@ async function main() {
     assert((await db.emailPreference.findUniqueOrThrow({ where: { userId: user.id } })).watchNextDigestAt)
     await visit(origin + '/server/ai-curator#wishlist-watch')
     await page.locator('#wishlist-watch details > summary').click()
+    const rating = page.locator('#wishlist-watch [name="minimumRating"]')
+    await rating.selectOption('4')
+    const preview = page.locator('#wishlist-watch [aria-live="polite"]')
+    await preview.getByText('2 of 3 eligible plants', { exact: false }).waitFor()
+    assert.match(await preview.innerText(), /16 estimated checks/)
+    await rating.selectOption('5')
+    await preview.getByText('1 of 3 eligible plants', { exact: false }).waitFor()
+    await rating.selectOption('4')
+    if (process.env.TEST_MODEL_CATALOG === 'fixture') {
+      const group = page.locator('fieldset').filter({ has: page.locator('[name="task.cadence"]') })
+      const cadence = group.locator('[name="task.cadence"]')
+      await group.getByText('Showing supported models available to this project.').waitFor()
+      assert.match(await cadence.innerText(), /GPT-6 Luna · Recommended/)
+      assert.doesNotMatch(await cadence.innerText(), /mini/)
+      assert.match(await group.locator('[name="task.assistant"]').innerText(), /mini/)
+      await group.getByRole('button',{name:'Refresh models'}).click()
+      await group.getByText(/Check the API key/).waitFor()
+      assert.equal(await cadence.inputValue(),'inherit')
+      await group.getByRole('button',{name:'Refresh models'}).click()
+      await group.getByText(/No supported models found/).waitFor()
+      await group.getByRole('button',{name:'Refresh models'}).click()
+      await group.getByText('Showing supported models available to this project.').waitFor()
+    }
     await shot('budget', '#wishlist-watch')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await shot('rating-mobile', '#wishlist-watch [name="minimumRating"]')
+    await page.setViewportSize({ width: 1360, height: 980 })
     await page.locator('#wishlist-watch [name="budget"]').fill('15.00')
     await page.getByRole('button', { name: 'Save watch settings' }).click()
     await page.waitForTimeout(900)
@@ -255,12 +281,28 @@ async function main() {
     )
     await page.locator('#deferred-research').waitFor({ state: 'visible' })
     await shot('deferred', '#deferred-research')
+    if (process.env.TEST_MODEL_CATALOG === 'fixture') {
+      await page.locator('[name="task.cadence"]').selectOption('gpt-6.1-terra')
+      await shot('task-models','fieldset:has([name="task.cadence"])')
+      await page.setViewportSize({width:390,height:844})
+      await shot('task-models-mobile','fieldset:has([name="task.cadence"])')
+      await page.setViewportSize({width:1360,height:980})
+    }
     await page.locator('#deferred-research input[name="deferredCurator"]').check()
     await page.getByRole('button', { name: 'Save Curator settings' }).click()
     await page.waitForTimeout(1000)
     const prefs = await db.aiCuratorSettings.findUniqueOrThrow({where:{id:'global'}})
+    assert.equal(adminSchema.parse(prefs.wishlistWatch).minimumRating, 4)
+    if (process.env.TEST_MODEL_CATALOG === 'fixture') {
+      assert.equal((prefs.taskModels as {cadence:string}).cadence,'gpt-6.1-terra')
+      assert.equal(prefs.model,'gpt-6-luna')
+    }
     assert(prefs.deferredCurator && !prefs.deferredBriefings && !prefs.deferredImages)
     assert.equal((prefs.wishlistWatch as {budget:number}).budget,15)
+    await visit(base + '/wishlist')
+    assert.match(await page.locator('#new-sightings').innerText(), /2 monitored/)
+    await visit(base + '/acquisitions?definition=' + plants[2].id)
+    assert.match(await page.locator('#monitoring summary').innerText(), /Below the minimum Wishlist rating/)
     const rows = await opportunities(db, user.id, c.id, { includeReviewed: true })
     const alternate = renderDigest(
       rows.map((row, i) => ({
@@ -359,6 +401,33 @@ async function main() {
     assert.equal(await page.getByLabel(/unread Wishlist sightings/).count(), 0)
     assert.deepEqual(errors, [])
     console.log('Review across 21 opportunities from page two passed')
+    if (process.env.TEST_MODEL_CATALOG === 'fixture') {
+      for (const missingMfa of [true, false]) {
+        const other = await ctx.newPage()
+        await other.goto(origin + '/server/ai-curator', {waitUntil:'networkidle'})
+        const models = other.locator('#task-models')
+        await models.getByText('Showing supported models available to this project.').waitFor()
+        const cadence = models.locator('[name="task.cadence"]')
+        assert.equal(await cadence.inputValue(),'gpt-6.1-terra')
+        if (missingMfa) assert.match(await cadence.innerText(),/Unavailable/)
+        await cadence.selectOption('gpt-6-luna')
+        if (missingMfa) await db.session.updateMany({where:{userId:user.id},data:{twoFactorVerifiedAt:null}})
+        else await db.user.update({where:{id:user.id},data:{role:'USER'}})
+        try {
+          const response = other.waitForResponse(r=>r.request().method()==='POST')
+          await other.getByRole('button',{name:'Save Curator settings'}).click()
+          const blocked = await response
+          assert(blocked.status() >= 400 || blocked.headers()['x-action-redirect'])
+          const after = await db.aiCuratorSettings.findUniqueOrThrow({where:{id:'global'}})
+          assert.equal((after.taskModels as {cadence:string}).cadence,'gpt-6.1-terra')
+        } finally {
+          await other.close()
+          await db.session.updateMany({where:{userId:user.id},data:{twoFactorVerifiedAt:new Date()}})
+          await db.user.update({where:{id:user.id},data:{role:'SERVER_ADMIN'}})
+        }
+      }
+      console.log('Project access loss, expired MFA and revoked administrator access preserved model settings.')
+    }
   } finally {
     await browser.close()
     await db.session.deleteMany({ where: { userId: user.id } })

@@ -1,3 +1,5 @@
+import { modelFor } from '@/lib/task-models'
+import { prisma } from '@/lib/prisma'
 import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { RequestLimiter } from '@/lib/request-limiter'
 import { NextResponse } from 'next/server'
@@ -55,7 +57,7 @@ export async function POST(req: Request) {
   }
 
   const name = acceptedPlantName({ genus, species: species || null, cultivarName })
-  const model = process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL
+  const model = await modelFor(prisma, 'description', process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL)
   const prompt = `Write a brief botanical description of ${name} in under 40 words.`
 
   try {

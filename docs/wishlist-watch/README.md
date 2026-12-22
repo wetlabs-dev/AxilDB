@@ -43,8 +43,8 @@ In **Server → AI Curator → Service settings**, review [the three storage per
 | Control | Work and limits | Behaviour while waiting |
 | --- | --- | --- |
 | Curator research | Plant definitions, taxonomy, references, husbandry, linked care, repotting, stewardship, individual and bulk cadence research, model interpretation of calibration statistics and private Wishlist drafts. Choose Luna or Terra. Existing model values are preserved until the administrator saves settings. | Research remains in progress. The concurrency limit covers outstanding calls across wakes. Daily and monthly Curator budgets include outstanding reservations. A completed result is still subject to the usual human review. |
-| Daily briefings | Automatic notes use Luna. The web application checks the briefing flag, captures the configured daily and output limits and reserves one collection snapshot for the local day. Eight concurrent submissions maximum. | The first visitor sees the local summary. The shared summary excludes personal reminders. A later visit can show the generated note. A replaced or expired snapshot cannot be overwritten. |
-| Plant photos | Immediate safety screening runs first. The image worker can then use GPT-6 Luna to check plant content and prepare missing captions. Ten outstanding checks maximum. | Unapproved photos remain pending. A changed upload cannot inherit an old approval. A caption supplied meanwhile is preserved. The old `OPENAI_PLANT_IMAGE_CHECK_MODEL` value is ignored. |
+| Daily briefings | Automatic notes default to Luna. The web application checks the briefing flag, captures the configured daily and output limits and reserves one collection snapshot for the local day. Eight concurrent submissions maximum. | The first visitor sees the local summary. The shared summary excludes personal reminders. A later visit can show the generated note. A replaced or expired snapshot cannot be overwritten. |
+| Plant photos | Immediate safety screening runs first. The image worker can then use the selected model (GPT-6 Luna by default) to check plant content and prepare missing captions. Ten outstanding checks maximum. | Unapproved photos remain pending. A changed upload cannot inherit an old approval. A caption supplied meanwhile is preserved. The old `OPENAI_PLANT_IMAGE_CHECK_MODEL` value is ignored. |
 
 On Phase II, the web service receives the briefing enable flag and uses fixed defaults of one automatic briefing per UTC day and 2400 output tokens. Its restricted environment excludes the two briefing limit overrides. Both automatic and manually regenerated notes omit free-form notes, captions, locations and distributors from the provider request.
 
@@ -87,3 +87,30 @@ The only test subject is Hoya carnosa in the US. The script fixes Luna, the eigh
 For the authorized operator, the dedicated environment names are `AXILDB_WATCH_TEST_API_KEY`, `AXILDB_WATCH_TEST_PROJECT`, `AXILDB_WATCH_TEST_HARD_LIMIT_USD` (exactly `0.50`) and `AXILDB_WATCH_TEST_CONFIRMATION` (exactly `dedicated project, enforced, unused, one submission`). Never substitute an ordinary application key. The `--submit` option makes one POST and records the attempt first. The `--poll` option retrieves the saved response with GET. Use the same worktree and keep its private `security-artifacts/watch/single-provider-test` directory intact. Do not upload this directory, change machines, clear the attempt or resubmit after any error. If the acknowledgement is lost, stop and reconcile in the provider project.
 
 Compare the response ID, tool usage, reported model, tier, completion window, structured target and direct product evidence with the provider console and actual bill. A window echo and modeled cost alone cannot demonstrate the charged discount. Missing or contradictory evidence means the corresponding claim remains unverified.
+
+## Minimum Wishlist Rating
+
+Under Server → AI Curator → Wishlist Watch, choose the minimum star rating for automatic research. All ratings includes unrated entries. A minimum of four selects four and five stars. Per-plant pauses and exclusions still apply. The preview counts active, eligible entries across enabled collections, including plants whose next check is later. Saving a higher threshold stops new scheduled submissions below it. Existing provider work is reconciled, and stale opportunities expire normally. Authorized manual checks can still research a lower-rated plant.
+
+The 30-day estimate uses each plant’s revisit interval and the average estimated cost of completed automatic requests with reported usage for the same model and completion window over the previous 90 days. Unresolved reservations, missing usage and manual checks are excluded. With no matching history, the preview says so. Budget limits may reduce actual checks. Additional requests for long listing histories may increase costs.
+
+## Models by task
+
+An administrator with a verified two-factor session can refresh the [project model list](https://developers.openai.com/api/reference/resources/models/methods/list). Only reviewed model IDs are returned to the browser. The server checks changed choices again at save time. An empty or failed lookup leaves existing settings intact. Restore project access or choose a supported replacement. Access to a model ID alone does not prove tool compatibility.
+
+| Task | Required support | Initial selection |
+| --- | --- | --- |
+| Plant definitions, fertilizer, stewardship, cadence and calibration | JSON output and eight-hour background work | Inherit Curator |
+| Wishlist drafts | Curator features and hosted search | Inherit Curator |
+| Wishlist Watch | Structured schema, hosted search and both discounted windows | Luna, independently configurable |
+| Plant photo check and caption | Image input, JSON output and eight-hour background work | Luna |
+| Daily briefing | Text and eight-hour background work | Luna |
+| Identification and Green Thumb | Interactive text and image input | Deployment settings |
+| Definition and fertilizer product fill | Interactive text and search preview | Deployment settings |
+| Description, husbandry fill and on-demand briefing | Interactive text | Deployment settings |
+
+The [task matrix](../../lib/task-models.ts) requires the needed inputs, result format and tools before comparing prices. For the current reviewed choices, Luna has the lowest combined standard rate for equal input and output counts. If unavailable, GPT-5.4 mini is considered only for immediate tasks and ranks ahead of Terra on that measure. A recommendation is a cost preference within this capability set. No comparative botanical accuracy benchmark was run. Preserve human approval and evidence checks for all models. Immediate moderation stays on the dedicated safety endpoint.
+
+Only new submissions adopt changed choices. The ledger uses the submitted model for recovery and settlement. A photo reservation uses the full one-million-input allowance at long-context rates and up to 450 output tokens because encoded image bytes are not a token count. Missing usage retains the reserve. No automatic fallback to an immediate request is allowed.
+
+Run `npx tsx scripts/check-task-models.ts` offline. For the local browser fixture only, preload `scripts/check-watch-model-catalog.cjs` in the production-build Next server on loopback with TEST_MODEL_CATALOG set to fixture and OPENAI_API_KEY set to synthetic-credential. Run the UI fixture with the same flag and no API key. This fixture intercepts the model list and rejects other OpenAI requests.

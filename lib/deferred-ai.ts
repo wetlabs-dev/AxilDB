@@ -1,3 +1,4 @@
+import { deferredIds } from './task-models'
 import { checkTerminalCredits, CreditPaused, providerFetch } from './ai-credits'
 import { createHash } from 'node:crypto'
 import type { DeferredAiRequest, Prisma, PrismaClient } from '@prisma/client'
@@ -19,7 +20,7 @@ type Scope = {
 const endpoint = 'https://api.openai.com/v1/responses'
 const responseId = /^resp_[a-zA-Z0-9_-]{1,180}$/
 const after = (ms: number) => new Date(Date.now() + ms)
-export const deferredModels = ['gpt-6-luna', 'gpt-6.1-terra']
+export const deferredModels: string[] = [...deferredIds]
 export const deferredOptions = {
   background: true,
   stream: false,
@@ -47,7 +48,7 @@ export function fingerprint(body: Body) {
     )
     .digest('hex')
 }
-export function reserveDeferred(body: Body) {
+export function reserveDeferred(body: Body, image = false) {
   if (
     !deferredModels.includes(body.model) ||
     !Number.isInteger(body.max_output_tokens) ||
@@ -55,6 +56,12 @@ export function reserveDeferred(body: Body) {
     body.max_output_tokens > 8000
   )
     throw new DeferredBlocked('Choose a supported deferred model and output limit in Service settings.')
+  // Image bytes do not correspond to text tokens. Reserve the full supported
+  // input ceiling at the selected model’s long-context rate, plus output.
+  if (image) {
+    if (body.max_tool_calls) throw new DeferredBlocked('Image checks do not use tools.')
+    return costMicros(body.model, 1_000_000, 0, body.max_output_tokens, 0, false)
+  }
   const calls = body.max_tool_calls ?? 0
   // Upper-bound the serialized input by bytes, plus framing and hosted context.
   const input = Buffer.byteLength(JSON.stringify(body)) + 4096 + 128000 * calls
@@ -187,7 +194,7 @@ export async function submitDeferred(
   if (!scope.collectionId) throw new DeferredBlocked('A collection is required.')
   if (!process.env.OPENAI_API_KEY) throw new DeferredBlocked('Deferred provider is unavailable.')
   const key = scope.feature + ':' + scope.subject
-  const reservedMicros = scope.feature === 'AI_IMAGE_PLANT_CHECK' ? 200000 : reserveDeferred(body)
+  const reservedMicros = reserveDeferred(body, scope.feature === 'AI_IMAGE_PLANT_CHECK')
   if (!deferredModels.includes(body.model)) throw new DeferredBlocked('Unsupported deferred model.')
   await assertMigrationOutboundReleased()
   const row = await transaction(db, async (tx) => {

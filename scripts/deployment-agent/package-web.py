@@ -16,7 +16,8 @@ files+=['scripts/oauth/database-role.sql','docker/phase2/roles.sql',
         'prisma/migrations/20261221180000_wishlist_watch/migration.sql',
         'prisma/migrations/20261221193000_watch_recovery/migration.sql',
              'prisma/migrations/20261221210000_deferred_ai/migration.sql',
-             'prisma/migrations/20261222160000_curator_catalog_read/migration.sql']
+             'prisma/migrations/20261222160000_curator_catalog_read/migration.sql',
+             'prisma/migrations/20261222220000_task_models/migration.sql']
 if __name__=='__main__':
     dest=Path(sys.argv[1]).resolve()
     subprocess.run(['git','diff','--exit-code','HEAD','--',*files],cwd=ROOT,check=True)

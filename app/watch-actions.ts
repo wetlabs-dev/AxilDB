@@ -1,5 +1,6 @@
 'use server'
 import { revalidatePath } from 'next/cache'
+import { listModels } from '@/lib/project-models'
 import { requireUser, requireServerAdmin, audit } from '@/lib/auth'
 import {
   getCollectionContext,
@@ -35,13 +36,22 @@ export async function watchAction(_state: string, fd: FormData) {
   if (action === 'admin' || action === 'resolve') {
     const user = await requireServerAdmin()
     if (action === 'admin') {
+      const current = await prisma.aiCuratorSettings.findUnique({ where: { id: 'global' } })
+      const saved = adminSchema.parse(current?.wishlistWatch ?? {})
+      const inheritModel = key('model') === 'inherit'
+      const model = inheritModel ? current?.model : key('model')
+      if (!model) return 'Choose a supported model.'
+      if (inheritModel !== saved.inheritModel || (!inheritModel && model !== saved.model)) {
+        if (!(await listModels()).ids.includes(model)) return 'Model access changed. Refresh the model list before saving.'
+      }
       const input = adminSchema.safeParse({
         enabled: yes('enabled'),
         allowTemporaryStorage: yes('privacy'),
         manual: yes('manual'),
         window: key('window'),
-        model: key('model'),
+        inheritModel, model,
         budget: value('budget'),
+        minimumRating: /^[0-5]$/.test(key('minimumRating')) ? value('minimumRating') : NaN,
         days: value('days'),
         broadDays: value('broadDays'),
         calls: value('calls'),

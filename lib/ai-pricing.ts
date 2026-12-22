@@ -27,7 +27,7 @@ export function aiModelPricing(model?: string | null) {
 
 export function isReasoningModel(model?: string | null) {
   const normalized = (model || '').toLowerCase()
-  return normalized.startsWith('gpt-5') || /^o\d/.test(normalized)
+  return normalized.startsWith('gpt-5') || normalized.startsWith('gpt-6') || /^o\d/.test(normalized)
 }
 
 export function estimateAiCostDollars(inputTokens: number, outputTokens: number, model?: string | null, cachedInputTokens = 0) {

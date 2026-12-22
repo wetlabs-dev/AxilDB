@@ -213,10 +213,12 @@ export function SidebarClient({
     return () => window.removeEventListener('axildb:care-snapshot', update)
   }, [slug])
   useEffect(() => setCareBadge(null), [badges])
-  const [watchBadge,setWatchBadge]=useState<{slug:string,count:number}|null>(null)
+  const watchEmail = user?.email
+  const wishlistBadge = badges['/wishlist']
+  const [watchBadge, setWatchBadge] = useState<{ slug: string; email: string; count: number } | null>(null)
   useEffect(()=>{
     setWatchBadge(null)
-    if(!user)return
+    if (watchEmail === undefined) return
     let disposed=false,checking=false
     const refresh=async()=>{
       if(checking||disposed||document.visibilityState!=='visible')return
@@ -226,9 +228,9 @@ export function SidebarClient({
           if(!document.querySelector('input:focus,select:focus,textarea:focus'))router.refresh()
         }else{
           const count=await watchCount(slug)
-          if(!disposed)setWatchBadge({slug,count})
+          if(!disposed)setWatchBadge({slug,email:watchEmail,count})
         }
-      }catch{if(!disposed)setWatchBadge({slug,count:0})}
+      }catch{if(!disposed)setWatchBadge({slug,email:watchEmail,count:0})}
       finally{checking=false}
     }
     if(!pathname.endsWith('/wishlist'))void refresh()
@@ -236,8 +238,8 @@ export function SidebarClient({
     document.addEventListener('visibilitychange',refresh)
     window.addEventListener('focus',refresh)
     return ()=>{disposed=true;clearInterval(interval);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('focus',refresh)}
-  },[pathname,slug,user?.email,router,badges['/wishlist']])
-  const badgeFor = (key: string) => key==='/wishlist'&&watchBadge?.slug===slug?watchBadge.count:key === '/care' && careBadge?.slug === slug ? careBadge.count : badges[key] || 0
+  },[pathname,slug,watchEmail,router,wishlistBadge])
+  const badgeFor = (key: string) => key==='/wishlist'&&watchBadge?.slug===slug&&watchBadge.email===watchEmail?watchBadge.count:key === '/care' && careBadge?.slug === slug ? careBadge.count : badges[key] || 0
 
   const nav = (
     <nav className="grid gap-4">

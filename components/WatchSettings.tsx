@@ -1,10 +1,11 @@
+import { WatchSchedule } from './WatchSchedule'
 import { prisma } from '@/lib/prisma'
 import { Card, Field, Button, Select } from '@/components/ui'
 import { WatchForm } from './WatchForm'
 import { formatDateTime, timeZoneForPreference } from '@/lib/time'
-import { active, adminSchema, allowedCollection, settings } from '@/lib/wishlist-watch/domain'
+import { adminSchema, settings } from '@/lib/wishlist-watch/domain'
 import { digestSchema } from '@/lib/wishlist-watch/digest'
-import { budget, template } from '@/lib/wishlist-watch/worker'
+import { budget, schedulePreview, template } from '@/lib/wishlist-watch/worker'
 import { limitation, openAI } from '@/lib/wishlist-watch/provider'
 import type { EmailPreference } from '@prisma/client'
 export function Toggle({ name, label, value }: { name: string; label: string; value: boolean }) {
@@ -18,7 +19,7 @@ export function Toggle({ name, label, value }: { name: string; label: string; va
 const dollars = (micros: number) => '$' + (micros / 1e6).toFixed(4)
 export async function WatchAdmin() {
   const s = await settings(prisma)
-  const [raw, money, jobs, last, uncertain, stats, targets, issues] = await Promise.all([
+  const [raw, money, jobs, last, uncertain, stats, preview, issues] = await Promise.all([
     prisma.aiCuratorSettings.findUnique({ where: { id: 'global' } }),
     budget(prisma, s),
     prisma.watchJob.groupBy({ by: ['state'], _count: true }),
@@ -27,9 +28,7 @@ export async function WatchAdmin() {
     prisma.$queryRaw<
       { duration: number | null }[]
     >`SELECT AVG(EXTRACT(EPOCH FROM ("finishedAt"-"submittedAt")))::float8 AS duration FROM "WatchJob" WHERE "finishedAt" IS NOT NULL`,
-    prisma.plantDefinition.count({
-      where: { collection: allowedCollection, acquisitionStatus: { in: [...active] }, isValidated: false },
-    }),
+    schedulePreview(prisma),
     prisma.watchListing.count({ where: { issue: { not: null } } }),
   ])
   const c = adminSchema.parse(raw?.wishlistWatch ?? {}),
@@ -80,15 +79,6 @@ export async function WatchAdmin() {
           listing URLs. Background research temporarily stores request data. Managers use the same window and
           budget as scheduled checks.
         </p>
-        <Select name="model" label="OpenAI model" defaultValue={s.model}>
-          <option value="gpt-6-luna">GPT-6 Luna</option>
-          <option value="gpt-6.1-terra">GPT-6.1 Terra</option>
-        </Select>
-        <Select name="window" label="Completion window" defaultValue={s.window}>
-          <option value="8h">8 hours · discounted tokens</option>
-          <option value="2h">2 hours · discounted tokens</option>
-          <option value="soonest">Soonest · standard price</option>
-        </Select>
         <Field
           name="budget"
           label="Monthly limit (USD)"
@@ -99,15 +89,7 @@ export async function WatchAdmin() {
           required
           defaultValue={s.budget}
         />
-        <Field
-          name="days"
-          label="Revisit every (days)"
-          type="number"
-          required
-          min="1"
-          max="90"
-          defaultValue={s.days}
-        />
+        <WatchSchedule {...preview} initial={{ model: c.inheritModel ? 'inherit' : s.model, service: raw?.model ?? s.model, window: s.window, days: s.days, minimumRating: s.minimumRating }} />
         <Field
           name="broadDays"
           label="Broad discovery every (days)"
@@ -167,7 +149,7 @@ export async function WatchAdmin() {
         <summary className="cursor-pointer font-semibold">Worker diagnostics</summary>
         <div className="mt-2 space-y-2 text-sm">
           <p>
-            {targets} active candidates · {issues} listing verification issues · Last success{' '}
+            {preview.rows.reduce((n, r) => n + r.count, 0)} active candidates · {issues} listing verification issues · Last success{' '}
             {last?.finishedAt ? formatDateTime(last.finishedAt) : '—'} · Average{' '}
             {Math.round(stats[0]?.duration ?? 0)} seconds
           </p>

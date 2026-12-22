@@ -272,7 +272,7 @@ class WorkflowGateTests(unittest.TestCase):
         self.assertEqual(check(163,inspection+'\n'+protocols),163)
         complete=inspection+'\n'+protocols+'\n'+'\n'.join(k+':'+v for k,v in web.watch.MIGRATIONS.items())
         self.assertEqual(check(167,complete),167)
-        self.assertEqual(len(web.watch.review_files()),4)
+        self.assertEqual(len(web.watch.review_files()),5)
         for args in [(166,complete),(167,complete[:-1]),(167,inspection+'\n'+protocols),(163,complete),(163,inspection),(153,protocols),(149,inspection),(164,''),(153,inspection,'1'),
                      (163,inspection+'\n'+protocols[:-1]),(163,inspection+'\n'+protocols+'\n'+protocols)]:
             with self.assertRaises(RuntimeError):

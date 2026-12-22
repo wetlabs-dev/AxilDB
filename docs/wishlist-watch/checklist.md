@@ -154,39 +154,43 @@ Check a box only with supporting evidence. Local fixtures do not establish paid 
 
 These owner-approved additions are required before section 93 can close. Keep the original 93 sections and A–Z checks intact.
 
-- [ ] Add Minimum Wishlist Rating beside the Watch budget and revisit interval. Default to all items including unrated plants. Offer inclusive thresholds of one through five stars. Four must select four and five, and five must select five only.
-- [ ] Show how many otherwise eligible wishlist items meet the selected threshold before saving. Use the same eligibility rules in scheduling and recheck before paid background submission.
-- [ ] Allow manual research regardless of rating while preserving existing permissions, consent, holds and budget checks.
-- [ ] Preserve Seller Sightings and history on rating changes. Continue routine stale unread invalidation and accurate personal badge counts even for excluded plants.
-- [ ] Project monthly research costs using eligible item count, configured cadence and historical usage. Label estimates and show insufficient data when appropriate. Never count unresolved reservations as measured charges or assume missing usage is free.
+- [x] Add Minimum Wishlist Rating beside the Watch budget and revisit interval. Default to all items including unrated plants. Offer inclusive thresholds of one through five stars. Four must select four and five, and five must select five only.
+- [x] Show how many otherwise eligible wishlist items meet the selected threshold before saving. Use the same eligibility rules in scheduling and recheck before paid background submission.
+- [x] Allow manual research regardless of rating while preserving existing permissions, consent, holds and budget checks.
+- [x] Preserve Seller Sightings and history on rating changes. Continue routine stale unread invalidation and accurate personal badge counts even for excluded plants.
+- [x] Project monthly research costs using eligible item count, configured cadence and historical usage. Label estimates and show insufficient data when appropriate. Never count unresolved reservations as measured charges or assume missing usage is free.
 - [ ] Verify persistence, unrated and boundary cases, changes while queued, manual overrides, invalidation, counts and cost estimates. Review REST and MCP coverage, inspect rendered settings and repeat applicable release checks.
 
 ### Per-task AI model selection · required on resumption
 
-- [ ] Let authorized administrators choose a model per AI task, including cadence research, plant definition research, Wishlist Watch, collection briefings and plant image checks. Inventory the remaining configurable tasks. Preserve existing defaults and provide an explicit option to inherit the service model.
-- [ ] Replace free-text model fields with dropdowns populated by a server-side query for models available to the configured provider project. Keep credentials private. Filter by task compatibility and mark the best eligible choice “Recommended” for each feature using documented capability, accuracy and cost criteria. Do not overwrite a saved selection automatically.
-- [ ] Test loading, empty results, refresh, provider errors, unavailable saved models and changes in project access. Preserve existing settings on lookup failure and provide an actionable explanation when no compatible model is available.
-- [ ] Validate model support for required tools, output formats, image inputs and deferred windows. Preserve existing privacy, permissions and budgets. Never silently substitute a full-price request.
-- [ ] Use the resolved model for cost projections, reservations, execution and usage reconciliation. Preserve in-flight request identity and pricing when settings change.
-- [ ] Test inheritance, independent overrides, invalid combinations, persistence, authorization, accounting and recovery. Inspect the rendered settings and document REST and MCP coverage.
+- [x] Let authorized administrators choose a model per AI task, including cadence research, plant definition research, Wishlist Watch, collection briefings and plant image checks. Inventory the remaining configurable tasks. Preserve existing defaults and provide an explicit option to inherit the service model.
+- [x] Replace free-text model fields with dropdowns populated by a server-side query for models available to the configured provider project. Keep credentials private. Filter by task compatibility and mark the best eligible choice “Recommended” for each feature using documented capability, accuracy and cost criteria. Do not overwrite a saved selection automatically.
+- [x] Test loading, empty results, refresh, provider errors, unavailable saved models and changes in project access. Preserve existing settings on lookup failure and provide an actionable explanation when no compatible model is available.
+- [x] Validate model support for required tools, output formats, image inputs and deferred windows. Preserve existing privacy, permissions and budgets. Never silently substitute a full-price request.
+- [x] Use the resolved model for cost projections, reservations, execution and usage reconciliation. Preserve in-flight request identity and pricing when settings change.
+- [x] Test inheritance, independent overrides, invalid combinations, persistence, authorization, accounting and recovery. Inspect the rendered settings and document REST and MCP coverage.
 
 ## Provider credit protection
 
 - [x] Pause new provider work on explicit credit exhaustion, preserve retrieval, honor administrator alert preferences and require verified manual resumption.
 - [x] Check selective legacy recovery, unrelated reviews, concurrent alerts and stale resume forms on local fixtures.
-- [ ] Repeat native updater and rollback validation with the credit changes included.
+- [x] Repeat native updater and rollback validation with the credit changes included.
 
 ## Curator and fertilizing dependencies
 
 - [x] Reuse pending fertilizer research, show review alongside blocked cadences and support both catalog matches and measured new formulas.
 - [x] Verify concurrent approval, rollback on a foreign ingredient, restricted worker access, separate schedule approval and selective database retry.
 - [x] Retire legacy photo blockers, preserve unrelated reviews and check migration retry and recovery.
-- [ ] Repeat the native web update and rollback with the final approved candidate and updated controller inputs.
+- [x] Repeat native update and rollback with amended local candidate `6738a90` and updated controller inputs.
+- [x] Rebuild both native image sets with dependency pins from `8d2a571` and rescan source and nine images. Preserve raw results and both bundle inventories.
+- [x] Repeat the privileged native Phase II and web upgrade, rollback and retry with `8d2a571`.
+- [x] Complete independent controller source review, verify recovery dispatch with real dependency inputs and assess the separate documentation image findings.
+- [ ] Retain documentation advisories for weekly review. Verify trusted controller installation and remaining provider and release gates before release.
 
 ## Evidence and gates
 
-Native build, worker inventories and security assessment passed for local commit `64d0314f250ef6aee0e2b0a475f0d18f7e01c70e`. The earlier ARM64 validation used image input fingerprint `aa232227fa8ccbcb982790e083f853dc6bc5e61a`. The outstanding checks are live provider validation (85), the installed web Updates path (89), and the overall release decision (93).
+The superseded native build and earlier security assessment passed for local commit `64d0314f250ef6aee0e2b0a475f0d18f7e01c70e`. The earlier ARM64 validation used image input fingerprint `aa232227fa8ccbcb982790e083f853dc6bc5e61a`. The amended candidate passed native recovery but failed the refreshed security gate. See [the current report](validation.md#native-repeat-for-6738a90). Outstanding checks include live provider validation (85), the installed web Updates path (89), and the overall release decision (93).
 
-The [assignment evidence map](traceability.md) links each section to application code, tests and limitations. The dedicated project and USD 0.50 limit were owner-confirmed. The first request was accepted. Subsequent retrieval returned HTTP 404 after queued responses. Polling ended on 22 December UTC with HTTP 404 and zero reported spend. Section 85 remains open pending evidence. The separately authorized second test on 22 December ended without a result after 56 uninterrupted pending reads followed by 191 scheduled HTTP 404 responses. A third individually approved test began at 19:43 UTC on 22 December with the same body and a cumulative USD 0.75 ceiling. No further submission is authorized. The owner confirmed `32e132fea698` as the current baseline. The [native scan, upgrade, rollback and retry](validation.md#production-baseline-comparison) passed against that revision. See [native evidence](validation.md#native-amd64-evidence) for the passed owner-run rehearsals and outstanding installed-host checks. Release stays blocked.
+The [assignment evidence map](traceability.md) links each section to application code, tests and limitations. The dedicated project and USD 0.50 limit were owner-confirmed. The first request was accepted. Subsequent retrieval returned HTTP 404 after queued responses. Polling ended on 22 December UTC with HTTP 404 and zero reported spend. Section 85 remains open pending evidence. The separately authorized second test on 22 December ended without a result after 56 uninterrupted pending reads followed by 191 scheduled HTTP 404 responses. A third individually approved test began at 19:43 UTC on 22 December with the same body and a cumulative USD 0.75 ceiling. No further submission is authorized. The owner confirmed `32e132fea698` as the current baseline. The earlier [native scan, upgrade, rollback and retry](validation.md#production-baseline-comparison) passed against that revision. See [native evidence](validation.md#native-amd64-evidence) for the passed owner-run rehearsals and outstanding installed-host checks. Release stays blocked.
 
 See the [implementation and validation report](validation.md) for the scenario map, test commands, external limitations and outstanding release gates. The A–Z checks use synthetic data, mocked provider execution and an in-memory mail transport. Real billing, delivery to a mailbox and production activation are outside those results.

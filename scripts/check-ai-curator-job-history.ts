@@ -298,7 +298,7 @@ async function main() {
     await db.collection.delete({ where: { id: c.id } })
     if (settingsBefore) {
       const { id, createdAt, updatedAt, ...data } = settingsBefore
-      await db.aiCuratorSettings.update({ where: { id }, data: {...data,calibrationPolicy:data.calibrationPolicy ?? Prisma.DbNull,wishlistWatch:data.wishlistWatch ?? Prisma.DbNull} })
+      await db.aiCuratorSettings.update({ where: { id }, data: {...data,taskModels:data.taskModels ?? Prisma.DbNull,calibrationPolicy:data.calibrationPolicy ?? Prisma.DbNull,wishlistWatch:data.wishlistWatch ?? Prisma.DbNull} })
     }
     await db.$disconnect()
   }

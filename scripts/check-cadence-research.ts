@@ -537,7 +537,7 @@ async function main() {
     if (settingsBefore)
       await db.aiCuratorSettings.update({
         where: { id: 'global' },
-        data: {...settingsBefore,calibrationPolicy:settingsBefore.calibrationPolicy ?? Prisma.DbNull,wishlistWatch:settingsBefore.wishlistWatch ?? Prisma.DbNull},
+        data: {...settingsBefore,taskModels:settingsBefore.taskModels ?? Prisma.DbNull,calibrationPolicy:settingsBefore.calibrationPolicy ?? Prisma.DbNull,wishlistWatch:settingsBefore.wishlistWatch ?? Prisma.DbNull},
       })
     else await db.aiCuratorSettings.deleteMany({ where: { id: 'global' } })
     await db.$disconnect()

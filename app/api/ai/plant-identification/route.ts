@@ -1,3 +1,4 @@
+import { modelFor } from '@/lib/task-models'
 import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { imageProcessingSlots } from '@/lib/image-processing'
 import { RequestLimiter } from '@/lib/request-limiter'
@@ -158,7 +159,7 @@ async function handlePost(req: Request) {
     }
   }
 
-  const model = process.env.OPENAI_PLANT_ID_MODEL || process.env.OPENAI_MAGIC_FILL_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL
+  const model = await modelFor(prisma, 'identification', process.env.OPENAI_PLANT_ID_MODEL || process.env.OPENAI_MAGIC_FILL_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL)
   const requestSummary = description || knownNames || (hasImage ? 'image-only identification' : 'plant identification')
   const prompt = {
     task: 'Suggest a cautious plant identification draft for AxilDB.',

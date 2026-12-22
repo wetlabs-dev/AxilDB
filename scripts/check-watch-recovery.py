@@ -56,7 +56,7 @@ def check():
             assert web.schema(container)==163
             assert query(container,storage_schema_sql(True))=='t'
             # The controller must refuse a partially applied Watch schema.
-            for table, column in [('AiCuratorSettings', 'deferredImages'), ('AiCuratorSettings', 'wishlistWatch'), ('PlantObservation','listingUrl'),
+            for table, column in [('AiCuratorSettings', 'taskModels'), ('AiCuratorSettings', 'deferredImages'), ('AiCuratorSettings', 'wishlistWatch'), ('PlantObservation','listingUrl'),
                                   ('PlantDefinition','watchLastSuccess'), ('EmailPreference','watchDigestAfter')]:
                 query(container, f'ALTER TABLE "{table}" ADD COLUMN "{column}" text')
                 assert query(container,storage_schema_sql(True))=='f'

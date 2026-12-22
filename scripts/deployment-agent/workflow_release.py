@@ -8,9 +8,9 @@ BLOBS = {
     'scripts/migration/cli.py': 'ba6385ff9626a0c4a11ef0b8d0970fb6e991e25b',
     'README.md': '378772ac5f9031f1969e6f8570483308b8e81841',
     SQL: 'fdf97df7b07f7ea11d46ce77d804699dcf5a0dd1',
-    'prisma/schema.prisma': '4cf82da85d2e3ad83be04f7bb98eb6e8d67d6172',
+    'prisma/schema.prisma': '0d861c7cdfdac758002cf826bb8109cb84eadbe2',
     'docker/phase2/roles.sql': 'f4e2bf40faafed27e143dc7375ce7ada2b602000',
-    'public/manual/USER_MANUAL.md': '5da28bb5cfbf317fc7bc23e929ff04e39c6425b3',
+    'public/manual/USER_MANUAL.md': '3cdd66b2853d1f3946eb1e6bac852c6aef31f0ac',
 }
 
 

@@ -1,3 +1,4 @@
+import { modelFor } from '@/lib/task-models'
 import { fertilizerInstructions, fertilizerPlan } from '@/lib/fertilizer-research'
 import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { validWindowRecommendation } from '@/lib/repotting'
@@ -134,7 +135,7 @@ export async function POST(req: Request) {
   const substrateProfiles = new Map(substrateVersions.map((version) => [version.id, substrateRecipePhysicalProfile(version.components.map((row) => ({ percentByVolume: Number(row.percentByVolume), component: row.component })))]))
   const substrateComponentIds = new Set(substrateComponents.map((component) => component.id))
 
-  const model = process.env.OPENAI_HUSBANDRY_FILL_MODEL || process.env.OPENAI_MAGIC_FILL_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL
+  const model = await modelFor(prisma, 'husbandryFill', process.env.OPENAI_HUSBANDRY_FILL_MODEL || process.env.OPENAI_MAGIC_FILL_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL)
   const prompt = {
     task: 'Draft a complete plant husbandry guide for a horticultural accession system.',
     plant: {

@@ -1,3 +1,4 @@
+import { modelFor } from './task-models'
 import { CreditPaused, currentCreditPause, checkInteractiveCredits, providerFetch } from './ai-credits'
 import { createHash } from 'node:crypto'
 import type { Photo } from '@prisma/client'
@@ -23,7 +24,6 @@ import { aiUsageCostDollars } from '@/lib/ai-pricing'
 const OPENAI_MODERATIONS_URL = 'https://api.openai.com/v1/moderations'
 const pendingPlant = 'Safety screening passed. Awaiting a background plant check.'
 const pausedPlant = 'Safety screening passed. Review background photo settings.'
-const DEFAULT_PLANT_CHECK_MODEL = 'gpt-6-luna'
 const DEFAULT_IMAGE_MODERATION_MODEL = 'omni-moderation-latest'
 const MAX_MODERATION_FAILURES = 3
 
@@ -617,7 +617,7 @@ export async function processPendingImageModeration(prisma: PrismaClient, limit 
       })
       if (!currentCaption) continue
       const requestCaption = !hasCaption(currentCaption.caption)
-      const model = DEFAULT_PLANT_CHECK_MODEL
+      const model = await modelFor(prisma, 'image')
       const allowed =
         (await canAnalyze(prisma, photo)) &&
         (await prisma.deferredAiRequest.count({
@@ -654,6 +654,7 @@ export async function processPendingImageModeration(prisma: PrismaClient, limit 
             (await tx.deferredAiRequest.count({
               where: { feature: 'AI_IMAGE_PLANT_CHECK', activeKey: { not: null } },
             })) >= 10 ||
+            (await modelFor(tx, 'image')) !== model ||
             !(await canAnalyze(tx, photo)) ||
             !(await tx.photo.count({
               where: { ...pending, moderationReason: pendingPlant, nsfwFlagged: false },

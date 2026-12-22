@@ -3,9 +3,9 @@ import { randomUUID } from 'node:crypto'
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PrismaClient } from '@prisma/client'
+import { Prisma, PrismaClient } from '@prisma/client'
 import { processClaimedCuratorJob, pollCurator, budgetSnapshot, processAiCuratorWake } from '../lib/ai-curator'
-import { pollDeferred, closeUncertain } from '../lib/deferred-ai'
+import { pollDeferred, closeUncertain, reserveDeferred } from '../lib/deferred-ai'
 import { processPendingImageModeration } from '../lib/image-moderation'
 import { getOrCreateTodaysCollectionBriefing } from '../lib/briefing'
 import { generateBriefing, processBriefings } from '../lib/briefing/generate'
@@ -26,6 +26,7 @@ let posts = 0,
 let text = ''
 const sentinel = 'SECRET-' + randomUUID()
 const model = 'gpt-6-luna'
+const terra = 'gpt-6.1-terra'
 async function main() {
   const tmp = await mkdtemp(join(tmpdir(), 'deferred-fixture-'))
   const collectionId = randomUUID(),
@@ -34,6 +35,7 @@ async function main() {
   const scope = { collectionId, collectionSlug: collectionId, userId, timezone: 'UTC' }
   const before = await db.aiCuratorSettings.findUnique({ where: { id: 'global' } })
   const opts = {
+    taskModels: { definition: model },
     deferredCurator: true,
     deferredImages: true,
     deferredBriefings: true,
@@ -86,7 +88,7 @@ async function main() {
           return Response.json({ status: 'incomplete', usage: { input_tokens: 25, output_tokens: 5 } })
         }
         posts++
-        assert.equal(body.model, model)
+        assert.equal(body.model, posts === 5 ? terra : model)
         assert.equal(body.background, true)
         assert.equal(body.stream, false)
         assert.equal(body.store, false)
@@ -95,7 +97,7 @@ async function main() {
         assert(!JSON.stringify(body).includes(sentinel))
         assert(!JSON.stringify(body).includes('maximumPurchasePrice'))
         if (lost) return Promise.reject(Error('uncertain POST'))
-        return Response.json({ id: 'resp_' + posts, status: 'queued', model })
+        return Response.json({ id: 'resp_' + posts, status: 'queued', model: body.model })
       }
       assert.equal(init?.method, 'GET')
       assert(!init.body)
@@ -103,7 +105,7 @@ async function main() {
       return Response.json({
         id: wrong ? 'resp_wrong' : address.split('/').at(-1),
         status: 'completed',
-        model,
+        model: posts === 5 ? terra : model,
         service_tier: 'default',
         ...(posts === 1 ? { background_options: { completion_window: '8h' } } : {}),
         usage: { input_tokens: 1000, output_tokens: 100 },
@@ -160,6 +162,7 @@ async function main() {
       where: { id: first.plantDefinitionId! },
       data: { watchLastAttempt: new Date() },
     })
+    await db.aiCuratorSettings.update({ where: { id: 'global' }, data: { taskModels: { definition: 'gpt-6.1-terra' } } })
     await due()
     wrong = true
     await pollCurator(db)
@@ -186,6 +189,9 @@ async function main() {
     const usage = await db.aiUsageEvent.findMany({ where: { collectionId } })
     assert.equal(usage.length, 1)
     assert(usage[0].success)
+    assert.equal(usage[0].model, model)
+    assert.equal((await db.aiCuratorSuggestion.findFirstOrThrow({where:{jobId:first.id}})).model,model)
+    await db.aiCuratorSettings.update({ where: { id: 'global' }, data: { taskModels: opts.taskModels } })
     assert.equal(Number(usage[0].estimatedCostDollars), 0.00009)
     assert.equal((await budgetSnapshot(db, settings)).reserved, 0)
     const spent = await budgetSnapshot(db, settings)
@@ -261,15 +267,23 @@ async function main() {
     await processPendingImageModeration(db, 1)
     assert.equal(screens, 1)
     assert.equal(posts, 4)
-    await db.aiCuratorSettings.update({ where: { id: 'global' }, data: { deferredImages: true } })
+    await db.aiCuratorSettings.update({ where: { id: 'global' }, data: { deferredImages: true, taskModels: { image: terra } } })
     await processPendingImageModeration(db, 1)
     await processPendingImageModeration(db, 1)
     assert.equal(screens, 1)
     assert.equal(posts, 5, violation)
+    const imageJob = await db.deferredAiRequest.findFirstOrThrow({where:{subject:firstPhoto.id}})
+    const reserve = (model:string) => reserveDeferred({model,max_output_tokens:450},true)
+    assert.equal(imageJob.model, terra)
+    assert.equal(imageJob.reservedMicros, reserve(terra))
+    assert(reserve(terra)>reserve(model))
+    await db.aiCuratorSettings.update({where:{id:'global'},data:{taskModels:opts.taskModels}})
     await db.photo.update({ where: { id: firstPhoto.id }, data: { caption: 'Human' } })
     await due()
     await processPendingImageModeration(db, 1)
     const saved = await db.photo.findUniqueOrThrow({ where: { id: firstPhoto.id } })
+    const imageUsage = await db.aiUsageEvent.findFirstOrThrow({where:{collectionId,model:terra}})
+    assert.equal(Number(imageUsage.estimatedCostDollars),0.0015)
     assert.equal(saved.caption, 'Human')
     assert.equal(saved.moderationStatus, 'APPROVED')
     const changed = await photo()
@@ -314,7 +328,7 @@ async function main() {
     await db.user.deleteMany({ where: { id: { in: [userId, other] } } })
     if (before) {
       const { id, calibrationPolicy, wishlistWatch, ...data } = before
-      await db.aiCuratorSettings.update({ where: { id }, data })
+      await db.aiCuratorSettings.update({ where: { id }, data: {...data,taskModels:data.taskModels ?? Prisma.DbNull} })
     } else await db.aiCuratorSettings.deleteMany({ where: { id: 'global' } })
   }
 }

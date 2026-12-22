@@ -47,7 +47,7 @@ def schema(db):
     result=query(db,TABLES)
     require(result in ('axil_migrate|149','axil_migrate|153','axil_migrate|163','axil_migrate|167'),'Unexpected schema ownership or table count')
     rows=query(db,'''SELECT migration_name || ':' || checksum FROM "_prisma_migrations"
-        WHERE rolled_back_at IS NULL AND (finished_at IS NULL OR migration_name IN ('20261213190000_inspections','20261217200000_longitudinal_protocols','20261221180000_wishlist_watch','20261221193000_watch_recovery','20261221210000_deferred_ai','20261222160000_curator_catalog_read'))
+        WHERE rolled_back_at IS NULL AND (finished_at IS NULL OR migration_name IN ('20261213190000_inspections','20261217200000_longitudinal_protocols','20261221180000_wishlist_watch','20261221193000_watch_recovery','20261221210000_deferred_ai','20261222160000_curator_catalog_read','20261222220000_task_models'))
         ORDER BY migration_name''')
     require(query(db,'SELECT count(*) FROM "_prisma_migrations" WHERE rolled_back_at IS NULL AND finished_at IS NULL')=='0',
             'Unfinished migration')

@@ -1,3 +1,4 @@
+import { meetsRating } from './forecast'
 import { createHash } from 'node:crypto'
 import { isIP } from 'node:net'
 import { Prisma, type PlantDefinition, type WatchListing } from '@prisma/client'
@@ -35,9 +36,11 @@ export const adminSchema = z.strictObject({
   enabled: z.boolean().default(false),
   allowTemporaryStorage: z.boolean().default(false),
   provider: z.literal('openai').default('openai'),
+  inheritModel: z.boolean().default(false),
   model: z.enum(['gpt-6-luna', 'gpt-6.1-terra']).default('gpt-6-luna'),
   window: z.enum(['8h', '2h', 'soonest']).default('8h'),
   budget: z.number().min(0).max(10000).multipleOf(0.01).default(0),
+  minimumRating: z.number().int().min(0).max(5).default(0),
   days: interval.default(3),
   broadDays: interval.default(9),
   calls: z.number().int().min(4).max(16).default(8),
@@ -71,9 +74,14 @@ export const policy = (plant: Pick<PlantDefinition, 'watchPolicy'>) =>
 export async function settings(db: DB) {
   const row = await db.aiCuratorSettings.findUnique({
     where: { id: 'global' },
-    select: { wishlistWatch: true, enabled: true },
+    select: { wishlistWatch: true, enabled: true, model: true },
   })
   const config = adminSchema.parse(row?.wishlistWatch ?? {})
+  if (config.inheritModel) {
+    const model = adminSchema.shape.model.safeParse(row?.model)
+    if (!model.success) return { ...config, enabled: false }
+    config.model = model.data
+  }
   return { ...config, enabled: !!row?.enabled && config.enabled }
 }
 export const allowedCollection = { status: 'ACTIVE', aiFeaturesEnabled: true, aiCuratorEnabled: true }
@@ -84,6 +92,9 @@ export function eligible(p: PlantDefinition) {
     active.some((a) => a === p.acquisitionStatus) &&
     policy(p).mode === 'ACTIVE'
   )
+}
+export function scheduledTarget(p: PlantDefinition, s: Settings) {
+  return eligible(p) && meetsRating(p.acquisitionPriority, s.minimumRating)
 }
 export function nextCheck(p: PlantDefinition, s: Settings) {
   return p.watchLastSuccess ? addCalendarDays(p.watchLastSuccess, policy(p).days ?? s.days) : null

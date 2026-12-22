@@ -12,6 +12,7 @@ import { access, opportunities, reviewSnapshot } from '@/lib/wishlist-watch/list
 import {
   active,
   eligible,
+  scheduledTarget,
   forms,
   nextCheck,
   policy,
@@ -78,7 +79,8 @@ export async function NewSightings({
   const zone = pref?.timezone
   const problem =
     !collection.aiCuratorEnabled || !collection.aiFeaturesEnabled ? 'DISABLED' : limitation(s, openAI)
-  const monitored = plants.filter(eligible)
+  const manualTargets = plants.filter(eligible)
+  const monitored = manualTargets.filter(p => scheduledTarget(p, s))
   const last = monitored
     .map((p) => p.watchLastSuccess)
     .filter((x): x is Date => !!x)
@@ -247,14 +249,14 @@ export async function NewSightings({
               <Button>Mark all {offers.length} sightings reviewed</Button>
             </WatchForm>
           )}
-          {manager && s.manual && !problem && monitored.length > 0 && (
+          {manager && s.manual && !problem && manualTargets.length > 0 && (
             <WatchForm action="check" slug={slug} className="space-y-2">
               <p>
                 Select up to 20 plants for metered research · {s.model} ·{' '}
                 {s.window === 'soonest' ? 'Standard pricing' : s.window + ' discounted window'}
               </p>
               <div className="grid max-h-52 overflow-auto sm:grid-cols-2">
-                {monitored.map((p) => (
+                {manualTargets.map((p) => (
                   <label className="flex items-center gap-2 py-2" key={p.id}>
                     <input type="hidden" name={'terms-' + p.id} value={displayedTerms(p, s)} />
                     <input type="checkbox" name="plant" value={p.id} />
@@ -265,15 +267,15 @@ export async function NewSightings({
               <Button>Queue selected plants</Button>
             </WatchForm>
           )}
-          {manager && s.manual && !problem && monitored.length > 0 && monitored.length <= 20 && (
+          {manager && s.manual && !problem && manualTargets.length > 0 && manualTargets.length <= 20 && (
             <WatchForm action="check" slug={slug}>
-              {monitored.map((p) => (
+              {manualTargets.map((p) => (
                 <span key={p.id}>
                   <input type="hidden" name="plant" value={p.id} />
                   <input type="hidden" name={'terms-' + p.id} value={displayedTerms(p, s)} />
                 </span>
               ))}
-              <button className={textLink}>Queue all {monitored.length} eligible plants</button>
+              <button className={textLink}>Queue all {manualTargets.length} eligible plants</button>
             </WatchForm>
           )}
         </div>
@@ -307,8 +309,11 @@ export async function WatchPanel({
   const a = policy(plant),
     problem = limitation(s, openAI),
     on = s.enabled && collection.aiFeaturesEnabled && collection.aiCuratorEnabled && eligible(plant)
+  const scheduled = on && scheduledTarget(plant, s)
   const state = !on
     ? 'Paused or inactive'
+    : !scheduled
+    ? 'Below the minimum Wishlist rating'
     : problem
     ? labels[problem]
     : latest
@@ -322,7 +327,7 @@ export async function WatchPanel({
       <p className="my-3">
         Attempted {stamp(plant.watchLastAttempt)} · Completed {stamp(plant.watchLastSuccess)} · Broad
         discovery {stamp(plant.watchLastBroad)} · Next{' '}
-        {on ? stamp(plant.watchRetryAt ?? nextCheck(plant, s)) : '—'}
+        {scheduled ? stamp(plant.watchRetryAt ?? nextCheck(plant, s)) : '—'}
       </p>
       {manager && (
         <>

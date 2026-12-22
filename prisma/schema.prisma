@@ -710,6 +710,7 @@ model AiCuratorSettings {
   deferredCurator Boolean @default(false)
   deferredImages Boolean @default(false)
   deferredBriefings Boolean @default(false)
+  taskModels Json?
   wishlistWatch Json?
   calibrationPolicy Json?
   id                              String   @id @default("global")

@@ -73,12 +73,14 @@ LEGACY_REVISION = '6d691920b242dcfa90038312fafa3bd99d365a4d'
 WATCH_SQL = ('prisma/migrations/20261221180000_wishlist_watch/migration.sql',
              'prisma/migrations/20261221193000_watch_recovery/migration.sql',
              'prisma/migrations/20261221210000_deferred_ai/migration.sql',
-             'prisma/migrations/20261222160000_curator_catalog_read/migration.sql')
+             'prisma/migrations/20261222160000_curator_catalog_read/migration.sql',
+             'prisma/migrations/20261222220000_task_models/migration.sql')
 WATCH_INPUTS = {
+    WATCH_SQL[4]: 'e8a150cd972a0f05e099387fa4fc62c669d58653d77161dbb6c6359758c3c861',
     WATCH_SQL[3]: 'c7bcc4288a9da76677925fd1ad8831b56c9e4fb6d0b6bb23298bbc7a27bf80c4',
-    RELEASE: '72b4288b35dbb6c99c1944f3ae7959ae4faa60ad416cfbdeaf6706baf4b466d4',
-    LIB+'workflow_release.py': '51887541904a5641e8f127db0dea540a1c70340457f95589a753816cc11f18c7',
-    LIB+'watch_release.py': '6ae30b002dd2bb9f60ffdf82f8d82e27a00d085f300435871474b98c05ecbd94',
+    RELEASE: '905fc7231a433bf5e50384b64c787c1f5d63803cc54b3d056fd123979e1a042d',
+    LIB+'workflow_release.py': 'bdab684e16390f8ade325a9e5bb7d709985675674fc7536e1158f1037b8ba61c',
+    LIB+'watch_release.py': 'b5c8ed642c6e0248243d5ea35311ad1cb0abb642de5b9ed06af194e15acb87c2',
     'docker/phase2/roles.sql': '9d15c86e32b8afb47c4c57cc8019f95147c5df11e17d5fc6fbc89041e66b5cca',
     WATCH_SQL[0]: 'a841cf698f7d339ac0de6eebc00924d623434e362a877998f00a4e5734c52186',
     WATCH_SQL[2]: 'c36bfe1972d827441a253f969988656a39aa53ee28ea760c1df2f28b62f1bc07',
@@ -117,7 +119,7 @@ def watch_mode():
         RELEASE: '409674d1c585506b20b1087c192f4114a44659bd14d19866fe1aff9e4adb8e11',
         LIB+'workflow_release.py': '28fc3c1152e6e25f75c235e85dbad84000349401cbaaf59ebc324e5cfa4f5e99',
         'docker/phase2/roles.sql': '4d43d6382e52cbcb80c16121ff5a4a9ef6b08be8e564b8e762d90e5664f2c767',
-        LIB+'watch_release.py': None, WATCH_SQL[0]: None, WATCH_SQL[1]: None, WATCH_SQL[2]: None, WATCH_SQL[3]: None,
+        LIB+'watch_release.py': None, WATCH_SQL[0]: None, WATCH_SQL[1]: None, WATCH_SQL[2]: None, WATCH_SQL[3]: None, WATCH_SQL[4]: None,
     }
 
 
@@ -257,7 +259,7 @@ def storage_schema_sql(watch):
     prerequisite = """
         AND NOT EXISTS (SELECT FROM information_schema.columns
             WHERE table_schema='public' AND (
-                (table_name='AiCuratorSettings' AND column_name IN ('wishlistWatch','deferredCurator','deferredImages','deferredBriefings')) OR
+                (table_name='AiCuratorSettings' AND column_name IN ('taskModels','wishlistWatch','deferredCurator','deferredImages','deferredBriefings')) OR
                 (table_name='EmailPreference' AND column_name IN
                     ('watchDigest','watchDigestState','watchLastDigestAt','watchNextDigestAt','watchDigestAfter')) OR
                 (table_name='PlantDefinition' AND column_name IN
@@ -270,7 +272,7 @@ def storage_schema_sql(watch):
         AND to_regclass('public."WatchReceipt"') IS NULL
         AND NOT EXISTS (SELECT FROM public."_prisma_migrations"
             WHERE rolled_back_at IS NULL AND migration_name IN
-            ('20261221180000_wishlist_watch','20261221193000_watch_recovery','20261221210000_deferred_ai','20261222160000_curator_catalog_read'))
+            ('20261221180000_wishlist_watch','20261221193000_watch_recovery','20261221210000_deferred_ai','20261222160000_curator_catalog_read','20261222220000_task_models'))
         AND (SELECT count(*) FROM public."_prisma_migrations" WHERE rolled_back_at IS NULL
             AND finished_at IS NOT NULL AND migration_name='20261217200000_longitudinal_protocols'
             AND checksum='cc69aa4b933da12072ea7b54251a65f2b6f11ab4323a4ecfbf5339772ddcfb14')=1

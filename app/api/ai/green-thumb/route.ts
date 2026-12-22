@@ -1,3 +1,4 @@
+import { modelFor } from '@/lib/task-models'
 import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { treatmentProgress } from '@/lib/protocols/progress'
@@ -185,7 +186,7 @@ export async function POST(req: Request) {
     }
   }
 
-  const model = process.env.OPENAI_GREEN_THUMB_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL
+  const model = await modelFor(prisma, 'assistant', process.env.OPENAI_GREEN_THUMB_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL)
   const name = plantName(plant.plantDefinition)
   const context = {
     collection: collection.name,

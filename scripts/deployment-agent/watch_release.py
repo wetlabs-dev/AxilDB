@@ -6,9 +6,10 @@ MIGRATIONS = {
     '20261221193000_watch_recovery': 'bb6b06f6e7b5ec6e1f43c0235cdfb5a19a19531a0b5699f51c9b3c253e33d408',
     '20261221210000_deferred_ai': 'c36bfe1972d827441a253f969988656a39aa53ee28ea760c1df2f28b62f1bc07',
     '20261222160000_curator_catalog_read': 'c7bcc4288a9da76677925fd1ad8831b56c9e4fb6d0b6bb23298bbc7a27bf80c4',
+    '20261222220000_task_models': 'e8a150cd972a0f05e099387fa4fc62c669d58653d77161dbb6c6359758c3c861',
 }
 PATHS = ['prisma/migrations/' + name + '/migration.sql' for name in MIGRATIONS]
-BLOBS = ['9e458a71395990878cf54170abb47065ae12db1a', '97a9703d89a1bfbd973d78a263a31bffbf1b9b9a', 'c3e4456ca29921005c301a2542713ae3d028a4f5', 'd0a9b5f2aa196d8381f22c45b803cd011bb97c62']
+BLOBS = ['9e458a71395990878cf54170abb47065ae12db1a', '97a9703d89a1bfbd973d78a263a31bffbf1b9b9a', 'c3e4456ca29921005c301a2542713ae3d028a4f5', 'd0a9b5f2aa196d8381f22c45b803cd011bb97c62', '10f5448f792689434220893c5ddcde3359929a43']
 
 
 def verify_target(git, target):
@@ -55,6 +56,7 @@ def verify(db):
     require(query(db, TABLES) == 'axil_migrate|167', 'Unexpected Watch table ownership')
     require(query(db, DRIFT) == 'f', 'Watch privilege drift')
     query(db, """SET ROLE axil_worker;
+        SELECT "taskModels" FROM "AiCuratorSettings" LIMIT 0;
         SELECT id,"taxonomicAuthorityId",rank,"taxonName",qualifier,priority,notes FROM "TaxonomicAuthorityScopeRule" LIMIT 0;
         SELECT id,"recipeId","productId",amount,unit,notes,"sortOrder" FROM "FertilizerRecipeProduct" LIMIT 0;
         SELECT "watchDigestAfter" FROM "EmailPreference" LIMIT 0;

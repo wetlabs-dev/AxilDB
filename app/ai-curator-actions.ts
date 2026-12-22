@@ -1,5 +1,6 @@
 'use server'
 
+import { listModels, validateChanges } from '@/lib/project-models'
 import { closeUncertain, deferredModels } from '@/lib/deferred-ai'
 import { husbandryLinkTarget, reviewHusbandryLink } from '@/lib/husbandry-consolidation'
 import { applyWindowRecommendation } from '@/lib/repotting'
@@ -260,10 +261,17 @@ export async function reconcileDeferred(fd: FormData) {
   revalidatePath('/server/ai-curator')
 }
 
+export async function getProjectModels() {
+  await requireServerAdmin()
+  return listModels()
+}
+
 export async function updateAiCuratorSettings(fd: FormData) {
   await requireServerAdmin()
   const current = await ensureAiCuratorSettings(prisma)
-  const model = val(fd, 'model') || current.model
+  const { model, taskModels } = await validateChanges(current, fd).catch(() =>
+    redirect('/server/ai-curator?settings=unavailable#task-models')
+  )
   const reasoningEffort = val(fd, 'reasoningEffort') || current.reasoningEffort
   if (checked(fd, 'deferredCurator') && (!deferredModels.includes(model) || !['none','low','medium','high','xhigh','max'].includes(reasoningEffort)))
     throw new Error('Select a supported model and reasoning level before enabling background research.')
@@ -271,7 +279,7 @@ export async function updateAiCuratorSettings(fd: FormData) {
     where: { id: current.id },
     data: {
       enabled: checked(fd, 'enabled'),
-      model,
+      model, taskModels,
       deferredCurator: checked(fd, 'deferredCurator'),
       deferredBriefings: checked(fd, 'deferredBriefings'),
       deferredImages: checked(fd, 'deferredImages'),

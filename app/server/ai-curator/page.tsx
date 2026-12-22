@@ -1,3 +1,5 @@
+import { ProjectModels, TaskModels } from '@/components/TaskModels'
+import { parseModels } from '@/lib/task-models'
 import { fertilizerPlan } from '@/lib/fertilizer-research'
 import { CreditControls } from '@/components/CreditControls'
 import { currentCreditPause, creditJobs } from '@/lib/ai-credits'
@@ -601,6 +603,7 @@ export default async function AiCuratorPage({
         )}
       </Card>
 
+      <ProjectModels service={dashboard.settings.model}>
       <WatchAdmin />
       <Card>
         <details><summary>Cadence calibration policy</summary><p className="text-sm">Completed-care statistics and per-category reassessment. Global and collection Curator enablement still apply. Values are configurable starting policies, not validated botanical tolerances.</p><form action={saveCalibrationPolicy}><TextArea label="Calibration policy JSON" name="policy" defaultValue={JSON.stringify(calibrationPolicy(dashboard.settings.calibrationPolicy),null,2)} className="min-h-64 font-mono"/><Button>Save calibration policy</Button></form><a href="/server/care-cadence-research?tab=review&source=CADENCE_CALIBRATION" className="underline">Review cadence calibrations</a></details>
@@ -617,7 +620,7 @@ export default async function AiCuratorPage({
               {([
                 ['deferredCurator', 'Curator research', 'Plant definitions, care schedules, calibration and Wishlist drafts'],
                 ['deferredBriefings', 'Daily briefings', 'A local summary appears while the daily note is prepared'],
-                ['deferredImages', 'Plant photos', 'Use GPT-6 Luna for plant checks and captions after safety screening'],
+                ['deferredImages', 'Plant photos', 'Check plants and prepare captions after safety screening'],
               ] as const).map(([name, label, help]) => (
                 <label key={name} className="flex items-start gap-2 rounded-lg border p-3 text-sm">
                   <input className="mt-1" type="checkbox" name={name} defaultChecked={dashboard.settings[name]} />
@@ -628,10 +631,8 @@ export default async function AiCuratorPage({
             <p className="text-sm">{inFlight} pending · {money(dashboard.budget.reserved)} reserved against Curator limits. Each service also needs its own enablement. Wishlist Watch has separate controls.</p>
             {!deferredModels.includes(dashboard.settings.model) && <p role="status">The previous model is unavailable for deferred research. Select a supported model and save to resume.</p>}
           </fieldset>
-          <Select label="Curator model" name="model" defaultValue={deferredModels.includes(dashboard.settings.model) ? dashboard.settings.model : 'gpt-6-luna'}>
-            <option value="gpt-6-luna">GPT-6 Luna</option>
-            <option value="gpt-6.1-terra">GPT-6.1 Terra</option>
-          </Select>
+          {sp.settings === 'unavailable' && <p role="alert" className="col-span-full">The selected model could not be verified. Your settings are unchanged. Refresh the model list and check project access.</p>}
+          <TaskModels service={dashboard.settings.model} saved={parseModels(dashboard.settings.taskModels)} />
           <Field label="Temperature" name="temperature" type="number" min="0" max="2" step="0.1" defaultValue={dashboard.settings.temperature} />
           <Select label="Reasoning" name="reasoningEffort" defaultValue={dashboard.settings.reasoningEffort}>
             {['none', 'low', 'medium', 'high', 'xhigh', 'max'].map((effort) => <option key={effort} value={effort}>{effort}</option>)}
@@ -654,6 +655,7 @@ export default async function AiCuratorPage({
         </form>
       </Card>
 
+      </ProjectModels>
       {uncertain.length > 0 && <Card>
         <h3 className="font-serif text-xl font-semibold">Review interrupted requests</h3>
         <p className="mt-2 text-sm">Compare these requests with provider activity before closing. Closing records the full reservation locally and cannot submit another request.</p>

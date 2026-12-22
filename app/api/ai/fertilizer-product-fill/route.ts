@@ -1,3 +1,5 @@
+import { modelFor } from '@/lib/task-models'
+import { prisma } from '@/lib/prisma'
 import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { RequestLimiter } from '@/lib/request-limiter'
 import { NextResponse } from 'next/server'
@@ -97,7 +99,7 @@ export async function POST(req: Request) {
   const productType = trimmedString(body.productType, 80)
   if (!name && !brand) return NextResponse.json({ error: 'Product name or brand is required.' }, { status: 400 })
 
-  const model = process.env.OPENAI_FERTILIZER_FILL_MODEL || process.env.OPENAI_MAGIC_FILL_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL
+  const model = await modelFor(prisma, 'productFill', process.env.OPENAI_FERTILIZER_FILL_MODEL || process.env.OPENAI_MAGIC_FILL_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL)
   const prompt = {
     task: 'Find public manufacturer or product-label fertilizer information and return a cautious structured draft.',
     product: { name, brand, productType },
