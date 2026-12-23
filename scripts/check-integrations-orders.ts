@@ -10,6 +10,7 @@ import { template } from '../lib/wishlist-watch/worker'
 runFixture(
   async ({
     user,
+    coll,
     collectionId,
     def,
     auth,
@@ -182,6 +183,38 @@ runFixture(
     const key = randomUUID()
     const saved = await call(create + '.commit', { previewId, idempotencyKey: key })
     assert.equal(saved.accessions.length, 3)
+    if (process.env.VIB_BROWSER === '1') {
+      const { chromium } = await import('@playwright/test')
+      const browser = await chromium.launch({ channel: 'chrome', headless: true })
+      try {
+        for (const verified of [true, false]) {
+          const secret = randomUUID()
+          const context = await browser.newContext()
+          const url = 'http://localhost:3105/c/' + coll.slug + '/acquisitions?history=1'
+          await db.session.create({
+            data: {
+              userId: user.id,
+              tokenHash: hashToken(secret),
+              expiresAt: new Date(Date.now() + 60000),
+              twoFactorVerifiedAt: verified ? new Date() : null,
+            },
+          })
+          await context.addCookies([{ name: 'axildb_session', value: secret, url: 'http://localhost:3105' }])
+          const page = await context.newPage()
+          const response = await page.goto(url)
+          assert.equal(response?.status(), 200)
+          await page.locator('summary').filter({hasText:'View acquisition record'}).first().click()
+          const body = await page.locator('body').innerText()
+          assert(body.includes('Order 17'))
+          assert.equal(body.includes('Paper 17'), verified)
+          assert.equal((await response!.text()).includes('Paper 17'), verified)
+          await context.close()
+        }
+        console.log('Manager receipt evidence requires verified MFA on the current browser session')
+      } finally {
+        await browser.close()
+      }
+    }
     assert.equal(
       await db.domainEvent.count({
         where: { collectionId, aggregateId: def.id, eventType: 'wishlist.fulfilled' },

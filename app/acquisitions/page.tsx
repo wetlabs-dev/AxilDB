@@ -218,7 +218,7 @@ export default async function AcquisitionPipelinePage({
     )
   const watchDays=(await watchSettings(prisma)).days
   const showWatch=verifiedSession(context)
-  const canViewEvidence = user ? await hasAuthority(prisma, {collectionId:collection.id,userId:user.id}, 'MANAGER') : false
+  const canViewEvidence = user?.twoFactorVerifiedAt ? await hasAuthority(prisma, {collectionId:collection.id,userId:user.id}, 'MANAGER') : false
   const watchManager=user&&showWatch?await watchAccess(prisma,collection.id,user.id,true):false
   const sp = Object.fromEntries(
     Object.entries(await searchParams).filter((p): p is [string, string] => typeof p[1] === 'string')
