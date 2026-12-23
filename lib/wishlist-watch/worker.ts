@@ -18,7 +18,7 @@ import {
   policy,
   proof,
   publicTerm,
-  safeUrl,
+  productLead,
   settings,
   type DB,
   type Settings,
@@ -304,7 +304,7 @@ async function prepare(
         last = l.history[0],
         retailer = x?.retailer ?? last?.vendor ?? null
       if (
-        !safeUrl(l.url) ||
+        !productLead(l.url) ||
         (l.variant && !publicTerm(l.variant)) ||
         blockedSeller(s, p, { url: l.url, retailer: retailer ?? '' })
       )

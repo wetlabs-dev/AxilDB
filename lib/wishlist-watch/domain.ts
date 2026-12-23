@@ -274,6 +274,13 @@ export function consistentEvidence(x: Offer) {
   if (x.stock !== 'IN_STOCK' && x.purchasable) return false
   return true
 }
+// Policy URLs can inform shipping terms but cannot establish a product sighting.
+export function productLead(url: string) {
+  if (!safeUrl(url)) return false
+  const path = decodeURIComponent(new URL(url).pathname).replace(/\/+$/, '')
+  return !/\/(?:shipping(?:[-_](?:policy|information|info|rates|details|and-returns))?|returns?(?:[-_]policy)?|refund[-_]policy|privacy[-_]policy|terms[-_]of[-_]service)(?:\.html?)?$/i.test(path)
+}
+
 export function validObservation(x: Offer) {
   if (
     Object.values(x).some(
@@ -289,7 +296,7 @@ export function validObservation(x: Offer) {
     return false
   if (
     (x.variant && !publicTerm(x.variant)) ||
-    !safeUrl(x.url) ||
+    !productLead(x.url) ||
     !x.title.trim() ||
     !x.retailer.trim() ||
     (x.price !== null && !x.currency)

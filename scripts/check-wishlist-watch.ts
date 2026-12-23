@@ -9,6 +9,7 @@ import {
   identity,
   publicTerm,
   consistentEvidence,
+  validObservation,
   day,
   type Offer,
 } from '../lib/wishlist-watch/domain'
@@ -213,6 +214,7 @@ async function main() {
     totalTokens: 301000,
   }
   assert(Math.abs(estimatedMicros(template(config), usageLong, true) - 46450) <= 1)
+  let shippingOnly = false
   const provider: ResearchProvider = {
     ...openAI,
     available: () => true,
@@ -222,6 +224,9 @@ async function main() {
       assert.equal(body.service_tier, 'default')
       assert.equal(body.store, false)
       assert(!JSON.stringify(body).includes('PRIVATE NEVER SEND'))
+      assert(body.instructions.includes('You have ' + plan.calls + ' web tool calls'))
+      assert.equal(body.instructions.includes('First use open_page'), context.known.length > 0)
+      assert(body.instructions.includes('compare each PRODUCT URL'))
       contexts.push(body.input)
       submits++
       if (attemptLost) throw Error('lost acknowledgment')
@@ -245,7 +250,7 @@ async function main() {
             ...offers.map((o) => ({
               type: 'web_search_call',
               status: 'completed',
-              action: { type: 'open_page', url: o.url },
+              action: { type: 'open_page', url: shippingOnly ? new URL('/shipping/', o.url).href : o.url },
             })),
             { type: 'message', content: [{ type: 'output_text', text: JSON.stringify(data) }] },
           ],
@@ -391,6 +396,23 @@ async function main() {
   await db.plantDefinition.update({ where: { id: p.id }, data: { maximumPurchasePrice: '15' } })
   assert.equal((await unread()).length, 2)
   console.log('G/H/M/Q/S · Restock, broad discovery, cap and price changes passed')
+  // Simulate a historical false positive without changing the underlying factual history.
+  const policyUrl = 'https://example.com/policies/shipping-policy'
+  const legacy = await db.watchListing.create({
+    data: {
+      plantDefinitionId: p.id, collectionId, identity: identity(policyUrl, ''), url: policyUrl,
+      variant: '', eventId: randomUUID(), eventAt: now, verifiedAt: now,
+    },
+  })
+  const legacyObservation = await db.plantObservation.create({
+    data: {
+      plantDefinitionId: p.id, collectionId, listingId: legacy.id, listingUrl: policyUrl,
+      observedAt: now, evidence: { ...first.offer, url: policyUrl },
+    },
+  })
+  await db.watchListing.update({ where: { id: legacy.id }, data: { currentId: legacyObservation.id } })
+  assert.equal((await unread()).length, 2)
+  assert.equal((await opportunities(db, a.id, collectionId, { now, delivery: true })).length, 2)
   await saveDigest(db, a.id, { frequency: 'CYCLE' }, now)
   advance(3601000)
   const sent: string[] = []
@@ -398,6 +420,7 @@ async function main() {
     assert(mail.html.includes('Garden &amp; &lt;Friends&gt;'))
     assert(!mail.html.includes('<Friends>'))
     assert(mail.text.includes('Shipping unknown') && mail.text.includes(listing))
+    assert(!mail.html.includes(policyUrl) && !mail.text.includes(policyUrl))
     sent.push(mail.html)
   }
   await Promise.all([sendWatchDigests(db, now, transport), sendWatchDigests(db, now, transport)])
@@ -451,6 +474,9 @@ async function main() {
   assert.equal((await unread()).length, 0)
   await cycle([sample, extra])
   assert.equal((await unread()).length, 2)
+  assert(!contexts.at(-1)!.includes(policyUrl))
+  assert.equal(await db.watchReceipt.count({ where: { listingId: legacy.id } }), 0)
+  assert.equal((await db.watchListing.findUniqueOrThrow({ where: { id: legacy.id } })).currentId, legacyObservation.id)
   await configure({ ...config, budget: 0 })
   now = addCalendarDays(now, 3)
   assert.equal(await run(), 'IDLE')
@@ -541,6 +567,31 @@ async function main() {
   advance(125000)
   offers = [offers[1]]
   assert.equal(await run(), 'PARTIAL')
+  advance(61 * 60000)
+  assert.equal(await run(), 'PENDING')
+  advance(125000)
+  // Opening the shipping policy cannot verify an in-stock claim for the product.
+  const unreadOffers = async () => (await unread()).map(({ eventId, listingId, offer }) => ({ eventId, listingId, offer }))
+  const beforeUnread = await unreadOffers()
+  const beforeShipping = await db.plantObservation.count()
+  const beforeVerified = await db.watchListing.findMany({
+    where: { plantDefinitionId: many.id }, orderBy: { id: 'asc' }, select: { verifiedAt: true, currentId: true },
+  })
+  const claimed: Offer = { ...items[1], stock: 'IN_STOCK', purchasable: true, evidence: 'PRODUCT' }
+  assert(validObservation(claimed))
+  for (const path of ['/shipping/', '/policies/shipping-policy?country=US', '/pages/%73hipping-info']) {
+    assert(!validObservation({ ...claimed, url: new URL(path, claimed.url).href }))
+  }
+  assert(validObservation({ ...claimed, url: new URL('/products/hoya-free-shipping', claimed.url).href }))
+  offers = [claimed, { ...claimed, url: new URL('/shipping/', claimed.url).href }]
+  shippingOnly = true
+  assert.equal(await run(), 'PARTIAL')
+  shippingOnly = false
+  assert.equal(await db.plantObservation.count(), beforeShipping)
+  assert.deepEqual(await db.watchListing.findMany({
+    where: { plantDefinitionId: many.id }, orderBy: { id: 'asc' }, select: { verifiedAt: true, currentId: true },
+  }), beforeVerified)
+  assert.deepEqual(await unreadOffers(), beforeUnread)
   now = addCalendarDays(now, 3)
   assert.equal(await run(), 'PENDING')
   assert.equal(JSON.parse(contexts.at(-1)!).known.length, 2)
