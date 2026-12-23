@@ -115,6 +115,9 @@ const byId = new Set([
   'plants.taxonomy.read',
   'botany.directory.read',
   'botany.purchases.read',
+  'botany.purchases.orders.read',
+  'botany.purchases.questions.read',
+  'collection.wishlist.watch.read',
   'protocols.progress.read',
   'locations.types.list',
   'botany.wishlist.list',
@@ -166,6 +169,13 @@ export function contractGuide(
   const core = op.handler === 'instances'
   const query = op.handler === 'plantQuery'
   const conditional: string[] = write ? versionGuidance(input, op.id) : []
+  if (op.id.startsWith('botany.purchases.orders.create.'))
+    conditional.push(
+      'Confirm acquisition separately. FULFILLED requires collection.wishlist.fulfill preview and commit. REPEAT_PURCHASE requires collection.wishlist.edit preview and commit.',
+      'Check possible duplicates by date and definition with botany.purchases.orders.read before acknowledging exact IDs.'
+    )
+  if (op.id.startsWith('botany.purchases.questions.resolve.'))
+    conditional.push('Supplier links require botany.purchases.orders.correct preview and commit. Outlet retirement also requires collection.directory.status preview and commit.')
   if (op.id.startsWith('care.group.'))
     conditional.push(
       'At most 50 plant and activity pairs per atomic group. Review each group independently.'
@@ -216,7 +226,7 @@ export function contractGuide(
     : fields.offset
     ? (fields.limit
         ? 'Offset and limit. '
-        : op.id === 'collection.transfer.history'
+        : op.id === 'collection.transfer.history' || op.id === 'collection.wishlist.watch.read'
         ? 'Offset in pages of 50. '
         : 'Offset in pages of 25. ') +
       (output.properties?.nextOffset

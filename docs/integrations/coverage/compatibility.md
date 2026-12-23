@@ -1,5 +1,7 @@
 # REST and MCP compatibility
 
+Phase VII-A adds eight opt-in operations. Watch seller lists still enforce the same Unicode rule on input and output. The discovery schemas describe allowed characters in words because Python clients cannot compile the Unicode property escapes. The authenticated catalog test compiles every published pattern with both JavaScript and Python.
+
 The native release workflow runs both checks offline in the builder. The build already exports OAuth metadata from the registry. Keep that generated file out of the release diff.
 
 ```sh

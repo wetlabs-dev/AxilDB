@@ -12,7 +12,7 @@ import { emitDomainEvent } from '../events/emit'
 
 type Purchase = ReturnType<typeof s.purchase.parse>
 type Sources = Purchase['lines'][number]['sources']
-const links = {
+export const links = {
   plantInstances: { take: 51, orderBy: { id: 'asc' }, include: { plantInstance: true } },
   sources: {
     take: 13,
@@ -39,7 +39,7 @@ async function pendingVendor(db: DB, collectionId: string, entityId: string) {
     },
   })
 }
-function purchaseView(row: RecordRow, tz: string) {
+export function purchaseView(row: RecordRow, tz: string) {
   const {
     collectionId,
     id,
@@ -255,7 +255,7 @@ async function directoryChange(db: DB, ctx: Context, input: unknown): Promise<Pr
   }
 }
 
-async function parties(db: DB, collectionId: string, p: Parameters<typeof validateCommerceSelection>[2]) {
+export async function parties(db: DB, collectionId: string, p: Parameters<typeof validateCommerceSelection>[2]) {
   const { seller, storefront, distributor, outlet } = await validateCommerceSelection(
     db,
     collectionId,
@@ -285,7 +285,7 @@ async function parties(db: DB, collectionId: string, p: Parameters<typeof valida
         .join(' · ') || 'No vendor',
   }
 }
-async function checkSources(db: DB, collectionId: string, rows: Sources) {
+export async function checkSources(db: DB, collectionId: string, rows: Sources) {
   const sources = await validateSourceRows(db, collectionId, rows).catch(() =>
     fail(400, 'invalid_source_selection')
   )
@@ -303,19 +303,21 @@ async function linkSources(db: DB, collectionId: string, acquisitionRecordId: st
       data: rows.map((r, sortOrder) => ({ ...r, collectionId, acquisitionRecordId, sortOrder })),
     })
 }
-async function register(db: DB, ctx: Context, p: Purchase): Promise<Proposal> {
+type ExtendedLine = ReturnType<typeof s.order.parse>['lines'][number]
+export async function register(db: DB, ctx: Context, p: Purchase | ReturnType<typeof s.order.parse>): Promise<Proposal> {
+  const order = 'documents' in p ? p : undefined
   const { collectionId, currency, lines } = p
   const actor = { id: ctx.user.id, role: ctx.user.role },
     createdByUserId = actor.id
   const tz = await zone(db, actor.id),
     acquiredAt = day(p.acquiredDate, tz)
   const seller = await parties(db, collectionId, p)
-  if (lines.reduce((n, l) => n + l.quantity, 0) > 12) return fail(400, 'purchase_limit')
+  if (lines.reduce((n, l) => n + l.quantity, 0) > (order ? 50 : 12)) return fail(400, 'purchase_limit')
   const state: unknown[] = [seller.state, tz, acquiredAt]
   const summary = [
     seller.summary,
     'Confirmed acquisition · ' + p.acquiredDate + ' · ' + tz,
-    'Create active accessions. Wishlist and care history stay unchanged.',
+    order ? 'Create active accessions. Existing care history stays unchanged.' : 'Create active accessions. Wishlist and care history stay unchanged.',
   ]
   const plan: { line: Purchase['lines'][number]; codes: string[] }[] = []
   const next = new Map<string, number>()
@@ -355,6 +357,7 @@ async function register(db: DB, ctx: Context, p: Purchase): Promise<Proposal> {
       [
         plantName(definition),
         codes.join(', '),
+        ...(order ? [(line as ExtendedLine).fulfillmentChoice] : []),
         location?.name ?? 'Unplaced',
         recipe?.recipe.name ?? substrate.mode,
         line.unitPrice === null ? 'Price unknown' : line.unitPrice + ' ' + currency + ' each',
@@ -370,6 +373,7 @@ async function register(db: DB, ctx: Context, p: Purchase): Promise<Proposal> {
         data: {
           collectionId,
           ...seller.ids,
+          ...(order && {orderNumber: order.orderNumber, subtotal:order.subtotal, shippingCost:order.shippingCost, tax:order.tax, totalCost:order.totalCost}),
           acquisitionDate: acquiredAt,
           currency,
           idempotencyKey: 'integration:' + previewId,
@@ -409,7 +413,8 @@ async function register(db: DB, ctx: Context, p: Purchase): Promise<Proposal> {
           quantity,
           potSize,
           specimenSize,
-          fulfillmentChoice: 'KEEP_ACTIVE' as const,
+          fulfillmentChoice: order ? (line as ExtendedLine).fulfillmentChoice : 'KEEP_ACTIVE' as const,
+          observationId: order ? (line as ExtendedLine).observationId : undefined,
         }
         const record = await db.plantAcquisitionRecord.create({
           data: {

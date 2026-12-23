@@ -29,6 +29,8 @@ const names = z
       .min(1)
       .max(100)
       .regex(/^[\p{L}\p{M}\d &.'’_-]+$/u)
+      // Preserve runtime validation without advertising unsupported Unicode escapes to clients.
+      .meta({pattern: undefined, description: 'Seller name using letters, combining marks, digits, spaces and common name punctuation.'})
   )
   .max(20)
 const interval = z.number().int().min(1).max(90)

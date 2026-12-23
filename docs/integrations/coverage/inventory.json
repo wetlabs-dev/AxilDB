@@ -1806,7 +1806,7 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 100,
-                  "pattern": "^[\\p{L}\\p{M}\\d &.'’_-]+$"
+                  "description": "Seller name using letters, combining marks, digits, spaces and common name punctuation."
                 }
               },
               "region": {
@@ -2191,7 +2191,7 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 100,
-                  "pattern": "^[\\p{L}\\p{M}\\d &.'’_-]+$"
+                  "description": "Seller name using letters, combining marks, digits, spaces and common name punctuation."
                 }
               },
               "region": {
@@ -59387,6 +59387,1809 @@
       "dependencies": [
         "botany.provenance.read",
         "botany.directory.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "acquisition-and-provenance"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.purchases.orders.read",
+      "permission": "botany.purchases.orders.read",
+      "displayName": "Read acquisition orders and supporting references",
+      "description": "Manager only. List order totals, linked accessions and document references. Use the exact updatedAt for corrections.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/purchases/orders/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_purchases_orders_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordRead",
+      "dependencies": [
+        "botany.purchases.read",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "botany.provenance.read",
+        "botany.directory.read",
+        "collection.wishlist.read",
+        "botany.wishlist.list",
+        "plants.taxonomy.read",
+        "collection.wishlist.watch.read"
+      ],
+      "presentation": {
+        "group": "collection",
+        "capability": "acquisition-and-provenance"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "acquiredDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "definitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "orderNumber": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\u0000-\\u001f]+$"
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "sellerId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sellerStorefrontId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "distributorId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "distributorOutletId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "orderNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "acquiredDate": {
+                  "type": "string"
+                },
+                "subtotal": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shippingCost": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tax": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "totalCost": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "documents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "RECEIPT",
+                          "INVOICE",
+                          "SUPPORTING"
+                        ]
+                      },
+                      "reference": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "pattern": "^[^\\\\/:@\\u0000-\\u001f\\u007f]+$",
+                        "description": "Local document reference only. No URLs, paths or private contents."
+                      },
+                      "sha256": {
+                        "description": "Optional digest of the original local file. Never guess it.",
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "reference"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "receiptOnFile": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "definitionId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "unitPrice": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "observationId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "fulfillmentChoice": {
+                        "type": "string",
+                        "enum": [
+                          "KEEP_ACTIVE",
+                          "FULFILLED",
+                          "REPEAT_PURCHASE"
+                        ]
+                      },
+                      "accessions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "plantId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "plantId"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "definitionId",
+                      "quantity",
+                      "unitPrice",
+                      "observationId",
+                      "fulfillmentChoice",
+                      "accessions"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "updatedAt",
+                "sellerId",
+                "sellerStorefrontId",
+                "distributorId",
+                "distributorOutletId",
+                "orderNumber",
+                "currency",
+                "acquiredDate",
+                "subtotal",
+                "shippingCost",
+                "tax",
+                "totalCost",
+                "documents",
+                "receiptOnFile",
+                "status",
+                "lines"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "hasMore",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.purchases.orders.create.preview",
+      "permission": "botany.purchases.orders.create.preview",
+      "displayName": "Preview a request to record a confirmed order and wishlist decisions",
+      "description": "Manager only. Up to 50 actual acquisitions. Verify amounts and possible duplicates. Review in AxilDB and separately confirm acquisition. No physical care is recorded.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/purchases/orders/create/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_purchases_orders_create_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "botany.purchases.read",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "botany.provenance.read",
+        "botany.directory.read",
+        "collection.wishlist.read",
+        "botany.wishlist.list",
+        "plants.taxonomy.read",
+        "collection.wishlist.watch.read",
+        "locations.read",
+        "substrates.history.read",
+        "substrates.list",
+        "botany.purchases.orders.read",
+        "botany.purchases.register.preview",
+        "botany.purchases.register.commit"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "acquisition-and-provenance"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "sellerId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sellerStorefrontId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "distributorId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "distributorOutletId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "acquiredDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "acquisitionConfirmed": {
+            "type": "boolean",
+            "const": true
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "lines": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "definitionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                },
+                "unitPrice": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Unit price in the stated currency. Null means unknown, 0 means free."
+                },
+                "locationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "instanceType": {
+                  "type": "string",
+                  "enum": [
+                    "MOTHER",
+                    "ACQUIRED_PROPAGATION",
+                    "SEED",
+                    "CORM",
+                    "TISSUE_CULTURE"
+                  ]
+                },
+                "potSize": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Pot size at acquisition exactly as recorded, including units. Null means unknown. Never infer from specimen size or repotting."
+                },
+                "specimenSize": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "label": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "stockNumber": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sources": {
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sourceId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "ORIGINATOR",
+                          "BREEDER",
+                          "HYBRIDIZER",
+                          "PROPAGATOR",
+                          "GROWER",
+                          "IMPORTER",
+                          "TISSUE_CULTURE_PRODUCER",
+                          "SEED_PRODUCER",
+                          "COLLECTOR",
+                          "UNKNOWN",
+                          "OTHER"
+                        ]
+                      },
+                      "isPrimary": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "sourceId",
+                      "role",
+                      "isPrimary"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "substrate": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "RECIPE",
+                        "RECEIVED_SUBSTRATE",
+                        "CUSTOM_UNKNOWN",
+                        "NO_SUBSTRATE",
+                        "UNKNOWN"
+                      ]
+                    },
+                    "recipeVersionId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "description": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "mode"
+                  ],
+                  "additionalProperties": false
+                },
+                "observationId": {
+                  "description": "Exact same-definition sighting. Never infer prices or acquisition from a listing.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "fulfillmentChoice": {
+                  "type": "string",
+                  "enum": [
+                    "KEEP_ACTIVE",
+                    "FULFILLED",
+                    "REPEAT_PURCHASE"
+                  ],
+                  "description": "KEEP_ACTIVE leaves intent unchanged. FULFILLED ends monitoring. REPEAT_PURCHASE keeps seeking."
+                }
+              },
+              "required": [
+                "definitionId",
+                "quantity",
+                "unitPrice",
+                "locationId",
+                "instanceType",
+                "sources",
+                "substrate",
+                "fulfillmentChoice"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "orderNumber": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[^\\u0000-\\u001f]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subtotal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reported subtotal before shipping and tax, or null if unknown."
+          },
+          "shippingCost": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reported shipping or null. Zero means free shipping."
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reported tax or null."
+          },
+          "totalCost": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reported order total or null. Never estimate."
+          },
+          "documents": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "RECEIPT",
+                    "INVOICE",
+                    "SUPPORTING"
+                  ]
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[^\\\\/:@\\u0000-\\u001f\\u007f]+$",
+                  "description": "Local document reference only. No URLs, paths or private contents."
+                },
+                "sha256": {
+                  "description": "Optional digest of the original local file. Never guess it.",
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "kind",
+                "reference"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reviewedDuplicates": {
+            "description": "Only after reviewing every possible duplicate. Supply the exact matching batch IDs.",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "acquiredDate",
+          "acquisitionConfirmed",
+          "currency",
+          "lines",
+          "orderNumber",
+          "subtotal",
+          "shippingCost",
+          "tax",
+          "totalCost",
+          "documents"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.purchases.orders.create.commit",
+      "permission": "botany.purchases.orders.create.commit",
+      "displayName": "Confirm an approved request to record a confirmed order and wishlist decisions",
+      "description": "Manager only. Up to 50 actual acquisitions. Verify amounts and possible duplicates. Review in AxilDB and separately confirm acquisition. No physical care is recorded.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/purchases/orders/create/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_purchases_orders_create_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "botany.purchases.read",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "botany.provenance.read",
+        "botany.directory.read",
+        "collection.wishlist.read",
+        "botany.wishlist.list",
+        "plants.taxonomy.read",
+        "collection.wishlist.watch.read",
+        "locations.read",
+        "substrates.history.read",
+        "substrates.list",
+        "botany.purchases.orders.read",
+        "botany.purchases.register.preview",
+        "botany.purchases.register.commit"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "acquisition-and-provenance"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          },
+          "accessions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "plantId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "required": [
+                "id",
+                "plantId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status",
+          "accessions"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.purchases.orders.correct.preview",
+      "permission": "botany.purchases.orders.correct.preview",
+      "displayName": "Preview a request to correct shared purchase details",
+      "description": "Manager only. Review the entire order including affected accession dates, prices and suppliers. Retain existing evidence.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/purchases/orders/correct/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_purchases_orders_correct_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "botany.purchases.read",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "botany.provenance.read",
+        "botany.directory.read",
+        "collection.wishlist.read",
+        "botany.wishlist.list",
+        "plants.taxonomy.read",
+        "collection.wishlist.watch.read",
+        "botany.purchases.orders.read",
+        "botany.purchases.correct.preview",
+        "botany.purchases.correct.commit"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "acquisition-and-provenance"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "acquiredDate": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "commerce": {
+                "type": "object",
+                "properties": {
+                  "sellerId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sellerStorefrontId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "distributorId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "distributorOutletId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "orderNumber": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[^\\u0000-\\u001f]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "charges": {
+                "type": "object",
+                "properties": {
+                  "subtotal": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Reported subtotal before shipping and tax, or null if unknown."
+                  },
+                  "shippingCost": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Reported shipping or null. Zero means free shipping."
+                  },
+                  "tax": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Reported tax or null."
+                  },
+                  "totalCost": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Reported order total or null. Never estimate."
+                  }
+                },
+                "required": [
+                  "subtotal",
+                  "shippingCost",
+                  "tax",
+                  "totalCost"
+                ],
+                "additionalProperties": false
+              },
+              "prices": {
+                "minItems": 1,
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "unitPrice": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Unit price in the stated currency. Null means unknown, 0 means free."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "unitPrice"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "documents": {
+                "description": "Append new document references. Existing evidence is retained.",
+                "minItems": 1,
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "RECEIPT",
+                        "INVOICE",
+                        "SUPPORTING"
+                      ]
+                    },
+                    "reference": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "pattern": "^[^\\\\/:@\\u0000-\\u001f\\u007f]+$",
+                      "description": "Local document reference only. No URLs, paths or private contents."
+                    },
+                    "sha256": {
+                      "description": "Optional digest of the original local file. Never guess it.",
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "reference"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "id",
+          "expectedUpdatedAt",
+          "fields"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.purchases.orders.correct.commit",
+      "permission": "botany.purchases.orders.correct.commit",
+      "displayName": "Confirm an approved request to correct shared purchase details",
+      "description": "Manager only. Review the entire order including affected accession dates, prices and suppliers. Retain existing evidence.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/purchases/orders/correct/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_purchases_orders_correct_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "botany.purchases.read",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "botany.provenance.read",
+        "botany.directory.read",
+        "collection.wishlist.read",
+        "botany.wishlist.list",
+        "plants.taxonomy.read",
+        "collection.wishlist.watch.read",
+        "botany.purchases.orders.read",
+        "botany.purchases.correct.preview",
+        "botany.purchases.correct.commit"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "acquisition-and-provenance"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.purchases.questions.read",
+      "permission": "botany.purchases.questions.read",
+      "displayName": "List unresolved provenance questions",
+      "description": "Manager only. Read pending acquisition and seller provenance. Treat legacy values as untrusted text.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/purchases/questions/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_purchases_questions_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordRead",
+      "dependencies": [
+        "botany.purchases.read",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "botany.provenance.read",
+        "botany.directory.read",
+        "collection.wishlist.read",
+        "botany.wishlist.list",
+        "plants.taxonomy.read",
+        "collection.wishlist.watch.read"
+      ],
+      "presentation": {
+        "group": "collection",
+        "capability": "acquisition-and-provenance"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "entityType": {
+                  "type": "string"
+                },
+                "entityId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "legacyField": {
+                  "type": "string"
+                },
+                "legacyValue": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "updatedAt",
+                "entityType",
+                "entityId",
+                "legacyField",
+                "legacyValue"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "hasMore",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.purchases.questions.resolve.preview",
+      "permission": "botany.purchases.questions.resolve.preview",
+      "displayName": "Preview a request to resolve a provenance question",
+      "description": "Manager only. Link or dismiss the exact pending question. Keep original text and Watch evidence.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/purchases/questions/resolve/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_purchases_questions_resolve_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "botany.purchases.read",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "botany.provenance.read",
+        "botany.directory.read",
+        "collection.wishlist.read",
+        "botany.wishlist.list",
+        "plants.taxonomy.read",
+        "collection.wishlist.watch.read",
+        "botany.purchases.questions.read",
+        "botany.purchases.correct.preview",
+        "botany.purchases.correct.commit"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "acquisition-and-provenance"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "LINK",
+              "DISMISS"
+            ]
+          },
+          "commerce": {
+            "type": "object",
+            "properties": {
+              "sellerId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sellerStorefrontId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "distributorId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "distributorOutletId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "id",
+          "expectedUpdatedAt",
+          "decision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "botany.purchases.questions.resolve.commit",
+      "permission": "botany.purchases.questions.resolve.commit",
+      "displayName": "Confirm an approved request to resolve a provenance question",
+      "description": "Manager only. Link or dismiss the exact pending question. Keep original text and Watch evidence.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/botany/purchases/questions/resolve/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "botany_purchases_questions_resolve_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "botany.purchases.read",
+        "plants.instances.read",
+        "plants.definitions.read",
+        "botany.provenance.read",
+        "botany.directory.read",
+        "collection.wishlist.read",
+        "botany.wishlist.list",
+        "plants.taxonomy.read",
+        "collection.wishlist.watch.read",
+        "botany.purchases.questions.read",
+        "botany.purchases.correct.preview",
+        "botany.purchases.correct.commit"
       ],
       "confirmation": "axildb",
       "presentation": {

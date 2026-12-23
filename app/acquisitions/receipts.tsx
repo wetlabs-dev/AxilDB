@@ -1,3 +1,5 @@
+import { documents } from '@/lib/acquisition-evidence'
+import { prisma } from '@/lib/prisma'
 import type { Line } from './receipt-query'
 import { BotanicalName } from '@/components/BotanicalName'
 import { ReceiptText } from 'lucide-react'
@@ -42,9 +44,18 @@ export function money(value: unknown, currency = 'USD') {
   }).format(Number(value))
 }
 
-export function Receipt({ lines, collection }: { lines: Line[]; collection: Collection }) {
+export async function Receipt({
+  lines,
+  collection,
+  canViewEvidence,
+}: {
+  canViewEvidence?: boolean
+  lines: Line[]
+  collection: Collection
+}) {
   const first = lines[0]
   const batch = first.acquisitionBatch?.collectionId === collection.id ? first.acquisitionBatch : null
+  const evidence = batch && canViewEvidence ? await documents(prisma, collection.id, batch.id) : []
   const path = (route: string) => collectionPath(collection.slug, route)
   const qty = lines.reduce((n, row) => n + row.quantity, 0)
   const totals = batch
@@ -160,6 +171,28 @@ export function Receipt({ lines, collection }: { lines: Line[]; collection: Coll
                 )
             )}
           </dl>
+        )}
+        {evidence.length > 0 && (
+          <section className="mt-3 space-y-1">
+            <h4>Supporting documents</h4>
+            <p className="text-sm">References only. Original files stay with the owner.</p>
+            {evidence.map((doc) => (
+              <div key={doc.reference} className="break-words">
+                {doc.kind === 'RECEIPT'
+                  ? 'Receipt'
+                  : doc.kind === 'INVOICE'
+                  ? 'Invoice'
+                  : 'Supporting record'}{' '}
+                · {doc.reference}
+                {doc.sha256 && (
+                  <details>
+                    <summary>File fingerprint (SHA-256)</summary>
+                    <code className="break-all">{doc.sha256}</code>
+                  </details>
+                )}
+              </div>
+            ))}
+          </section>
         )}
         {batch?.sharedNotes && !lines.some((l) => l.notes?.includes(batch.sharedNotes!)) && (
           <p className="mt-2">{formatTypography(batch.sharedNotes)}</p>

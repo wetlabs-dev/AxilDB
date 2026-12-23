@@ -531,5 +531,13 @@
   "collection.wishlist.watch.request.commit": "collection.wishlist.watch.request.commit POST /api/v1/collection/wishlist/watch/request/commit collection_wishlist_watch_request_commit",
   "account.preferences.watch.read": "account.preferences.watch.read POST /api/v1/account/preferences/watch/read account_preferences_watch_read",
   "account.preferences.watch.edit.preview": "account.preferences.watch.edit.preview POST /api/v1/account/preferences/watch/edit/preview account_preferences_watch_edit_preview",
-  "account.preferences.watch.edit.commit": "account.preferences.watch.edit.commit POST /api/v1/account/preferences/watch/edit/commit account_preferences_watch_edit_commit"
+  "account.preferences.watch.edit.commit": "account.preferences.watch.edit.commit POST /api/v1/account/preferences/watch/edit/commit account_preferences_watch_edit_commit",
+  "botany.purchases.orders.read": "botany.purchases.orders.read POST /api/v1/botany/purchases/orders/read botany_purchases_orders_read",
+  "botany.purchases.orders.create.preview": "botany.purchases.orders.create.preview POST /api/v1/botany/purchases/orders/create/preview botany_purchases_orders_create_preview",
+  "botany.purchases.orders.create.commit": "botany.purchases.orders.create.commit POST /api/v1/botany/purchases/orders/create/commit botany_purchases_orders_create_commit",
+  "botany.purchases.orders.correct.preview": "botany.purchases.orders.correct.preview POST /api/v1/botany/purchases/orders/correct/preview botany_purchases_orders_correct_preview",
+  "botany.purchases.orders.correct.commit": "botany.purchases.orders.correct.commit POST /api/v1/botany/purchases/orders/correct/commit botany_purchases_orders_correct_commit",
+  "botany.purchases.questions.read": "botany.purchases.questions.read POST /api/v1/botany/purchases/questions/read botany_purchases_questions_read",
+  "botany.purchases.questions.resolve.preview": "botany.purchases.questions.resolve.preview POST /api/v1/botany/purchases/questions/resolve/preview botany_purchases_questions_resolve_preview",
+  "botany.purchases.questions.resolve.commit": "botany.purchases.questions.resolve.commit POST /api/v1/botany/purchases/questions/resolve/commit botany_purchases_questions_resolve_commit"
 }

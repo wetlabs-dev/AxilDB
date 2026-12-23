@@ -12,6 +12,7 @@ import {
   taxonomicAuthorityWhere,
 } from '../taxonomic-authorities'
 import { emitDomainEvent } from '../events/emit'
+import {readOrderData, reviewOrder} from './order-review'
 import { readCommerce, reviewCommerce } from './purchase-records'
 import { readStock, reviewProduct } from './product-records'
 import { plantName } from '../utils'
@@ -59,6 +60,7 @@ export async function readRecords(db: DB, ctx: Context, op: string, input: Recor
   if(spec)return careServices[spec.domain].read(db,ctx,spec.id,input)
   if(op.startsWith('collection.'))return readAdministration(db,ctx,op,input)
   if (op === 'products.inventory.read') return readStock(db, s.lookup.parse(input))
+  if (/^botany\.purchases\.(orders|questions)\./.test(op)) return readOrderData(db,ctx,op,input)
   if (op.startsWith('botany.')) return readCommerce(db, ctx, op, input)
   if (op === 'plants.taxonomy.read') {
     const p = s.definitions.parse(input),
@@ -465,7 +467,7 @@ async function accessionChange(db: DB, ctx: Context, op: string, input: unknown)
 export async function prepareRecord(db: DB, ctx: Context, operation: string, input: Record<string, unknown>) {
   const op = operation.replace(/\.(preview|commit)$/, '')
   const spec=reviewSpec(operation)
-  const review: Proposal = spec?await careServices[spec.domain].review(db,ctx,spec.id,input):op.startsWith('collection.') ? await reviewAdministration(db,ctx,op,input,definitionChange) : op.startsWith('botany.')
+  const review: Proposal = spec?await careServices[spec.domain].review(db,ctx,spec.id,input):op.startsWith('collection.') ? await reviewAdministration(db,ctx,op,input,definitionChange) : /^botany\.purchases\.(orders|questions)\./.test(op) ? await reviewOrder(db,ctx,op,input) : op.startsWith('botany.')
     ? await reviewCommerce(db, ctx, op, input)
     : op.startsWith('products.') || op.startsWith('recipes.')
     ? await reviewProduct(db, ctx, op, input)

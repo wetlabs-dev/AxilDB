@@ -1,3 +1,4 @@
+import { order as orderInput } from './record-contracts'
 import { resolveModel } from '@/lib/task-models'
 import {prepareDigest,readDigest} from './wishlist-watch'
 import {selfAccess,selfScope,preferences,preparePreferences,resolveLabel} from './core-access'
@@ -76,6 +77,27 @@ async function sessionAccess(db:DB,ctx:IntegrationContext,op:Operation,input:unk
       (op.id.startsWith('care.schedule.') && change.target === 'DEFINITION')) {
     if ((await collectionContext(db, ctx, change.collectionId, 'GARDENER')).role !== 'MANAGER')
       return fail(403, 'manager_required')
+  }
+  if (op.id.startsWith('botany.purchases.orders.create.')) {
+    const {lines, collectionId}=orderInput.parse(input)
+    const needed=new Set<string>()
+    for(const line of lines){
+      if(line.fulfillmentChoice==='FULFILLED')needed.add('collection.wishlist.fulfill')
+      if(line.fulfillmentChoice==='REPEAT_PURCHASE')needed.add('collection.wishlist.edit')
+    }
+    for(const id of needed)for(const suffix of ['.preview','.commit'])
+      await requireCollectionScope(db,ctx,opFor(id+suffix),collectionId)
+  }
+  if (op.id.startsWith('botany.purchases.questions.resolve.')) {
+    const p=input as {id:string;collectionId:string;decision:string;commerce?:unknown}
+    if(p.decision==='LINK'&&p.commerce) {
+      for(const id of ['botany.purchases.orders.read','botany.purchases.orders.correct.preview','botany.purchases.orders.correct.commit'])
+        await requireCollectionScope(db,ctx,opFor(id),p.collectionId)
+    }
+    if(p.decision==='LINK'&&await db.provenanceReconciliationItem.findFirst({
+      where:{collectionId:p.collectionId,id:p.id,entityType:'DistributorOutlet'},select:{id:true}
+    }))for(const suffix of ['.preview','.commit'])
+      await requireCollectionScope(db,ctx,opFor('collection.directory.status'+suffix),p.collectionId)
   }
   if (op.id.startsWith('botany.purchases.pot.edit.')) {
     const p = potChange.parse(input)

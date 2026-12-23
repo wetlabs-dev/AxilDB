@@ -156,6 +156,26 @@
     "operation": "botany.purchases.correct.preview"
   },
   {
+    "sha256": "b54f0c959ad22d709b7fc58ed8a2b0cab452bea481c3be3fe9236d44a40fa550",
+    "operation": "botany.purchases.orders.correct.commit"
+  },
+  {
+    "sha256": "e1ba107bf7ae5b9fd0182544f1785f1cb2057d021d43c17791e62d1cbaafdeff",
+    "operation": "botany.purchases.orders.correct.preview"
+  },
+  {
+    "sha256": "07584eb83a92ceeeea963bb1443a978dd6166958fb4a95f17f94941a27d52e4b",
+    "operation": "botany.purchases.orders.create.commit"
+  },
+  {
+    "sha256": "f2de452ad6631c9404c102ea2829dd82bdf50f1428f5971cb0ce6726cd8618f9",
+    "operation": "botany.purchases.orders.create.preview"
+  },
+  {
+    "sha256": "5fc0f47cc3e1352fd70502410cfa762ebd4d4aede4e832af6c0dc894fe200c62",
+    "operation": "botany.purchases.orders.read"
+  },
+  {
     "sha256": "2ac5b19a18956faf5c97b23949cae2864209cd3abfe969101450c21272ff66a2",
     "operation": "botany.purchases.pot.edit.commit"
   },
@@ -166,6 +186,18 @@
   {
     "sha256": "e7fce21566ca8f09ab370445d5102bc3bda535c98cad5a318eacd63a246ba2ca",
     "operation": "botany.purchases.pot.read"
+  },
+  {
+    "sha256": "a4e59d869d717177aae745ce469b9c1a80bb5eff72212a8d1de7ab467c82d1a2",
+    "operation": "botany.purchases.questions.read"
+  },
+  {
+    "sha256": "bf1e50b287661ba0941fc9ab32d04be3f99b640c7abed46d9ab781bc26ccccc4",
+    "operation": "botany.purchases.questions.resolve.commit"
+  },
+  {
+    "sha256": "45d83b6a4715c85d2ed28291ea8c39d297ea7b262c138fc6f734bf98153af8c4",
+    "operation": "botany.purchases.questions.resolve.preview"
   },
   {
     "sha256": "8b207d83aec175f5fe58b4993b05cad10fb664c69872c91d2d928fd36ce8404f",
@@ -840,11 +872,11 @@
     "operation": "collection.wishlist.watch.monitor.commit"
   },
   {
-    "sha256": "2b69cddcbb650d2f0f8ae4c75e7830c82b39c35a77ea3376240bbe81ddba4a2d",
+    "sha256": "711f7f594b9f6fd7819c0f9d2207fb410c785747a92bd13d4ba4c3f2f1e3dd57",
     "operation": "collection.wishlist.watch.monitor.preview"
   },
   {
-    "sha256": "888c19b519c62ae5d09bbad57ca69cb6697ae2b9285bf846837fbccf4ce88510",
+    "sha256": "d51690e05d2b7901c4e57d0b4dc448164260e2b1c9fcd16c461ff404268db7d3",
     "operation": "collection.wishlist.watch.read"
   },
   {

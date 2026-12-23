@@ -91,7 +91,7 @@ def main(root, current=False):
         current=True
         revision='c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7'
         prefix='axil-operations-old:'
-    # A post-migration installation must start with the 163-table schema.
+    # A baseline which already contains Watch must start on the reviewed 167-table schema.
     baseline = sys.argv[2] if len(sys.argv)==3 and sys.argv[1]=='--current-amd64' else None
     if sys.argv[1:2]==['--current-amd64']:
         require(baseline is not None and web.SHA.fullmatch(baseline) and baseline != REVISION, 'Expected a different baseline commit')
@@ -112,8 +112,11 @@ def main(root, current=False):
         protocols=True
         revision='e7a04a41ad5d3954b48ed1f1f887f5688ff0cc33'
         prefix='axil-workflow-test:'+revision+'-'
-    count=163 if wishlist else 153 if current else 149
+    installed_watch=baseline is not None and bool(web.run('git','ls-tree',baseline,'--',web.watch.PATHS[0]).strip())
+    count=167 if installed_watch else 163 if wishlist else 153 if current else 149
     old=dict(revision=revision,tags={k:prefix+k for k in ('runner','worker','backup')})
+    if installed_watch:
+        old.update(protocols=True,wishlist=True)
     new=dict(protocols=protocols,wishlist=wishlist,revision=REVISION if protocols else 'unknown',tags={k:(PREFIX if protocols else 'axil-phase2:')+k for k in old['tags']})
     if amd64:
         for release in (old,new):

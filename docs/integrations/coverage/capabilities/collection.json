@@ -89,17 +89,22 @@
       "botany.acquisition.preview",
       "botany.acquisition.commit",
       "botany.purchases.register.preview",
-      "botany.purchases.register.commit"
+      "botany.purchases.register.commit",
+      "botany.purchases.orders.read",
+      "botany.purchases.orders.create.preview",
+      "botany.purchases.orders.create.commit"
     ],
-    "coverage": "partial",
-    "detail": "Confirmed acquisition with one to twelve active accessions in a batch. Line-level definition, quantity, optional location, explicit substrate, price, plant type, sizes, label and ranked sources. No wishlist fulfillment, receipt upload, order totals or repot.",
-    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. Applies to the new batch path. Confirm acquisition separately.",
+    "coverage": "limited",
+    "detail": "Record up to 50 active accessions with line-level substrate, location, sizes, ranked sources, unit prices, optional sighting, per-definition wishlist decision and shared order charges. Verify possible duplicates and confirm acquisition separately. Reference documents by local ID. No binary transfer or automatic repotting.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. Applies to the new batch path. Confirm acquisition separately. New order and question operations require Manager access, MFA, collection-wide dependencies and signed-in approval for writes. Check the extra grants for status and supplier changes.",
     "evidence": [
       "lib/integrations/administration.ts",
       "lib/plant-instance-types.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/integrations/purchase-records.ts",
-      "scripts/check-integrations-records.ts"
+      "scripts/check-integrations-records.ts",
+      "lib/integrations/order-review.ts",
+      "scripts/check-integrations-orders.ts"
     ],
     "backlog": [
       "B-COL-02"
@@ -353,17 +358,22 @@
       "botany.acquisition.preview",
       "botany.acquisition.commit",
       "botany.purchases.register.preview",
-      "botany.purchases.register.commit"
+      "botany.purchases.register.commit",
+      "botany.purchases.orders.read",
+      "botany.purchases.orders.create.preview",
+      "botany.purchases.orders.create.commit"
     ],
-    "coverage": "partial",
-    "detail": "Confirmed acquisition with one to twelve active accessions in a batch. Line-level definition, quantity, optional location, explicit substrate, price, plant type, sizes, label and ranked sources. No wishlist fulfillment, receipt upload, order totals or repot.",
-    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. Applies to the new batch path. Confirm acquisition separately.",
+    "coverage": "limited",
+    "detail": "Record up to 50 active accessions with line-level substrate, location, sizes, ranked sources, unit prices, optional sighting, per-definition wishlist decision and shared order charges. Verify possible duplicates and confirm acquisition separately. Reference documents by local ID. No binary transfer or automatic repotting.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. Applies to the new batch path. Confirm acquisition separately. New order and question operations require Manager access, MFA, collection-wide dependencies and signed-in approval for writes. Check the extra grants for status and supplier changes.",
     "evidence": [
       "lib/integrations/administration.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/provenance.ts",
       "lib/integrations/purchase-records.ts",
-      "scripts/check-integrations-records.ts"
+      "scripts/check-integrations-records.ts",
+      "lib/integrations/order-review.ts",
+      "scripts/check-integrations-orders.ts"
     ],
     "backlog": [
       "B-COL-02"
@@ -379,17 +389,22 @@
     ],
     "operations": [
       "botany.purchases.register.preview",
-      "botany.purchases.register.commit"
+      "botany.purchases.register.commit",
+      "botany.purchases.orders.read",
+      "botany.purchases.orders.create.preview",
+      "botany.purchases.orders.create.commit"
     ],
-    "coverage": "partial",
-    "detail": "Confirmed acquisition with one to twelve active accessions in a batch. Line-level definition, quantity, optional location, explicit substrate, price, plant type, sizes, label and ranked sources. No wishlist fulfillment, receipt upload, order totals or repot.",
-    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. Applies to the new batch path. Confirm acquisition separately.",
+    "coverage": "limited",
+    "detail": "Record up to 50 active accessions with line-level substrate, location, sizes, ranked sources, unit prices, optional sighting, per-definition wishlist decision and shared order charges. Verify possible duplicates and confirm acquisition separately. Reference documents by local ID. No binary transfer or automatic repotting.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. Applies to the new batch path. Confirm acquisition separately. New order and question operations require Manager access, MFA, collection-wide dependencies and signed-in approval for writes. Check the extra grants for status and supplier changes.",
     "evidence": [
       "lib/integrations/administration.ts",
       "lib/integrations/audit-contracts.ts",
       "lib/provenance.ts",
       "lib/integrations/purchase-records.ts",
-      "scripts/check-integrations-records.ts"
+      "scripts/check-integrations-records.ts",
+      "lib/integrations/order-review.ts",
+      "scripts/check-integrations-orders.ts"
     ],
     "backlog": [
       "B-COL-02"
@@ -407,11 +422,12 @@
       "botany.provenance.read",
       "intelligence.acquisitions.read",
       "botany.purchases.read",
-      "botany.purchases.pot.read"
+      "botany.purchases.pot.read",
+      "botany.purchases.orders.read"
     ],
     "coverage": "limited",
-    "detail": "Manager purchase view includes vendor, dated price and currency, sizes, directory IDs, source order, related accession IDs, pending vendor question and batch ID. Excludes private notes and receipts. Separate acquired pot lookup includes both stored sizes and all linked accession codes without commercial fields.",
-    "authority": "Existing provenance rules for basic reads. Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
+    "detail": "Manager purchase view includes vendor, dated price and currency, sizes, directory IDs, source order, related accession IDs, pending vendor question and batch ID. Excludes private notes and receipts. Separate acquired pot lookup includes both stored sizes and all linked accession codes without commercial fields. The separate order permission returns charges, linked accessions, historical observation IDs and supporting references. Original files stay private.",
+    "authority": "Existing provenance rules for basic reads. Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. New order and question operations require Manager access, MFA, collection-wide dependencies and signed-in approval for writes. Check the extra grants for status and supplier changes.",
     "evidence": [
       "lib/integrations/botanical.ts",
       "lib/collection-intelligence.ts",
@@ -419,7 +435,9 @@
       "lib/integrations/purchase-records.ts",
       "scripts/check-integrations-records.ts",
       "lib/acquired-pot.ts",
-      "scripts/check-integrations-acquired-pot.ts"
+      "scripts/check-integrations-acquired-pot.ts",
+      "lib/integrations/order-review.ts",
+      "scripts/check-integrations-orders.ts"
     ],
     "backlog": [
       "B-COL-02"
@@ -437,11 +455,14 @@
       "botany.purchases.correct.preview",
       "botany.purchases.correct.commit",
       "botany.purchases.pot.edit.preview",
-      "botany.purchases.pot.edit.commit"
+      "botany.purchases.pot.edit.commit",
+      "botany.purchases.orders.read",
+      "botany.purchases.orders.correct.preview",
+      "botany.purchases.orders.correct.commit"
     ],
-    "coverage": "partial",
-    "detail": "Review linked plant prices and sizes, source replacement and standalone date or commerce correction. Preserve original values and reason. Conflicting graphs, annotated source replacement and changes to shared batch dates or vendors are blocked. A dedicated pot correction can reconcile a size disagreement after explicit review of both values.",
-    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
+    "coverage": "limited",
+    "detail": "Review individual lines or an entire completed order. Propagate confirmed date, unit price and supplier corrections to linked accessions and preserve evidence. Stop for discrepant, ambiguous or inactive links. Correct sizes and ranked sources separately. No annotated chain replacement.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. New order and question operations require Manager access, MFA, collection-wide dependencies and signed-in approval for writes. Check the extra grants for status and supplier changes.",
     "evidence": [
       "lib/integrations/administration.ts",
       "lib/integrations/audit-contracts.ts",
@@ -449,7 +470,9 @@
       "lib/integrations/purchase-records.ts",
       "scripts/check-integrations-records.ts",
       "lib/acquired-pot.ts",
-      "scripts/check-integrations-acquired-pot.ts"
+      "scripts/check-integrations-acquired-pot.ts",
+      "lib/integrations/order-review.ts",
+      "scripts/check-integrations-orders.ts"
     ],
     "backlog": [
       "B-COL-02"
@@ -1527,16 +1550,21 @@
     "operations": [
       "botany.purchases.read",
       "botany.purchases.correct.preview",
-      "botany.purchases.correct.commit"
+      "botany.purchases.correct.commit",
+      "botany.purchases.questions.read",
+      "botany.purchases.questions.resolve.preview",
+      "botany.purchases.questions.resolve.commit"
     ],
-    "coverage": "partial",
-    "detail": "Link or dismiss a pending vendor question for an eligible purchase by exact question version. Keep legacy text. Other reconciliation targets remain native.",
-    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
+    "coverage": "limited",
+    "detail": "List and resolve or dismiss versioned questions for purchases, observations, accession sources, batches and marketplace outlets. Keep legacy text and source annotations. Protect Watch evidence and block ambiguous relationships. Only unused outlets can be retired.",
+    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. New order and question operations require Manager access, MFA, collection-wide dependencies and signed-in approval for writes. Check the extra grants for status and supplier changes.",
     "evidence": [
       "app/provenance-actions.ts",
       "lib/integrations/registry.ts",
       "lib/integrations/purchase-records.ts",
-      "scripts/check-integrations-records.ts"
+      "scripts/check-integrations-records.ts",
+      "lib/integrations/order-review.ts",
+      "scripts/check-integrations-orders.ts"
     ],
     "backlog": [
       "B-COL-05"

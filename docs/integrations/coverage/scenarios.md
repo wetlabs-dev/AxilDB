@@ -8,6 +8,8 @@ The outcome covers the entire requested journey, including the last verification
 
 ## A · New acquisition
 
+For a documented order use `botany.purchases.orders.read` to check duplicates, then `botany.purchases.orders.create.*` and read back the exact batch. Use `botany.purchases.orders.correct.*` to correct shared amounts, dates or suppliers. Check `botany.purchases.questions.read` and use `botany.purchases.questions.resolve.*` for an exact pending question. See [conditional permissions](phase-vii-a.md) before changing wishlist status or an outlet.
+
 **Available with review for confirmed purchases.** Find a local definition through `plants.taxonomy.read` and the seller and sources through `botany.directory.read`. A Manager can use `botany.purchases.register.*` for a batch, then `botany.purchases.read` and `plants.metadata.read` to verify. Use `botany.purchases.correct.*` to correct a line. The earlier `botany.acquisition.*` remains available for simple entries. Use `care.schedule.*` to review care and `documents.report.preview` → `documents.report.generate` for supported reports. No implicit fulfillment or physical care. See B-COL-02 and B-MED-01.
 
 ## B · Correct identification

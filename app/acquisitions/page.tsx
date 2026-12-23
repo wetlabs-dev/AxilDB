@@ -1,3 +1,4 @@
+import { hasAuthority } from '@/lib/protocols/store'
 import {WatchPanel,SightingEvidence} from '@/components/WishlistWatch'
 import {settings as watchSettings,policy as watchPolicy} from '@/lib/wishlist-watch/domain'
 import {verifiedSession,historicalStock,access as watchAccess} from '@/lib/wishlist-watch/listings'
@@ -217,6 +218,7 @@ export default async function AcquisitionPipelinePage({
     )
   const watchDays=(await watchSettings(prisma)).days
   const showWatch=verifiedSession(context)
+  const canViewEvidence = user ? await hasAuthority(prisma, {collectionId:collection.id,userId:user.id}, 'MANAGER') : false
   const watchManager=user&&showWatch?await watchAccess(prisma,collection.id,user.id,true):false
   const sp = Object.fromEntries(
     Object.entries(await searchParams).filter((p): p is [string, string] => typeof p[1] === 'string')
@@ -1324,7 +1326,7 @@ export default async function AcquisitionPipelinePage({
                 <ReceiptText size={20} /> Acquisition records
               </h4>
               {records.groups.map((lines) => (
-                <Receipt key={lines[0].id} lines={lines} collection={collection} />
+                <Receipt canViewEvidence={canViewEvidence} key={lines[0].id} lines={lines} collection={collection} />
               ))}
               {!records.groups.length && (
                 <p className="text-sm text-[var(--ax-muted)]">No recorded acquisitions on this page.</p>
@@ -1387,7 +1389,7 @@ export default async function AcquisitionPipelinePage({
             ))}
           </nav>
           {history.groups.map((lines) => (
-            <Receipt key={lines[0].id} lines={lines} collection={collection} />
+            <Receipt canViewEvidence={canViewEvidence} key={lines[0].id} lines={lines} collection={collection} />
           ))}
           {!history.groups.length && <p>No matching acquisition records.</p>}
           <Pages

@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VII-A](coverage/phase-vii-a.md) adds reviewed purchases, order corrections and provenance decisions. All eight permissions start disabled.
+
 [Phase VI-C release 2](coverage/phase-vi-c-02.md) aligns approval evidence and explains how to review large selections. See [compatibility checks](coverage/compatibility.md) for release gates.
 
 [Phase VI-C release 1](coverage/phase-vi-c-01.md) covers connection prerequisites, history pagination and safe retries. The new self permission starts disabled.

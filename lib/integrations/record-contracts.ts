@@ -1,3 +1,4 @@
+import { documentReference } from '../acquisition-evidence'
 import { z } from 'zod'
 import { validAcquiredPotSize } from '../acquired-pot-size'
 import { plantInstanceTypes } from '../plant-instance-types'
@@ -271,3 +272,114 @@ export const lifecycle = patch.extend({ active: z.boolean() })
 export const productLifecycle = lifecycle.extend({ kind: z.enum(['TREATMENT', 'FERTILIZER']) })
 export type DB = import('@prisma/client').Prisma.TransactionClient
 export type Context = import('./authorization').IntegrationContext
+
+// The original purchase contracts remain available to existing grants.
+const choice = z.enum(['KEEP_ACTIVE', 'FULFILLED', 'REPEAT_PURCHASE'])
+const charges = {
+  subtotal: amount.describe('Reported subtotal before shipping and tax, or null if unknown.'),
+  shippingCost: amount.describe('Reported shipping or null. Zero means free shipping.'),
+  tax: amount.describe('Reported tax or null.'),
+  totalCost: amount.describe('Reported order total or null. Never estimate.'),
+}
+const orderNumber = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[^\u0000-\u001f]+$/)
+  .nullable()
+const orderLine = line.extend({
+  quantity: z.number().int().min(1).max(50),
+  observationId: id
+    .optional()
+    .describe('Exact same-definition sighting. Never infer prices or acquisition from a listing.'),
+  fulfillmentChoice: choice.describe(
+    'KEEP_ACTIVE leaves intent unchanged. FULFILLED ends monitoring. REPEAT_PURCHASE keeps seeking.'
+  ),
+})
+export const order = purchase.extend({
+  orderNumber,
+  ...charges,
+  documents: z.array(documentReference).max(10),
+  lines: z.array(orderLine).min(1).max(50),
+  reviewedDuplicates: z
+    .array(id)
+    .max(20)
+    .optional()
+    .describe('Only after reviewing every possible duplicate. Supply the exact matching batch IDs.'),
+})
+export const orderQuery = scope.extend({
+  ...paging,
+  acquiredDate: z.iso.date().optional(),
+  definitionId: id.optional(),
+  id: id.optional(),
+  orderNumber: orderNumber.unwrap().optional(),
+})
+const ids = { sellerId: str, sellerStorefrontId: str, distributorId: str, distributorOutletId: str }
+export const orderResult = z.strictObject({
+  hasMore: z.boolean(),
+  items: z.array(
+    z.strictObject({
+      ...stamp,
+      ...ids,
+      orderNumber: str,
+      currency: z.string(),
+      acquiredDate: z.string(),
+      subtotal: str,
+      shippingCost: str,
+      tax: str,
+      totalCost: str,
+      documents: z.array(documentReference),
+      receiptOnFile: z.boolean(),
+      status: z.string(),
+      lines: z.array(
+        z.strictObject({
+          id,
+          definitionId: id,
+          quantity: z.number(),
+          unitPrice: str,
+          observationId: str,
+          fulfillmentChoice: choice,
+          accessions: z.array(z.strictObject({ id, plantId: z.string() })),
+        })
+      ),
+    })
+  ),
+})
+export const orderCorrection = patch.extend({
+  fields: z.strictObject({
+    acquiredDate: z.iso.date().optional(),
+    commerce: z.strictObject(commerce).optional(),
+    orderNumber: orderNumber.optional(),
+    charges: z.strictObject(charges).optional(),
+    prices: z
+      .array(z.strictObject({ id, unitPrice: amount }))
+      .min(1)
+      .max(50)
+      .optional(),
+    documents: z
+      .array(documentReference)
+      .min(1)
+      .max(10)
+      .optional()
+      .describe('Append new document references. Existing evidence is retained.'),
+  }),
+})
+export const questions = scope.extend({ ...paging, id: id.optional() })
+export const questionResult = z.strictObject({
+  hasMore: z.boolean(),
+  items: z.array(
+    z.strictObject({
+      ...stamp,
+      entityType: z.string(),
+      entityId: id,
+      legacyField: z.string(),
+      legacyValue: z.string(),
+    })
+  ),
+})
+export const resolution = patch.extend({
+  decision: z.enum(['LINK', 'DISMISS']),
+  commerce: z.strictObject(commerce).optional(),
+  sourceId: id.optional(),
+})

@@ -62,10 +62,10 @@ async function approve(fd: FormData) {
       if(!denied&&['repotChange','careGroup','preparationWrite','protocolReport'].includes(op.handler)&&fd.get('attested')!=='on')throw Error('Confirm the completed care separately.')
       const {row:current}=await loadChange(db,context,op,id,!denied)
       if(!denied && op.handler==='recordChange'){
-        if(op.id==='botany.purchases.register.commit'&&fd.get('acquired')!=='on')throw Error('Confirm the acquisition separately.')
+        if(['botany.purchases.register.commit','botany.purchases.orders.create.commit'].includes(op.id)&&fd.get('acquired')!=='on')throw Error('Confirm the acquisition separately.')
         const report=reportedAction(op.id,current.parameters)
         if(report&&fd.get('reported')!=='on')throw Error('Confirm the reported event separately.')
-        evidence=JSON.stringify({stateHash:current.stateHash,report,acquisitionConfirmed:op.id==='botany.purchases.register.commit'})
+        evidence=JSON.stringify({stateHash:current.stateHash,report,acquisitionConfirmed:['botany.purchases.register.commit','botany.purchases.orders.create.commit'].includes(op.id)})
       }
       if(!denied && op.handler==='preparationWrite'){
         evidence=JSON.stringify({stateHash: current.stateHash, attestation:(current.review as {attestation:unknown}).attestation})
@@ -131,7 +131,7 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
       {preview.consumedAt?<p>Committed.</p>:preview.deniedAt?<p>Denied. Request a new preview to propose different changes.</p>:preparation&&!review.attestation?<p>This review predates the current confirmation. Request a new preview.</p>:!available?<p>Expired. Request a new preview.</p>:preview.approvedAt?<p>Approved. Return to the integration to commit before expiry.</p>:<form action={approve} className="space-y-4">
         <input type="hidden" name="reviewHash" value={preview.stateHash}/>
         {reportedAction(preview.operation,preview.parameters)&&<label className="block"><input type="checkbox" required name="reported"/> {reportedAction(preview.operation,preview.parameters)}</label>}
-        {preview.operation==='botany.purchases.register.commit'&&<label className="block"><input type="checkbox" required name="acquired"/> I confirm these plants were acquired on the stated date with the listed prices and sources.</label>}
+        {['botany.purchases.register.commit','botany.purchases.orders.create.commit'].includes(preview.operation)&&<label className="block"><input type="checkbox" required name="acquired"/> I confirm these plants were acquired on the stated date with the listed prices and sources.</label>}
         {preparation && review.attestation && <fieldset className="space-y-2">
           <legend className="font-semibold">Individual volumes · {review.attestation.measured} measured · {review.attestation.unknown} unknown</legend>
           <label className="block"><input type="checkbox" name="attested" required/> {review.attestation.text}</label>
