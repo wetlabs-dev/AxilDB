@@ -15,17 +15,17 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: b90762ce10cf3379496ce1bd7d5f86dad7709bb8
+          ref: 1086063de6c66918cdb5b47057f22d37ea041e9d
           fetch-depth: 0
           persist-credentials: false
       - name: Check candidate and build both sets of release images
         run: |
           set -euo pipefail
           df -h / /tmp
-          test "$(git rev-parse HEAD)" = b90762ce10cf3379496ce1bd7d5f86dad7709bb8
+          test "$(git rev-parse HEAD)" = 1086063de6c66918cdb5b47057f22d37ea041e9d
           python3 -B scripts/check-workflow-discovery.py --baseline 23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1
           docker build --pull --no-cache -f docker/security/Postgres.Dockerfile -t axil-security-pg:review docker/security
-          for ref in 23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1 b90762ce10cf3379496ce1bd7d5f86dad7709bb8; do
+          for ref in 23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1 1086063de6c66918cdb5b47057f22d37ea041e9d; do
             work=$(mktemp -d)
             git archive "$ref" | tar xf - -C "$work"
             recipe=$(mktemp)
@@ -36,5 +36,5 @@ jobs:
           done
           df -h / /tmp
       - name: Verify preflight, isolated restore, upgrade and rollback
-        run: sudo -n env AXILDB_WORKFLOW_REHEARSAL=b90762ce10cf3379496ce1bd7d5f86dad7709bb8 python3 -IB scripts/deployment-agent/web_rehearsal.py --current-amd64 23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1
+        run: sudo -n env AXILDB_WORKFLOW_REHEARSAL=1086063de6c66918cdb5b47057f22d37ea041e9d python3 -IB scripts/deployment-agent/web_rehearsal.py --current-amd64 23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1
 
