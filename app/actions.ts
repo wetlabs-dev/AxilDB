@@ -2,7 +2,7 @@
 import {setProductAvailability} from '@/lib/product-availability'
 import { reviewCorrection } from '@/lib/protocols/corrections'
 import { transaction as protocolTransaction } from '@/lib/protocols/store'
-import { cleanupGenericEntity, deleteAccessionRecords } from '@/lib/accession-deletion'
+import { preserveWatchHistory, cleanupGenericEntity, deleteAccessionRecords } from '@/lib/accession-deletion'
 import { reminderDeliveryState } from '../lib/reminder-state'
 import {promoteCultivar} from '@/lib/cultivar-service'
 import {correctPropagation,revertSport,suspectSport,archiveAccession,createPropagation,startBloom,establishPlant,recordStability} from '@/lib/botanical-lifecycle'
@@ -1384,6 +1384,7 @@ export async function reviewPlantDefinitionValidationCandidate(fd: FormData) {
       where: { id: candidate.id },
       data: { status: 'APPROVED', reviewedByUserId: user.id, reviewedAt: new Date(), reviewNotes, approvedPlantDefinitionId: validated.id },
     })
+    await preserveWatchHistory(tx,source.id)
     await tx.plantDefinition.delete({ where: { id: source.id } })
     return { candidate, source, validated, collection: candidate.collection, status: 'APPROVED' }
   })
@@ -1676,6 +1677,14 @@ export async function mergePlantDefinition(fd: FormData) {
       }),
     ])
 
+    await tx.$queryRaw`SELECT id FROM "PlantDefinition" WHERE id=${source.id} FOR UPDATE`
+    const dependencies = { plantDefinitionId: source.id }
+    if (source.acquisitionStatus || source.watchPolicy || await tx.watchListing.count({where:dependencies}) ||
+        await tx.watchJob.count({where:dependencies}) || await tx.plantObservation.count({where:dependencies}) ||
+        await tx.acquisitionResearchEntry.count({where:dependencies}) || await tx.plantAcquisitionRecord.count({where:dependencies}) ||
+        await tx.plantDefinitionPreferredSeller.count({where:dependencies}) || await tx.plantDefinitionPreferredDistributor.count({where:dependencies})) {
+      throw new Error('This definition has acquisition history or monitoring records. Keep it separate to preserve those records.')
+    }
     const sourceFollows = await tx.follow.findMany({
       where: { collectionId: collection.id, scope: 'TYPE', entityType: 'PLANT_DEFINITION', entityId: source.id },
       select: { id: true, userId: true },
@@ -1744,6 +1753,7 @@ export async function mergePlantDefinition(fd: FormData) {
       await tx.plantHusbandryGuide.delete({ where: { id: sourceGuide.id } })
     }
 
+    await preserveWatchHistory(tx,source.id)
     await tx.plantDefinition.delete({ where: { id: source.id } })
 
     const newIssues = (await husbandryGraphIssues(tx,collection.id)).filter(issue=>!previousGraphIssues.has(issue))

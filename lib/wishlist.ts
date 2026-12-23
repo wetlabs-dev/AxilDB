@@ -143,7 +143,7 @@ export async function loadWishlistEntries(
       },
       plantObservations: {
         where: options.publicOnly ? { isPublic: true, collectionId } : { collectionId },
-        select: { observedPrice: true, currency: true, observedAt: true, availability: true },
+        select: { observedPrice: true, currency: true, observedAt: true, availability: true,evidence: !options.publicOnly },
         orderBy: { observedAt: 'desc' },
         take: 20,
       },

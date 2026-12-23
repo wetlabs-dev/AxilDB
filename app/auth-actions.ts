@@ -640,16 +640,19 @@ export async function requestMagicLogin(fd: FormData) {
   redirect(pathWithNext('/login?magic=sent', next))
 }
 
+import {digestSchema,nextDelivery} from '@/lib/wishlist-watch/digest'
 export async function updateEmailPreferences(fd: FormData) {
   const user = await requireUser()
   const upgradePreferences = Object.fromEntries(['serverUpgradeCompletedEmailEnabled', 'serverUpgradeCompletedPushEnabled', 'serverUpgradeFailedEmailEnabled', 'serverUpgradeFailedPushEnabled'].map(key => [key, user.role === 'SERVER_ADMIN' && checkbox(fd, key)]))
   const timezone = normalizeTimeZone(val(fd, 'timezone') || defaultTimeZone())
   const careQueueDigestSendTime = timeOfDayFromForm(fd, 'careQueueDigestSendTime', '08:00')
 
+  const previous = await prisma.emailPreference.findUnique({where:{userId:user.id},select:{timezone:true,watchDigest:true}})
   await prisma.emailPreference.upsert({
     where: { userId: user.id },
     update: {
       timezone,
+      watchNextDigestAt: previous?.watchDigest&&previous.timezone!==timezone?nextDelivery(digestSchema.parse(previous.watchDigest),timezone,new Date()):undefined,
       authSecurityEmails: checkbox(fd, 'authSecurityEmails'),
       welcomeEmails: checkbox(fd, 'welcomeEmails'),
       generalReminders: checkbox(fd, 'generalReminders'),

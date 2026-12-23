@@ -681,7 +681,7 @@ export default async function Dashboard({
             <div>
               <h3 className="font-serif text-2xl font-semibold">{formatTypography(briefing.title)}</h3>
               <p className="mt-1 text-sm text-stone-600">
-                {briefing.status === 'READY' ? 'AI generated' : briefing.status === 'FAILED' ? 'Fallback after AI failure' : 'Fallback summary'} ·{' '}
+                {briefing.status === 'READY' ? 'AI generated' : ['GENERATING', 'QUEUED'].includes(briefing.status) ? 'Local summary · daily note pending' : briefing.status === 'FAILED' ? 'Fallback after AI failure' : 'Fallback summary'} ·{' '}
                 {fmtDate(briefing.generatedAt, briefing.timezone)} · {briefing.localDate} ({briefing.timezone})
               </p>
             </div>

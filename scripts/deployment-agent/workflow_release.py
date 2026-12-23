@@ -5,12 +5,12 @@ NAME = '20261217200000_longitudinal_protocols'
 SQL = 'prisma/migrations/' + NAME + '/migration.sql'
 CHECKSUM = 'cc69aa4b933da12072ea7b54251a65f2b6f11ab4323a4ecfbf5339772ddcfb14'
 BLOBS = {
-    'scripts/migration/cli.py': '14b2a8f852018d8ade0893eafa31674b2d0ddd2b',
-    'README.md': '5771dcf89955429da212808a3b3f05b683290da2',
+    'scripts/migration/cli.py': 'ba6385ff9626a0c4a11ef0b8d0970fb6e991e25b',
+    'README.md': '378772ac5f9031f1969e6f8570483308b8e81841',
     SQL: 'fdf97df7b07f7ea11d46ce77d804699dcf5a0dd1',
-    'prisma/schema.prisma': 'c0b5cf16e3ea336845ad4218e769e3b7045cd176',
-    'docker/phase2/roles.sql': '0ccf771c7c50e8f84dd71179a7c7e91ded2f1a8f',
-    'public/manual/USER_MANUAL.md': '4181fb9fc829c06fc9238210e5db256a44e53b6a',
+    'prisma/schema.prisma': '0d861c7cdfdac758002cf826bb8109cb84eadbe2',
+    'docker/phase2/roles.sql': 'f4e2bf40faafed27e143dc7375ce7ada2b602000',
+    'public/manual/USER_MANUAL.md': '3cdd66b2853d1f3946eb1e6bac852c6aef31f0ac',
 }
 
 
@@ -141,9 +141,9 @@ BASELINE_WRITE_DRIFT = write_drift_sql(preflight=True)
 WRITE_DRIFT = write_drift_sql()
 
 
-def verify(db):
+def verify(db, *, watch=False):
     require(query(db, WRITE_DRIFT) == 'f', 'Workflow write privilege drift')
-    require(query(db, TABLES) == 'axil_migrate|163', 'Unexpected workflow table ownership')
+    require(query(db, TABLES) == ('axil_migrate|167' if watch else 'axil_migrate|163'), 'Unexpected workflow table ownership')
     require(query(db, """SET ROLE axil_app;
       SELECT count(*) FROM public.protocol_review_epoch WHERE generation IS NOT NULL""") == '1',
       'Workflow review identity unavailable')

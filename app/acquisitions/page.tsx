@@ -1,3 +1,6 @@
+import {WatchPanel,SightingEvidence} from '@/components/WishlistWatch'
+import {settings as watchSettings,policy as watchPolicy} from '@/lib/wishlist-watch/domain'
+import {verifiedSession,historicalStock,access as watchAccess} from '@/lib/wishlist-watch/listings'
 import { BotanicalName } from '@/components/BotanicalName'
 import { formatTypography } from '@/lib/typography'
 import { plantDisplayName, taxonomyLabel } from '@/lib/utils'
@@ -212,6 +215,9 @@ export default async function AcquisitionPipelinePage({
         <LinkButton href={path('/wishlist')}>Plant Wishlist</LinkButton>
       </Card>
     )
+  const watchDays=(await watchSettings(prisma)).days
+  const showWatch=verifiedSession(context)
+  const watchManager=user&&showWatch?await watchAccess(prisma,collection.id,user.id,true):false
   const sp = Object.fromEntries(
     Object.entries(await searchParams).filter((p): p is [string, string] => typeof p[1] === 'string')
   )
@@ -474,7 +480,7 @@ export default async function AcquisitionPipelinePage({
             },
             plantObservations: {
               where: collectionWhere,
-              include: parties,
+              include: {...parties,listing:true},
               orderBy: [{ observedAt: 'desc' }, { id: 'desc' }],
               skip: (sightingPage - 1) * chapterSize,
               take: chapterSize + 1,
@@ -1218,10 +1224,11 @@ export default async function AcquisitionPipelinePage({
                 href={(n) => href({ journal: n }, 'journal')}
               />
             </Card>
-            <Card id="sightings">
+            <Card id="sightings" className="scroll-mt-20">
               <h4 className="mb-3 flex items-center gap-2 font-serif text-xl font-semibold">
                 <Binoculars size={20} /> Seller sightings
               </h4>
+              {user&&showWatch&&<WatchPanel plant={selected} slug={collection.slug} userId={user.id}/>}
               {prices.map((p) => (
                 <p key={p.currency} className="mb-3 text-sm text-[var(--ax-muted)]">
                   Observed · {p.currency} · Low {money(p._min.observedPrice, p.currency)} · Average{' '}
@@ -1239,7 +1246,10 @@ export default async function AcquisitionPipelinePage({
                   {fields('sighting')}
                   <Field label="Date observed" name="observedAt" type="date" defaultValue={today} max={today} />
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label="Seller name (if unlisted)" name="vendor" />
+                    <p className="text-sm sm:col-span-2">Use public product details only. Monitoring may share seller names, listing URLs and variants with the research provider.</p>
+                    <Field label="Listing URL" name="listingUrl" type="url" maxLength={1500} placeholder="https://…" />
+                    <Field label="Product variant (optional)" name="variant" maxLength={120}/>
+                    <Field label="Seller name (if unlisted)"  name="vendor" />
                     <Select label="Availability when seen" name="availability" defaultValue="UNKNOWN">
                       {availabilities.map(([value, label]) => (
                         <option key={value} value={value}>
@@ -1273,8 +1283,7 @@ export default async function AcquisitionPipelinePage({
               {selected.plantObservations.slice(0, chapterSize).map((o) => (
                 <article key={o.id} className="mt-4 space-y-2 border-t pt-4 text-sm">
                   <p className="text-xs font-semibold text-[var(--ax-primary)]">
-                    {formatDate(o.observedAt)} · {availabilities.find(([v]) => v === o.availability)?.[1]} when
-                    seen{o.isPublic ? ' · Public observation' : ''}
+                    {formatDate(o.observedAt)} · {historicalStock(o.evidence)??availabilities.find(([v]) => v === o.availability)?.[1]} when seen{o.isPublic ? ' · Public observation' : ''}
                   </p>
                   <div className="flex flex-wrap justify-between gap-2">
                     <h5 className="font-serif text-lg font-semibold">{partyLabel(o)}</h5>
@@ -1286,9 +1295,10 @@ export default async function AcquisitionPipelinePage({
                   </div>
                   {(o.specimenSize || o.condition) && (
                     <p>
-                      {formatTypography(o.specimenSize, { mode: 'measurement' })} {formatTypography(o.condition)}
+                      {formatTypography(o.specimenSize, { mode: 'measurement' })} {formatTypography(o.watchJobId?o.condition?.toLowerCase().replaceAll('_',' '):o.condition)}
                     </p>
                   )}
+                  {showWatch&&<SightingEvidence item={o} slug={collection.slug} manage={watchManager} days={watchPolicy(selected).days??watchDays}/>}
                   {o.notes && <p className="whitespace-pre-wrap">{formatTypography(o.notes)}</p>}
                   {canEdit && (
                     <Link

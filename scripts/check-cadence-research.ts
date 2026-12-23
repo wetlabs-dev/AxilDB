@@ -82,7 +82,7 @@ assert.ok(cadenceResearchInstructions.includes('Never fabricate citations'))
 
 assert.match(
   process.env.DATABASE_URL || '',
-  /localhost:55439\/axildb(?:\?|$)/,
+  /(?:localhost:55439\/axildb|127\.0\.0\.1:55445\/axildb_deferred_test)(?:\?|$)/,
   'Use only the disposable local test database.'
 )
 const db = new PrismaClient()
@@ -303,10 +303,10 @@ async function main() {
     })
     await db.aiCuratorSettings.upsert({
       where: { id: 'global' },
-      create: { id: 'global', enabled: true, model: 'fixture-model' },
+      create: { id: 'global', enabled: true, deferredCurator: true, model: 'gpt-6-luna' },
       update: {
-        enabled: true,
-        model: 'fixture-model',
+        enabled: true, deferredCurator: true,
+        model: 'gpt-6-luna',
         concurrency: 1,
         dailyBudgetDollars: 100,
         monthlyBudgetDollars: 100,
@@ -403,14 +403,14 @@ async function main() {
       }),
       2
     )
-    // Provider failures back off and exhaust rather than losing work.
+    // Explicit rate rejections back off and exhaust rather than losing work.
     await db.careCadenceProposal.updateMany({
       where: { plantDefinitionId: d.id, activity: 'GENERAL_INSPECTION' },
       data: { status: 'REJECTED' },
     })
     await enqueueCadenceResearch(db, { definitionId: d.id, explicit: true })
     globalThis.fetch = async () => {
-      throw new Error('Simulated provider outage')
+      return Response.json({error:{code:'rate_limit_exceeded'}}, {status:429})
     }
     const retryJob = await db.aiCuratorJob.findFirstOrThrow({
       where: {
@@ -537,7 +537,7 @@ async function main() {
     if (settingsBefore)
       await db.aiCuratorSettings.update({
         where: { id: 'global' },
-        data: {...settingsBefore,calibrationPolicy:settingsBefore.calibrationPolicy ?? Prisma.DbNull},
+        data: {...settingsBefore,taskModels:settingsBefore.taskModels ?? Prisma.DbNull,calibrationPolicy:settingsBefore.calibrationPolicy ?? Prisma.DbNull,wishlistWatch:settingsBefore.wishlistWatch ?? Prisma.DbNull},
       })
     else await db.aiCuratorSettings.deleteMany({ where: { id: 'global' } })
     await db.$disconnect()

@@ -23,6 +23,7 @@ from routine_release import (ACTIVE, FILE, PLAN, JOURNAL, SHA, ORIGIN, activate,
 from host_evidence import scan
 from tempfile import TemporaryDirectory
 import workflow_release as workflow
+import watch_release as watch
 
 BASE='c1caeec588a5daad30995a34fea427a94f6a8d1a'
 MAIN='7c73eb319b541f958dcd0a4e32d5fe930daffaed'
@@ -44,28 +45,40 @@ def migration():
 
 def schema(db):
     result=query(db,TABLES)
-    require(result in ('axil_migrate|149','axil_migrate|153','axil_migrate|163'),'Unexpected schema ownership or table count')
+    require(result in ('axil_migrate|149','axil_migrate|153','axil_migrate|163','axil_migrate|167'),'Unexpected schema ownership or table count')
     rows=query(db,'''SELECT migration_name || ':' || checksum FROM "_prisma_migrations"
-        WHERE rolled_back_at IS NULL AND (finished_at IS NULL OR migration_name IN ('20261213190000_inspections','20261217200000_longitudinal_protocols'))
+        WHERE rolled_back_at IS NULL AND (finished_at IS NULL OR migration_name IN ('20261213190000_inspections','20261217200000_longitudinal_protocols','20261221180000_wishlist_watch','20261221193000_watch_recovery','20261221210000_deferred_ai','20261222160000_curator_catalog_read','20261222220000_task_models'))
         ORDER BY migration_name''')
     require(query(db,'SELECT count(*) FROM "_prisma_migrations" WHERE rolled_back_at IS NULL AND finished_at IS NULL')=='0',
             'Unfinished migration')
     count=int(result.split('|')[1])
     expected=[] if count==149 else [NAME+':'+CHECKSUM]
-    if count==163:
+    if count in (163,167):
         expected.append(workflow.NAME+':'+workflow.CHECKSUM)
+    if count==167:
+        expected.extend(name+':'+sha for name,sha in watch.MIGRATIONS.items())
     require(rows.splitlines()==expected,'Migration history drift')
     return count
 
 
-def migrate_target(db, baseline, protocols):
+def migrate_target(db, baseline, protocols, wishlist=False):
     require(schema(db)==baseline,'Database changed before migration')
     if baseline==149:
         migrate(db)
     if baseline<163 and protocols:
         workflow.apply(db,schema)
-    if schema(db)==163:
+    if wishlist:
+        require(protocols and baseline in (163,167),'Unsupported Watch baseline')
+        if baseline==163:
+            workflow.verify(db)
+            watch.apply(db,schema)
+        require(schema(db)==167,'Watch migration failed')
+        watch.verify(db)
+        workflow.verify(db,watch=True)
+    elif schema(db)==163:
         workflow.verify(db)
+    else:
+        require(schema(db)<163,'Refusing a release without Watch support')
     permissions(db)
 
 
@@ -128,13 +141,23 @@ SECURITY_PATHS = (
     'scripts/security/test-postgres-refresh.sh',
     'scripts/security/test-proxy-refresh.sh',
 )
+DEPENDENCY_BLOBS = {
+    'docker/security/npm/package-lock.json': 'fecf4ed420a954de95bd85f68d6c98b93adec02d',
+    'docker/security/npm/package.json': '98a9a52903e1d812c68e0e631211511fc90f799f',
+    'package-lock.json': 'b92d1820d5cf7d9f656a8c8e271b351f264d45af',
+}
 BUILD_INPUTS = {
     'Dockerfile': '11bacfe94fe3288ed004843c6599cc2e34edf418b335d1ff0d323697cf27a5d3',
     'docker/security/npm/adapt-build.cjs': '5fd92d2668cb5ac0c12fc39734d77d578afc3b0dfe513267f4c2853dae451f65',
-    'docker/security/npm/package-lock.json': 'd9d9b23eb68ad47f9710836e254cc9be5f3832b0500650aa014df5e1cc665cf7',
-    'docker/security/npm/package.json': '30ad2e190a25c8d71278dee5445defd19859ba796e541c84762f501a0fe23d5e',
-    'package-lock.json': '79f2020e71c7c8b1758fdb524bfd626e316b859c254230c66eaab4b89b7869f2',
+    'docker/security/npm/package-lock.json': 'f23d88984a7bf118c78a0ec733b0604249d32ea1a9813595c1b3a6c6457eb4db',
+    'docker/security/npm/package.json': 'ab84a33bfe6d098fcd4461f951439a95a34f884f3b87457e3e6953f95dacc5c1',
+    'package-lock.json': 'c665cac8ede412aadac0b4838057a8dccf4c3c0a00eeea5ac6323199aedc0a42',
 }
+
+
+def reviewed_dependencies(revision):
+    return all(git('ls-tree',revision,'--',path)==f'100644 blob {oid}\t{path}'
+               for path,oid in DEPENDENCY_BLOBS.items())
 
 
 def check_security_transition(old, target):
@@ -147,18 +170,22 @@ def check_security_transition(old, target):
         git('merge-base','--is-ancestor',STORAGE_CLOSEOUT,target)
     git('diff','--exit-code','--no-ext-diff',STORAGE_CLOSEOUT if updated else SECURITY_RELEASE,
         target,'--',*REVIEW_FILES)
-    git('diff','--exit-code','--no-ext-diff',SECURITY_RELEASE,target,'--',*SECURITY_PATHS)
+    # Only this complete pinned set can replace the original dependency graph.
+    require(reviewed_dependencies(target),'Unreviewed dependency inputs')
+    fixed=[name for name in SECURITY_PATHS if name not in DEPENDENCY_BLOBS]
+    git('diff','--exit-code','--no-ext-diff',SECURITY_RELEASE,target,'--',*fixed)
     if old != SECURITY_BASE:
         git('merge-base','--is-ancestor',SECURITY_RELEASE,old)
         archived = bool(git('ls-tree',old,'--',ARCHIVE))
         require(not archived or updated, 'Cannot revert the security register')
         git('diff','--exit-code','--no-ext-diff',STORAGE_CLOSEOUT if archived else SECURITY_RELEASE,
             old,'--',*REVIEW_FILES)
-        git('diff','--exit-code','--no-ext-diff',SECURITY_RELEASE,old,'--',*SECURITY_PATHS)
+        paths=fixed if reviewed_dependencies(old) else SECURITY_PATHS
+        git('diff','--exit-code','--no-ext-diff',SECURITY_RELEASE,old,'--',*paths)
     return updated
 
 
-def prepare_inputs(source,revision,role):
+def prepare_inputs(source,revision,role,dependency_revision=None):
     # The old revision is immutable. Overlay only the reviewed build inputs
     # in its disposable archive. Never execute or modify the Git checkout.
     recovery = revision == SECURITY_BASE
@@ -167,9 +194,12 @@ def prepare_inputs(source,revision,role):
         path=source/name
         require(not path.is_symlink() and path.resolve().is_relative_to(source.resolve()),
                 'Unexpected build input path')
-        if recovery:
+        overlay=role=='recovery' and dependency_revision and name in DEPENDENCY_BLOBS
+        if recovery or overlay:
+            origin=dependency_revision if overlay else SECURITY_RELEASE
+            require(SHA.fullmatch(origin),'Invalid build input revision')
             with path.open('wb') as stream:
-                run('git','--git-dir',CACHE,'cat-file','blob',SECURITY_RELEASE+':'+name,
+                run('git','--git-dir',CACHE,'cat-file','blob',origin+':'+name,
                     stdout_file=stream,timeout=30)
         require(path.is_file() and digest(path)==expected,'Unreviewed build input: '+name)
 
@@ -193,10 +223,14 @@ def discover(old):
         runtime=[p for p in paths if not p.startswith(('scripts/deployment-agent/','scripts/check-'))
                  and p not in ('AGENTS.md','docs/security/web-updater.md')]
         reviewed=check_security_transition(old,target)
+        runtime=[p for p in runtime if p not in DEPENDENCY_BLOBS]
         if reviewed:
             runtime=[p for p in runtime if p not in REVIEW_FILES]
         if old==SECURITY_BASE:
             runtime=[p for p in runtime if p not in SECURITY_PATHS]
+        if any(path in watch.PATHS for path in runtime):
+            watch.verify_target(git,target)
+            runtime=[path for path in runtime if path not in watch.PATHS]
         if any(path in workflow.BLOBS for path in runtime):
             workflow.verify_target(git,target)
             runtime=[path for path in runtime if path not in workflow.BLOBS]
@@ -217,16 +251,26 @@ def review(old,target,actor,applied):
     inventory=[]
     files=[] if applied>=153 else [dict(path=SQL,blob=git('rev-parse',target+':'+SQL),
                                     sql=migration()+'\n'+GRANTS,requiresApproval=True)]
+    wishlist=bool(git('ls-tree',target,'--',watch.PATHS[0]))
+    if wishlist:
+        require(applied in (163,167),'Watch requires the reviewed Workflow baseline')
+        watch.verify_target(git,target)
+        if applied==163:
+            files.extend(watch.review_files())
+        else:
+            watch.verify(DB)
+    else:
+        require(applied!=167,'Refusing a release without Watch support')
     if git('ls-tree',target,'--',workflow.SQL):
         if applied<163:
             files.append(workflow.review_file(git,target))
             inventory.append(dict(name='Historical checklists',ok=True,message=workflow.legacy_inventory(DB)))
         else:
             workflow.verify_target(git,target)
-            workflow.verify(DB)
+            workflow.verify(DB,watch=applied==167)
     else:
         require(applied<163,'Refusing a release without workflow support')
-    stamp=['secure-rebuild-workflows-v2',SECURITY_RELEASE,applied,actor,old['revision'],target,files,digest(FILE),inspect(DB)['Id'],old['ids']]
+    stamp=['secure-rebuild-workflows-v3',SECURITY_RELEASE,BUILD_INPUTS,applied,actor,old['revision'],target,files,digest(FILE),inspect(DB)['Id'],old['ids']]
     if inventory:
         stamp.append(inventory)
     token=hashlib.sha256(json.dumps(stamp,sort_keys=True).encode()).hexdigest()
@@ -237,7 +281,7 @@ def review(old,target,actor,applied):
                              message='Verified. Build and scan precede downtime.'),
                         *inventory,
                         dict(name='Owner recovery and downtime approval',ok=True,
-                             message='Both images use the reviewed d016eb6 build inputs. Proceed only with a fresh verified off-host VM recovery point. Approve downtime, both image rebuilds and the displayed database changes. Image recovery retains schema changes.')])
+                             message='The candidate and recovery images both use the reviewed dependency refresh. Proceed only with a fresh verified off-host VM recovery point. Approve downtime, both image rebuilds and the displayed database changes. Image recovery retains schema changes.')])
 
 
 KINDS = ('runner','worker','backup')
@@ -277,7 +321,7 @@ def verify_packages(kind,image):
     print(kind,result,flush=True)
 
 
-def rebuild(folder,revision,role):
+def rebuild(folder,revision,role,dependency_revision=None):
     require(SHA.fullmatch(revision) and role in ('incoming','recovery'),'Invalid build')
     version=dict(revision=revision,tags={},ids={})
     source=folder/role
@@ -286,7 +330,7 @@ def rebuild(folder,revision,role):
     git('archive','--format=tar','--output',archive,revision)
     run('tar','--no-same-owner','-xf',archive,'-C',source,umask=0o022)
     recipe=folder/(role+'.Dockerfile')
-    prepare_inputs(source,revision,role)
+    prepare_inputs(source,revision,role,dependency_revision)
     runtime_file(source,recipe)
     refresh=secrets.token_hex(16)
     with TemporaryDirectory(prefix='axildb-build-') as tmp:
@@ -327,7 +371,7 @@ def verify_pair(folder,new,recovery):
 
 def build(folder,old,target):
     check_security_transition(old['revision'],target)
-    recovery=rebuild(folder,old['revision'],'recovery')
+    recovery=rebuild(folder,old['revision'],'recovery',target)
     new=rebuild(folder,target,'incoming')
     for name in BUILD_INPUTS:
         require(digest(folder/'incoming'/name)==digest(folder/'recovery'/name)==BUILD_INPUTS[name],
@@ -342,7 +386,7 @@ def exercise(folder,db,old,new,applied):
     config=json.loads((folder/'compose.json').read_text())
     before=query(db,OAUTH)
     compose(folder,'stop','app')
-    migrate_target(db,applied,new['protocols'])
+    migrate_target(db,applied,new['protocols'],new.get('wishlist',False))
     for release in (new,old):
         # Both revisions must boot on the upgraded copy before touching production.
         data=json.loads(json.dumps(config))
@@ -364,6 +408,7 @@ def deploy(old,target,applied,req,progress):
     progress('BUILDING','Rebuilding and scanning both the current recovery revision and incoming release.')
     new,recovery=build(folder,old,target)
     new['protocols']=bool(git('ls-tree',target,'--',workflow.SQL))
+    new['wishlist']=bool(git('ls-tree',target,'--',watch.PATHS[0]))
     progress('BUILDING','Checking refreshed recovery images against a separate isolated backup before downtime.')
     backup_test(recovery,stopped=False,expected_tables=applied)
     check_images(recovery)
@@ -401,7 +446,7 @@ def deploy(old,target,applied,req,progress):
         check_images(new)
         check_images(recovery)
         progress('MIGRATING','Checking and applying reviewed migrations and restricted grants.')
-        migrate_target(DB,applied,new['protocols'])
+        migrate_target(DB,applied,new['protocols'],new['wishlist'])
         record['step']='activating'
         write(LOG,record)
         progress('DEPLOYING','Starting the new application and workers.')

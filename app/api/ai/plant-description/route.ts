@@ -1,3 +1,6 @@
+import { modelFor } from '@/lib/task-models'
+import { prisma } from '@/lib/prisma'
+import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { RequestLimiter } from '@/lib/request-limiter'
 import { NextResponse } from 'next/server'
 import { audit } from '@/lib/auth'
@@ -54,11 +57,11 @@ export async function POST(req: Request) {
   }
 
   const name = acceptedPlantName({ genus, species: species || null, cultivarName })
-  const model = process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL
+  const model = await modelFor(prisma, 'description', process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL)
   const prompt = `Write a brief botanical description of ${name} in under 40 words.`
 
   try {
-    const response = await fetch(OPENAI_RESPONSES_URL, {
+    const response = await providerFetch(OPENAI_RESPONSES_URL, {
       signal: AbortSignal.timeout(120_000),
       method: 'POST',
       headers: {
@@ -75,6 +78,7 @@ export async function POST(req: Request) {
     })
 
     const payload = await response.json().catch(() => ({}))
+    await checkInteractiveCredits(payload)
     if (!response.ok) {
       const message = payload.error?.message || 'OpenAI description request failed.'
       await recordAiUsage({ collectionId: collection.id, userId: user.id, feature: 'AI_DESCRIPTION', model, success: false, error: message })

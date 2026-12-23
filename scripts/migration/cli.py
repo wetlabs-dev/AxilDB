@@ -43,6 +43,26 @@ def invalidate_restored_credentials(db, restored):
     UPDATE public."TwoFactorRecoveryCode" SET "usedAt"=now() WHERE "usedAt" IS NULL;
     UPDATE public."UserTwoFactor" SET "recoveryCodesCiphertext"=NULL
       WHERE "recoveryCodesCiphertext" IS NOT NULL;
+    DO $watch$ BEGIN
+      IF to_regclass('public."DeferredAiRequest"') IS NOT NULL THEN
+        UPDATE "AiCuratorSettings" SET "deferredCurator"=false,"deferredImages"=false,"deferredBriefings"=false;
+        UPDATE "DeferredAiRequest" SET state='REVIEW',"providerId"=NULL WHERE "activeKey" IS NOT NULL;
+      END IF;
+      IF to_regclass('public."WatchJob"') IS NOT NULL THEN
+        UPDATE "AiCuratorSettings" SET "wishlistWatch"=jsonb_set("wishlistWatch",'{enabled}','false') WHERE "wishlistWatch" IS NOT NULL;
+        UPDATE "WatchJob" SET state='CANCELLED',reason='RESTORED',"activeKey"=NULL,"finishedAt"=now(),lease=NULL
+          WHERE state IN ('QUEUED','BUDGET') AND "reservedMicros"=0;
+        UPDATE "WatchJob" SET state='UNCERTAIN',reason='RESTORED',lease=NULL
+          WHERE "finishedAt" IS NULL AND "reservedMicros">0;
+        UPDATE "WatchListing" SET issue='RESTORED';
+        UPDATE "WatchReceipt" SET delivery='UNCERTAIN' WHERE delivery IN ('PENDING','SENDING');
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='EmailPreference' AND column_name='watchDigestAfter') THEN
+          UPDATE "EmailPreference" SET "watchDigestAfter"=now();
+        END IF;
+        UPDATE "EmailPreference" SET "watchDigest"=jsonb_set("watchDigest",'{frequency}','"OFF"'),
+          "watchNextDigestAt"=NULL,"watchDigestState"='RESTORED' WHERE "watchDigest" IS NOT NULL;
+      END IF;
+    END $watch$;
     """ if restored else ''
     db.sql("BEGIN;" + browser + """DO $$ BEGIN
       IF to_regclass('public."OAuthArtifact"') IS NOT NULL THEN

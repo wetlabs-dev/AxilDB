@@ -1,3 +1,6 @@
+import { modelFor } from '@/lib/task-models'
+import { prisma } from '@/lib/prisma'
+import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { RequestLimiter } from '@/lib/request-limiter'
 import { NextResponse } from 'next/server'
 import { audit } from '@/lib/auth'
@@ -96,7 +99,7 @@ export async function POST(req: Request) {
   const productType = trimmedString(body.productType, 80)
   if (!name && !brand) return NextResponse.json({ error: 'Product name or brand is required.' }, { status: 400 })
 
-  const model = process.env.OPENAI_FERTILIZER_FILL_MODEL || process.env.OPENAI_MAGIC_FILL_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL
+  const model = await modelFor(prisma, 'productFill', process.env.OPENAI_FERTILIZER_FILL_MODEL || process.env.OPENAI_MAGIC_FILL_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL)
   const prompt = {
     task: 'Find public manufacturer or product-label fertilizer information and return a cautious structured draft.',
     product: { name, brand, productType },
@@ -145,7 +148,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const response = await fetch(OPENAI_RESPONSES_URL, {
+    const response = await providerFetch(OPENAI_RESPONSES_URL, {
       signal: AbortSignal.timeout(120_000),
       method: 'POST',
       headers: {
@@ -163,6 +166,7 @@ export async function POST(req: Request) {
     })
 
     const payload = await response.json().catch(() => ({}))
+    await checkInteractiveCredits(payload)
     if (!response.ok) {
       const message = payload.error?.message || 'OpenAI fertilizer product fill request failed.'
       await recordAiUsage({ collectionId: collection.id, userId: user.id, feature: 'AI_FERTILIZER_PRODUCT_FILL', model, success: false, error: message })

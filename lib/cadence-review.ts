@@ -30,7 +30,7 @@ export function actionableCadenceWhere(
                     plantDefinition: {
                       husbandryGuide: {
                         fertilizerRecipe: {
-                          active: true,
+                          active: true, draft:false, archivedAt:null,
                           ...(collectionId ? { collectionId } : {}),
                         },
                       },
@@ -52,7 +52,7 @@ export function actionableCadenceWhere(
       },
     ],
   }
-  return { OR: [botanical, { status:'PENDING',source:'CADENCE_CALIBRATION',job:{status:'COMPLETED'},OR:cadenceActivities.map(({activity})=>({activity,plantDefinition:{...(collectionId?{collectionId}:{}),careCadences:{some:{activity,status:'SCHEDULED'}},...(activity==='FERTILIZING'?{husbandryGuide:{fertilizerRecipe:{active:true,...(collectionId?{collectionId}:{})}}}:{})}})) }] }
+  return { OR: [botanical, { status:'PENDING',source:'CADENCE_CALIBRATION',job:{status:'COMPLETED'},OR:cadenceActivities.map(({activity})=>({activity,plantDefinition:{...(collectionId?{collectionId}:{}),careCadences:{some:{activity,status:'SCHEDULED'}},...(activity==='FERTILIZING'?{husbandryGuide:{fertilizerRecipe:{active:true,draft:false,archivedAt:null,...(collectionId?{collectionId}:{})}}}:{})}})) }] }
 }
 
 type ReviewProposal = {
@@ -70,7 +70,7 @@ type ReviewDefinition = {
   collectionId: string | null
   careCadences: Array<{ activity: string; status?: string }>
   husbandryGuide: {
-    fertilizerRecipe: { active: boolean; collectionId: string } | null
+    fertilizerRecipe: { active: boolean; draft?: boolean; archivedAt?: Date|null; collectionId: string } | null
   } | null
 }
 export function isActionableCadenceProposal(
@@ -103,7 +103,7 @@ export function isActionableCadenceProposal(
   const recipe = d.husbandryGuide?.fertilizerRecipe
   return (
     p.activity !== 'FERTILIZING' ||
-    Boolean(recipe?.active && recipe.collectionId === d.collectionId)
+    Boolean(recipe?.active && !recipe.draft && !recipe.archivedAt && recipe.collectionId === d.collectionId)
   )
 }
 

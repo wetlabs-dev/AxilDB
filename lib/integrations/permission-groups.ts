@@ -12,6 +12,11 @@ export const permissionGroups = [
         ids: ['site.info.read', 'account.profile.read', 'account.permissions.explain'],
       },
       {
+        id:'watch-digest',label:'Personal Wishlist digest',ids:['account.preferences.watch.read',
+          'account.preferences.watch.edit.preview',
+          'account.preferences.watch.edit.commit',],
+      },
+      {
         id: 'personal-preferences',
         label: 'Calendar and display units',
         ids: ['account.preferences.read','account.preferences.edit.preview','account.preferences.edit.commit'],
@@ -126,6 +131,11 @@ export const permissionGroups = [
         id: 'wishlist',
         label: 'Wishlist',
         ids: [
+          'collection.wishlist.watch.read',
+          'collection.wishlist.watch.monitor.preview',
+          'collection.wishlist.watch.monitor.commit',
+          'collection.wishlist.watch.review.preview',
+          'collection.wishlist.watch.review.commit',
           'collection.wishlist.read',
           'collection.wishlist.draft.read',
           'collection.wishlist.draft.preview',
@@ -422,6 +432,8 @@ export const permissionGroups = [
           'intelligence.attention.read',
           'intelligence.history.read',
           'intelligence.environment.read',
+          'collection.wishlist.watch.request.preview',
+          'collection.wishlist.watch.request.commit',
           'intelligence.acquisitions.read',
           'intelligence.workload.read',
         ],

@@ -1,9 +1,10 @@
 'use server'
+import {manualLead} from '@/lib/wishlist-watch/listings'
 
 import { validAcquiredPotSize } from '@/lib/acquired-pot-size'
 import { acquiredPot, saveAcquiredPot } from '@/lib/acquired-pot'
 import { auditIntent, claimIntent, validBudget } from '@/lib/acquisition-audit'
-import { dateInputValue, parseDateLocal } from '@/lib/time'
+import { addCalendarDays, dateInputValue, parseDateLocal } from '@/lib/time'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
@@ -301,8 +302,18 @@ export async function createPlantObservation(fd: FormData) {
   const sellerStorefrontId = clearableVal(fd, 'sellerStorefrontId')
   const { distributor, outlet: distributorOutlet, seller, storefront } = await validateCommerceSelection(prisma, collection.id, { distributorId, distributorOutletId, sellerId, sellerStorefrontId })
   const observation = await prisma.$transaction(async (tx) => {
+    const listingUrl=val(fd,'listingUrl')?.trim()
+    const lead=listingUrl?await manualLead(tx,collection.id,plantDefinitionId,listingUrl,val(fd,'variant')??''):null
+    if(lead && availabilityValue(val(fd,'availability'))==='SOLD_OUT'){
+      // A newer manual stock report takes precedence over earlier research.
+      await tx.watchListing.updateMany({where:{
+        id:lead.listingId,collectionId:collection.id,plantDefinitionId,
+        OR:[{verifiedAt:null},{verifiedAt:{lt:addCalendarDays(observedAt,1)}}]
+      },data:{dormantReason:'RESTOCK',issue:'REPORTED_SOLD_OUT',checkedAt:null}})
+    }
     const created = await tx.plantObservation.create({
       data: {
+        ...lead,
         collectionId: collection.id,
         plantDefinitionId,
         createdByUserId: user.id,

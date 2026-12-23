@@ -7,6 +7,8 @@ import { hashToken } from '../lib/auth'
 import { prisma } from '../lib/prisma'
 import { validateGrants } from '../lib/integrations/authorization'
 import { operations } from '../lib/integrations/registry'
+import { fixture as watchFixture } from './check-integrations-care-fixture'
+import { checkWatch } from './check-integrations-watch-fixture'
 import { restRequest, mcpRequest } from './check-integrations-wire'
 
 const url = new URL(process.env.DATABASE_URL || '')
@@ -382,7 +384,7 @@ async function assess() {
     try {
       process.env.OPENAI_API_KEY = 'fixture'
       await prisma.collection.update({ where:{id:collectionId}, data:{aiFeaturesEnabled:true,aiCuratorEnabled:true} })
-      await prisma.aiCuratorSettings.upsert({ where:{id:'global'}, create:{id:'global', enabled:true}, update:{enabled:true} })
+      await prisma.aiCuratorSettings.upsert({ where:{id:'global'}, create:{id:'global', enabled:true,deferredCurator:true}, update:{enabled:true,deferredCurator:true,model:'gpt-6-luna'} })
       const draftOp = 'collection.wishlist.draft'
       const input = { name:'Synthetic blue', maximum:'35', consentToResearch:true }
       await draft(draftOp, { ...input, consentToResearch:false }, true)
@@ -406,7 +408,7 @@ async function assess() {
     } finally {
       if (provider === undefined) delete process.env.OPENAI_API_KEY
       else process.env.OPENAI_API_KEY = provider
-      if (settings) await prisma.aiCuratorSettings.update({ where:{id:'global'}, data:{enabled:settings.enabled} })
+      if (settings) await prisma.aiCuratorSettings.update({ where:{id:'global'}, data:{enabled:settings.enabled,deferredCurator:settings.deferredCurator,model:settings.model} })
       else await prisma.aiCuratorSettings.deleteMany({where:{id:'global'}})
     }
     const wish = await makeDef('nova')
@@ -584,6 +586,14 @@ async function assess() {
         where: { id: authorization.id },
         data: { revokedAt: new Date() },
       })
+    }
+    // Run the scoped Watch fixture too. All collection operations must be exercised.
+    const watch = await watchFixture()
+    try {
+      await checkWatch(watch)
+      for (const id of watch.exercised) exercised.add(id)
+    } finally {
+      await watch.close()
     }
     assert.deepEqual(
       operations.filter((o) => o.id.startsWith('collection.') && !exercised.has(o.id)).map((o) => o.id),

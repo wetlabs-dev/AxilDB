@@ -102,7 +102,7 @@ assert.equal(isCuratorResponseFailure('Missing representative photo'), false)
 async function main() {
   assert.match(
     process.env.DATABASE_URL || '',
-    /localhost:55439\/axildb(?:\?|$)/
+    /(?:localhost:55439\/axildb|127\.0\.0\.1:55445\/axildb_deferred_test)(?:\?|$)/
   )
   const db = new PrismaClient(),
     fetchBefore = globalThis.fetch,
@@ -133,7 +133,7 @@ async function main() {
     await db.aiCuratorSettings.update({
       where: { id: 'global' },
       data: {
-        enabled: true,
+        enabled: true, deferredCurator: true, model: 'gpt-6-luna',
         concurrency: 1,
         dailyBudgetDollars: 1000,
         monthlyBudgetDollars: 10000,
@@ -331,7 +331,7 @@ async function main() {
     await db.collection.delete({ where: { id: collection.id } })
     if (settingsBefore) {
       const { id, createdAt, updatedAt, ...data } = settingsBefore
-      await db.aiCuratorSettings.update({ where: { id }, data: {...data,calibrationPolicy:data.calibrationPolicy ?? Prisma.DbNull} })
+      await db.aiCuratorSettings.update({ where: { id }, data: {...data,taskModels:data.taskModels ?? Prisma.DbNull,calibrationPolicy:data.calibrationPolicy ?? Prisma.DbNull,wishlistWatch:data.wishlistWatch ?? Prisma.DbNull} })
     }
     if (worker !== db) await worker.$disconnect()
     await db.$disconnect()

@@ -2,6 +2,32 @@
 
 AI Curator is AxilDB's autonomous botanical enrichment and stewardship service. It prepares research and suggestions for human review, but it never changes plant data by itself.
 
+## Fertilizer dependencies
+
+Open **Server → Care cadence research → Review**. A missing active fertilizer recipe can block fertilizing research. For participating collections, Curator reuses a pending recommendation or active job. It also checks older unresolved findings on worker wakes. Research follows the usual deferred execution, budget, credit pause and rejection rules. Draft and archived recipes do not satisfy this dependency.
+
+Review the proposed match alongside the finding or in AI Curator. AxilDB prioritizes compatible recipes, then existing ingredients. A new formula must explain the care gap and specify measured quantities and water volume. New products require a manufacturer, product name, proposed source and reason. Verify the actual product labels, quantities, suitability and compatibility before approval. Suggested sources are unverified.
+
+A server administrator can approve a saved plan. The transaction creates only the required new catalog records, validates and activates a new recipe if needed, assigns it to the definition and requests missing fertilizing research. Enabled services process that request under the normal budget. Linked guides require manual review. Existing schedules, independent specimen overrides and care history stay intact. Approval never purchases a product, logs feeding or approves an interval. Review the new schedule separately.
+
+## Catalog access failures
+
+The worker reads authority scope rules and fertilizer recipe ingredients using limited column grants. A recognized denial defers the job and opens a server incident. Server health alert preferences apply. After the web update, use **Retry database-blocked jobs** to recover older failures. Review skipped counts for busy workers, unresolved requests and missing permissions.
+
+## When provider credits run out
+
+An explicit OpenAI credit exhaustion error pauses new requests server-wide. Ordinary rate limits and ambiguous quota errors do not trigger this pause. Requests already sent may finish. AxilDB continues checking existing response IDs. Adding funds or restarting the worker leaves the pause in place.
+
+Verified server administrators can select email, push, both or neither under **Account → Server health alerts**. The Curator worker checks for an open pause on each wake and respects quiet hours. It attempts each selected channel once per administrator and incident. Check the incident history if delivery fails. An interrupted send may remain unconfirmed.
+
+1. Verify the API organization and project used by the server, available credit and spending limits.
+2. Open **Server → AI Curator → AI credit protection**, confirm verification and select **Resume AI work**. This clears only the current pause. Existing budgets and service settings still apply.
+3. For older errors, separately select **Recover credit-blocked jobs** after confirmation. Each pass checks up to 500 matching jobs, preserves unrelated reviews and skips unresolved requests. Check the resulting counts before repeating. Older errors alone do not trigger a new pause.
+
+## Deferred research
+
+Open **Server Management → AI Curator → Service settings**, select a supported model and review temporary provider storage. The [background AI guide](wishlist-watch/README.md#other-background-ai-work) lists each separate permission, model and limit. Research Now, definition enrichment, cadence research, calibration and Wishlist drafts all request the eight-hour window. Outstanding requests reserve the undiscounted estimate against daily and monthly budgets. The ledger retains settled costs even after a definition is deleted. A response without confirmation of the discount is accounted for at standard rates.
+
 ## Background Service Design
 
 AI Curator is a first-class background service named `ai-curator`. Runs are recorded in `ServerWorkerRun`, and durable service state lives in:
@@ -18,13 +44,13 @@ The dedicated dashboard is available at **Server Management -> AI Curator**.
 The worker runs one wake cycle at a time through `npm run ai-curator:process`. In Docker Compose deployments, the `ai-curator` service repeats that command every `AI_CURATOR_WORKER_INTERVAL_SECONDS` seconds, defaulting to 120 seconds.
 
 1. Load global Curator settings.
-2. Skip when the service is disabled.
+2. Reconcile outstanding requests by ID. Skip new submissions when the service or temporary storage permission is disabled.
 3. Seed jobs from Definition Readiness for enabled active collections.
 4. Defer queued/running jobs for collections that are no longer eligible.
 5. Check daily and monthly budget limits.
 6. Claim the highest-priority available job.
-7. Process up to the configured concurrency or time slice.
-8. Mark the job completed, deferred, waiting for human, cancelled, skipped, or expired.
+7. Reserve costs and submit within the time slice. Outstanding requests count toward concurrency across wake cycles.
+8. Leave accepted requests running for retrieval on later wakes. Recheck context and eligibility before applying a result. Review uncertain submissions before any new attempt.
 9. Record the worker run and sleep until the scheduler wakes it again.
 
 Default cadence is every 2 minutes, with concurrency 1. Enabling AI Curator in the UI only changes database settings; the scheduled worker service must also be running before jobs are created.
@@ -42,7 +68,7 @@ Jobs support these statuses:
 - `CANCELLED`
 - `EXPIRED`
 
-Normal uncertainty does not become a generic failure. Jobs that cannot proceed become `WAITING_FOR_HUMAN` with an explanation, suggested action, and retry conditions. Examples include missing type images, ambiguous taxonomy, exhausted retry attempts, or data that needs a human decision.
+Normal uncertainty does not become a generic failure. Jobs that cannot proceed become `WAITING_FOR_HUMAN` with an explanation, suggested action, and retry conditions. Examples include ambiguous taxonomy, exhausted retry attempts, or data that needs a human decision.
 
 Retries are bounded by `AiCuratorSettings.maxAttempts`. A retryable model or parsing issue moves the job to `DEFERRED` with `nextRetryAt`. After the maximum attempt count, the job moves to `WAITING_FOR_HUMAN`.
 
@@ -69,7 +95,7 @@ Definition Readiness is the Curator's primary input. Missing categories become e
 
 Examples:
 
-- Missing type images become `WAITING_FOR_HUMAN`; AI should not invent representative evidence.
+- A missing representative photograph is optional on the definition checklist. A usable type photo or representative specimen cover satisfies the reminder. Curator never requests image generation for this item. The update retires legacy missing-photo jobs as skipped and preserves their history.
 - Missing taxonomy blocks speculative downstream research.
 - Complete definitions naturally move to holistic review.
 - Collection-level stewardship jobs look for cross-definition cleanup opportunities.
@@ -100,7 +126,7 @@ The dashboard groups suggestions by Plant Definition rather than chronology. Ser
 - Reject
 - Edit then Accept
 
-Simple fields such as description, authority, and reference URLs can be applied directly by explicit human acceptance. More complex suggestions, such as husbandry, substrate, fertilizer, tags, or stewardship cleanup, are accepted for manual follow-up until dedicated structured apply flows exist.
+Simple fields such as description, authority, and reference URLs can be applied directly by explicit human acceptance. More complex suggestions, such as husbandry, substrate, tags, or stewardship cleanup, are accepted for manual follow-up until dedicated structured apply flows exist.
 
 Rejected suggestions are not regenerated during the configured cooldown. Pending suggestions expire after the configured expiry period. Duplicate jobs are skipped when equivalent active work, pending suggestions, or recently rejected suggestions already exist.
 
@@ -118,7 +144,7 @@ The original `AiCuratorJob_active_scope_key` was unique across every status. A l
 
 Migration `20261019160000_curator_terminal_history` repairs the expected partial index and removes equivalent full eight-column unique indexes/constraints, including alternate legacy names. Only matching index metadata is changed. It deletes no jobs, suggestions, care records or plants and does not silently requeue work. Active-status uniqueness remains enforced. Deploy the app and worker together through Application Updates, explicitly reviewing the index migration when prompted; no host agent/configuration change is needed for an installation already using migration SQL review.
 
-After deployment, open **AI Curator → Waiting for Human → Retry database-blocked jobs**. This administrator-only action processes up to 200 matching legacy uniqueness errors per request, including jobs beyond the eight visible cards. It leaves botanical ambiguity and missing-image blockers unchanged. Existing saved suggestions or cadence proposals are recovered by completing their original job without another AI request. Otherwise jobs are queued with attempts reset and stale ownership/completion/retry fields cleared; ordinary participation, budget and worker concurrency limits still apply. If the worker is busy or another active job occupies the scope, the action reports skipped work rather than starting duplicates. Retry after the worker finishes. Failures are counted separately, and actions are audited.
+After deployment, open **AI Curator → Retry database-blocked jobs**. This administrator-only action processes up to 200 matching legacy uniqueness or catalog permission errors per request, including jobs beyond the eight visible cards. It verifies the worker’s read grants on the specific affected table before retry. Botanical reviews are unaffected. Existing saved suggestions or cadence proposals are recovered by completing their original job without another AI request. Otherwise jobs are queued with attempts reset and stale ownership/completion/retry fields cleared; ordinary participation, budget and worker concurrency limits still apply. If the worker is busy or another active job occupies the scope, the action reports skipped work rather than starting duplicates. Retry after the worker finishes. Failures are counted separately, and actions are audited.
 
 New suggestion creation and job completion now commit atomically, with a RUNNING/worker-ownership check at completion. A failed terminal write cannot leave an orphan suggestion that blocks another insert for the same job. Human-readable legacy-error descriptions replace Prisma source excerpts in the review interface, while stored job history remains available. The ordinary Retry action uses the same recovery/reset rules and never restarts terminal jobs.
 

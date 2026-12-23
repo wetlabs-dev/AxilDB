@@ -1,3 +1,8 @@
+import { ProjectModels, TaskModels } from '@/components/TaskModels'
+import { parseModels } from '@/lib/task-models'
+import { fertilizerPlan } from '@/lib/fertilizer-research'
+import { CreditControls } from '@/components/CreditControls'
+import { currentCreditPause, creditJobs } from '@/lib/ai-credits'
 import { BotanicalName } from '@/components/BotanicalName'
 import { formatCultivar, formatTypography } from '@/lib/typography'
 import { plantDisplayName } from '@/lib/utils'
@@ -9,8 +14,10 @@ import { windowRange, windowFingerprint } from '@/lib/repotting-windows'
 import { linkedCareFields } from '@/lib/ai-curator-inheritance'
 import { isCuratorResponseFailure } from '@/lib/ai-curator-response'
 import { curatorFailureDescription, isCuratorHistoryConflict } from '@/lib/ai-curator-job-recovery'
-import { retryResponseErrorJobs, retryDatabaseBlockedJobs, clearAiCuratorRecentErrors, updateAiCuratorSettings, reviewAiCuratorSuggestion, resolveAiCuratorJob } from '@/app/ai-curator-actions'
+import { deferredModels } from '@/lib/deferred-ai'
+import { reconcileDeferred, retryResponseErrorJobs, retryDatabaseBlockedJobs, clearAiCuratorRecentErrors, updateAiCuratorSettings, reviewAiCuratorSuggestion, resolveAiCuratorJob } from '@/app/ai-curator-actions'
 import { Button, Card, Field, LinkButton, Select, TextArea } from '@/components/ui'
+import { WatchAdmin } from '@/components/WatchSettings'
 import { requireServerAdmin } from '@/lib/auth'
 import { aiCuratorChangedFields, aiCuratorCurrentFocusValue, aiCuratorDashboard, aiCuratorReviewQueue, canApplyCuratorSuggestion } from '@/lib/ai-curator'
 import { environmentalHusbandryFields, husbandryFieldNames, husbandrySections } from '@/lib/husbandry'
@@ -389,7 +396,8 @@ function ReviewSuggestionCard({ suggestion, recipeNames }: { suggestion: any; re
   const highlights = contextHighlights(suggestion.currentValue)
   const references = referenceList(suggestion.supportingReferences)
   const linkedOverride = linkedCareFields.includes(suggestion.targetField || '') && Boolean(suggestion.plantDefinition?.husbandryGuide?.sourcePlantDefinitionId)
-  const appliesDirectly = !linkedOverride && canApplyCuratorSuggestion(suggestion.targetField)
+  const needsManualRecipe=suggestion.targetField==='fertilizer' && (linkedOverride || !fertilizerPlan(suggestion.suggestedValue))
+  const appliesDirectly = !needsManualRecipe && !linkedOverride && canApplyCuratorSuggestion(suggestion.targetField)
   return (
     <details className="rounded-lg border border-stone-200 bg-[#fffdf7] p-3">
       <summary className="cursor-pointer list-none">
@@ -447,16 +455,16 @@ function ReviewSuggestionCard({ suggestion, recipeNames }: { suggestion: any; re
         <form action={reviewAiCuratorSuggestion} className="grid gap-3 rounded-lg border border-stone-200 bg-white/45 p-3">
           <input type="hidden" name="suggestionId" value={suggestion.id} />
           <TextArea label="Review note" name="reviewNote" className="min-h-16" />
-          {suggestion.targetField !== 'husbandryLink' && <details className="rounded-md border border-stone-200 bg-[#fffdf7] p-3">
+          {!['husbandryLink','fertilizer'].includes(suggestion.targetField || '') && <details className="rounded-md border border-stone-200 bg-[#fffdf7] p-3">
             <summary className="cursor-pointer text-sm font-semibold text-stone-800">Advanced edit</summary>
             <TextArea label="Suggested value JSON" name="suggestedValueJson" defaultValue={jsonDisplay(suggestion.suggestedValue)} className="mt-2 min-h-32 font-mono text-xs" />
           </details>}
           <p className="text-xs text-stone-600">
-            {appliesDirectly ? 'Accept applies this field to the plant definition.' : 'Accept records curator approval for manual follow-up.'}
+            {needsManualRecipe ? 'Review linked care or request a complete measured recipe before assigning fertilizer.' : suggestion.targetField==='fertilizer' ? 'Approval creates any listed new products and recipe, assigns the recipe and requests missing cadence research. Verify label directions first. No purchases are made.' : appliesDirectly ? 'Accept applies this field to the plant definition.' : 'Accept records curator approval for manual follow-up.'}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button name="action" value="ACCEPT" className="px-3 py-1.5 text-xs">{suggestion.targetField === 'husbandryLink' ? 'Approve Link' : 'Accept'}</Button>
-            {suggestion.targetField !== 'husbandryLink' && <Button name="action" value="EDIT_ACCEPT" className="ax-action-secondary px-3 py-1.5 text-xs ">Edit then Accept</Button>}
+            <Button disabled={Boolean(needsManualRecipe)} name="action" value="ACCEPT" className="px-3 py-1.5 text-xs">{suggestion.targetField === 'husbandryLink' ? 'Approve Link' : 'Accept'}</Button>
+            {!['husbandryLink','fertilizer'].includes(suggestion.targetField || '') && <Button name="action" value="EDIT_ACCEPT" className="ax-action-secondary px-3 py-1.5 text-xs ">Edit then Accept</Button>}
             <Button name="action" value="REJECT" className="bg-[#9a3f35] px-3 py-1.5 text-xs hover:bg-[#7d3028]">Reject</Button>
           </div>
         </form>
@@ -468,11 +476,11 @@ function ReviewSuggestionCard({ suggestion, recipeNames }: { suggestion: any; re
 export default async function AiCuratorPage({
   searchParams,
 }: {
-  searchParams: Promise<{ linkBatch?: string; settings?: string; review?: string; errors?: string; recovered?: string; requeued?: string; retryFailed?: string; retrySkipped?: string; jobRetry?: string; responseRequeued?: string; responseRecovered?: string; responseFailed?: string; responseLimited?: string; responseBusy?: string }>
+  searchParams: Promise<{ credit?: string; linkBatch?: string; settings?: string; review?: string; errors?: string; recovered?: string; requeued?: string; retryFailed?: string; retrySkipped?: string; jobRetry?: string; responseRequeued?: string; responseRecovered?: string; responseFailed?: string; responseLimited?: string; responseBusy?: string }>
 }) {
   const admin = await requireServerAdmin()
   const sp = await searchParams
-  const [preferences, dashboard, reviewGroups, collections] = await Promise.all([
+  const [preferences, dashboard, reviewGroups, collections, pause, creditCount, catalogBlocks] = await Promise.all([
     prisma.emailPreference.findUnique({ where: { userId: admin.id } }),
     aiCuratorDashboard(prisma),
     aiCuratorReviewQueue(prisma),
@@ -481,6 +489,12 @@ export default async function AiCuratorPage({
       orderBy: { name: 'asc' },
       select: { id: true, name: true, slug: true, aiFeaturesEnabled: true, aiCuratorEnabled: true },
     }),
+    currentCreditPause(prisma),
+    prisma.aiCuratorJob.count({ where: creditJobs }),
+    prisma.aiCuratorJob.count({where:{status:{in:['DEFERRED','WAITING_FOR_HUMAN']},OR:[
+      {blockingReason:{contains:'permission denied for table TaxonomicAuthorityScopeRule'}},
+      {blockingReason:{contains:'permission denied for table FertilizerRecipeProduct'}}
+    ]}}),
   ])
   // Resolve live names once for the review, scoped to each suggestion's collection.
   // Keep original IDs in suggestions/advanced JSON so comparisons and approval are unchanged.
@@ -499,7 +513,14 @@ export default async function AiCuratorPage({
     recipeNamesByCollection.set(recipe.collectionId, names)
   }
   const timezone = preferences?.timezone
-  const status = dashboard.currentJob ? 'Running' : !dashboard.settings.enabled ? 'Stopped' : dashboard.budget.hardStop ? 'Paused' : 'Waiting'
+  const [inFlight, uncertain] = await Promise.all([
+    prisma.deferredAiRequest.count({ where: { state: { in: ['PENDING', 'SUBMITTING'] } } }),
+    prisma.deferredAiRequest.findMany({
+      where: { state: 'REVIEW' }, orderBy: { createdAt: 'asc' }, take: 20,
+      select: { id: true, feature: true, model: true, reservedMicros: true, createdAt: true },
+    }),
+  ])
+  const status = pause ? 'Paused' : dashboard.currentJob ? 'Running' : !dashboard.settings.enabled ? 'Stopped' : dashboard.budget.hardStop ? 'Paused' : 'Waiting'
   const queuedJobs = queueCount(dashboard.queueStats, 'QUEUED')
   const waitingJobs = queueCount(dashboard.queueStats, 'WAITING_FOR_HUMAN')
   const currentPhase = dashboard.currentJob?.phase || (queuedJobs ? 'ENRICHMENT' : waitingJobs ? 'WAITING FOR HUMAN' : 'STEWARDSHIP')
@@ -520,6 +541,7 @@ export default async function AiCuratorPage({
         <LinkButton href="/server">Server Management</LinkButton>
       </div>
 
+      <CreditControls incident={pause} count={creditCount} result={sp.credit} />
       <HusbandryConsolidationPanel/>
       {sp.linkBatch && <p role="status">Consolidation batch results: {sp.linkBatch}</p>}
       {sp.review === 'stale' && <p role="alert">The husbandry link was not applied. Review the stale comparison explanation and refresh or reject it.</p>}
@@ -581,6 +603,8 @@ export default async function AiCuratorPage({
         )}
       </Card>
 
+      <ProjectModels service={dashboard.settings.model}>
+      <WatchAdmin />
       <Card>
         <details><summary>Cadence calibration policy</summary><p className="text-sm">Completed-care statistics and per-category reassessment. Global and collection Curator enablement still apply. Values are configurable starting policies, not validated botanical tolerances.</p><form action={saveCalibrationPolicy}><TextArea label="Calibration policy JSON" name="policy" defaultValue={JSON.stringify(calibrationPolicy(dashboard.settings.calibrationPolicy),null,2)} className="min-h-64 font-mono"/><Button>Save calibration policy</Button></form><a href="/server/care-cadence-research?tab=review&source=CADENCE_CALIBRATION" className="underline">Review cadence calibrations</a></details>
         <h3 className="font-serif text-xl font-semibold">Service settings</h3>
@@ -589,10 +613,29 @@ export default async function AiCuratorPage({
             <input type="checkbox" name="enabled" defaultChecked={dashboard.settings.enabled} />
             Enable AI Curator service
           </label>
-          <Field label="Model" name="model" defaultValue={dashboard.settings.model} />
+          <fieldset id="deferred-research" className="space-y-3 rounded-xl border p-4 lg:col-span-4">
+            <legend className="px-2 font-semibold">Eight-hour background processing</legend>
+            <p className="text-sm">Allow temporary storage at OpenAI while these tasks run. Eligible model tokens cost 40% less than Standard. Search tools are billed separately. Estimates use full rates until OpenAI confirms the window.</p>
+            <div className="grid gap-3 md:grid-cols-3">
+              {([
+                ['deferredCurator', 'Curator research', 'Plant definitions, care schedules, calibration and Wishlist drafts'],
+                ['deferredBriefings', 'Daily briefings', 'A local summary appears while the daily note is prepared'],
+                ['deferredImages', 'Plant photos', 'Check plants and prepare captions after safety screening'],
+              ] as const).map(([name, label, help]) => (
+                <label key={name} className="flex items-start gap-2 rounded-lg border p-3 text-sm">
+                  <input className="mt-1" type="checkbox" name={name} defaultChecked={dashboard.settings[name]} />
+                  <span><strong className="block">{label}</strong>{help}</span>
+                </label>
+              ))}
+            </div>
+            <p className="text-sm">{inFlight} pending · {money(dashboard.budget.reserved)} reserved against Curator limits. Each service also needs its own enablement. Wishlist Watch has separate controls.</p>
+            {!deferredModels.includes(dashboard.settings.model) && <p role="status">The previous model is unavailable for deferred research. Select a supported model and save to resume.</p>}
+          </fieldset>
+          {sp.settings === 'unavailable' && <p role="alert" className="col-span-full">The selected model could not be verified. Your settings are unchanged. Refresh the model list and check project access.</p>}
+          <TaskModels service={dashboard.settings.model} saved={parseModels(dashboard.settings.taskModels)} />
           <Field label="Temperature" name="temperature" type="number" min="0" max="2" step="0.1" defaultValue={dashboard.settings.temperature} />
           <Select label="Reasoning" name="reasoningEffort" defaultValue={dashboard.settings.reasoningEffort}>
-            {['none', 'minimal', 'low', 'medium', 'high', 'xhigh'].map((effort) => <option key={effort} value={effort}>{effort}</option>)}
+            {['none', 'low', 'medium', 'high', 'xhigh', 'max'].map((effort) => <option key={effort} value={effort}>{effort}</option>)}
           </Select>
           <Field label="Max tokens" name="maxTokens" type="number" min="100" max="8000" defaultValue={dashboard.settings.maxTokens} />
           <p className="text-xs text-stone-600 lg:col-span-4">Max tokens includes model reasoning and visible JSON. If responses hit this limit, increase it here (for example, to 6000), save settings, then retry response-error jobs. The worker never raises this limit automatically; normal spending budgets still apply.</p>
@@ -612,6 +655,23 @@ export default async function AiCuratorPage({
         </form>
       </Card>
 
+      </ProjectModels>
+      {uncertain.length > 0 && <Card>
+        <h3 className="font-serif text-xl font-semibold">Review interrupted requests</h3>
+        <p className="mt-2 text-sm">Compare these requests with provider activity before closing. Closing records the full reservation locally and cannot submit another request.</p>
+        {uncertain.map(row => <form key={row.id} action={reconcileDeferred} className="mt-3 space-y-2 border-t pt-3 text-sm">
+          <input type="hidden" name="request" value={row.id} />
+          <p>{row.feature === 'AI_CURATOR' ? 'Curator' : row.feature === 'AI_IMAGE_PLANT_CHECK' ? 'Photo' : 'Briefing'} · {row.model} · {formatDateTime(row.createdAt, timezone)} · {money(row.reservedMicros / 1e6)}</p>
+          <label className="flex items-center gap-2"><input required type="checkbox" name="reviewed" />I reviewed this request in the provider account.</label>
+          <Button>Close reservation</Button>
+        </form>)}
+      </Card>}
+
+      {catalogBlocks>0 && <Card>
+        <h3 className="font-serif text-xl font-semibold">Database access blocked</h3>
+        <p className="my-2 text-sm">{catalogBlocks} affected · Install the access repair before retrying. AxilDB verifies worker permissions and preserves existing results.</p>
+        <form action={retryDatabaseBlockedJobs}><Button>Retry database-blocked jobs</Button></form>
+      </Card>}
       {dashboard.waitingJobs.length > 0 && (
         <Card>
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -621,10 +681,10 @@ export default async function AiCuratorPage({
             </div>
             <span className="rounded-full border border-amber-200 ax-status-warning px-3 py-1 text-sm font-semibold ax-text-warning">{waitingJobBadge}</span>
           </div>
-          <form action={retryDatabaseBlockedJobs} className="mt-3 space-y-2">
+          {!catalogBlocks && <form action={retryDatabaseBlockedJobs} className="mt-3 space-y-2">
             <Button>Retry database-blocked jobs</Button>
-            <p className="text-xs text-stone-600">After installing the repair, recover existing results or requeue only jobs blocked by the legacy uniqueness error. Other human-review jobs stay unchanged. Queued work uses the normal AI budget.</p>
-          </form>
+            <p className="text-xs text-stone-600">After installing the repair, recover existing results or requeue only jobs blocked by the legacy uniqueness error or verified catalog permission errors. Other human-review jobs stay unchanged. Queued work uses the normal AI budget.</p>
+          </form>}
           <form action={retryResponseErrorJobs} className="mt-3 space-y-2">
             <Button>Retry response-error jobs</Button>
             <p className="text-xs text-stone-600">Requeue invalid or incomplete AI responses after upgrading. Token-limit jobs require a higher Max tokens setting first. Refusals and unrelated human-review blockers stay unchanged.</p>

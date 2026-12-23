@@ -118,6 +118,7 @@ class WebTests(unittest.TestCase):
         empty='0|0|0|0\n0|0|0|0|0|0\n0|0|0|0'
         active='2|1|0|0\n1|1|0|0|0|0\n2|1|1|0'
         def tree(cmd,target,separator,path):
+            if path in web.watch.PATHS: return ''
             return f'100644 blob {web.workflow.BLOBS[path]}\t{path}'
         with patch.multiple(web,ACTIVE=self.root,STATE=self.root,FILE=manifest,
                 check_images=Mock(),permissions=Mock(),inspect=Mock(return_value=dict(Id='db')),git=tree), \
@@ -143,6 +144,7 @@ class WebTests(unittest.TestCase):
         recovery=dict(revision=web.REV,ids={'runner':'rebuilt'})
         new=dict(revision=web.BASE,ids={'runner':'candidate'})
         def tree(cmd,target,separator,path):
+            if path in web.watch.PATHS: return ''
             return f'100644 blob {web.workflow.BLOBS[path]}\t{path}'
         empty='0|0|0|0\n0|0|0|0|0|0\n0|0|0|0'
         interrupted='1|1|0|0\n1|1|0|0|0|0\n1|1|1|0'
@@ -170,7 +172,7 @@ class WebTests(unittest.TestCase):
             web.live.return_value=recovery
             result=web.deploy(recovery,web.BASE,153,dict(actor='owner',approval=fresh,job='c'*32),Mock())
             self.assertEqual(result,dict(previous=web.REV,revision=web.BASE))
-            web.migrate_target.assert_called_once_with(web.DB,153,True)
+            web.migrate_target.assert_called_once_with(web.DB,153,True,False)
             self.assertEqual(json.loads(web.LOG.read_text())['step'],'live')
 
     def test_legacy_inventory_rejects_unexpected_output(self):
@@ -182,6 +184,8 @@ class WebTests(unittest.TestCase):
 
     def test_discovery(self):
         def git(*args):
+            if args[0]=='ls-tree' and args[-1] in web.DEPENDENCY_BLOBS:
+                return f'100644 blob {web.DEPENDENCY_BLOBS[args[-1]]}\t{args[-1]}'
             if args[:2]==('rev-parse','FETCH_HEAD'):
                 return web.BASE
             if args[0]=='diff':
@@ -245,6 +249,18 @@ class WorkflowGateTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             w.verify_target(lambda *args:tree(*args).replace(w.BLOBS[w.SQL],'a'*40),'fixture')
 
+    def test_candidate_package_inputs(self):
+        import runpy, shutil, subprocess, sys
+        manifest=runpy.run_path(str(Path(__file__).with_name('package-web.py')))
+        with TemporaryDirectory() as folder:
+            for name in manifest['files']:
+                path=Path(folder)/name
+                path.parent.mkdir(parents=True,exist_ok=True)
+                shutil.copyfile(web.ROOT/name,path)
+            subprocess.run([sys.executable,'-IB','-c',
+                "import sys;sys.path.insert(0,'scripts/deployment-agent');import web_release as w;w.migration();w.workflow.migration();w.watch.review_files()"],
+                cwd=folder,check=True)
+
     def test_schema_history(self):
         inspection=web.NAME+':'+web.CHECKSUM
         protocols=web.workflow.NAME+':'+web.workflow.CHECKSUM
@@ -254,7 +270,10 @@ class WorkflowGateTests(unittest.TestCase):
         self.assertEqual(check(149,''),149)
         self.assertEqual(check(153,inspection),153)
         self.assertEqual(check(163,inspection+'\n'+protocols),163)
-        for args in [(163,inspection),(153,protocols),(149,inspection),(164,''),(153,inspection,'1'),
+        complete=inspection+'\n'+protocols+'\n'+'\n'.join(k+':'+v for k,v in web.watch.MIGRATIONS.items())
+        self.assertEqual(check(167,complete),167)
+        self.assertEqual(len(web.watch.review_files()),5)
+        for args in [(166,complete),(167,complete[:-1]),(167,inspection+'\n'+protocols),(163,complete),(163,inspection),(153,protocols),(149,inspection),(164,''),(153,inspection,'1'),
                      (163,inspection+'\n'+protocols[:-1]),(163,inspection+'\n'+protocols+'\n'+protocols)]:
             with self.assertRaises(RuntimeError):
                 check(*args)

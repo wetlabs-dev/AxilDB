@@ -1,3 +1,4 @@
+import { DigestSettings } from '@/components/WatchSettings'
 import { formatTypography } from '@/lib/typography'
 import { resendOwnVerificationEmail, updateAccount, updateEmailPreferences, updateUnitPreferences } from '@/app/auth-actions'
 import { resolveImageModerationReview } from '@/app/actions'
@@ -213,6 +214,7 @@ export default async function Account({
         </form>
       </Card>
 
+      <DigestSettings row={preferences} />
       <Card>
         <h3 className="font-bold">Notification preferences</h3>
         <p className="mt-1 text-sm text-[var(--ax-muted)]">Choose which AxilDB email and push alerts should reach you.</p>
@@ -237,8 +239,8 @@ export default async function Account({
               <span>Push</span>
             </div>
             {[...notificationRows, ...upgradeRows].map(([emailName, pushName, label, emailChecked, pushChecked]) => (
-              <div key={emailName} className="grid grid-cols-[minmax(0,1fr)_5rem_5rem] items-center gap-2 border-t border-[color:var(--ax-border)] bg-[var(--ax-surface)] px-3 py-2 text-sm text-[var(--ax-text)]">
-                <span>{emailName.startsWith('serverUpgrade') && <span className="block text-xs text-[var(--ax-muted)]">Server Upgrades</span>}{label}</span>
+              <div id={emailName === 'serverHealthEmailEnabled' ? 'server-health-alerts' : undefined} key={emailName} className="grid grid-cols-[minmax(0,1fr)_5rem_5rem] items-center gap-2 border-t border-[color:var(--ax-border)] bg-[var(--ax-surface)] px-3 py-2 text-sm text-[var(--ax-text)]">
+                <span>{emailName.startsWith('serverUpgrade') && <span className="block text-xs text-[var(--ax-muted)]">Server Upgrades</span>}{label}{emailName === 'serverHealthEmailEnabled' && user.role === 'SERVER_ADMIN' && <small className="block">Includes AI credit pauses</small>}</span>
                 <label className="inline-flex items-center gap-2">
                   <input type="checkbox" name={emailName} aria-label={`${label} email`} defaultChecked={Boolean(emailChecked)} />
                   <span className="sr-only">Email</span>

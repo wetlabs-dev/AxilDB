@@ -1,3 +1,5 @@
+import { queueFertilizerWork } from './fertilizer-research'
+import { transaction as withinTransaction } from './deferred-ai'
 import { husbandryFieldNames } from '@/lib/husbandry'
 import {
   actionableCadenceWhere,
@@ -22,7 +24,7 @@ export type ResearchDefinition = Prisma.PlantDefinitionGetPayload<{
 }>
 export function definitionHasRecipe(d: Pick<ResearchDefinition, 'husbandryGuide' | 'collectionId'>) {
   return Boolean(
-    d.husbandryGuide?.fertilizerRecipe?.active &&
+    d.husbandryGuide?.fertilizerRecipe?.active && !d.husbandryGuide.fertilizerRecipe.draft && !d.husbandryGuide.fertilizerRecipe.archivedAt &&
       d.husbandryGuide.fertilizerRecipe.collectionId === d.collectionId
   )
 }
@@ -138,7 +140,7 @@ export async function persistCadenceRecommendations(
     reviewConfigured?: boolean
   }
 ) {
-  return db.$transaction(async (tx) => {
+  return withinTransaction(db,async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(186104, 1)`
     // Cancelled jobs cannot publish results from an in-flight provider request.
     if (
@@ -195,6 +197,10 @@ export async function persistCadenceRecommendations(
           },
         })
       )
+    }
+    for(const row of saved) {
+      if(row.activity==='FERTILIZING' && row.applicability==='BLOCKED_BY_DEPENDENCY' && !definitionHasRecipe(d))
+        await queueFertilizerWork(tx,d.id,input.collectionId,row.id)
     }
     return saved
   })

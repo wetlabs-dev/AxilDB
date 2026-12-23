@@ -1,3 +1,5 @@
+import { resolveModel } from '@/lib/task-models'
+import {prepareDigest,readDigest} from './wishlist-watch'
 import {selfAccess,selfScope,preferences,preparePreferences,resolveLabel} from './core-access'
 import {observationAccess} from './review-activity'
 import { acquiredPot } from '../acquired-pot'
@@ -143,6 +145,7 @@ async function inspect(
   const recommendationId =
     'recommendationId' in p ? p.recommendationId : undefined
   await permission(db, ctx, op, c)
+  if(op.id.startsWith('account.preferences.watch.'))return {...await prepareDigest(db,ctx,p),p}
   if(op.id.startsWith('account.preferences.'))return {...await preparePreferences(db,ctx,p),p}
   if(op.handler==='recordChange'){
     const record=await prepareRecord(db,ctx,op.id,p)
@@ -431,19 +434,19 @@ async function inspect(
     })
     if (
       !d ||
-      !settings?.enabled ||
+      !settings?.enabled || !settings.deferredCurator || !['gpt-6-luna', 'gpt-6.1-terra'].includes(settings.model) ||
       Number(settings.dailyBudgetDollars) <= 0 ||
       Number(settings.monthlyBudgetDollars) <= 0
     )
       return fail(409, 'research_disabled')
     state.push(
       d,
-      settings.model,
+      resolveModel(settings, 'cadence'), settings.deferredCurator, settings.maxTokens, settings.reasoningEffort, settings.hardLimitPercent,
       settings.dailyBudgetDollars,
       settings.monthlyBudgetDollars
     )
     warnings.push(
-      'Queues paid missing-cadence research through the configured Curator provider. Suggestions require separate approval.'
+      'Queues paid eight-hour background research with temporary provider storage for missing cadences. Suggestions require separate approval.'
     )
   }
   return { hash: requestHash(state), summary, warnings, p }
@@ -629,6 +632,7 @@ export async function configuration(
   if(op.handler==='resolveLabel')return op.outputSchema.parse(await resolveLabel(db,ctx,op,input))
   const c = op.id.startsWith('account.preferences.')?selfScope(ctx):String(input.collectionId)
   await permission(db, ctx, op, c)
+  if(op.id==='account.preferences.watch.read')return readDigest(db,ctx)
   if(op.id==='account.preferences.read')return preferences(db,ctx)
   if(op.id.endsWith('.preview'))await sessionAccess(db,ctx,op,input)
   if(op.handler==='recordRead')return op.outputSchema.parse(await readRecords(db,ctx,op.id,input))

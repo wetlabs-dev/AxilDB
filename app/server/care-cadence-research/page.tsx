@@ -1,3 +1,4 @@
+import { FertilizerReview } from '@/components/FertilizerReview'
 import { BotanicalName } from '@/components/BotanicalName'
 import { formatTypography } from '@/lib/typography'
 import { plantDisplayName } from '@/lib/utils'
@@ -200,7 +201,10 @@ export default async function CadenceResearchPage({
           </p>
         )}
         {p.reviewNote && <p>{p.reviewNote}</p>}
-        {needsCadenceAttention(p, p.definition) && (
+        {needsCadenceAttention(p,p.definition) && p.activity==='FERTILIZING' && p.definition.collectionId &&
+          (p.applicability==='BLOCKED_BY_DEPENDENCY'||(p.applicability==='RECOMMENDED'&&!definitionHasRecipe(p.definition))) ?
+          <FertilizerReview collectionId={p.definition.collectionId} plantDefinitionId={p.plantDefinitionId} proposalId={p.id} assigned={definitionHasRecipe(p.definition)}/> :
+          needsCadenceAttention(p, p.definition) && (
           <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3">
             <p>No cadence has been configured from this finding. Review the rationale, add care context, and research again or set a cadence in the definition editor.</p>
             <p>{p.activity === 'FERTILIZING' && !definitionHasRecipe(p.definition) ? 'Assign an active fertilizer recipe before researching a scheduled fertilizing cadence.' : 'Research Missing Cadences will revisit this unresolved activity. Rejected findings require explicit re-research.'}</p>

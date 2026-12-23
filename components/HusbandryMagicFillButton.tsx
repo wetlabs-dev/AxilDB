@@ -270,10 +270,11 @@ export function HusbandryMagicFillButton({
             </div>
           )}
           <div className="mt-3 flex flex-wrap gap-2">
-            {fertilizerRecommendation.fertilizerRecommendationType === 'USE_EXISTING_RECIPE' && fertilizerRecommendation.recommendedRecipeId && (
+            {fertilizerRecommendation.reviewFertilizer && <a href="/server/ai-curator" className="underline">Review the pending fertilizer plan in AI Curator</a>}
+            {!fertilizerRecommendation.reviewFertilizer && fertilizerRecommendation.fertilizerRecommendationType === 'USE_EXISTING_RECIPE' && fertilizerRecommendation.recommendedRecipeId && (
               <button type="button" onClick={requestExistingRecipe} className="rounded-md bg-[#2f6b45] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#28593b]">Use this recipe</button>
             )}
-            {fertilizerRecommendation.fertilizerRecommendationType === 'CREATE_NEW_RECIPE' && fertilizerRecommendation.newRecipeDraft && (
+            {!fertilizerRecommendation.reviewFertilizer && fertilizerRecommendation.fertilizerRecommendationType === 'CREATE_NEW_RECIPE' && fertilizerRecommendation.newRecipeDraft && (
               <button type="button" onClick={requestNewRecipeDraft} className="rounded-md bg-[#2f6b45] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#28593b]">Create fertilizer recipe draft</button>
             )}
           </div>

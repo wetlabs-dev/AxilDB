@@ -16,6 +16,18 @@
     "operation": "account.preferences.read"
   },
   {
+    "sha256": "e3b24bcd4ddec87d41dfed98646af304f62de56087ef99a5f5144ee04d43a23a",
+    "operation": "account.preferences.watch.edit.commit"
+  },
+  {
+    "sha256": "fbe262b1f44e69c99c676f61cc2a1e67983ee7d3fc030aa656870f4785b84c59",
+    "operation": "account.preferences.watch.edit.preview"
+  },
+  {
+    "sha256": "c78bcb6afd55a8815e31550f7fea116af8e164a80124db8eb91065129bbc3e86",
+    "operation": "account.preferences.watch.read"
+  },
+  {
     "sha256": "79eb89897636632ceb558a1f282a4226c5c1aad575661a08b710c68d61e897a0",
     "operation": "account.profile.read"
   },
@@ -812,7 +824,7 @@
     "operation": "collection.wishlist.fulfill.preview"
   },
   {
-    "sha256": "0376cc9f42a21ee1ded2535b362ead254a94b0c3561709425fe9fcf2d39f095c",
+    "sha256": "d2002d71a21b07a495d84007164924e92ef32800321ad00390e9c4985814a214",
     "operation": "collection.wishlist.read"
   },
   {
@@ -820,8 +832,36 @@
     "operation": "collection.wishlist.research.commit"
   },
   {
-    "sha256": "8d17e697a8d1c94a113395750f05160ef5ac5bf314ae8802d6e3552aacac3362",
+    "sha256": "2a72523ce6df039ab37845e1cac18f314b88eb9afce40001ad7ad56bafd6db88",
     "operation": "collection.wishlist.research.preview"
+  },
+  {
+    "sha256": "00e16fb2f129db2b1bc78f96deb9ad494b845c1cc94fff89e0ba7f64adc5af1b",
+    "operation": "collection.wishlist.watch.monitor.commit"
+  },
+  {
+    "sha256": "2b69cddcbb650d2f0f8ae4c75e7830c82b39c35a77ea3376240bbe81ddba4a2d",
+    "operation": "collection.wishlist.watch.monitor.preview"
+  },
+  {
+    "sha256": "888c19b519c62ae5d09bbad57ca69cb6697ae2b9285bf846837fbccf4ce88510",
+    "operation": "collection.wishlist.watch.read"
+  },
+  {
+    "sha256": "3bf3c902b180adce6e274ec765b79e3afde1088b584a81fc742f7fd691cd2600",
+    "operation": "collection.wishlist.watch.request.commit"
+  },
+  {
+    "sha256": "0b2f9f13855b918c9436ace45af83101eb7c6b569c6ce263a52b7c1750243e7c",
+    "operation": "collection.wishlist.watch.request.preview"
+  },
+  {
+    "sha256": "8da5f313cca697211d9a3ad6001d91fa0715a5e49b33ee6df9cbfbad2aa150a2",
+    "operation": "collection.wishlist.watch.review.commit"
+  },
+  {
+    "sha256": "ca530c99ad7306f3b8d2df911f41c2f79d761f3bc40606313b572972da5aaca1",
+    "operation": "collection.wishlist.watch.review.preview"
   },
   {
     "sha256": "de118255476f02d1e271c8ae7e45b4ed110c1137e7ae6421017bf7aaa309106c",

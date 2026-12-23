@@ -46,12 +46,12 @@ def fixture_review(folder, old, new, count):
         approval = first['migrationReview']
         require(approval['requiresApproval'] and approval['digest'] !=
                 review('another-owner')['migrationReview']['digest'], 'Approval owner mismatch')
-        expected = [web.workflow.SQL] if count == 153 else []
+        expected = [web.workflow.SQL] if count == 153 else web.watch.PATHS if count==163 and new.get('wishlist') else []
         require(first['migrations'] == expected and
                 [item['path'] for item in approval['files']] == expected,
                 'Unexpected migration after recovery')
         inventory = [item['message'] for item in first['checks'] if item['name'] == 'Historical checklists']
-        require(inventory == ([web.workflow.legacy_inventory(db)] if expected else []),
+        require(inventory == ([web.workflow.legacy_inventory(db)] if count==153 else []),
                 'Unexpected preflight inventory')
         marker = folder/'hold'/'fixture'
         marker.touch(exist_ok=False)
@@ -105,9 +105,16 @@ def main(root, current=False):
     if amd64:
         require(REVISION != 'unknown', 'Set AXILDB_WORKFLOW_REHEARSAL to the candidate commit')
         prefix='axil-workflow-test:'+revision+'-'
-    count=163 if baseline else 153 if current else 149
+    wishlist=sys.argv[1:]==['--watch'] or baseline is not None
+    if sys.argv[1:]==['--watch']:
+        require(REVISION != 'unknown', 'Set AXILDB_WORKFLOW_REHEARSAL to the candidate fixture revision')
+        current=True
+        protocols=True
+        revision='e7a04a41ad5d3954b48ed1f1f887f5688ff0cc33'
+        prefix='axil-workflow-test:'+revision+'-'
+    count=163 if wishlist else 153 if current else 149
     old=dict(revision=revision,tags={k:prefix+k for k in ('runner','worker','backup')})
-    new=dict(protocols=protocols,revision=REVISION if protocols else 'unknown',tags={k:(PREFIX if protocols else 'axil-phase2:')+k for k in old['tags']})
+    new=dict(protocols=protocols,wishlist=wishlist,revision=REVISION if protocols else 'unknown',tags={k:(PREFIX if protocols else 'axil-phase2:')+k for k in old['tags']})
     if amd64:
         for release in (old,new):
             check_release_images(release)
@@ -162,7 +169,17 @@ node scripts/oauth/provision.mjs'''])
                 identity = web.inspect(clone)['Id']
                 archive = web.workflow.legacy_inventory(clone)
             exercise(path,clone,old,new,count)
-            if amd64:
+            if wishlist:
+                require(schema(clone)==167 and query(clone,OAUTH)==before,'Watch rollback changed OAuth state')
+                if amd64:
+                    fixture_review(path,old,new,167)
+                exercise(path,clone,old,new,167)
+                require(schema(clone)==167 and query(clone,OAUTH)==before,'Watch retry drift')
+                if amd64:
+                    require(web.inspect(clone)['Id']==identity and web.workflow.legacy_inventory(clone)==archive,
+                            'Watch recovery changed the restored database')
+                print('Watch upgrade, previous application startup and retry passed')
+            elif amd64:
                 # The old app has booted on the additive schema. A retry must
                 # retain that database, skip DDL and boot both releases again.
                 fixture_review(path,old,new,163)

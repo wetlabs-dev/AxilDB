@@ -1,3 +1,5 @@
+import { modelFor } from '@/lib/task-models'
+import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { treatmentProgress } from '@/lib/protocols/progress'
 import { RequestLimiter } from '@/lib/request-limiter'
@@ -184,7 +186,7 @@ export async function POST(req: Request) {
     }
   }
 
-  const model = process.env.OPENAI_GREEN_THUMB_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL
+  const model = await modelFor(prisma, 'assistant', process.env.OPENAI_GREEN_THUMB_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL)
   const name = plantName(plant.plantDefinition)
   const context = {
     collection: collection.name,
@@ -280,7 +282,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const response = await fetch(OPENAI_RESPONSES_URL, {
+    const response = await providerFetch(OPENAI_RESPONSES_URL, {
       signal: AbortSignal.timeout(120_000),
       method: 'POST',
       headers: {
@@ -298,6 +300,7 @@ export async function POST(req: Request) {
     })
 
     const payload = await response.json().catch(() => ({}))
+    await checkInteractiveCredits(payload)
     if (!response.ok) {
       const message = payload.error?.message || 'Green Thumb assist request failed.'
       await recordAiUsage({ collectionId: collection.id, userId: user.id, feature: 'AI_GREEN_THUMB', model, success: false, error: message })

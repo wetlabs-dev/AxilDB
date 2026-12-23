@@ -1,3 +1,4 @@
+import {sendWatchDigests} from '../lib/wishlist-watch/digest'
 import { migrationOutboundHeld } from '../lib/migration-hold'
 import { PrismaClient } from '@prisma/client'
 import { appUrl, sendEmail } from '../lib/email'
@@ -217,6 +218,7 @@ async function main() {
     }
   }
 
+  const watchDigests = await sendWatchDigests(prisma, now).catch(()=>{ console.error('Wishlist Watch digest processing failed.'); return null })
   const digestResult = await sendCareQueueDigestAlerts(prisma, now)
   const updateDigestResult = await sendCollectionUpdateDigestAlerts(prisma, now)
   const exhibitDigestResult = await sendScheduledCollectionExhibitDigests(prisma, now)
@@ -227,6 +229,7 @@ async function main() {
     summary: `Processed ${processed} due reminders.`,
     metadata: {
       reminders: processed,
+      watchDigests,
       careDigestSent: digestResult.sent,
       careDigestFailed: digestResult.failed,
       collectionUpdateDigestSent: updateDigestResult.sent,

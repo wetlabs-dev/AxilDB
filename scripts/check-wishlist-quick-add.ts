@@ -91,13 +91,13 @@ async function run() {
         process.env.OPENAI_API_KEY = 'synthetic'
         await tx.aiCuratorSettings.upsert({
           where: { id: 'global' },
-          create: { id: 'global', enabled: true, dailyBudgetDollars: 0 },
-          update: { enabled: true, dailyBudgetDollars: 0 },
+          create: { id: 'global', enabled: true, deferredCurator: true, model: 'gpt-6-luna', dailyBudgetDollars: 0 },
+          update: { enabled: true, deferredCurator: true, model: 'gpt-6-luna', dailyBudgetDollars: 0 },
         })
         await assert.rejects(queue, /budget unavailable/)
         const settings = await tx.aiCuratorSettings.update({
           where: { id: 'global' },
-          data: { enabled: true, dailyBudgetDollars: 100, monthlyBudgetDollars: 500 },
+          data: { enabled: true, deferredCurator: true, model: 'gpt-6-luna', dailyBudgetDollars: 100, monthlyBudgetDollars: 500 },
         })
         const job = await queue()
         assert.equal((await queue()).id, job.id)

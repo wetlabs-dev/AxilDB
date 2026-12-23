@@ -1,6 +1,11 @@
+import { creditJobs, currentCreditPause } from './ai-credits'
 import { isCuratorJsonModeRequestFailure, isCuratorResponseFailure } from '@/lib/ai-curator-response'
 import type { PrismaClient } from '@prisma/client'
 
+export const catalogIncident = 'CURATOR_CATALOG_ACCESS'
+export function catalogDenied(message?: string|null) {
+  return message?.match(/permission denied for table (TaxonomicAuthorityScopeRule|FertilizerRecipeProduct)\b/)?.[1]
+}
 export function isCuratorHistoryConflict(message: string | null | undefined) {
   return Boolean(
     message &&
@@ -35,15 +40,17 @@ export function curatorFailureDescription(message: string | null | undefined) {
 export async function retryCuratorJob(
   db: PrismaClient,
   id: string,
-  databaseOnly = false
+  databaseOnly = false,
+  creditSnapshot?: Date
 ) {
   return db.$transaction(async (tx) => {
     const [lock] = await tx.$queryRaw<
       Array<{ acquired: boolean }>
     >`SELECT pg_try_advisory_xact_lock(186104, 2) AS acquired`
     if (!lock.acquired) return 'WORKER_BUSY'
+    if (creditSnapshot && await currentCreditPause(tx)) return 'WORKER_BUSY'
     const job = await tx.aiCuratorJob.findUnique({
-      where: { id },
+      where: { id, ...(creditSnapshot ? { AND: [creditJobs], updatedAt: creditSnapshot } : {}) },
       include: {
         suggestion: true,
         _count: { select: { cadenceProposals: true } },
@@ -51,6 +58,7 @@ export async function retryCuratorJob(
     })
     if (!job || !['WAITING_FOR_HUMAN', 'DEFERRED'].includes(job.status))
       return 'UNCHANGED'
+    if (await tx.deferredAiRequest.findUnique({ where: { activeKey: 'AI_CURATOR:' + id } })) return 'WORKER_BUSY'
     const limit = job.blockingReason?.match(
       /configured output limit \((\d+) tokens\)/
     )
@@ -62,7 +70,17 @@ export async function retryCuratorJob(
       if (!settings || settings.maxTokens <= Number(limit[1]))
         return 'OUTPUT_LIMIT_UNCHANGED'
     }
-    if (databaseOnly && !isCuratorHistoryConflict(job.blockingReason))
+    const denied = catalogDenied(job.blockingReason)
+    if (denied) {
+      const fields = denied === 'TaxonomicAuthorityScopeRule'
+        ? ['id','taxonomicAuthorityId','rank','taxonName','qualifier','priority','notes']
+        : ['id','recipeId','productId','amount','unit','notes','sortOrder']
+      const [check] = await tx.$queryRaw<Array<{ready:boolean}>>`
+        SELECT bool_and(has_column_privilege('axil_worker', ${'public."'+denied+'"'}, col, 'SELECT')) AS ready
+        FROM unnest(${fields}::text[]) col`
+      if (!check.ready) return 'WORKER_BUSY'
+    }
+    if (databaseOnly && !denied && !isCuratorHistoryConflict(job.blockingReason))
       return 'UNCHANGED'
     if (isCuratorHistoryConflict(job.blockingReason)) {
       const [index] = await tx.$queryRaw<
@@ -162,6 +180,8 @@ export async function retryDatabaseBlockedCuratorJobs(db: PrismaClient) {
           },
         },
         { blockingReason: { contains: 'P2002' } },
+        { blockingReason: { contains: 'permission denied for table TaxonomicAuthorityScopeRule' } },
+        { blockingReason: { contains: 'permission denied for table FertilizerRecipeProduct' } },
       ],
     },
     take: 200,
@@ -170,7 +190,7 @@ export async function retryDatabaseBlockedCuratorJobs(db: PrismaClient) {
   })
   const results: Record<string, number> = {}
   for (const row of rows.filter((row) =>
-    isCuratorHistoryConflict(row.blockingReason)
+    catalogDenied(row.blockingReason) || isCuratorHistoryConflict(row.blockingReason)
   )) {
     let result: string
     try {
@@ -180,6 +200,11 @@ export async function retryDatabaseBlockedCuratorJobs(db: PrismaClient) {
     }
     results[result] = (results[result] || 0) + 1
   }
+  if(rows.some(row=>catalogDenied(row.blockingReason)) && !await db.aiCuratorJob.count({where:{
+    status:{in:['WAITING_FOR_HUMAN','DEFERRED']},OR:[
+      {blockingReason:{contains:'permission denied for table TaxonomicAuthorityScopeRule'}},
+      {blockingReason:{contains:'permission denied for table FertilizerRecipeProduct'}}
+    ]}}))await db.serverIncident.updateMany({where:{type:catalogIncident,status:'OPEN'},data:{status:'RESOLVED',resolvedAt:new Date()}})
   return results
 }
 
@@ -214,4 +239,18 @@ export async function retryResponseBlockedCuratorJobs(db: PrismaClient) {
     results[result] = (results[result] || 0) + 1
   }
   return results
+}
+
+export async function recoverCreditJobs(db: PrismaClient) {
+  const rows = await db.aiCuratorJob.findMany({
+    where: creditJobs, select: { id: true, updatedAt: true }, orderBy: { updatedAt: 'asc' }, take: 500,
+  })
+  let queued = 0, recovered = 0
+  for (const row of rows) {
+    const result = await retryCuratorJob(db, row.id, false, row.updatedAt)
+    if (result === 'WORKER_BUSY') continue
+    if (result === 'QUEUED') queued++
+    if (result === 'RECOVERED') recovered++
+  }
+  return { queued, recovered, unchanged: rows.length - queued - recovered }
 }

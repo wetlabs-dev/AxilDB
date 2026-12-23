@@ -2,6 +2,7 @@
 
 import { RestoreRequestStatus, ServerIncidentCategory, ServerIncidentSeverity, ServerIncidentStatus } from '@prisma/client'
 import { revalidatePath } from 'next/cache'
+import { creditIncident } from '@/lib/ai-credits'
 import { redirect } from 'next/navigation'
 import { audit, requireServerAdmin } from '@/lib/auth'
 import { deleteSelectedOrphanedImages, selectedOrphanedImagePaths } from '@/lib/admin/orphanedImages'
@@ -289,6 +290,7 @@ export async function updateServerIncident(formData: FormData) {
   const user = await requireServerAdmin()
   const id = value(formData, 'id')
   const incident = await prisma.serverIncident.findUniqueOrThrow({ where: { id } })
+  if (incident.type === creditIncident) redirect('/server/ai-curator')
   const title = value(formData, 'title') || incident.title
   const category = categoryValue(value(formData, 'category'), incident.category)
   const severity = severityValue(value(formData, 'severity'), incident.severity)
@@ -319,6 +321,7 @@ export async function resolveServerIncident(formData: FormData) {
   const user = await requireServerAdmin()
   const id = value(formData, 'id')
   const incident = await prisma.serverIncident.findUniqueOrThrow({ where: { id } })
+  if (incident.type === creditIncident) redirect('/server/ai-curator')
   const resolvedAt = new Date()
   await prisma.serverIncident.update({
     where: { id },

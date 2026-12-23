@@ -31,6 +31,10 @@ GRANT SELECT (id, status, "plantDefinitionId") ON public."PlantDefinitionValidat
 GRANT SELECT (id, status, "validatedPlantDefinitionId") ON public."PlantDefinitionDispute" TO axil_worker;
 GRANT SELECT ON public."PlantDefinitionSubstrateRecommendation" TO axil_worker;
 GRANT SELECT (id, "collectionId", name, description, "intendedUse", "archivedAt") ON public."SubstrateRecipe" TO axil_worker;
+GRANT SELECT (id, "taxonomicAuthorityId", rank, "taxonName", qualifier, priority, notes)
+  ON public."TaxonomicAuthorityScopeRule" TO axil_worker;
+GRANT SELECT (id, "recipeId", "productId", amount, unit, notes, "sortOrder")
+  ON public."FertilizerRecipeProduct" TO axil_worker;
 -- Curator context and relation counts exclude pricing and vendor details.
 GRANT SELECT (id, "plantDefinitionId", "taxonomicAuthorityId", "matchReason", priority, "isSelected") ON public."PlantDefinitionAuthorityMatch" TO axil_worker;
 GRANT SELECT (id, "plantDefinitionId", title, body, "urlsJson", "sourceCitation", "occurredAt") ON public."AcquisitionResearchEntry" TO axil_worker;
@@ -91,3 +95,30 @@ BEGIN
   END IF;
 END
 $protocol$;
+
+DO $deferred$
+BEGIN
+ IF to_regclass('public."DeferredAiRequest"') IS NOT NULL THEN
+  GRANT SELECT, INSERT, UPDATE ON "DeferredAiRequest" TO axil_worker;
+  GRANT SELECT ON "CollectionBriefing" TO axil_worker;
+  GRANT UPDATE ("status","title","summaryMarkdown","model","generatedAt") ON "CollectionBriefing" TO axil_worker;
+  REVOKE DELETE, TRUNCATE ON "DeferredAiRequest" FROM axil_app;
+ END IF;
+END
+$deferred$;
+
+DO $watch$
+BEGIN
+ IF to_regclass('public."WatchListing"') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname='axil_worker') THEN
+  GRANT SELECT (id,"userId","clientId","needsReauthorization","revokedAt","expiresAt","issuedAfter",version,"grantsJson") ON "IntegrationAuthorization" TO axil_worker;
+  GRANT SELECT (id,enabled,"maxPermissions") ON "IntegrationClient" TO axil_worker;
+  GRANT SELECT (id,enabled,"disabledOperations") ON "IntegrationPolicy" TO axil_worker;
+  GRANT SELECT, INSERT, UPDATE ON "WatchListing", "WatchReceipt", "WatchJob" TO axil_worker;
+  GRANT SELECT (id,"collectionId","plantDefinitionId",vendor,"observedAt","listingId","listingUrl","observedPrice",currency,"specimenSize",condition,availability,"watchJobId",evidence) ON "PlantObservation" TO axil_worker;
+  GRANT INSERT (id,"collectionId","plantDefinitionId",vendor,"observedAt","listingId","listingUrl","observedPrice",currency,"specimenSize",condition,availability,"watchJobId",evidence,"sellerId","sellerStorefrontId","distributorId","createdAt","updatedAt","isPublic") ON "PlantObservation" TO axil_worker;
+  GRANT UPDATE ("watchLastAttempt","watchLastSuccess","watchLastBroad","watchRetryAt","watchFailures","updatedAt") ON "PlantDefinition" TO axil_worker;
+  GRANT SELECT (id,"collectionId","plantDefinitionId","sellerId","sortOrder") ON "PlantDefinitionPreferredSeller" TO axil_worker;
+  GRANT SELECT (id,"collectionId",name,"websiteUrl",active) ON "Seller" TO axil_worker;
+  GRANT SELECT (id,"collectionId","sellerId","profileUrl","distributorId",active) ON "SellerStorefront" TO axil_worker;
+ END IF;
+END $watch$;

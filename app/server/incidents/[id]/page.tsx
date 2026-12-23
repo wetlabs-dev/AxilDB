@@ -1,3 +1,4 @@
+import { creditIncident } from '@/lib/ai-credits'
 import { formatTypography } from '@/lib/typography'
 import Link from 'next/link'
 import { addServerIncidentNote, resolveServerIncident, updateServerIncident } from '@/app/server-actions'
@@ -86,6 +87,7 @@ export default async function ServerIncidentDetail({ params }: { params: Promise
       )}
 
       <Card>
+        {incident.type === creditIncident ? <Link className="underline" href="/server/ai-curator">Manage AI credit protection in AI Curator</Link> : <>
         <h3 className="font-serif text-xl font-semibold">Edit incident</h3>
         <form action={updateServerIncident} className="mt-4 grid gap-3 md:grid-cols-2">
           <input type="hidden" name="id" value={incident.id} />
@@ -113,6 +115,7 @@ export default async function ServerIncidentDetail({ params }: { params: Promise
             <Button className="bg-[#4f7f55] hover:bg-[#426d48]">Resolve now</Button>
           </form>
         )}
+        </>}
       </Card>
 
       <Card>

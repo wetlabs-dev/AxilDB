@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client'
 import { collectBriefingSource } from '@/lib/briefing/collect'
-import { BRIEFING_PROMPT_VERSION, fallbackBriefing, generateBriefing } from '@/lib/briefing/generate'
+import { BRIEFING_PROMPT_VERSION, briefingLimits, fallbackBriefing, generateBriefing } from '@/lib/briefing/generate'
 import { dateInputValue, timeZoneForPreference } from '@/lib/time'
 
 export async function getOrCreateTodaysCollectionBriefing(prisma: PrismaClient, options: {
@@ -24,6 +24,8 @@ export async function getOrCreateTodaysCollectionBriefing(prisma: PrismaClient, 
 
   const source = await collectBriefingSource(prisma, { ...options, timezone })
   const reserved = fallbackBriefing(source)
+  const queue = !options.force && process.env.AXILDB_AI_BRIEFING_ENABLED === 'true' && !!process.env.OPENAI_API_KEY &&
+    !!await prisma.aiCuratorSettings.count({ where: { id: 'global', deferredBriefings: true } })
   let placeholder
   try {
     placeholder = await prisma.collectionBriefing.create({
@@ -34,10 +36,10 @@ export async function getOrCreateTodaysCollectionBriefing(prisma: PrismaClient, 
         model: null,
         promptVersion: BRIEFING_PROMPT_VERSION,
         sourceHash: source.sourceHash,
-        status: 'FALLBACK',
+        status: queue ? 'QUEUED' : 'FALLBACK',
         title: reserved.title,
         summaryMarkdown: reserved.summaryMarkdown,
-        structuredJson: source as any,
+        structuredJson: queue ? { ...source, deferredLimits: briefingLimits() } as any : source as any,
         generatedByUserId: options.userId,
       },
     })
@@ -49,6 +51,7 @@ export async function getOrCreateTodaysCollectionBriefing(prisma: PrismaClient, 
     throw new Error('Unable to reserve today’s collection briefing.')
   }
 
+  if (!options.force) return placeholder
   const generated = await generateBriefing(prisma, {
     collectionId: options.collectionId,
     userId: options.userId,

@@ -1,3 +1,5 @@
+import { modelFor } from '@/lib/task-models'
+import { checkInteractiveCredits, providerFetch } from '@/lib/ai-credits'
 import { imageProcessingSlots } from '@/lib/image-processing'
 import { RequestLimiter } from '@/lib/request-limiter'
 import { NextResponse } from 'next/server'
@@ -157,7 +159,7 @@ async function handlePost(req: Request) {
     }
   }
 
-  const model = process.env.OPENAI_PLANT_ID_MODEL || process.env.OPENAI_MAGIC_FILL_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL
+  const model = await modelFor(prisma, 'identification', process.env.OPENAI_PLANT_ID_MODEL || process.env.OPENAI_MAGIC_FILL_MODEL || process.env.OPENAI_DESCRIPTION_MODEL || DEFAULT_MODEL)
   const requestSummary = description || knownNames || (hasImage ? 'image-only identification' : 'plant identification')
   const prompt = {
     task: 'Suggest a cautious plant identification draft for AxilDB.',
@@ -198,7 +200,7 @@ async function handlePost(req: Request) {
       content.push({ type: 'input_image', image_url: `data:${mime};base64,${bytes.toString('base64')}` })
     }
 
-    const response = await fetch(OPENAI_RESPONSES_URL, {
+    const response = await providerFetch(OPENAI_RESPONSES_URL, {
       signal: AbortSignal.timeout(120_000),
       method: 'POST',
       headers: {
@@ -215,6 +217,7 @@ async function handlePost(req: Request) {
     })
 
     const payload = await response.json().catch(() => ({}))
+    await checkInteractiveCredits(payload)
     if (!response.ok) {
       const message = payload.error?.message || 'OpenAI plant identification request failed.'
       await recordAiUsage({ collectionId: collection.id, userId: user.id, feature: 'AI_PLANT_IDENTIFICATION', model, success: false, error: message })

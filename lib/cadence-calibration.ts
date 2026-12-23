@@ -1,3 +1,5 @@
+import { resolveModel } from '@/lib/task-models'
+import { transaction as withinTransaction } from './deferred-ai'
 import { inspectionEvidence } from './inspection-evidence'
 import { loadCareEvidence, assessCareEvidence, cadenceBaseline, careEvidenceSnapshot } from '@/lib/metrics/care-history-adapter'
 export { loadCareEvidence, assessCareEvidence, cadenceBaseline, careEvidenceSnapshot } from '@/lib/metrics/care-history-adapter'
@@ -39,7 +41,7 @@ export async function queueCalibration(db: PrismaClient, input: {collectionId:st
     const targetField = calibrationJobField(input.activity)
     if (await tx.aiCuratorJob.findFirst({where:{collectionId:input.collectionId,plantDefinitionId:input.definitionId,targetField,status:{in:['QUEUED','RUNNING','DEFERRED','WAITING_FOR_HUMAN']}}})) { await tx.metricCalibrationState.update({where:{id:state.id},data:{nextEligibleAt:afterDays(now,1)}}); return null }
     const settings = await tx.aiCuratorSettings.findUnique({where:{id:'global'}})
-    const job = await tx.aiCuratorJob.create({data:{collectionId:input.collectionId,plantDefinitionId:input.definitionId,jobType:'CADENCE_CALIBRATION',phase:'STEWARDSHIP',targetEntityType:'PLANT_DEFINITION',targetEntityId:input.definitionId,targetField,reason:input.manual?'Prioritized observed cadence reassessment':'Scheduled cadence calibration',priority:input.manual?1000:250,maxAttempts:settings?.maxAttempts || 3,model:settings?.model,estimatedCostDollars:0}})
+    const job = await tx.aiCuratorJob.create({data:{collectionId:input.collectionId,plantDefinitionId:input.definitionId,jobType:'CADENCE_CALIBRATION',phase:'STEWARDSHIP',targetEntityType:'PLANT_DEFINITION',targetEntityId:input.definitionId,targetField,reason:input.manual?'Prioritized observed cadence reassessment':'Scheduled cadence calibration',priority:input.manual?1000:250,maxAttempts:settings?.maxAttempts || 3,model:settings ? resolveModel(settings, 'calibration') : undefined,estimatedCostDollars:0}})
     await tx.metricCalibrationState.update({where:{id:state.id},data:{lastRequestedAt:now,nextEligibleAt:afterDays(now,1)}})
     return job
   })
@@ -82,7 +84,7 @@ export async function runCalibrationJob(db: PrismaClient, job: {id:string;plantD
     if (!interpretation || typeof interpretation.supportChange!=='boolean' || typeof interpretation.reasoning!=='string' || interpretation.reasoning.length>2000) throw new Error('Invalid calibration interpretation.')
     if (!interpretation.supportChange) result={...result,outcome:'INCONCLUSIVE',proposed:null,reason:interpretation.reasoning}
   }
-  return db.$transaction(async tx=>{
+  return withinTransaction(db,async tx=>{
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(186104, 1)`
     if (!await tx.aiCuratorJob.findFirst({where:{id:job.id,status:'RUNNING',claimedBy:job.claimedBy,collection:{status:'ACTIVE',aiFeaturesEnabled:true,aiCuratorEnabled:true}}})) return {status:'SKIPPED' as const,cost:0}
     if (digest(await policyFor(tx))!==digest(policy)) throw new Error('Calibration policy changed during assessment.')

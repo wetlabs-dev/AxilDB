@@ -129,7 +129,7 @@ assert.match(
 async function main() {
   assert.match(
     process.env.DATABASE_URL || '',
-    /localhost:55439\/axildb(?:\?|$)/
+    /(?:localhost:55439\/axildb|127\.0\.0\.1:55445\/axildb_deferred_test)(?:\?|$)/
   )
   const db = new PrismaClient(),
     oldFetch = globalThis.fetch,
@@ -459,7 +459,7 @@ async function main() {
     await db.aiCuratorSettings.update({
       where: { id: 'global' },
       data: {
-        enabled: true,
+        enabled: true, deferredCurator: true, model: 'gpt-6-luna',
         concurrency: 1,
         dailyBudgetDollars: 1000,
         monthlyBudgetDollars: 10000,
@@ -540,7 +540,7 @@ async function main() {
     await db.repottingWindow.delete({ where: { id: window.id } })
     if (settingsBefore) {
       const { id, createdAt, updatedAt, ...data } = settingsBefore
-      await db.aiCuratorSettings.update({ where: { id }, data: {...data,calibrationPolicy:data.calibrationPolicy ?? Prisma.DbNull} })
+      await db.aiCuratorSettings.update({ where: { id }, data: {...data,taskModels:data.taskModels ?? Prisma.DbNull,calibrationPolicy:data.calibrationPolicy ?? Prisma.DbNull,wishlistWatch:data.wishlistWatch ?? Prisma.DbNull} })
     }
     await db.$disconnect()
   }

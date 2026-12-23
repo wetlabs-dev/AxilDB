@@ -152,6 +152,7 @@ model TaxonomicAuthorityPublication {
 }
 
 model User {
+  watchReceipts WatchReceipt[]
   integrationIdentities IntegrationIdentity[]
   integrationAuthorizations IntegrationAuthorization[]
   reviewedCadenceProposals CareCadenceProposal[]
@@ -680,11 +681,41 @@ model AiUsageEvent {
   @@index([createdAt])
 }
 
+// Private retrieval state. No provider content, prompt, key or image is stored here.
+model DeferredAiRequest {
+  id String @id @default(cuid())
+  activeKey String? @unique
+  feature String
+  subject String
+  collectionId String?
+  userId String?
+  claim String?
+  model String
+  fingerprint String
+  state String
+  providerId String? @unique
+  reservedMicros Int
+  settledMicros Int?
+  usageId String? @unique
+  windowConfirmed Boolean @default(false)
+  createdAt DateTime @default(now())
+  dueAt DateTime
+  finishedAt DateTime?
+  @@index([feature, state, dueAt])
+  @@index([feature, subject])
+  @@index([collectionId, feature, createdAt])
+}
+
 model AiCuratorSettings {
+  deferredCurator Boolean @default(false)
+  deferredImages Boolean @default(false)
+  deferredBriefings Boolean @default(false)
+  taskModels Json?
+  wishlistWatch Json?
   calibrationPolicy Json?
   id                              String   @id @default("global")
   enabled                         Boolean  @default(false)
-  model                           String   @default("gpt-5.4-mini")
+  model                           String   @default("gpt-6-luna")
   temperature                     Float    @default(0.2)
   reasoningEffort                 String   @default("low")
   maxTokens                       Int      @default(1200)
@@ -1266,6 +1297,12 @@ model EmailToken {
 }
 
 model EmailPreference {
+  watchDigestAfter DateTime?
+  watchDigest Json?
+  watchNextDigestAt DateTime?
+  watchLastDigestAt DateTime?
+  watchDigestState String?
+  @@index([watchNextDigestAt])
   id                                 String    @id @default(cuid())
   userId                             String    @unique
   timezone                           String    @default("America/New_York")
@@ -1413,6 +1450,15 @@ model FollowNotification {
 }
 
 model PlantDefinition {
+  watchPolicy Json?
+  watchLastAttempt DateTime?
+  watchLastSuccess DateTime?
+  watchLastBroad DateTime?
+  watchRetryAt DateTime?
+  watchFailures Int @default(0)
+  watchListings WatchListing[]
+  watchJobs WatchJob[]
+  @@index([acquisitionStatus, watchRetryAt, watchLastSuccess])
   inspectionProfileId String?
   inspectionAssignedAt DateTime?
   inspectionProfile InspectionProfile? @relation(fields: [inspectionProfileId], references: [id], onDelete: Restrict)
@@ -1567,6 +1613,14 @@ model AcquisitionResearchEntry {
 }
 
 model PlantObservation {
+  listingUrl String?
+  listingId String?
+  listing WatchListing? @relation("History", fields: [listingId], references: [id], onDelete: SetNull)
+  currentFor WatchListing? @relation("Current")
+  watchJobId String?
+  evidence Json?
+  @@index([listingId, observedAt])
+  @@index([collectionId, plantDefinitionId, observedAt])
   id                  String                  @id @default(cuid())
   collectionId        String
   plantDefinitionId   String
@@ -4554,4 +4608,79 @@ model ProtocolReceipt {
   result Json
   createdAt DateTime @default(now())
   @@unique([collectionId, actorId, requestKey])
+}
+
+
+// The latest snapshot is a pointer into Seller Sightings, never a copy of the offer.
+model WatchListing {
+  id String @id @default(cuid())
+  collectionId String
+  plantDefinitionId String
+  plant PlantDefinition @relation(fields: [plantDefinitionId], references: [id], onDelete: Cascade)
+  identity String
+  url String
+  variant String
+  excluded Boolean @default(false)
+  currentId String? @unique
+  current PlantObservation? @relation("Current", fields: [currentId], references: [id], onDelete: SetNull)
+  history PlantObservation[] @relation("History")
+  checkedAt DateTime?
+  verifiedAt DateTime?
+  issue String?
+  eventId String? @unique
+  eventType String?
+  eventAt DateTime?
+  dormantReason String?
+  receipts WatchReceipt[]
+  updatedAt DateTime @updatedAt
+  @@unique([plantDefinitionId, identity])
+  @@index([collectionId, verifiedAt])
+  @@index([plantDefinitionId, excluded, checkedAt])
+}
+
+model WatchReceipt {
+  eventId String
+  listingId String
+  listing WatchListing @relation(fields:[listingId], references:[id], onDelete:Cascade)
+  userId String
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  reviewedAt DateTime?
+  dismissed Boolean @default(false)
+  delivery String?
+  digestId String?
+  sentAt DateTime?
+  updatedAt DateTime @updatedAt
+  @@id([userId, eventId])
+  @@index([listingId, userId])
+  @@index([digestId, delivery])
+  @@index([delivery, updatedAt])
+}
+
+// A durable asynchronous job needs a submission fence and a separate reservation.
+// Unlike interactive Curator suggestions this has no proposed plant edits.
+model WatchJob {
+  id String @id @default(cuid())
+  collectionId String
+  plantDefinitionId String
+  plant PlantDefinition @relation(fields:[plantDefinitionId], references:[id], onDelete:Restrict)
+  activeKey String? @unique
+  state String @default("QUEUED")
+  requestedBy String?
+  providerId String? @unique
+  plan Json?
+  contextHash String?
+  reservedMicros Int @default(0)
+  costMicros Int?
+  usage Json?
+  reason String?
+  createdAt DateTime @default(now())
+  submittedAt DateTime?
+  finishedAt DateTime?
+  dueAt DateTime @default(now())
+  lease String?
+  updatedAt DateTime @updatedAt
+  @@index([state, dueAt])
+  @@index([collectionId, plantDefinitionId, createdAt])
+  @@index([requestedBy, createdAt])
+  @@index([finishedAt])
 }
