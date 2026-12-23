@@ -197,7 +197,7 @@ The fixture archive is disposable. Trusted packaging reads committed inputs only
 
 ## Remaining gates
 
-1. Both the third and fourth provider tests returned usage and partial listing results. See the [current validation status](#current-validation-status) for evidence and unverified billing details.
+1. The [fifth live response](#fifth-provider-test) verified one product. See [aggregate billing reconciliation](#aggregate-billing-reconciliation) for the observed discounted rate and attribution limits. See the [current validation status](#current-validation-status) for evidence and unverified billing details.
 2. The web rehearsal passed against the owner-confirmed revision. Check for drift before release. Rebuild and revalidate if either input changes.
 3. The deployment controller is separately trusted. The candidate contains the prerequisite controller extension. The existing controller cannot acquire new privileged behavior from an application payload. Keep routine rejection and the production hold intact. Before release, a reviewed, supported controller path must be available and an owner must verify backup and recovery, approve the displayed migration and downtime, and validate the entire Updates interface on a representative installation. No manual VM workaround is proposed.
 4. Reconfirm access and production recovery evidence before any separately authorized deployment. No production installation, backup, mail or provider configuration was changed.
@@ -293,3 +293,41 @@ After this result, the working tree prioritizes opening exact known URLs before 
 Independent review identified a second case where a provider could mislabel the opened shipping policy itself as a product. Shared observation validation now excludes recognizable shipping, return, refund, privacy and terms policy paths from ingestion and personal qualification. This path check cannot classify every retailer page. The fixture covers a matching shipping URL, a mismatched product URL, encoded policy paths and a legitimate product slug ending in free-shipping. PostgreSQL, saved-response replay, TypeScript, typography, Wishlist, integration coverage and the isolated production build passed. No further paid call was submitted.
 
 The follow-up PostgreSQL test inserted an existing shipping-policy record alongside two genuine fixture offers. The worker excluded that URL from its next research request. Both personal and delivery queries returned two offers. Neither digest format included the policy link, no receipt was created for it and its historical observation remained attached. Independent read-only review confirmed the fix. The production build, TypeScript, typography, Wishlist and integration coverage checks passed after the worker change.
+
+### Native verification of the product-page correction
+
+The local feature revision `681dddc30c2c9f4046936d3c7f5c146f2ce53d9e` was rehearsed against `32e132fea698b88dfcd81be2be083e6839decff2` on axildb-dev. The security assessment recorded that revision and returned zero advisory candidates and zero execution failures for the source and nine images. The eight controller checks and npm extraction integrity tests passed. The controller package hash matched the preceding reviewed build. The isolated browser verified the five SQL files, role, CSRF and MFA requirements, confirmation and approval delivery at two viewport widths. The controller rejected stale reuse.
+
+Phase II and web updater rehearsals passed. All six candidate and recovery runtime image IDs matched. Preflight advanced from 163 tables with five migrations pending to 167 with none pending. Recovery database verification, startup of the previous application, retry, role, signing, media and internal readiness checks passed. Private evidence is under `product-verification/native`. The installed-controller prerequisite remains open. No production changes were made.
+
+### Authenticated browser-to-controller exercise
+
+The production build used temporary Unix sockets, an isolated PostgreSQL database, the authenticated agent handler, the Phase II bridge and SQLite job store. The controller discovered `681dddc` on a local test Git remote and validated the browser’s exact five-file migration approval. The test substituted installation state, guard location, readiness, schema and image checks. The deployment function deliberately stopped after the controller consumed the single-use approval. The test verified one failed job at PREFLIGHT, with no deployment. Evidence is in the private product-verification bridge logs.
+
+The controller archive built from this commit is byte-identical to the reviewed archive. The maintenance entry point and installed handler require web-axildb. The real updater follows the fixed main branch. The bootstrap installer requires the older 149-table layout. Do not rename the dev VM, alter these guards or use the bootstrap on the 163-table baseline. The owner-run prerequisite review and post-installation validation are separate checks. No production contact occurred in this exercise.
+
+### Owner-reported prerequisite review
+
+On 23 December 2026 UTC the owner reported “Controller prerequisites checked. No changes made.” for the review-only procedure prepared for `681dddc`. The review path checks the host guard, installed files and service definitions, running revision and schema consistency, idle state and authenticated readiness. It compiles the replacement Python files and exits before staging or switching. The report does not certify a recovery point, installation of the replacement, its post-install verification, current remote release eligibility or authorization to deploy. The installed-host result was supplied by the owner. No production command was executed by the development agent.
+
+### Fifth provider test
+
+On 23 December 2026 the dedicated project accepted one revised synthetic request at 03:13 UTC. It remained pending at 05:15. A manual GET returned HTTP 200 and completed, and the monitor confirmed completion at 05:17. No additional submission occurred. The saved response reported 18,705 input and 1,858 output tokens and four completed web actions. It matched the requested model and standard tier. The eight-hour window was requested but not echoed. USD 0.0428 is an undiscounted local estimate. Cumulative reservations total USD 0.8625 against the USD 0.90 ceiling. No further submission is authorized.
+
+The provider opened the [Sundance product page](https://sundanceorchids.com/shop/hoyas-dischidias-more/hoya-carnosa/) first, searched broadly and opened two additional pages. It returned one supported offer and marked coverage incomplete. Independent product-page inspection matched Hoya carnosa in a 4-inch pot at USD 12 with 18 in stock at inspection. Shipping remained unknown.
+
+The isolated worker replay of that exact terminal response produced one verified historical observation against the seeded listing, one personal unread offer and one in-memory digest across two delivery cycles. The review action cleared the unread offer. A second worker poll produced no extra observation or usage charge in the local ledger. PARTIAL preserved the prior successful-check clock. No external email, production write or purchase occurred. Evidence is in the private fifth-provider-test directory.
+
+### Aggregate billing reconciliation
+
+After refresh, the dedicated project’s Usage view for 17–23 December 2026 UTC showed three default-tier responses with 86,931 input and 7,042 output tokens. The total of 93,973 matches tests three through five exactly. The fifth response accounted for the increase from 73,410. The Spend view showed USD 0.04 rounded, with a project budget indicator of 5.008158% of USD 0.75. The dashboard budget is distinct from the locally authorized cumulative reservation ceiling of USD 0.90.
+
+The three responses reported 15,515 short cache writes and no cache hits. Applying the [published Luna rates](https://developers.openai.com/api/docs/pricing) at 60% of standard to 71,416 ordinary inputs, 15,515 short cache writes and 7,042 outputs yields USD 0.00428496, 0.001163625 and 0.0021126. The corresponding displayed lines were USD 0.0043, 0.0012 and 0.0021. Web search added USD 0.03. The sum of USD 0.037561185 matches the budget indicator exactly. This corroborates the eight-hour token discount in aggregate. The fifth test’s inferred share was USD 0.011758555 assuming one billed search. No invoice by response ID was visible. No separate usage for tests one or two appeared in these totals. Their execution remains unresolved.
+
+The validation exposed a local estimation difference. The pre-correction estimator counted all hosted search actions, including product page opens, and did not separately price cache writes. Preserve conservative reservations and keep these distinct from billed spend.
+
+### Pricing checkpoint
+
+The corrected estimator replayed the three saved responses without network access. At unconfirmed-window standard rates it calculated USD 0.024327, 0.015345 and 0.012931. The first includes a second search still marked searching. Unknown or incomplete actions are conservatively counted. These estimates are distinct from the dashboard reconciliation above. Historical events were not rewritten.
+
+Independent review identified a high cache-write premium and malformed usage risk. New holds allow for the 12-hour rate, giving USD 0.3645 for the four-call Luna fixture. Invalid, empty or excessive usage cannot settle Watch at zero. Offline pricing, both deferred worker and Wishlist PostgreSQL checks, TypeScript, typography, integration coverage and the local production build passed. This pricing revision still needs the native release checks and has not been deployed.

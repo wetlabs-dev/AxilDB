@@ -9,15 +9,20 @@ function positiveInteger(value: unknown) {
   return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null
 }
 
-function responseWebSearchCallCount(payload: any) {
+function responseWebSearchCallCount(payload: any, separateOpens = false) {
   const output = Array.isArray(payload?.output) ? payload.output : []
   return output.filter((item: any) => {
     const type = typeof item?.type === 'string' ? item.type : ''
+    // The project bill counted searches separately from completed page opens.
+    // Keep counting unknown, failed and incomplete actions conservatively.
+    if (separateOpens && type === 'web_search_call' && item.status === 'completed' &&
+        item.action?.type === 'open_page' && typeof item.action.url === 'string' && item.action.url) return false
     return type === 'web_search_call' || type === 'web_search_preview_call' || type.startsWith('web_search')
   }).length
 }
 
 export function tokenUsage(payload: any, options?: {
+  separatePageOpens?: boolean
   webSearchRequested?: boolean
   webSearchPreviewRequested?: boolean
 }) {
@@ -30,7 +35,7 @@ export function tokenUsage(payload: any, options?: {
       ?? usage.cached_tokens,
   )
   const totalTokens = positiveInteger(usage.total_tokens) || ((inputTokens || 0) + (outputTokens || 0) || null)
-  const discoveredSearchCalls = responseWebSearchCallCount(payload)
+  const discoveredSearchCalls = responseWebSearchCallCount(payload, options?.separatePageOpens)
   const webSearchPreviewCalls = options?.webSearchPreviewRequested
     ? Math.max(1, discoveredSearchCalls)
     : 0

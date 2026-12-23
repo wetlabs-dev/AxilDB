@@ -336,7 +336,7 @@ async function main() {
     await restarted.$disconnect()
   }
   const preview = await schedulePreview(db, now)
-  assert.equal(preview.samples[0].mean, 20085)
+  assert.equal(preview.samples[0].mean, 10085)
   assert.equal(forecast(preview.rows, 0, 3).selected, 1)
   assert.equal(submits, 1)
   assert.equal(polls, 1)
@@ -349,7 +349,7 @@ async function main() {
   const usage = await db.aiUsageEvent.findMany({ where: { collectionId } })
   assert.equal(usage.length, 1)
   assert.equal(usage[0].feature, 'WISHLIST_WATCH')
-  assert.equal(usage[0].estimatedCostDollars.toString(), '0.020085')
+  assert.equal(usage[0].estimatedCostDollars.toString(), '0.010085')
   console.log(
     'A/C/D/Y · Deferred scheduling, recovery and independent usage passed',
     usage[0].estimatedCostDollars.toString()

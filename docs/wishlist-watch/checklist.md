@@ -90,7 +90,7 @@ Check a box only with supporting evidence. Local fixtures do not establish paid 
 - [x] 82. Visual design and responsiveness
 - [x] 83. Accessibility
 - [x] 84. Mandatory acceptance scenarios
-- [ ] 85. Actual provider validation
+- [x] 85. Actual provider validation
 - [x] 86. Email validation
 - [x] 87. Rendered interface validation
 - [x] 88. Documentation
@@ -186,12 +186,17 @@ These owner-approved additions are required before section 93 can close. Keep th
 - [x] Rebuild both native image sets with dependency pins from `8d2a571` and rescan source and nine images. Preserve raw results and both bundle inventories.
 - [x] Repeat the privileged native Phase II and web upgrade, rollback and retry with `8d2a571`.
 - [x] Complete independent controller source review, verify recovery dispatch with real dependency inputs and assess the separate documentation image findings.
+- [x] Owner reported successful review of the installed controller prerequisites for the Watch package. Review stopped before staging or exchange.
 - [ ] Retain documentation advisories for weekly review. Verify trusted controller installation and remaining provider and release gates before release.
 
 ## Evidence and gates
 
-The last rehearsed candidate is `4453ea545b6ee8bf793dc54ce027afca7e390ec7` on `codex/feature-work`. The owner-confirmed baseline is `32e132fea698`. The refreshed native source and nine-image scan passed. Both privileged native rehearsals passed, including previous application startup and retry. See [current validation status](validation.md#current-validation-status) and [assignment evidence](traceability.md).
+The last rehearsed candidate is `681dddc30c2c9f4046936d3c7f5c146f2ce53d9e` on `codex/feature-work`. The owner-confirmed baseline is `32e132fea698`. The refreshed native source and nine-image scan passed. Both privileged native rehearsals passed, including previous application startup and retry. See [current validation status](validation.md#current-validation-status) and [assignment evidence](traceability.md).
 
-The first and second requests became unavailable. The third completed with matching dashboard token totals. Its partial output produced no directly supported product listing. The first four tests had a cumulative USD 0.75 ceiling. The fourth seeded test completed with no corroborated product URLs. Its replay passed the evidence guards. The owner authorized one fifth request within a cumulative USD 0.90 ceiling. It was accepted with total reservations of USD 0.8625. The provider correction still needs result verification and release rehearsal. Any additional submission requires separate approval.
+The first and second requests became unavailable. The third completed with matching dashboard token totals. Its partial output produced no directly supported product listing. The first four tests had a cumulative USD 0.75 ceiling. The fourth seeded test completed with no corroborated product URLs. Its replay passed the evidence guards. The owner authorized one fifth request within a cumulative USD 0.90 ceiling. It was accepted with total reservations of USD 0.8625. The corrected release rehearsal passed. The fifth response verified one listing and passed isolated reconciliation. Broader coverage was partial. The project totals corroborate the eight-hour discount in aggregate. Individual invoices were unavailable.
+
+- [x] Reconcile local cache-write and web-action estimates with the three observed usage records while preserving conservative reservations. Any additional submission requires separate approval.
 
 See the [implementation and validation report](validation.md) for the scenario map, test commands, external limitations and outstanding release gates. The A–Z checks use synthetic data, mocked provider execution and an in-memory mail transport. Real billing, delivery to a mailbox and production activation are outside those results.
+
+- [ ] Check dev VM capacity and repeat the native build, security scan, web updater and recovery rehearsal for the pricing correction. The previous rehearsal covers 681dddc only.

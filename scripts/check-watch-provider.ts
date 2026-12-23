@@ -22,7 +22,7 @@ const plan: Plan = {
   target: 'public-hoya-fixture',
   broad: true,
   leads: [],
-  revision: '2026-12-21',
+  revision: '2026-12-23',
 }
 const search: Search = {
   name: 'Hoya carnosa',
@@ -149,6 +149,51 @@ async function probe(dir: string, config: Scope, submit: boolean, transport: typ
 }
 
 async function offline() {
+  // Sanitized usage totals from three dedicated project responses.
+  assert.equal(reserve, 364500)
+  for (const usage of [
+    { input_tokens: 0, output_tokens: 0 },
+    { input_tokens: -1, output_tokens: 5 },
+    { input_tokens: 1e12, output_tokens: 42 },
+    { input_tokens: 100, output_tokens: 1, input_tokens_details: { cached_tokens: 101 } },
+  ]) {
+    const result = parseResponse({ id: 'resp_bad_usage', status: 'completed', usage }, plan)
+    assert.equal(result.id, 'resp_bad_usage')
+    assert.equal(result.usage, undefined)
+    assert.equal(result.cost, undefined)
+  }
+  const page = { type: 'web_search_call', status: 'completed', action: { type: 'open_page', url: 'https://example.org/hoya' } }
+  const searchAction = { type: 'web_search_call', status: 'completed', action: { type: 'search' } }
+  for (const model of ['gpt-6-luna', 'gpt-6.1-terra']) {
+    const testPlan = { ...plan, model }
+    const result = parseResponse({
+      id: 'resp_ceiling', status: 'completed', model, output: Array(plan.calls).fill(searchAction),
+      usage: { input_tokens: 640000, output_tokens: 6000, input_tokens_details: { cache_write_tokens: 640000 } },
+    }, testPlan)
+    assert.equal(result.cost, openAI.reserve(testPlan))
+  }
+  for (const [input, output, writes, standard, discounted] of [
+    [33326, 1733, 5106, 14327, 12597],
+    [34900, 3451, 5152, 15345, 13207],
+    [18705, 1858, 5257, 12931, 11759],
+  ]) {
+    const details = { cached_tokens: 0, cache_write_tokens: writes,
+      cache_write_tokens_details: { ttl_30m_tokens: writes, ttl_12h_tokens: 0 } }
+    const raw = { id: 'resp_pricing', status: 'completed', model: plan.model, service_tier: 'default',
+      usage: { input_tokens: input, output_tokens: output, input_tokens_details: details },
+      output: [searchAction, page, page, page] }
+    const confirmed = { ...raw, background_options: { completion_window: '8h' } }
+    assert.equal(parseResponse(raw, plan).cost, standard)
+    assert.equal(parseResponse(raw, { ...plan, revision: '2026-12-21' }).cost, standard)
+    assert.equal(parseResponse(confirmed, plan).cost, discounted)
+    assert.equal(parseResponse({ ...confirmed, service_tier: undefined }, plan).cost, standard)
+    assert.equal(parseResponse({ ...raw, output: [...raw.output, { ...searchAction, status: 'searching' }] }, plan).cost, standard + 10000)
+    details.cache_write_tokens_details.ttl_30m_tokens = 0
+    details.cache_write_tokens_details.ttl_12h_tokens = writes
+    assert.equal(parseResponse(raw, plan).cost, Math.ceil((input + 1.5 * writes) * 0.1 + output * 0.5 + 10000))
+    details.cache_write_tokens = input + 1
+    assert.equal(parseResponse(raw, plan).cost, undefined)
+  }
   const root = await mkdtemp(join(tmpdir(), 'watch-probe-'))
   const config = scope.parse({
     project: 'proj_offline',

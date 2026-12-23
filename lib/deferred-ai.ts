@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import type { DeferredAiRequest, Prisma, PrismaClient } from '@prisma/client'
 import { assertMigrationOutboundReleased } from './migration-hold'
 import { tokenUsage } from './ai-usage'
-import { estimateAiCostDollars, WEB_SEARCH_CALL_DOLLARS } from './ai-pricing'
+import { cacheWritePremium, deferredCostMicros, MAX_CACHE_WRITE_PREMIUM } from './ai-pricing'
 import { CuratorResponseError, isCuratorJsonModeRequestFailure } from './ai-curator-response'
 
 type DB = Prisma.TransactionClient
@@ -60,27 +60,13 @@ export function reserveDeferred(body: Body, image = false) {
   // input ceiling at the selected model’s long-context rate, plus output.
   if (image) {
     if (body.max_tool_calls) throw new DeferredBlocked('Image checks do not use tools.')
-    return costMicros(body.model, 1_000_000, 0, body.max_output_tokens, 0, false)
+    return deferredCostMicros(body.model, 1_000_000, 0, body.max_output_tokens, 0, 1, 1_000_000 * MAX_CACHE_WRITE_PREMIUM)
   }
   const calls = body.max_tool_calls ?? 0
   // Upper-bound the serialized input by bytes, plus framing and hosted context.
   const input = Buffer.byteLength(JSON.stringify(body)) + 4096 + 128000 * calls
   if (input > 1_000_000) throw new DeferredBlocked('Reduce the research context before submission.')
-  return costMicros(body.model, input, 0, body.max_output_tokens, calls, false)
-}
-function costMicros(
-  model: string,
-  input: number,
-  cached: number,
-  output: number,
-  calls: number,
-  confirmed: boolean
-) {
-  const long = input > 272000
-  const tokens =
-    estimateAiCostDollars(input, 0, model, cached) * (long ? 2 : 1) +
-    estimateAiCostDollars(0, output, model) * (long ? 1.5 : 1)
-  return Math.ceil(1e6 * (tokens * (confirmed ? 0.6 : 1) + calls * WEB_SEARCH_CALL_DOLLARS))
+  return deferredCostMicros(body.model, input, 0, body.max_output_tokens, calls, 1, input * MAX_CACHE_WRITE_PREMIUM)
 }
 export async function transaction<T>(
   db: DB,
@@ -139,18 +125,25 @@ async function settle(db: DB, row: DeferredAiRequest, payload: any): Promise<Del
     (!payload.background_options?.completion_window || payload.background_options.completion_window === '8h')
   const confirmed =
     compatible && payload.background_options?.completion_window === '8h' && payload.service_tier === 'default'
-  const usage = tokenUsage(payload)
   const input = payload.usage?.input_tokens,
     output = payload.usage?.output_tokens,
     cached = payload.usage?.input_tokens_details?.cached_tokens ?? 0
+  const premium = cacheWritePremium(payload.usage?.input_tokens_details, input - cached)
   const measured =
-    compatible &&
+    compatible && premium !== null &&
     [input, output, cached].every((x) => Number.isSafeInteger(x) && x >= 0 && x < 10000000) &&
+    (payload.usage?.total_tokens == null || payload.usage.total_tokens === input + output) &&
     input >= cached &&
     input + output > 0
+  // Only persist counters derived from the validated Responses fields. Legacy
+  // fallback counters may be inconsistent with the authenticated usage pair.
+  const usage = tokenUsage({
+    output: payload.output,
+    usage: measured ? { input_tokens: input, output_tokens: output, input_tokens_details: { cached_tokens: cached } } : {},
+  }, { separatePageOpens: true })
   const cost =
     (measured
-      ? costMicros(row.model, input, cached, output, usage.webSearchCalls, confirmed)
+      ? deferredCostMicros(row.model, input, cached, output, usage.webSearchCalls, confirmed ? 0.6 : 1, premium)
       : row.reservedMicros) / 1e6
   return transaction(db, async (tx) => {
     const updated = await tx.deferredAiRequest.updateMany({

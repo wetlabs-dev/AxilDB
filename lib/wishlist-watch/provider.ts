@@ -2,7 +2,7 @@ import { checkTerminalCredits, providerFetch } from '../ai-credits'
 import { prisma } from '../prisma'
 import { z } from 'zod'
 import { tokenUsage } from '../ai-usage'
-import { tokenUsageCostDollars, webSearchToolCostDollars } from '../ai-pricing'
+import { cacheWritePremium, deferredCostMicros, MAX_CACHE_WRITE_PREMIUM } from '../ai-pricing'
 import { assertMigrationOutboundReleased } from '../migration-hold'
 import { observation, safeUrl, type Settings } from './domain'
 
@@ -18,7 +18,7 @@ export const planSchema = z.strictObject({
   target: z.string(),
   broad: z.boolean(),
   leads: z.array(z.string()),
-  revision: z.literal('2026-12-21'),
+  revision: z.enum(['2026-12-21', '2026-12-23']),
 })
 export type Plan = z.infer<typeof planSchema>
 export type Search = {
@@ -67,16 +67,14 @@ export class ProviderError extends Error {
 const base = 'https://api.openai.com/v1/responses'
 const maxOutput = 6000
 // USD micros. Reasoning is included in output tokens. Never discount a tool call.
-export function estimatedMicros(p: Plan, usage: ReturnType<typeof tokenUsage>, confirmedWindow: boolean) {
-  if (!['gpt-6-luna', 'gpt-6.1-terra'].includes(p.model) || p.revision !== '2026-12-21')
+export function estimatedMicros(p: Plan, usage: ReturnType<typeof tokenUsage>, confirmedWindow: boolean, premium = 0) {
+  if (!['gpt-6-luna', 'gpt-6.1-terra'].includes(p.model) || !['2026-12-21', '2026-12-23'].includes(p.revision))
     throw new Error('Pricing unavailable')
   const factor = !confirmedWindow ? 1 : p.window === '8h' ? 0.6 : p.window === '2h' ? 0.7 : 1
-  const long = (usage.inputTokens ?? 0) > 272000
-  const tokens = long
-    ? tokenUsageCostDollars({ ...usage, outputTokens: 0 }, p.model) * 2 +
-      tokenUsageCostDollars({ outputTokens: usage.outputTokens }, p.model) * 1.5
-    : tokenUsageCostDollars(usage, p.model)
-  return Math.ceil(1e6 * (tokens * factor + webSearchToolCostDollars(usage, p.model)))
+  return deferredCostMicros(
+    p.model, usage.inputTokens ?? 0, usage.cachedInputTokens ?? 0, usage.outputTokens ?? 0,
+    usage.webSearchCalls + usage.webSearchPreviewCalls, factor, premium
+  )
 }
 function reserve(p: Plan) {
   // Full web context per tool step at undiscounted rates. A reservation is not an invoice.
@@ -90,7 +88,8 @@ function reserve(p: Plan) {
       webSearchCalls: p.calls,
       webSearchPreviewCalls: 0,
     },
-    false
+    false,
+    128000 * (p.calls + 1) * MAX_CACHE_WRITE_PREMIUM
   )
 }
 export function requestBody(p: Plan, context: Search) {
@@ -140,12 +139,17 @@ const response = z.object({
   background_options: z.object({ completion_window: z.string() }).nullable().optional(),
   usage: z
     .object({
-      input_tokens: z.number().int().nonnegative(),
-      output_tokens: z.number().int().nonnegative(),
-      input_tokens_details: z.object({ cached_tokens: z.number().int().nonnegative() }).optional(),
+      input_tokens: z.number().int().nonnegative().max(9999999),
+      output_tokens: z.number().int().nonnegative().max(9999999),
+      input_tokens_details: z.object({
+        cached_tokens: z.number().int().nonnegative().optional(),
+        cache_write_tokens: z.unknown().optional(),
+        cache_write_tokens_details: z.unknown().optional(),
+      }).optional(),
     })
     .nullable()
-    .optional(),
+    .optional()
+    .catch(undefined),
   output: z
     .array(
       z.object({
@@ -174,11 +178,16 @@ export function parseResponse(raw: unknown, p: Plan): Result {
     (r.service_tier && r.service_tier !== 'default')
   if (
     r.usage &&
-    !incompatible &&
+    !incompatible && r.usage.input_tokens + r.usage.output_tokens > 0 &&
     (r.usage.input_tokens_details?.cached_tokens ?? 0) <= r.usage.input_tokens
   ) {
-    result.usage = tokenUsage(r)
-    result.cost = estimatedMicros(p, result.usage, r.background_options?.completion_window === p.window)
+    const details = r.usage.input_tokens_details
+    const premium = cacheWritePremium(details, r.usage.input_tokens - (details?.cached_tokens ?? 0))
+    if (premium !== null) {
+      result.usage = tokenUsage(r, { separatePageOpens: true })
+      const confirmed = r.service_tier === 'default' && r.background_options?.completion_window === p.window
+      result.cost = estimatedMicros(p, result.usage, confirmed, premium)
+    }
   }
   if (incompatible) {
     result.state = 'failed'

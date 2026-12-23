@@ -71,7 +71,7 @@ export function template(s: Settings): Plan {
     model: s.model,
     calls: s.calls,
     window: s.window,
-    revision: '2026-12-21',
+    revision: '2026-12-23',
     leads: [],
     broad: true,
   }

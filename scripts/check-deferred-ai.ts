@@ -108,7 +108,7 @@ async function main() {
         model: posts === 5 ? terra : model,
         service_tier: 'default',
         ...(posts === 1 ? { background_options: { completion_window: '8h' } } : {}),
-        usage: { input_tokens: 1000, output_tokens: 100 },
+        usage: { input_tokens: 1000, output_tokens: 100, cached_tokens: 3000000000 },
         output_text: text,
       })
     } catch (error) {
@@ -190,6 +190,8 @@ async function main() {
     assert.equal(usage.length, 1)
     assert(usage[0].success)
     assert.equal(usage[0].model, model)
+    assert.equal(usage[0].totalTokens, 1100)
+    assert.equal(usage[0].cachedInputTokens, null)
     assert.equal((await db.aiCuratorSuggestion.findFirstOrThrow({where:{jobId:first.id}})).model,model)
     await db.aiCuratorSettings.update({ where: { id: 'global' }, data: { taskModels: opts.taskModels } })
     assert.equal(Number(usage[0].estimatedCostDollars), 0.00009)
