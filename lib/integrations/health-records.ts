@@ -272,7 +272,7 @@ async function inspectHealthRecord(
       state: { plant, before, timezone },
       summary,
       warnings: [
-        'This records a condition review. Treatment plans and separate issue records remain unchanged.',
+        'This step records the condition only. Treatment enrollment requires a separate step.',
       ],
       save: async () => {
         const row =

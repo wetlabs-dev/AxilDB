@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VIII-C](coverage/phase-viii-c.md) adds condition references to coordinated plans. Refresh tools to see the new optional fields. Treatment applications require separate reporting.
+
 [Phase VIII-B](coverage/phase-viii-b.md) connects purchase positions to private notes and botanical protocol enrollment. Refresh tools to see the updated plan contracts.
 
 [Phase VIII-A](coverage/phase-viii-a.md) lets a client propose a sequence of related changes for one browser review and one atomic commit. All three new permissions start disabled.

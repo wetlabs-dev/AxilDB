@@ -45,6 +45,15 @@ export const supported = z.enum([
 ])
 export const step = z.strictObject({
   operation: supported,
+  conditionStep: z
+    .number()
+    .int()
+    .min(1)
+    .max(11)
+    .optional()
+    .describe(
+      'Earlier health.condition.preview CREATE step for an existing plant, counted from one. For health.quarantine.preview START omit plantInstanceId. For treatments.enroll.preview omit targets, campaignId, exclude and singlePlan.conditionId. Put quarantine before enrollment. Never combine with from.'
+    ),
   input: z
     .record(z.string(), z.unknown())
     .describe(
@@ -102,6 +111,11 @@ export const outcome = z.strictObject({
   operation: supported,
   id: z.string(),
   status: z.enum(['committed', 'queued']),
+  conditionId: id
+    .optional()
+    .describe(
+      'Reported condition used to select this plant. Only the treatment plan stores a condition link.'
+    ),
   accessions: z.array(z.strictObject({ id: z.string(), plantId: z.string() })).optional(),
   enrollments: z
     .array(

@@ -639,8 +639,8 @@ export async function prepareRecord(db: DB, ctx: Context, operation: string, inp
     hash,
     summary,
     warnings,
-    save: async (previewId: string) => {
-      const result = await review.save(previewId)
+    save: async (previewId: string, planPreviewId?: string) => {
+      const result = await review.save(previewId, planPreviewId)
       await db.auditLog.create({
         data: {
           collectionId: String(collectionId),

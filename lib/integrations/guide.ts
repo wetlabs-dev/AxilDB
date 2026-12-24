@@ -187,6 +187,7 @@ export function contractGuide(
   if (op.handler === 'coordinatedPlan')
     conditional.push(
       'Pass planOperations to account.permissions.explain. Each step needs its own source and write grants. Check conditional choices such as purchase fulfillment and session evidence separately.',
+      'For an existing accession, reference an earlier health.condition.preview CREATE with conditionStep counted from one. For health.quarantine.preview START omit plantInstanceId. For treatments.enroll.preview omit targets, exclude, campaignId and singlePlan.conditionId. Put quarantine before enrollment. Starting a plan never records an application.',
       'Use exact preview inputs without collectionId or idempotencyKey. Purchase references are one-based. Put schedules before botanical enrollment. Use from.additionalAccessions only to group more new plants into that enrollment. Never supply existing plant IDs for new purchases. Never infer physical events. Check operations.plan.receipt with previewId before retrying. A queued label ID is a job, not a completed PDF.'
     )
   if (search)

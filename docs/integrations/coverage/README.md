@@ -1,5 +1,7 @@
 # AxilDB integration coverage
 
+[Phase VIII-C](phase-viii-c.md) builds on `f29a4c1`. A condition reported on an existing plant can lead to quarantine and a treatment plan in one review.
+
 [Phase VIII-B](phase-viii-b.md) builds on `19622d0`. A purchase can now feed notes and botanical enrollment in the same approved plan. Existing permission pairs remain required.
 
 [Garbage collection](../../APPLICATION_UPDATES.md#garbage-collection-on-phase-ii) stays in the verified server administrator interface. REST and MCP cannot inventory host files, approve removal or submit cleanup jobs.

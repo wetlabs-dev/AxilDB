@@ -22,7 +22,7 @@ export async function validateRegimenDefaults(db:DB,collectionId:string,def:Defi
   return (await regimenReview(db,collectionId,def,values,[],new Date()))?.recipe
 }
 
-export async function regimenReview(db:DB,collectionId:string,def:Definition,values:Values,plantIds:string[],now:Date) {
+export async function regimenReview(db:DB,collectionId:string,def:Definition,values:Values,plantIds:string[],now:Date,pendingIsolation?:string) {
   if(def.kind!=='TREATMENT') return null
   const actions=def.stages.flatMap(s=>s.actions.filter(a=>a.kind==='TREAT'))
   if(actions.length!==1) throw Error('Use one recurring application series per regimen.')
@@ -57,7 +57,7 @@ export async function regimenReview(db:DB,collectionId:string,def:Definition,val
     if(lastAppliedAt&&!documentedInterval(recipe.minimumIntervalDays))
       throw Error('Check the documented minimum application interval.')
     const warnings=treatmentSafetyWarnings({treatment:recipe,now,lastAppliedAt,activeBloom:!!p.blooms.length,
-      activeQuarantine:!!p.quarantines.length,tagCautions:recipe.cautionTags.filter(c=>p.plantDefinition.tags.some(t=>t.plantTagId===c.plantTagId))})
+      activeQuarantine:!!p.quarantines.length||p.id===pendingIsolation,tagCautions:recipe.cautionTags.filter(c=>p.plantDefinition.tags.some(t=>t.plantTagId===c.plantTagId))})
     if(warnings.some(w=>w.severity==='BLOCKING')) throw Error('Resolve blocking treatment warnings before activation.')
     return {plantId:p.plantId,lastAppliedAt,warnings,count:p._count.treatmentApplications}
   })

@@ -6,7 +6,8 @@ export type Proposal = {
   summary: string[]
   warnings?: string[]
   save: (
-    previewId: string
+    previewId: string,
+    planPreviewId?: string
   ) => Promise<{
     id: string
     version?: number

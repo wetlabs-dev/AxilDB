@@ -1018,7 +1018,7 @@
       "account.permissions.explain"
     ],
     "coverage": "limited",
-    "detail": "Two to twelve supported steps with exact order and bounded purchase references. One browser decision with separate attestations. Atomic database writes, per-step audit and same-key replay. Label rendering follows commit. No arbitrary orchestration or approval by the client. New plants can receive a private note and join a published botanical protocol by exact position in the same order. The receipt links each position to the saved plant and enrollment. Treatment protocols stay separate.",
+    "detail": "Two to twelve supported steps with exact order and bounded purchase references. One browser decision with separate attestations. Atomic database writes, per-step audit and same-key replay. Label rendering follows commit. No arbitrary orchestration or approval by the client. New plants can receive a private note and join a published botanical protocol by exact position in the same order. The receipt links each position to the saved plant and enrollment. A new condition on an existing plant can supply the target for reported quarantine and a single treatment plan.",
     "authority": "Same user, authorization and collection. Gardener or higher, each step’s role and full collection grants including dependencies. Rechecked through receipt lookup.",
     "evidence": [
       "lib/integrations/coordinated-plan.ts",
@@ -1032,7 +1032,9 @@
       "scripts/check-integrations-plan-acquisition.ts",
       "lib/integrations/plan-onboarding.ts",
       "lib/protocols/context.ts",
-      "lib/protocols/enrollment.ts"
+      "lib/protocols/enrollment.ts",
+      "lib/integrations/plan-health.ts",
+      "scripts/check-integrations-plan-health.ts"
     ],
     "backlog": []
   }

@@ -15,7 +15,7 @@ import { recordBatchTreatmentApplicationsService } from '../catalog-service'
 import { checkBatchMeasurements } from '../protocols/volumes'
 import { checkPreparation } from '../protocols/concentration'
 import { voidRegimenApplication } from '../protocols/void-application'
-import { activate, previewEnrollment, resolve, selectionSchema } from '../protocols/enrollment'
+import { activate, previewEnrollment, resolve, reviewAfterIsolation, selectionSchema } from '../protocols/enrollment'
 import { evaluationEvidence, decide, resumePreview } from '../protocols/engine'
 import { validateDefinition } from '../protocols/definition'
 import { simulate } from '../protocols/simulate'
@@ -305,7 +305,7 @@ async function applicationChange(db: DB, ctx: Context, op: string, input: unknow
     },
   }
 }
-async function enroll(db: DB, ctx: Context, input: unknown): Promise<Proposal> {
+export async function assessEnrollment(db: DB, ctx: Context, input: unknown, afterIsolation = false) {
   const { collectionId, values, revisionId, title, campaignId, singlePlan, targets, exclude } =
     s.enroll.parse(input)
   if (new Set(values.map((v) => v.key)).size !== values.length) return fail(400, 'duplicate_parameter')
@@ -319,7 +319,8 @@ async function enroll(db: DB, ctx: Context, input: unknown): Promise<Proposal> {
     values: Object.fromEntries(values.map((v) => [v.key, v.value])),
   })
   const now = new Date()
-  const plan = await resolve(db, { collectionId, userId: ctx.user.id }, selection, now).catch(() =>
+  const resolvePlan = afterIsolation ? reviewAfterIsolation : resolve
+  const plan = await resolvePlan(db, { collectionId, userId: ctx.user.id }, selection, now).catch(() =>
     fail(409, 'review_regimen_selection')
   )
   if (!plan.regimen) return fail(400, 'treatment_revision_required')
@@ -347,14 +348,20 @@ async function enroll(db: DB, ctx: Context, input: unknown): Promise<Proposal> {
     ...plan.def.stages.map((stage) => JSON.stringify(stage)),
   ]
   return {
-    state: [plan, recipe],
-    summary,
+    collectionId, selection, now, plan, recipe, summary,
     warnings: [
       'Projected dates depend on actual completion. No applications are recorded.',
       ...plan.regimen.reviews.flatMap((r) => r.warnings.map((w) => r.plantId + ' · ' + w.message)),
     ],
-    save: async (previewId) => {
-      const actor = await approved(db, ctx, collectionId, previewId),
+  }
+}
+async function enroll(db: DB, ctx: Context, input: unknown): Promise<Proposal> {
+  const { collectionId, selection, now, plan, recipe, summary, warnings } = await assessEnrollment(db, ctx, input)
+  return {
+    state: [plan, recipe], summary, warnings,
+    save: async (previewId, planPreviewId) => {
+      // Each enrollment has its own retry key, but a coordinated plan has one browser approval.
+      const actor = await approved(db, ctx, collectionId, planPreviewId ?? previewId),
         key = 'therapy.' + previewId
       await previewEnrollment(db, actor, key + '.preview', selection, now)
       const result = await activate(db, actor, key, key + '.preview', now)

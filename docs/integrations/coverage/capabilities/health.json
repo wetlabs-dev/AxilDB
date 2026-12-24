@@ -818,17 +818,22 @@
     ],
     "operations": [
       "health.condition.preview",
-      "health.condition.commit"
+      "health.condition.commit",
+      "operations.plan.preview",
+      "operations.plan.commit",
+      "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "Explicit condition evidence and transitions. Resolution and reopening are independent of treatment completion.",
-    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
+    "detail": "Explicit condition evidence and transitions. Resolution and reopening are independent of treatment completion. A coordinated plan can use the same reported condition and existing accession for quarantine start and single treatment enrollment. Applications remain separate.",
+    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval. Coordinated plans require Gardener or higher and all step grants.",
     "evidence": [
       "app/actions.ts",
       "lib/care-queue-mutations.ts",
       "prisma/schema.prisma",
       "lib/integrations/review-health.ts",
-      "scripts/check-integrations-health.ts"
+      "scripts/check-integrations-health.ts",
+      "lib/integrations/plan-health.ts",
+      "scripts/check-integrations-plan-health.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -942,17 +947,22 @@
     ],
     "operations": [
       "health.quarantine.preview",
-      "health.quarantine.commit"
+      "health.quarantine.commit",
+      "operations.plan.preview",
+      "operations.plan.commit",
+      "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "Record isolation, risk and explicit disposition independently of movement. A target date does not release a plant.",
-    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
+    "detail": "Record isolation, risk and explicit disposition independently of movement. A target date does not release a plant. A coordinated plan can use the same reported condition and existing accession for quarantine start and single treatment enrollment. Applications remain separate.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval. Coordinated plans require Gardener or higher and all step grants.",
     "evidence": [
       "app/actions.ts",
       "prisma/schema.prisma",
       "app/treatment-actions.ts#completeTreatmentPlanStep",
       "lib/integrations/review-health.ts",
-      "scripts/check-integrations-health.ts"
+      "scripts/check-integrations-health.ts",
+      "lib/integrations/plan-health.ts",
+      "scripts/check-integrations-plan-health.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -1445,11 +1455,14 @@
       "care.plans.preview",
       "care.plans.commit",
       "treatments.enroll.preview",
-      "treatments.enroll.commit"
+      "treatments.enroll.commit",
+      "operations.plan.preview",
+      "operations.plan.commit",
+      "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "Activate a published treatment revision for a bounded reviewed selection with explicit exclusions.",
-    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
+    "detail": "Activate a published treatment revision for a bounded reviewed selection with explicit exclusions. A coordinated plan can use the same reported condition and existing accession for quarantine start and single treatment enrollment. Applications remain separate.",
+    "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval. Coordinated plans require Gardener or higher and all step grants.",
     "evidence": [
       "lib/integrations/planning.ts",
       "lib/integrations/configuration.ts",
@@ -1457,7 +1470,9 @@
       "lib/protocols/enrollment.ts",
       "scripts/check-protocols-api.ts",
       "lib/integrations/review-therapy.ts",
-      "scripts/check-integrations-therapy.ts"
+      "scripts/check-integrations-therapy.ts",
+      "lib/integrations/plan-health.ts",
+      "scripts/check-integrations-plan-health.ts"
     ],
     "backlog": [
       "B-HLT-06"

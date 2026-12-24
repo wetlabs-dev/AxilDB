@@ -37,7 +37,14 @@ export function reviewIncoming(db:DB,actor:Actor,input:Selection,now:Date,incomi
      incoming.length>50||digest(input.targets.ids)!==digest(incoming.map(p=>p.id))) throw Error('Invalid purchase selection.')
   return resolveSelection(db,actor,input,now,incoming)
 }
-async function resolveSelection(db:DB,actor:Actor,input:Selection,now:Date,incoming?:IncomingPlant[]) {
+// Only a read-only projection may include a preceding quarantine start.
+// Both previewEnrollment and activate require the actual stored quarantine.
+export function reviewAfterIsolation(db:DB,actor:Actor,input:Selection,now:Date) {
+  if(!input.singlePlan||input.targets.by!=='ACCESSION'||input.targets.ids.length!==1)
+    throw Error('Expected one treatment target.')
+  return resolveSelection(db,actor,input,now,undefined,input.targets.ids[0])
+}
+async function resolveSelection(db:DB,actor:Actor,input:Selection,now:Date,incoming?:IncomingPlant[],pendingIsolation?:string) {
   const {collectionId,userId}=actor
   const {targets,revisionId,assigneeId,campaignId}=input
   const revision=await db.protocolRevision.findFirstOrThrow({where:{id:revisionId,collectionId,protocol:{archivedAt:null}},
@@ -97,7 +104,7 @@ async function resolveSelection(db:DB,actor:Actor,input:Selection,now:Date,incom
   })
   const count=members.filter(m=>!m.excluded).length
   if(!count) throw Error('No eligible accessions selected.')
-  const regimen=await regimenReview(db,collectionId,def,values,members.filter(m=>!m.excluded).map(m=>m.id),now)
+  const regimen=await regimenReview(db,collectionId,def,values,members.filter(m=>!m.excluded).map(m=>m.id),now,pendingIsolation)
   return {condition,regimen,input,values,timezone,references,members,count,assignee,protocolId:revision.protocolId,revision:revision.number,def}
 }
 

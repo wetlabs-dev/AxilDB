@@ -5,6 +5,7 @@ import { permission, sessionAccess, inspect, apply } from './configuration'
 import { publicBaseUrl } from './config'
 import { fail, IntegrationError } from './contracts'
 import { requestHash, requireCollectionScope, withReceipt } from './mutations'
+import { healthTarget, isolationStep, planTreatment, treatmentStep } from './plan-health'
 import { planOnboarding } from './plan-onboarding'
 import { planAcquisition } from './plan-acquisition'
 import { labelAccess, planLabels } from './plan-labels'
@@ -35,10 +36,10 @@ async function access(db: DB, ctx: Context, plan: Plan) {
   const enrolled = new Set<number>()
   const prepared = []
   for (const [index, step] of steps.entries()) {
-    const { operation, from, input } = step
+    const { operation, from, input, conditionStep } = step
     if ('collectionId' in input || 'idempotencyKey' in input || 'recommendationId' in input)
       return fail(400, 'invalid_plan_fields')
-    const key = requestHash([operation, from ?? null, { ...input, reason: null }])
+    const key = requestHash([operation, from ?? null, conditionStep ?? null, { ...input, reason: null }])
     if (seen.has(key)) return fail(400, 'duplicate_plan_step')
     seen.add(key)
     if (from) {
@@ -74,10 +75,23 @@ async function access(db: DB, ctx: Context, plan: Plan) {
       }
     }
     const op = opFor(operation)
-    const params = {
+    let params: Record<string, unknown> = {
       ...input,
       collectionId,
       idempotencyKey: requestHash(['plan-step', ctx.authorizationId, plan.idempotencyKey, index]),
+    }
+    if (conditionStep !== undefined) {
+      if (from || conditionStep > index) return fail(400, 'invalid_condition_reference')
+      const source = prepared[conditionStep - 1]
+      params = healthTarget(operation, params, source)
+      const target = requestHash(['condition', operation, String(source.input.plantInstanceId).trim()])
+      if (seen.has(target)) return fail(400, 'duplicate_plan_target')
+      seen.add(target)
+      if (
+        operation === isolationStep &&
+        seen.has(requestHash(['condition', treatmentStep, String(source.input.plantInstanceId).trim()]))
+      )
+        return fail(400, 'quarantine_before_enrollment')
     }
     if (operation === s.labels) await labelAccess(db, ctx, collectionId)
     else {
@@ -87,7 +101,7 @@ async function access(db: DB, ctx: Context, plan: Plan) {
       if (!from && !op.inputSchema.safeParse(params).success) return fail(400, 'invalid_plan_step')
       await sessionAccess(db, ctx, op, params)
     }
-    prepared.push({ operation, from, input: params, op })
+    prepared.push({ operation, from, conditionStep, input: params, op })
   }
   return prepared
 }
@@ -97,11 +111,29 @@ type Action = {
   summary: string[]
   warnings: string[]
   attestation?: string | null
-  save: (id: string, parent: Result | undefined, approvedAt: Date) => Promise<{ id: string }>
+  save: (
+    id: string,
+    parent: Result | undefined,
+    approvedAt: Date,
+    planPreviewId: string
+  ) => Promise<{ id: string }>
 }
 async function prepare(db: DB, ctx: Context, steps: Checked, i: number): Promise<Action> {
   const step = steps[i]
   const { operation, op, input, from } = step
+  if (step.conditionStep && operation === treatmentStep) {
+    const source = steps[step.conditionStep - 1].input
+    const isolation = steps
+      .slice(0, i)
+      .some(
+        (other) =>
+          other.operation === isolationStep &&
+          !other.from &&
+          String(other.input.plantInstanceId).trim() === String(source.plantInstanceId).trim() &&
+          (other.input.record as { action: string }).action === 'START'
+      )
+    return planTreatment(db, ctx, input, source, step.conditionStep, isolation)
+  }
   const order = from ? steps[from.step - 1].input : undefined
   if (operation === s.labels) return planLabels(db, ctx, order, step)
   if (from && order && (operation === s.enrollment || operation === s.incomingNote))
@@ -120,11 +152,13 @@ async function prepare(db: DB, ctx: Context, steps: Checked, i: number): Promise
       : careAttestation(operation, p)
   return {
     state: hash,
-    summary,
+    summary: step.conditionStep
+      ? ['Same plant as condition step ' + step.conditionStep, ...summary]
+      : summary,
     warnings,
     attestation,
-    save: async (id, _parent, approvedAt) =>
-      'save' in current ? current.save(id) : apply(db, p, ctx, id, approvedAt),
+    save: async (id, _parent, approvedAt, planPreviewId) =>
+      'save' in current ? current.save(id, planPreviewId) : apply(db, p, ctx, id, approvedAt),
   }
 }
 
@@ -237,9 +271,9 @@ async function execute(db: DB, ctx: Context, id: string, collectionId: string) {
   for (const [i, step] of steps.entries()) {
     const { operation, from } = step
     // A prior step may have changed the next target. Never silently rebase.
-    // Linked purchases bind the new ID to the reviewed line inside save().
+    // Linked purchases and treatment plans recheck the newly saved target inside save().
     let action = actions[i]
-    if (i && !from) {
+    if (i && !from && !(step.conditionStep && operation === treatmentStep)) {
       action = await prepare(db, ctx, steps, i)
       if (
         requestHash(action.state) !== hashes[i] ||
@@ -248,12 +282,14 @@ async function execute(db: DB, ctx: Context, id: string, collectionId: string) {
         return fail(409, 'plan_step_conflict')
     }
     const stepId = id + '-' + (i + 1)
-    const saved = await action.save(stepId, from ? results[from.step - 1] : undefined, row.approvedAt)
+    const parent = from?.step ?? step.conditionStep
+    const saved = await action.save(stepId, parent ? results[parent - 1] : undefined, row.approvedAt, id)
     const result = s.outcome.parse({
       id: saved.id,
       operation,
       status: operation === s.labels ? 'queued' : 'committed',
       ...('accessions' in saved ? { accessions: saved.accessions } : {}),
+      ...(step.conditionStep ? { conditionId: results[step.conditionStep - 1].id } : {}),
       ...('enrollments' in saved ? { enrollments: saved.enrollments } : {}),
       ...('children' in saved ? { children: saved.children } : {}),
       ...('results' in saved ? { results: saved.results } : {}),

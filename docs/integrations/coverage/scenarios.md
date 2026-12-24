@@ -58,6 +58,8 @@ Use `care.notifications.attention.read` to review delivery. Use `care.notificati
 
 ## H · Health issue
 
+[Coordinate a new report](phase-viii-c.md) with `operations.plan.preview`, `health.condition.*`, optional `health.quarantine.*` and `treatments.enroll.*`. After approval use `operations.plan.commit` and check `operations.plan.receipt`. Verify the linked plan with `treatments.plans.read`.
+
 **Release 4.** Use `health.observations.read`, `health.conditions.read` and `health.quarantines.read`. Record `health.condition.*` or `health.quarantine.*` explicitly. A quarantine does not move the plant.
 
 **Earlier assessment.** **Additional native intervention.** `care.issues.read` → `media.events.read` → `care.inspections.monitor` → `care.issues.observe` → reread. Check the current issue version. The text observation and a gallery association do not establish a canonical link to that observation. Use native evidence controls where available. Issue and media tests cover components. B-HLT-01, B-MED-06.
