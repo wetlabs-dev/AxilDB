@@ -30,7 +30,7 @@ jobs:
             git archive "$ref" | tar xf - -C "$work"
             recipe=$(mktemp)
             PYTHONPATH=scripts/deployment-agent python3 -B -c 'from pathlib import Path; import sys,web_release as w; w.runtime_file(Path(sys.argv[1]), Path(sys.argv[2]))' "$work" "$recipe"
-            for kind in builder runner worker backup; do
+            for kind in builder runner worker backup manual; do
               docker build -f "$recipe" --build-arg "AXIL_REFRESH=$ref" --build-arg GIT_COMMIT="$ref" --target "$kind" -t "axil-workflow-test:$ref-$kind" "$work"
             done
           done
