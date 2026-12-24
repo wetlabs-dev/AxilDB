@@ -5,6 +5,7 @@ import { permission, sessionAccess, inspect, apply } from './configuration'
 import { publicBaseUrl } from './config'
 import { fail, IntegrationError } from './contracts'
 import { requestHash, requireCollectionScope, withReceipt } from './mutations'
+import { planOnboarding } from './plan-onboarding'
 import { planAcquisition } from './plan-acquisition'
 import { labelAccess, planLabels } from './plan-labels'
 import * as s from './plan-contracts'
@@ -31,6 +32,7 @@ async function access(db: DB, ctx: Context, plan: Plan) {
   await authorize(db, { collectionId, userId: ctx.user.id }, 'GARDENER')
   if (steps.filter((s1) => s1.operation === s.purchase).length > 1) return fail(400, 'one_order_per_plan')
   const seen = new Set<string>()
+  const enrolled = new Set<number>()
   const prepared = []
   for (const [index, step] of steps.entries()) {
     const { operation, from, input } = step
@@ -48,9 +50,19 @@ async function access(db: DB, ctx: Context, plan: Plan) {
           'health.quarantine.preview',
           'care.schedule.preview',
           s.labels,
+          s.enrollment,
+          s.incomingNote,
         ].includes(operation)
       )
         return fail(400, 'invalid_plan_reference')
+      if (operation === s.enrollment) {
+        for (const position of [from.accession, ...(from.additionalAccessions ?? [])]) {
+          if (enrolled.has(position)) return fail(400, 'duplicate_plan_target')
+          enrolled.add(position)
+        }
+      } else if (from.additionalAccessions) return fail(400, 'invalid_plan_reference')
+      if (operation === 'care.schedule.preview' && enrolled.has(from.accession))
+        return fail(400, 'schedule_before_enrollment')
       if (operation !== 'health.condition.preview') {
         const target = requestHash([
           operation,
@@ -92,6 +104,8 @@ async function prepare(db: DB, ctx: Context, steps: Checked, i: number): Promise
   const { operation, op, input, from } = step
   const order = from ? steps[from.step - 1].input : undefined
   if (operation === s.labels) return planLabels(db, ctx, order, step)
+  if (from && order && (operation === s.enrollment || operation === s.incomingNote))
+    return planOnboarding(db, ctx, order, { operation, input, from }, steps.slice(from.step, i))
   if (from && order) return planAcquisition(db, ctx, order, { operation, input, from })
   const current = await inspect(db, ctx, op, input)
   const { p, hash, summary, warnings } = current
@@ -240,6 +254,7 @@ async function execute(db: DB, ctx: Context, id: string, collectionId: string) {
       operation,
       status: operation === s.labels ? 'queued' : 'committed',
       ...('accessions' in saved ? { accessions: saved.accessions } : {}),
+      ...('enrollments' in saved ? { enrollments: saved.enrollments } : {}),
       ...('children' in saved ? { children: saved.children } : {}),
       ...('results' in saved ? { results: saved.results } : {}),
       ...('version' in saved ? { version: saved.version } : {}),

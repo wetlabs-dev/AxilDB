@@ -10,7 +10,8 @@ import { regimenTotal } from '../protocols/progress'
 import { reviewMigration,migrate } from '../protocols/migrate'
 import { authorize,editProtocol,reviewPublication,enrollmentAuthorized,type DB,type Actor } from '../protocols/store'
 import { validateDefinition } from '../protocols/definition'
-import { resolve,selectionSchema,previewEnrollment,activate } from '../protocols/enrollment'
+import type { IncomingPlant } from '../protocols/context'
+import { reviewIncoming,resolve,selectionSchema,previewEnrollment,activate } from '../protocols/enrollment'
 import { decide,evaluationEvidence,recurrenceWindow,resumePreview,reviewRepot } from '../protocols/engine'
 import { starters } from '../protocols/starters'
 import * as contracts from './protocol-contracts'
@@ -81,6 +82,25 @@ export function protocolReviewRole(operation:string){
   return /^protocols\.(edit|publish|control|migrate)\./.test(operation)?'MANAGER':'GARDENER'
 }
 
+export async function inspectEnrollment(db:DB,actor:Actor,p:ReturnType<typeof contracts.enroll.parse>,now:Date,purchase?:{plants:IncomingPlant[],step:number,positions:number[]}){
+    const {plantInstanceIds,values,...fields}=p.enrollProtocol
+    if(new Set(values.map(v=>v.key)).size!==values.length) throw Error('Duplicate parameter')
+    const input=selectionSchema.parse({...fields,targets:{by:'ACCESSION',ids:plantInstanceIds},
+      values:Object.fromEntries(values.map(v=>[v.key,v.value]))})
+    const plan=purchase?await reviewIncoming(db,actor,input,now,purchase.plants):await resolve(db,actor,input,now)
+    if(plan.regimen||plan.count!==plantInstanceIds.length) throw Error('Use native safety review or select eligible accessions.')
+    return {state:plan,summary:[plan.def.name+' · revision '+plan.revision,plan.input.title,
+      input.campaignId?'Add to existing campaign · '+input.campaignId:'Create a new campaign',plan.timezone,
+      ...plan.members.map((m,i)=>purchase
+        ?'Purchase step '+purchase.step+' · New accession '+purchase.positions[i]+' · '+m.plantId+' · '+(m.routine.location?.name??'Unplaced')
+        :m.plantId+' · '+m.id+' · '+m.overlaps.length+' overlapping settings'),
+      JSON.stringify(plan.values),'Estimated obligations per stage visit if all selected accessions reach it. Stages may repeat.',
+      ...plan.def.stages.map(s=>{
+        const work=visitWorkload(s,plan.values,plan.count)
+        return s.title+' · '+work.totalRequired+' required · '+work.totalOptional+' optional · '+JSON.stringify(s.care)
+      })],input}
+  }
+
 export async function inspectProtocol(db:DB,actor:Actor,p:Change){
   const {collectionId}=actor
   const now=new Date()
@@ -103,22 +123,7 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
     ]
     return {state:review,summary,migration:review}
   }
-  if('enrollProtocol' in p){
-    const {plantInstanceIds,values,...fields}=p.enrollProtocol
-    if(new Set(values.map(v=>v.key)).size!==values.length) throw Error('Duplicate parameter')
-    const input=selectionSchema.parse({...fields,targets:{by:'ACCESSION',ids:plantInstanceIds},
-      values:Object.fromEntries(values.map(v=>[v.key,v.value]))})
-    const plan=await resolve(db,actor,input,now)
-    if(plan.regimen||plan.count!==plantInstanceIds.length) throw Error('Use native safety review or select eligible accessions.')
-    return {state:plan,summary:[plan.def.name+' · revision '+plan.revision,plan.input.title,
-      input.campaignId?'Add to existing campaign · '+input.campaignId:'Create a new campaign',plan.timezone,
-      ...plan.members.map(m=>m.plantId+' · '+m.id+' · '+m.overlaps.length+' overlapping settings'),
-      JSON.stringify(plan.values),'Estimated obligations per stage visit if all selected accessions reach it. Stages may repeat.',
-      ...plan.def.stages.map(s=>{
-        const work=visitWorkload(s,plan.values,plan.count)
-        return s.title+' · '+work.totalRequired+' required · '+work.totalOptional+' optional · '+JSON.stringify(s.care)
-      })],input}
-  }
+  if('enrollProtocol' in p)return {...await inspectEnrollment(db,actor,p,now)}
   if('protocolEdit' in p||'protocolPublish' in p){
     const edit='protocolEdit' in p?p.protocolEdit:{operation:'PUBLISH' as const,...p.protocolPublish}
     if(edit.operation==='STARTER') return {state:starters[edit.index],summary:['Add draft · '+starters[edit.index].name,JSON.stringify(starters[edit.index])],edit}
@@ -199,7 +204,7 @@ export async function applyProtocol(db:DB,actor:Actor,p:Change,previewId:string)
   const review=await inspectProtocol(db,actor,p)
   const key='integration.'+previewId
   if('protocolMigration' in p && review.migration) return migrate(db,actor,key,p.protocolMigration,review.migration.hash)
-  if(review.input){
+  if('input' in review && review.input){
     await previewEnrollment(db,actor,key+'.preview',review.input,new Date())
     const result=await activate(db,actor,key,key+'.preview',new Date())
     return {id:result.campaignId}

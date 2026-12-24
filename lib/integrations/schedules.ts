@@ -39,7 +39,7 @@ function decision(p: Input) {
     unit: p.unit ?? null,
   }
 }
-function override(p: Input) {
+export function override(p: Input) {
   const { activity, interval, unit } = decision(p)
   return {
     activity,

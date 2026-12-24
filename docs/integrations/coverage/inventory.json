@@ -1358,7 +1358,7 @@
       "id": "operations.plan.preview",
       "permission": "operations.plan.preview",
       "displayName": "Review a coordinated plan",
-      "description": "Propose 2–12 supported steps in one collection. Each needs its own grants. Review the exact list in AxilDB. Physical events require separate confirmation.",
+      "description": "Propose 2–12 supported steps in one collection. Link a purchase to notes, quarantine, conditions, schedules, botanical enrollment or labels by order position. Each step needs its own grants. Review the exact list in AxilDB. Physical events require separate confirmation.",
       "category": "Core Access",
       "method": "POST",
       "path": "/api/v1/operations/plan/preview",
@@ -1465,7 +1465,7 @@
                   "description": "Exact input of the named preview, including its reason where required. Omit collectionId and idempotencyKey. For a queued document use kind labels, explicit plantInstanceIds or from, and no previewHash."
                 },
                 "from": {
-                  "description": "One-based earlier purchase step and accession across order lines. Only for quarantine START, condition CREATE, ACCESSION schedule (omit targetId, no CLEAR) or labels. Omit the plant ID when referencing a purchase.",
+                  "description": "One-based earlier purchase step and accession across order lines. Use for quarantine START, condition CREATE, ACCESSION schedule (omit targetId, no CLEAR), labels, private note (omit id and expectedUpdatedAt) or botanical enrollment (omit enrollProtocol.plantInstanceIds). List schedules before enrollment. Omit direct plant IDs.",
                   "type": "object",
                   "properties": {
                     "step": {
@@ -1477,6 +1477,17 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 50
+                    },
+                    "additionalAccessions": {
+                      "description": "Botanical enrollment only. Additional distinct positions in the same order, included in one campaign.",
+                      "minItems": 1,
+                      "maxItems": 49,
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      }
                     }
                   },
                   "required": [
@@ -1759,6 +1770,39 @@
                     "additionalProperties": false
                   }
                 },
+                "enrollments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "accession": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "plantInstanceId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "enrollmentId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "accession",
+                      "plantInstanceId",
+                      "enrollmentId",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "children": {
                   "type": "array",
                   "items": {
@@ -2000,6 +2044,39 @@
                             "required": [
                               "id",
                               "plantId"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "enrollments": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accession": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "plantInstanceId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "enrollmentId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "status": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "accession",
+                              "plantInstanceId",
+                              "enrollmentId",
+                              "status"
                             ],
                             "additionalProperties": false
                           }

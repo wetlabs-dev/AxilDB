@@ -4,13 +4,15 @@ import { writeIdentity } from './workflow-contracts'
 
 // Positive list. A newly registered write never becomes composable by default.
 export const purchase = 'botany.purchases.orders.create.preview'
+export const enrollment = 'protocols.enroll.preview'
+export const incomingNote = 'collection.notes.add.preview'
 export const labels = 'documents.artifacts.queue'
 export const supported = z.enum([
   purchase,
   labels,
   'botany.purchases.orders.correct.preview',
   'botany.purchases.pot.edit.preview',
-  'collection.notes.add.preview',
+  incomingNote,
   'collection.tags.assign.preview',
   'collection.wishlist.edit.preview',
   'collection.wishlist.fulfill.preview',
@@ -31,7 +33,7 @@ export const supported = z.enum([
   'treatments.enroll.preview',
   'treatments.outcome.preview',
   'treatments.steps.complete.preview',
-  'protocols.enroll.preview',
+  enrollment,
   'workflows.campaigns.enroll.preview',
   'workflows.campaigns.assign.preview',
   'workflows.context.preview',
@@ -49,10 +51,21 @@ export const step = z.strictObject({
       'Exact input of the named preview, including its reason where required. Omit collectionId and idempotencyKey. For a queued document use kind labels, explicit plantInstanceIds or from, and no previewHash.'
     ),
   from: z
-    .strictObject({ step: z.number().int().min(1).max(11), accession: z.number().int().min(1).max(50) })
+    .strictObject({
+      step: z.number().int().min(1).max(11),
+      accession: z.number().int().min(1).max(50),
+      additionalAccessions: z
+        .array(z.number().int().min(1).max(50))
+        .min(1)
+        .max(49)
+        .optional()
+        .describe(
+          'Botanical enrollment only. Additional distinct positions in the same order, included in one campaign.'
+        ),
+    })
     .optional()
     .describe(
-      'One-based earlier purchase step and accession across order lines. Only for quarantine START, condition CREATE, ACCESSION schedule (omit targetId, no CLEAR) or labels. Omit the plant ID when referencing a purchase.'
+      'One-based earlier purchase step and accession across order lines. Use for quarantine START, condition CREATE, ACCESSION schedule (omit targetId, no CLEAR), labels, private note (omit id and expectedUpdatedAt) or botanical enrollment (omit enrollProtocol.plantInstanceIds). List schedules before enrollment. Omit direct plant IDs.'
     ),
 })
 export const preview = change.extend({
@@ -90,6 +103,16 @@ export const outcome = z.strictObject({
   id: z.string(),
   status: z.enum(['committed', 'queued']),
   accessions: z.array(z.strictObject({ id: z.string(), plantId: z.string() })).optional(),
+  enrollments: z
+    .array(
+      z.strictObject({
+        accession: z.number().int().positive(),
+        plantInstanceId: id,
+        enrollmentId: id,
+        status: z.string(),
+      })
+    )
+    .optional(),
   children: z.array(z.strictObject({ taskType: z.string(), recordIds: z.array(z.string()) })).optional(),
   results: z
     .array(

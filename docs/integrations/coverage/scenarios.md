@@ -12,6 +12,8 @@ Manual screenshot publication requires server administrator review in the browse
 
 ## A · New acquisition
 
+[Coordinated onboarding](phase-viii-b.md) connects a purchase to a note or a botanical campaign. Validate position mapping across mixed quantities and inspect the enrollment IDs on the receipt.
+
 Use `operations.plan.preview` for one reported purchase and selected follow-up steps. Check the exact accession numbers, approve and confirm each real event, then submit `operations.plan.commit`. [Example and limits](phase-viii-a.md).
 
 For a documented order use `botany.purchases.orders.read` to check duplicates, then `botany.purchases.orders.create.*` and read back the exact batch. Use `botany.purchases.orders.correct.*` to correct shared amounts, dates or suppliers. Check `botany.purchases.questions.read` and use `botany.purchases.questions.resolve.*` for an exact pending question. See [conditional permissions](phase-vii-a.md) before changing wishlist status or an outlet.
@@ -73,6 +75,8 @@ Use `care.notifications.attention.read` to review delivery. Use `care.notificati
 **Earlier assessment.** **Partially executable.** `treatments.history.read` → `care.plans.read` → `care.issues.observe` when there is an actual issue observation. It cannot replace a treatment outcome, application void or protocol reconciliation. A manager adjudicates in AxilDB. Verify the retained application, outcome linkage and updated progression. Protocol fixture includes preserved snapshots, void and unknown outcome. B-HLT-07, B-INT-03.
 
 ## K · Acclimatization
+
+For a new purchase, put schedule changes before `protocols.enroll.preview` in the plan. Confirm the purchase separately from enrollment. Each physical step still requires its own evidence.
 
 **Release 5.** Use `workflows.drafts.list`, `workflows.drafts.read` and `workflows.references.read` before `workflows.drafts.create.*` or `workflows.drafts.save.*`. Project the draft with `workflows.simulate`. Publish separately with `protocols.publish.*`. Use `workflows.campaigns.enroll.*` and inspect `workflows.obligations.read`. Confirm only eligible manual steps with `workflows.advance.*`. Link an observed evaluation to a current note or active quarantine with `workflows.context.*`.
 

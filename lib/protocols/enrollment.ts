@@ -1,6 +1,6 @@
 import { maxOpenEnrollments } from './definition'
 import { settingsOverlap } from './care-conflict'
-import { routineContexts } from './context'
+import { routineContexts, incomingContexts, type IncomingPlant } from './context'
 import { Prisma } from '@prisma/client'
 import { emitDomainEvent } from '../events/emit'
 import { regimenReview } from './regimen'
@@ -27,13 +27,24 @@ export const selectionSchema=z.strictObject({
 })
 type Selection=z.infer<typeof selectionSchema>
 
-export async function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
+export function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
+  return resolveSelection(db,actor,input,now)
+}
+
+// Projection is only available to read-only review. Activation always resolves persisted IDs.
+export function reviewIncoming(db:DB,actor:Actor,input:Selection,now:Date,incoming:IncomingPlant[]) {
+  if(input.targets.by!=='ACCESSION'||input.singlePlan||input.exclude.length||!incoming.length||
+     incoming.length>50||digest(input.targets.ids)!==digest(incoming.map(p=>p.id))) throw Error('Invalid purchase selection.')
+  return resolveSelection(db,actor,input,now,incoming)
+}
+async function resolveSelection(db:DB,actor:Actor,input:Selection,now:Date,incoming?:IncomingPlant[]) {
   const {collectionId,userId}=actor
   const {targets,revisionId,assigneeId,campaignId}=input
   const revision=await db.protocolRevision.findFirstOrThrow({where:{id:revisionId,collectionId,protocol:{archivedAt:null}},
     include:{protocol:{select:{published:true}}}})
   if(!campaignId && revision.protocol.published!==revision.number) throw Error('Review the current published revision.')
   const def=validateDefinition(revision.definition)
+  if(incoming&&def.kind!=='BOTANICAL') throw Error('Only botanical onboarding is supported.')
   if(input.singlePlan&&(def.kind!=='TREATMENT'||campaignId||targets.by!=='ACCESSION'||targets.ids.length!==1||input.exclude.length))
     throw Error('Choose one accession and a current treatment protocol.')
   const condition=input.singlePlan?.conditionId&&targets.by==='ACCESSION'?await db.plantCondition.findFirstOrThrow({
@@ -62,7 +73,9 @@ export async function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
       if(locations.size>500) throw Error('Narrow the location selection.')
     }
   }
-  const rows=await db.plantInstance.findMany({where:{collectionId,plantDefinition:{collectionId},
+  const rows=incoming?incoming.map(({id,plantId,plantDefinitionId,currentLocationId})=>({
+    id,plantId,plantDefinitionId,currentLocationId,status:'ACTIVE',protocolEnrollments:[]
+  })):await db.plantInstance.findMany({where:{collectionId,plantDefinition:{collectionId},
     ...(targets.by==='ACCESSION'?{id:{in:targets.ids}}:targets.by==='LOCATION'?{currentLocationId:{in:[...locations]}}:
       targets.by==='DEFINITION'?{plantDefinitionId:targets.id}:
       {plantDefinition:{collectionId,tags:{some:{collectionId,plantTagId:targets.id,plantTag:{collectionId,active:true,archivedAt:null}}}}})},
@@ -74,7 +87,7 @@ export async function resolve(db:DB,actor:Actor,input:Selection,now:Date) {
   if((targets.by==='ACCESSION'&&rows.length!==targets.ids.length)||input.exclude.some(k=>!rows.some(r=>r.id===k)))
     throw Error('The selection could not be resolved in this collection.')
   const dimensions=Array.from(new Set(def.stages.flatMap(s=>s.care.map(c=>c.dimension))))
-  const routine=await routineContexts(db,collectionId,rows.map(r=>r.id),now,timezone)
+  const routine=incoming?await incomingContexts(db,collectionId,incoming,now,timezone):await routineContexts(db,collectionId,rows.map(r=>r.id),now,timezone)
   const members=rows.map(row=>{
     if(row.protocolEnrollments.length>=maxOpenEnrollments) throw Error('Review concurrent enrollments first.')
     const excluded=input.exclude.includes(row.id)?'Excluded by operator':row.status!=='ACTIVE'?'Inactive accession':

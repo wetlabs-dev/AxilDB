@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VIII-B](coverage/phase-viii-b.md) connects purchase positions to private notes and botanical protocol enrollment. Refresh tools to see the updated plan contracts.
+
 [Phase VIII-A](coverage/phase-viii-a.md) lets a client propose a sequence of related changes for one browser review and one atomic commit. All three new permissions start disabled.
 
 [Phase VII-D](coverage/phase-vii-d.md) adds combined search, bloom and definition photo handoffs and personal digest filters. All ten permissions start disabled.
