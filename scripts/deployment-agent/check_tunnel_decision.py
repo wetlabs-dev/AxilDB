@@ -1,4 +1,4 @@
-"""Compare the deployed connector profile with the original time-limited decision."""
+"""Compare the previous connector profile with the original time-limited decision."""
 import json
 from pathlib import Path
 import sys
@@ -6,8 +6,12 @@ import sys
 from infrastructure import TUNNEL, allowed, require
 
 
-def verify(folder):
-    report = json.loads((folder/'image-7.json').read_text())
+def verify(folder, single=False):
+    if single:
+        assessment = json.loads((folder/'assessment.json').read_text())
+        require(assessment['images'] == [TUNNEL] and not assessment['failures'], 'Incomplete recovery assessment')
+    report = json.loads((folder/('image-0.json' if single else 'image-7.json')).read_text())
+    require(report['Metadata']['ImageID'] == TUNNEL.split('@')[1], 'Unexpected recovery image identity')
     require(report['ArtifactName'] == TUNNEL and report['Results'], 'Unexpected connector inventory')
     rows = [(v['VulnerabilityID'], v['PkgName'], v['InstalledVersion'], v['Severity'], v.get('FixedVersion',''))
             for r in report['Results'] for v in r.get('Vulnerabilities', [])]
@@ -21,4 +25,4 @@ def verify(folder):
 
 
 if __name__ == '__main__':
-    verify(Path(sys.argv[1]))
+    verify(Path(sys.argv[1]), sys.argv[2:]==['--single'])

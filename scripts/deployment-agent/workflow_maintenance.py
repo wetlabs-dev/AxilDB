@@ -72,6 +72,15 @@ WATCH = False
 REPAIR = False
 RETIREMENT = LIB+'phase1_retirement.py'
 RENDER_REVISION = 'e49856c20e87e29d7ca995380890f7a90ad85932'
+RECOVERY = False
+RECOVERY_BASE = 'cb9270acc3a8db977db69aaeaa50f946ef7878b2'
+RECOVERY_INPUTS = {RELEASE: 'c2633a5658d232dd3d74b1ee441e29c0c5df457b0f87575673dfd086a4633001'}
+EDGE = False
+EDGE_BASE = '742964fbfe76a7b42220f89ccf876d6b8fea689c'
+EDGE_INPUTS = {RETIREMENT: '952617fe19cbc0b1194502307d1620fc5de774d29028d78854a0a3bf9bb1a6ac'}
+REFRESH = False
+REFRESH_BASE = '9beb7037e4558c349ac903d8c496dfa397158cc6'
+REFRESH_INPUTS = {RELEASE: '439d16105aa3b9fdca7be448a6cb6dbfac7ba824c8471f5509f323f5e90a01c9'}
 HEAP = False
 HEAP_BASE = '0d9f82c701405157f4104726fff4108da31306b9'
 HEAP_INPUTS = {RELEASE: '5883654b784999193cae40e469b297576ee678eb7636688db7c2c4ad1617769f'}
@@ -183,8 +192,32 @@ def heap_mode():
     SAVED = Path('/opt/axildb-web-heap-exchange')
 
 
+def refresh_mode():
+    global REFRESH, OLD, SAVED
+    heap_mode()
+    REFRESH = True
+    OLD = dict(HEAP_INPUTS)
+    SAVED = Path('/opt/axildb-web-image-refresh-exchange')
+
+
+def edge_mode():
+    global EDGE, OLD, SAVED
+    refresh_mode()
+    EDGE = True
+    OLD = {RETIREMENT: GC_INPUTS[RETIREMENT]}
+    SAVED = Path('/opt/axildb-web-connector-retirement-exchange')
+
+
+def recovery_mode():
+    global RECOVERY, OLD, SAVED
+    refresh_mode()
+    RECOVERY = True
+    OLD = dict(REFRESH_INPUTS)
+    SAVED = Path('/opt/axildb-web-clean-recovery-exchange')
+
+
 def verify_manual_payload(files):
-    require({k:digest(v) for k,v in files.items()}==(HEAP_INPUTS if HEAP else GC_INPUTS if GC else MANUAL_INPUTS),'Unexpected controller payload')
+    require({k:digest(v) for k,v in files.items()}==(RECOVERY_INPUTS if RECOVERY else EDGE_INPUTS if EDGE else REFRESH_INPUTS if REFRESH else HEAP_INPUTS if HEAP else GC_INPUTS if GC else MANUAL_INPUTS),'Unexpected controller payload')
 
 
 def package(name):
@@ -192,7 +225,7 @@ def package(name):
     def committed(key):
         revision=(LEGACY_REVISION if LEGACY else STORAGE_REVISION) if STORAGE else '37cf493dc049ce3a4f2888a68276d922fb1329e8'
         if WATCH:
-            revision='HEAD' if HEAP else HEAP_BASE if GC else GC_BASE if MANUAL else WATCH_REVISION
+            revision='HEAD' if RECOVERY else RECOVERY_BASE if EDGE else EDGE_BASE if REFRESH else REFRESH_BASE if HEAP else HEAP_BASE if GC else GC_BASE if MANUAL else WATCH_REVISION
         return subprocess.check_output(['git','show',revision+':'+key],cwd=root)
     write_package(name,committed)
 
@@ -205,6 +238,10 @@ def write_package(name,committed):
         if HEAP:
             fixed.update({k:v for k,v in GC_INPUTS.items() if k not in OLD})
         fixed.update({k:v for k,v in WATCH_INPUTS.items() if k not in OLD})
+        if EDGE:
+            fixed.update(REFRESH_INPUTS)
+        if RECOVERY:
+            fixed.update(EDGE_INPUTS)
     elif WATCH:
         verify_watch_payload(files)
         for module in ('web_bridge','retention','phase1_retirement'):
@@ -218,7 +255,7 @@ def write_package(name,committed):
     files['manifest.json'] = json.dumps(dict(fixed=fixed,units=units),sort_keys=True).encode()
     files['__main__.py'] = committed(LIB+'workflow_maintenance.py')
     if STORAGE:
-        files['storage-mode'] = b'7' if HEAP else b'6' if GC else b'5' if REPAIR else b'4' if MANUAL else b'3' if WATCH else b'2' if LEGACY else b'1'
+        files['storage-mode'] = b'10' if RECOVERY else b'9' if EDGE else b'8' if REFRESH else b'7' if HEAP else b'6' if GC else b'5' if REPAIR else b'4' if MANUAL else b'3' if WATCH else b'2' if LEGACY else b'1'
     with ZipFile(name,'x') as archive:
         for key,data in sorted(files.items()):
             archive.writestr(ZipInfo(key),data)
@@ -421,7 +458,7 @@ def stop_idle():
 def rollback_controller(original,upgraded):
     # Recovery can begin while the outgoing code or the socket is unavailable.
     # Identify the installed pair from disk, never from a mid-exchange flag.
-    marker = RETIREMENT if REPAIR else LIB+'retention.py' if LEGACY and not WATCH else RELEASE
+    marker = RETIREMENT if EDGE or REPAIR else LIB+'retention.py' if LEGACY and not WATCH else RELEASE
     changed = digest((ACTIVE/marker).read_bytes()) == upgraded[marker]
     current,saved=(upgraded,original) if changed else (original,upgraded)
     check_tree(ACTIVE,current)
@@ -522,13 +559,18 @@ def maintain(action):
         protected(unit)
         require(digest(unit.read_bytes())==sha,'Unit drift')
     require(system('show','-p','User','--value',HANDLER.replace('@.', '@review.')) in ('','root'),'Controller user drift')
-    if STORAGE:
+    if RECOVERY:
+        require(manifest['fixed'].get(RETIREMENT)==EDGE_INPUTS[RETIREMENT], 'Connector repair required')
+    if EDGE:
+        require(manifest['fixed'].get(RELEASE)==REFRESH_INPUTS[RELEASE], 'Image refresh controller required')
+        MERGED=REFRESH_INPUTS[RELEASE]
+    elif STORAGE:
         MERGED=digest(files[RELEASE])
     before={**manifest['fixed'],**OLD}
     after={**manifest['fixed'],**{k:digest(data) for k,data in files.items()},RELEASE:MERGED}
     rollback=action=='rollback'
     if action not in ('review','verify'):
-        phrase=action.upper()+(' BUILD HEAP CONTROLLER' if HEAP else ' GARBAGE COLLECTION CONTROLLER' if GC else ' STORAGE REVIEW REPAIR' if REPAIR else ' SCREENSHOT CONTROLLER' if MANUAL else ' WISHLIST WATCH CONTROLLER' if WATCH else ' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
+        phrase=action.upper()+(' RECOVERY PROFILE CONTROLLER' if RECOVERY else ' CONNECTOR RETIREMENT REPAIR' if EDGE else ' IMAGE REFRESH CONTROLLER' if REFRESH else ' BUILD HEAP CONTROLLER' if HEAP else ' GARBAGE COLLECTION CONTROLLER' if GC else ' STORAGE REVIEW REPAIR' if REPAIR else ' SCREENSHOT CONTROLLER' if MANUAL else ' WISHLIST WATCH CONTROLLER' if WATCH else ' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
         require(input('Confirm fresh protected recovery and owner approval. Type '+phrase+' > ')==phrase,
                 'No confirmation')
     with (STATE/'lock').open('rb') as lock:
@@ -560,7 +602,16 @@ def maintain(action):
 
 
 if __name__=='__main__':
-    if len(sys.argv)==3 and sys.argv[1]=='package-heap':
+    if len(sys.argv)==3 and sys.argv[1]=='package-recovery':
+        recovery_mode()
+        package(sys.argv[2])
+    elif len(sys.argv)==3 and sys.argv[1]=='package-connector-repair':
+        edge_mode()
+        package(sys.argv[2])
+    elif len(sys.argv)==3 and sys.argv[1]=='package-refresh':
+        refresh_mode()
+        package(sys.argv[2])
+    elif len(sys.argv)==3 and sys.argv[1]=='package-heap':
         heap_mode()
         package(sys.argv[2])
     elif len(sys.argv)==3 and sys.argv[1]=='package-gc':
@@ -587,8 +638,14 @@ if __name__=='__main__':
         with ZipFile(sys.argv[0]) as archive:
             if 'storage-mode' in archive.namelist():
                 mode=archive.read('storage-mode')
-                require(mode in (b'1',b'2',b'3',b'4',b'5',b'6',b'7'),'Unexpected controller generation')
-                if mode == b'7':
+                require(mode in (b'1',b'2',b'3',b'4',b'5',b'6',b'7',b'8',b'9',b'10'),'Unexpected controller generation')
+                if mode == b'10':
+                    recovery_mode()
+                elif mode == b'9':
+                    edge_mode()
+                elif mode == b'8':
+                    refresh_mode()
+                elif mode == b'7':
                     heap_mode()
                 elif mode == b'6':
                     gc_mode()

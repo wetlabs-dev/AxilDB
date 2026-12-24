@@ -27,18 +27,26 @@ def fixture():
     if base != Path('/tmp/watch-test') or not sys.flags.isolated or not sys.dont_write_bytecode:
         raise RuntimeError('Expected isolated fixture')
     c = controller
-    c.heap_mode() if HEAP else c.gc_mode() if GC else c.manual_mode(repair=REPAIR) if MANUAL else c.watch_mode()
+    c.recovery_mode() if RECOVERY else c.edge_mode() if EDGE else c.refresh_mode() if REFRESH else c.heap_mode() if HEAP else c.gc_mode() if GC else c.manual_mode(repair=REPAIR) if MANUAL else c.watch_mode()
     active, saved = base/'active', base/'saved'
     with ZipFile(base/'fixture.pyz') as archive:
-        c.require(archive.read('storage-mode') == (b'7' if HEAP else b'6' if GC else b'5' if REPAIR else b'4' if MANUAL else b'3'), 'Wrong controller generation')
+        c.require(archive.read('storage-mode') == (b'10' if RECOVERY else b'9' if EDGE else b'8' if REFRESH else b'7' if HEAP else b'6' if GC else b'5' if REPAIR else b'4' if MANUAL else b'3'), 'Wrong controller generation')
         files = {key: archive.read(key) for key in c.OLD}
         fixed = json.loads(archive.read('manifest.json'))['fixed']
     (c.verify_manual_payload if MANUAL else c.verify_watch_payload)(files)
     c.require(set(fixed).isdisjoint(c.OLD), 'Original hashes cannot override new inputs')
-    before, after = {**fixed, **c.OLD}, {**fixed, **(c.HEAP_INPUTS if HEAP else c.GC_INPUTS if GC else c.MANUAL_INPUTS if MANUAL else c.WATCH_INPUTS)}
-    if HEAP:
+    before, after = {**fixed, **c.OLD}, {**fixed, **(c.RECOVERY_INPUTS if RECOVERY else c.EDGE_INPUTS if EDGE else c.REFRESH_INPUTS if REFRESH else c.HEAP_INPUTS if HEAP else c.GC_INPUTS if GC else c.MANUAL_INPUTS if MANUAL else c.WATCH_INPUTS)}
+    if RECOVERY:
+        c.require(set(files) == {c.RELEASE}, 'Only the release dispatcher may change')
+        c.require(all(before.get(k)==v for k,v in {**c.GC_INPUTS, **c.REFRESH_INPUTS, **c.EDGE_INPUTS}.items()), 'Repaired controller required')
+        c.require(after == {**before, **c.RECOVERY_INPUTS}, 'Unexpected controller changes')
+    elif EDGE:
+        c.require(set(files) == {c.RETIREMENT}, 'Only retirement checks may change')
+        c.require(all(before.get(k)==v for k,v in {**c.GC_INPUTS, **c.REFRESH_INPUTS}.items()), 'Baseline drift')
+        c.require(after == {**before, **c.EDGE_INPUTS}, 'Unexpected controller changes')
+    elif HEAP:
         c.require(set(files) == {c.RELEASE}, 'Build change must only replace the release controller')
-        c.require(all(before.get(k) == v for k, v in c.GC_INPUTS.items()), 'Previous controller drift')
+        c.require(all(before.get(k) == v for k, v in ({**c.GC_INPUTS, **c.HEAP_INPUTS} if REFRESH else c.GC_INPUTS).items()), 'Previous controller drift')
         c.require(all(after[k] == v for k, v in c.GC_INPUTS.items() if k != c.RELEASE),
                   'Unexpected change to retained controller files')
     for key in files:
@@ -76,13 +84,13 @@ def run(image):
     if not re.fullmatch('sha256:[0-9a-f]{64}', image):
         raise ValueError('Supply a full local image ID')
     c = controller
-    c.heap_mode() if HEAP else c.gc_mode() if GC else c.manual_mode(repair=REPAIR) if MANUAL else c.watch_mode()
+    c.recovery_mode() if RECOVERY else c.edge_mode() if EDGE else c.refresh_mode() if REFRESH else c.heap_mode() if HEAP else c.gc_mode() if GC else c.manual_mode(repair=REPAIR) if MANUAL else c.watch_mode()
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         def source(key):
-            if HEAP:
+            if RECOVERY:
                 return (ROOT/key).read_bytes()
-            return subprocess.check_output(['git','show',(c.HEAP_BASE if GC else c.GC_BASE if MANUAL else c.WATCH_REVISION)+':'+key],cwd=ROOT)
+            return subprocess.check_output(['git','show',(c.RECOVERY_BASE if EDGE else c.EDGE_BASE if REFRESH else c.REFRESH_BASE if HEAP else c.HEAP_BASE if GC else c.GC_BASE if MANUAL else c.WATCH_REVISION)+':'+key],cwd=ROOT)
         # Test-only archive generated in a temporary directory. The trusted
         # distribution command accepts committed inputs exclusively.
         c.write_package(root/'fixture.pyz', source)
@@ -94,7 +102,7 @@ def run(image):
         for key, expected in {**fixed, **c.OLD}.items():
             if expected is None:
                 continue
-            data = subprocess.check_output(['git', 'show', (c.HEAP_BASE if HEAP else c.GC_BASE if GC else c.RENDER_REVISION if REPAIR else c.WATCH_REVISION if MANUAL else c.LEGACY_REVISION)+':'+key], cwd=ROOT)
+            data = subprocess.check_output(['git', 'show', (c.RECOVERY_BASE if RECOVERY else c.EDGE_BASE if EDGE else c.REFRESH_BASE if REFRESH else c.HEAP_BASE if HEAP else c.GC_BASE if GC else c.RENDER_REVISION if REPAIR else c.WATCH_REVISION if MANUAL else c.LEGACY_REVISION)+':'+key], cwd=ROOT)
             c.require(c.digest(data) == expected, 'Unexpected baseline input '+key)
             dest = root/'active'/key
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -113,7 +121,7 @@ def run(image):
             mkdir /tmp/watch-test
             cd /tmp/watch-test
             tar -xof -
-            python3 -IB scripts/check-watch-controller.py --fixture ''' + ('--heap' if HEAP else '--gc' if GC else '--repair' if REPAIR else '--manual' if MANUAL else '') + '''
+            python3 -IB scripts/check-watch-controller.py --fixture ''' + ('--recovery' if RECOVERY else '--connector-repair' if EDGE else '--refresh' if REFRESH else '--heap' if HEAP else '--gc' if GC else '--repair' if REPAIR else '--manual' if MANUAL else '') + '''
             python3 -IB -m unittest discover -s scripts/deployment-agent -p test_workflow_maintenance.py
         '''], input=stream.getvalue(), check=True, timeout=120)
 
@@ -123,13 +131,19 @@ if __name__ == '__main__':
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--image')
     group.add_argument('--fixture', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--recovery', action='store_true')
+    parser.add_argument('--connector-repair', action='store_true')
+    parser.add_argument('--refresh', action='store_true')
     parser.add_argument('--heap', action='store_true')
     parser.add_argument('--gc', action='store_true')
     parser.add_argument('--manual', action='store_true')
     parser.add_argument('--repair', action='store_true')
     args = parser.parse_args()
     REPAIR=args.repair
-    HEAP=args.heap
+    RECOVERY=args.recovery
+    EDGE=args.connector_repair
+    REFRESH=args.refresh or EDGE or RECOVERY
+    HEAP=args.heap or REFRESH
     GC=args.gc or HEAP
     MANUAL=args.manual or REPAIR or GC
     if args.fixture:

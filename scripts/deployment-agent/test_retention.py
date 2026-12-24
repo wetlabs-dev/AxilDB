@@ -452,6 +452,7 @@ class Storage(unittest.TestCase):
             services[name]=dict(old='old-'+name,id=ident,ref='infra:'+name,after='known')
             actual[web.DB if name=='db' else 'axildb-'+name+'-1']=dict(
                 Image=ident, Id='database' if name=='db' else name, State=dict(Status='running',OOMKilled=False))
+        self.actual=actual
         self.infra=infra/'record.json'
         self.infra.write_text(json.dumps(dict(step='live',services=services,done=sorted(retire.INFRA))))
         old['db']=services['db']['id']
@@ -481,6 +482,74 @@ class Storage(unittest.TestCase):
             ctx.start()
             self.addCleanup(ctx.stop)
         return retire
+
+    def test_owner_connector_exchange(self):
+        import hashlib
+        retire = self.phase_one_fixture()
+        old, new = retire.EDGE_PREVIOUS, retire.EDGE_CURRENT
+        edge = self.actual['axildb-cloudflared-1']
+        env = self.root/'axildb.env'
+        env.write_bytes(b'fixture')
+        overlay = self.root/'production.compose.yml'
+        def content(ref):
+            return ('image: '+ref+'\n').encode()
+        def sha(data):
+            return hashlib.sha256(data).hexdigest()
+        overlay.write_bytes(content(new))
+        record = json.loads(self.infra.read_text())
+        item = record['services']['cloudflared']
+        item.update(ref=old, id=old.split('@')[1], after=sha(content(old)))
+        self.infra.write_text(json.dumps(record))
+        edge.update(Image=new.split('@')[1], Mounts=[], HostConfig=dict(Privileged=False),
+                    Config=dict(Image=new, User='65532:65532', Entrypoint=['cloudflared'],
+                                Env=['NO_AUTOUPDATE=true']))
+        path = self.root/'connector-37fa1e7.json'
+        data = {old:item['after'], new:sha(content(new)), 'status':'active',
+                'inputs':[sha(env.read_bytes()), retire.EDGE_BASE]}
+        def save(obj):
+            path.write_text(json.dumps(obj))
+            path.chmod(0o600)
+        prior = retire.digest
+        with patch.multiple(retire, EDGE_CONFIG=self.root,
+                            digest=lambda p:sha(p.read_bytes()) if p in (overlay,env) else prior(p)):
+            with self.assertRaises(RuntimeError):
+                self.preview('containers')
+            save(data)
+            for policy in ('containers','phase1'):
+                self.preview(policy)
+            protected = set()
+            retire.infrastructure(web,web.live.return_value,protected)
+            for ref in (old,new):
+                self.assertTrue({ref,ref.split('@')[1]} <= protected)
+            for key,value in [('status','switching'),('status','restored'),('status','recovering'),
+                              (old,'bad'),(new,'bad'),('inputs',[])]:
+                save({**data,key:value})
+                with self.assertRaises(RuntimeError):
+                    self.preview('containers')
+            save(data)
+            for obj,key,val in [(edge,'Image',item['id']), (edge['State'],'OOMKilled',True),
+                                (edge['Config'],'User','root'), (edge,'Mounts',[{}])]:
+                with patch.dict(obj,{key:val}), self.assertRaises(RuntimeError):
+                    self.preview('phase1')
+            for f in (env,overlay):
+                original=f.read_bytes()
+                f.write_bytes(original+b'drift')
+                with self.assertRaises(RuntimeError):
+                    self.preview('containers')
+                f.write_bytes(original)
+            path.chmod(0o644)
+            with self.assertRaises(RuntimeError):
+                self.preview('containers')
+            overlay.write_bytes(content(old))
+            edge['Image']=item['id']
+            for status in ('prepared','restored'):
+                save(dict(data,status=status))
+                self.preview('containers')
+            path.unlink()
+            path.symlink_to(env)
+            with self.assertRaises(RuntimeError):
+                self.preview('containers')
+            self.assertFalse(self.removed)
 
     def test_separate_retirement_confirmation_and_immutable_ids(self):
         self.phase_one_fixture()

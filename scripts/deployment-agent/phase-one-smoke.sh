@@ -3,7 +3,7 @@
 set -eu
 test "$(uname -m)" = x86_64
 test "$(docker info --format '{{.Architecture}}')" = x86_64
-db='postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6'
+db='axil-security-pg:baseline'
 for image in axildb-security-app:ci axildb-security-worker:ci axildb-security-caddy:ci "$db"; do
   test "$(docker image inspect --format '{{.Architecture}}' "$image")" = amd64
   docker image inspect --format '{{.Id}}' "$image"

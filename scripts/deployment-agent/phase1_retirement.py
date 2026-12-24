@@ -3,6 +3,7 @@
 The original cutover manifests remain historical evidence. Never edit a Compose
 file, stop a container, remove a mount, or take a tag or ID from the browser.
 """
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -32,6 +33,48 @@ def original_images(plan, source):
     return images
 
 
+EDGE_PREVIOUS = 'cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4'
+EDGE_CURRENT = 'axildb-connector@sha256:18bc21b1845c9f9d32d463632f70b0b295d9ed446ed1dfc572dbac8b47d36194'
+EDGE_BASE = 'fbf123d86af68f17f30e416394090d7309c1b56773f04511c283198291b58bc0'
+EDGE_CONFIG = Path('/etc/axildb')
+
+
+def connector_item(state, item, container, protected):
+    """Chain the owner exchange to the original overlay. Neither record grants arbitrary images."""
+    path = state/'connector-37fa1e7.json'
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return item
+    info = trusted(state, path)
+    require(not info.st_mode & 0o077 and info.st_size < 65536, 'Unsafe connector journal')
+    record = json.loads(path.read_bytes())
+    require(record.get('status') in ('active', 'restored', 'prepared'), 'Resolve connector maintenance first')
+    require(item['ref'] == EDGE_PREVIOUS and item['id'] == EDGE_PREVIOUS.split('@')[1]
+            and record.get(EDGE_PREVIOUS) == item['after'], 'Connector baseline changed')
+    overlay = EDGE_CONFIG/'production.compose.yml'
+    env = EDGE_CONFIG/'axildb.env'
+    for f in (overlay, env):
+        trusted(EDGE_CONFIG, f)
+    require(record.get('inputs') == [digest(env), EDGE_BASE], 'Connector inputs changed')
+    active = record['status'] == 'active'
+    ref = EDGE_CURRENT if active else EDGE_PREVIOUS
+    content = overlay.read_bytes()
+    require(content.count(ref.encode()) == 1, 'Connector reference changed')
+    for expected in (EDGE_PREVIOUS, EDGE_CURRENT):
+        candidate = content.replace(ref.encode(), expected.encode())
+        require(hashlib.sha256(candidate).hexdigest() == record.get(expected),
+                'Connector overlay differs from approved exchange')
+        protected.update((expected, expected.split('@')[1]))
+    if active:
+        cfg = container['Config']
+        require(cfg['Image'] == ref and cfg['User'] == '65532:65532'
+                and cfg['Entrypoint'] == ['cloudflared'] and 'NO_AUTOUPDATE=true' in cfg['Env']
+                and not container['HostConfig']['Privileged'] and not container['Mounts'],
+                'Unexpected connector runtime')
+    return dict(item, id=ref.split('@')[1], after=record[ref])
+
+
 def infrastructure(web, live, protected):
     records = []
     for path in (web.STATE/'infra-e584e88').glob('*/record.json'):
@@ -46,6 +89,8 @@ def infrastructure(web, live, protected):
     for name in INFRA:
         item = records[0]['services'][name]
         container = web.inspect(web.DB if name=='db' else 'axildb-'+name+'-1')
+        if name == 'cloudflared':
+            item = connector_item(web.STATE, item, container, protected)
         require(container['Image'] == item['id'] and container['State']['Status'] == 'running'
                 and not container['State']['OOMKilled'], 'Infrastructure changed: '+name)
         if name=='db':
@@ -54,7 +99,7 @@ def infrastructure(web, live, protected):
             # The proxy still uses the old overlay. Retain that configuration,
             # proxy and rollback images. Only the service-specific --no-deps
             # infrastructure procedure is supported.
-            path = FIRST/'new.json' if name=='caddy' else Path('/etc/axildb/production.compose.yml')
+            path = FIRST/'new.json' if name=='caddy' else EDGE_CONFIG/'production.compose.yml'
             require(digest(path)==item['after'], 'Infrastructure configuration changed: '+name)
 
 

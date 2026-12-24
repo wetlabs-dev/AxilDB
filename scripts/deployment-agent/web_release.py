@@ -160,28 +160,64 @@ def reviewed_dependencies(revision):
                for path,oid in DEPENDENCY_BLOBS.items())
 
 
+REFRESH_BASE = 'd8af3cdd1a00caf6a99f8b6849211aaa6237cea3'
+REFRESH_BLOBS = {
+    '.github/workflows/security.yml': '72f188947e76017d7817cc402bd908897f3020ff',
+    'docker-compose.yml': 'e95cb030f576461215115057f84d8edabd444748',
+    'docker/security/Baseline.Dockerfile': 'eb29aafc922fcfd9491de5b0194c0ac2458f0f29',
+    'docker/security/Docs.Dockerfile': 'a6d85c440be269af260d5f9c1876e54c5552e301',
+    'docker/security/Recovery.Dockerfile': '983d4be1f18532397c7f94babdcd0305bd6efe6d',
+    'docker/security/Tunnel.Dockerfile': '5ed9e4972ba868c6ee12cbc231b0397d28084ccb',
+    'scripts/check-protocol-upgrade.sh': 'aaf85f560c00a1e4215e3c1df950328c2fb13f9c',
+    'scripts/deployment-agent/curator_fixture.py': '74ff76191db719d2dfd764b8bc42381b8e513f8b',
+    'scripts/deployment-agent/phase-one-smoke.sh': 'ae38aa1eaff79d50f08324ba7a6d5ccb316b6549',
+    'scripts/generate-manual-screenshots.ts': '9e77baa977bd8d23a839e8a08c9c721fcd90ae0d',
+    'scripts/security/check-replacements.py': '84054056fd7766515bc5c2b8b82227295c32109f',
+    'scripts/security/rehearse-postgres.py': 'ec6951581dd36bd33437cba28c34039c36ca166c',
+    'scripts/security/test-docs-refresh.sh': '2ebd4e8dd2438e175af9b7497340c79b2044e420',
+    'scripts/security/test-postgres-refresh.sh': '99e3482851f5533e063d00012d09162670541c82',
+    'scripts/security/test-tunnel-refresh.sh': '8a4bb4de610c06fa21eadbdf4c59b54db0257b55',
+}
+
+
+def refreshed_images(revision):
+    # A controller installed by the owner can recognize exactly one complete
+    # infrastructure input set. Never execute candidate files on the host.
+    if not git('ls-tree',revision,'--','docker/security/Tunnel.Dockerfile'):
+        return False
+    require(all(git('ls-tree',revision,'--',path)==f'100644 blob {oid}\t{path}'
+                for path,oid in REFRESH_BLOBS.items()), 'Incomplete or changed image refresh')
+    git('merge-base','--is-ancestor',REFRESH_BASE,revision)
+    return True
+
+
 def check_security_transition(old, target):
     # The release commit binds paths, modes and contents. Never authorize a
     # second infrastructure change through this one-time baseline transition.
     require(SHA.fullmatch(old) and SHA.fullmatch(target), 'Invalid security revisions')
     git('merge-base','--is-ancestor',SECURITY_RELEASE,target)
+    refreshed = refreshed_images(target)
+    prior = refreshed_images(old)
+    require(not prior or refreshed, 'Cannot revert image refresh')
+    def protected(paths, changed):
+        return [p for p in paths if not changed or p not in REFRESH_BLOBS]
     updated = bool(git('ls-tree',target,'--',ARCHIVE))
     if updated:
         git('merge-base','--is-ancestor',STORAGE_CLOSEOUT,target)
     git('diff','--exit-code','--no-ext-diff',STORAGE_CLOSEOUT if updated else SECURITY_RELEASE,
-        target,'--',*REVIEW_FILES)
+        target,'--',*protected(REVIEW_FILES,refreshed))
     # Only this complete pinned set can replace the original dependency graph.
     require(reviewed_dependencies(target),'Unreviewed dependency inputs')
     fixed=[name for name in SECURITY_PATHS if name not in DEPENDENCY_BLOBS]
-    git('diff','--exit-code','--no-ext-diff',SECURITY_RELEASE,target,'--',*fixed)
+    git('diff','--exit-code','--no-ext-diff',SECURITY_RELEASE,target,'--',*protected(fixed,refreshed))
     if old != SECURITY_BASE:
         git('merge-base','--is-ancestor',SECURITY_RELEASE,old)
         archived = bool(git('ls-tree',old,'--',ARCHIVE))
         require(not archived or updated, 'Cannot revert the security register')
         git('diff','--exit-code','--no-ext-diff',STORAGE_CLOSEOUT if archived else SECURITY_RELEASE,
-            old,'--',*REVIEW_FILES)
+            old,'--',*protected(REVIEW_FILES,prior))
         paths=fixed if reviewed_dependencies(old) else SECURITY_PATHS
-        git('diff','--exit-code','--no-ext-diff',SECURITY_RELEASE,old,'--',*paths)
+        git('diff','--exit-code','--no-ext-diff',SECURITY_RELEASE,old,'--',*protected(paths,prior))
     return updated
 
 
@@ -226,6 +262,8 @@ def discover(old):
         runtime=[p for p in runtime if p not in DEPENDENCY_BLOBS]
         if reviewed:
             runtime=[p for p in runtime if p not in REVIEW_FILES]
+        if refreshed_images(target):
+            runtime=[p for p in runtime if p not in REFRESH_BLOBS]
         if old==SECURITY_BASE:
             runtime=[p for p in runtime if p not in SECURITY_PATHS]
         if any(path in watch.PATHS for path in runtime):

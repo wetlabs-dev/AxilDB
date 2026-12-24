@@ -18,6 +18,43 @@ const merge = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
 // Prepend new entries here. See docs/CHANGE_LOG.md. Keep published IDs stable.
 export const editions: Edition[] = [
   {
+    id: 'security-image-refresh',
+    date: '2026-12-24',
+    title: 'Smaller tools and clearer security checks',
+    notes: [
+      {
+        category: 'Security hardening',
+        title: 'Test a separate recovery tunnel',
+        description: 'Release checks now verify a second connector built with a patched toolchain. Administrators can review recovery results separately from historical image findings.',
+        commits: [],
+      },
+      {
+        category: 'Bug fix',
+        title: 'Review storage after replacing the tunnel connector',
+        description: 'Server administrators can review retired containers and images after the approved connector update. Unexpected configuration changes still stop cleanup.',
+        commits: ['cb9270acc3a8db977db69aaeaa50f946ef7878b2'],
+      },
+      {
+        category: 'Security hardening',
+        title: 'Use a smaller browser image for documentation tests',
+        description: 'The standalone documentation tool now runs Chromium with the same Linux package family as the built-in screenshot worker.',
+        commits: [],
+      },
+      {
+        category: 'Security hardening',
+        title: 'Refresh the local database image',
+        description: 'New Compose builds use the hardened PostgreSQL recipe. The recovery test checks existing data, a fresh restore and rollback.',
+        commits: [],
+      },
+      {
+        category: 'Administration',
+        title: 'Test a smaller tunnel connector before installation',
+        description: 'Security checks verify the connector and its certificate bundle in isolation. Installing a replacement on a live server still needs separate administrator approval.',
+        commits: [],
+      },
+    ],
+  },
+  {
     id: 'new-arrival-health-plans',
     date: '2026-12-24',
     title: 'Plan care for a new arrival',
