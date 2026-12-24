@@ -15,14 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: a69f7700a52c5787ad99c9ec22123cc78d12f798
+          ref: 49b2da97f39257b50361dc1818bc77ed1530c7d8
           fetch-depth: 0
           persist-credentials: false
       - name: Check candidate and build both sets of release images
         run: |
           set -euo pipefail
           df -h / /tmp
-          test "$(git rev-parse HEAD)" = a69f7700a52c5787ad99c9ec22123cc78d12f798
+          test "$(git rev-parse HEAD)" = 49b2da97f39257b50361dc1818bc77ed1530c7d8
           python3 -B scripts/check-workflow-discovery.py --baseline fc2370f1d60e7bf2e1f41002adda894a50b8a0b5
           docker build --pull --no-cache -f docker/security/Postgres.Dockerfile -t axil-security-pg:review docker/security
           python3 -B -m unittest discover -s scripts/deployment-agent -p test_rebuild.py
@@ -31,7 +31,7 @@ jobs:
           from pathlib import Path
           import web_release as w
           w.CACHE=Path.cwd()/'.git'
-          target='a69f7700a52c5787ad99c9ec22123cc78d12f798'
+          target='49b2da97f39257b50361dc1818bc77ed1530c7d8'
           baseline='fc2370f1d60e7bf2e1f41002adda894a50b8a0b5'
           with tempfile.TemporaryDirectory(prefix='heap-') as tmp:
               folder=Path(tmp)
@@ -48,5 +48,5 @@ jobs:
           PYTHON
           df -h / /tmp
       - name: Verify preflight, isolated restore, upgrade and rollback
-        run: sudo -n env AXILDB_WORKFLOW_REHEARSAL=a69f7700a52c5787ad99c9ec22123cc78d12f798 python3 -IB scripts/deployment-agent/web_rehearsal.py --current-amd64 fc2370f1d60e7bf2e1f41002adda894a50b8a0b5
+        run: sudo -n env AXILDB_WORKFLOW_REHEARSAL=49b2da97f39257b50361dc1818bc77ed1530c7d8 python3 -IB scripts/deployment-agent/web_rehearsal.py --current-amd64 fc2370f1d60e7bf2e1f41002adda894a50b8a0b5
 
