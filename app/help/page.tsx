@@ -1,3 +1,4 @@
+import { ManualIllustration } from '@/components/ManualIllustration'
 import { readManualState } from '@/lib/admin/manual-screenshots'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -38,7 +39,7 @@ export default async function HelpPage() {
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <Link className="font-semibold text-[var(--ax-primary)] underline underline-offset-4" href="/help/changes">Change log</Link>
-          <LinkButton href="/manual/USER_MANUAL.md" className="bg-[#3a7350]">
+          <LinkButton href="/help/download" className="bg-[#3a7350]">
             Markdown manual
           </LinkButton>
         </div>
@@ -62,6 +63,7 @@ export default async function HelpPage() {
       <div className="space-y-5">
         {manualSections.map((section) => {
           const live = published && section.screenshot && section.route && published.files?.includes(section.screenshot) ? published : undefined
+          const description = section.screenshot && live?.showcase ? live.descriptions?.[section.screenshot] : undefined
           const hasScreenshot = live || screenshotExists(section.screenshot)
           return (
             <Card key={section.id} id={section.id} className="scroll-mt-24">
@@ -125,14 +127,17 @@ export default async function HelpPage() {
 
                 <div className="min-w-0">
                   {hasScreenshot ? (
-                    <img
+                    <ManualIllustration
                       src={live ? `/help/screenshots/${live.id}/${section.screenshot}` : `/manual/screenshots/${section.screenshot}`}
-                      alt={`${section.title} screenshot`}
-                      className="w-full rounded-lg border border-stone-200 bg-white object-cover shadow-sm"
+                      title={section.title}
+                      width={description?.width}
+                      height={description?.height}
+                      alt={description ? description.alt : section.title + ' screenshot'}
+                      caption={description ? description.caption : section.title}
                     />
                   ) : (
                     <div className="flex min-h-52 items-center justify-center rounded-lg border border-dashed border-stone-300 bg-white/50 p-5 text-center text-sm text-stone-600">
-                      No screenshot available yet. Server administrators can refresh images in Server Management → Manual Screenshots.
+                      No screenshot available yet. Server administrators can refresh images in Server Management → Documentation Illustrations.
                     </div>
                   )}
                 </div>

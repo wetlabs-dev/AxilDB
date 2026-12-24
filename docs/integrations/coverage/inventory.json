@@ -709,6 +709,13 @@
       "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
+      "path": "app/help/download/route.ts",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
+    },
+    {
       "path": "app/help/page.tsx",
       "prefix": "",
       "domain": "Other application surfaces",

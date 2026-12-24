@@ -2,11 +2,7 @@
 
 This manual is generated from the same structured help content used by the in-app Help page. It covers AxilDB’s major workflows, permissions, warnings, and operational notes.
 
-Screenshots are stored in `public/manual/screenshots`. Refresh them against a running app with:
-
-```bash
-AXILDB_DOCS_BASE_URL=https://app.axildb.com AXILDB_DOCS_COLLECTION_SLUG=axildb npm run docs:screenshots
-```
+Sign in and open Help to enlarge the illustrations for each topic. Server administrators can refresh the fictional sample collection in Server Management → Documentation Illustrations. Published screenshots stay inside AxilDB.
 
 ## Contents
 
@@ -42,8 +38,6 @@ AxilDB organizes botanical accession records into collections. Each collection k
 
 App route: `/`
 
-![Getting Started](../public/manual/screenshots/dashboard.png)
-
 ### How It Is Used
 
 - Sign in or create a viewer account from the app home page.
@@ -61,8 +55,6 @@ App route: `/`
 Account settings manage your email address, password, email verification, two-factor authentication, recovery codes, measurement units, and notification preferences.
 
 App route: `/account`
-
-![Accounts, Email, and Security](../public/manual/screenshots/account.png)
 
 ### How It Is Used
 
@@ -91,8 +83,6 @@ Collections are tenant-like workspaces. Records in one collection are isolated f
 
 App route: `/collections`
 
-![Collections and Membership](../public/manual/screenshots/collections.png)
-
 ### How It Is Used
 
 - Use Manage collections from the collection switcher to view collections available to you.
@@ -110,8 +100,6 @@ App route: `/collections`
 Plant definitions describe the taxon, cultivar, aliases, reference links, type image, and definition-level husbandry for a kind of plant.
 
 App route: `/plants`
-
-![Plant Definitions](../public/manual/screenshots/plant-definitions.png)
 
 ### How It Is Used
 
@@ -167,8 +155,6 @@ The Acquisition Pipeline tracks pre-accession research, wishlist intent, nursery
 
 App route: `/acquisitions`
 
-![Acquisition Pipeline](../public/manual/screenshots/acquisitions.png)
-
 ### How It Is Used
 
 - Open Acquisitions from the sidebar.
@@ -207,8 +193,6 @@ App route: `/acquisitions`
 Plant instances are the actual specimens in a collection. Each instance receives a generated plant ID, status, hierarchical Location, acquisition details, source, notes, photos, bloom records, propagation relationships, sport review, care history, reminders, follows, and a Plant Health Timeline.
 
 App route: `/instances`
-
-![Plant Instances](../public/manual/screenshots/plant-instances.png)
 
 ### How It Is Used
 
@@ -257,8 +241,6 @@ Locations map rooms, cabinets, shelves, greenhouses, benches, and other spaces a
 
 App route: `/locations`
 
-![Locations](../public/manual/screenshots/locations.png)
-
 ### How It Is Used
 
 - Open Locations from the sidebar.
@@ -296,8 +278,6 @@ Photos provide visual evidence for specimens, blooms, and plant definitions. The
 
 App route: `/gallery`
 
-![Photos and Gallery](../public/manual/screenshots/gallery.png)
-
 ### How It Is Used
 
 - Upload specimen photos from a plant instance detail page.
@@ -328,8 +308,6 @@ App route: `/gallery`
 Husbandry guides capture care guidance for plant definitions and allow specimen-specific local overrides where one plant needs special treatment.
 
 App route: `/plants`
-
-![Plant Husbandry](../public/manual/screenshots/husbandry.png)
 
 ### How It Is Used
 
@@ -408,8 +386,6 @@ App route: `/substrates`
 The Care Queue answers “what needs attention today, and why?” by combining husbandry guidance, watering history, propagation stage, open conditions, bloom follow-ups, pest checks, and manual reminders.
 
 App route: `/care`
-
-![Care Queue and Green Thumb](../public/manual/screenshots/care-queue.png)
 
 ### How It Is Used
 
@@ -528,8 +504,6 @@ The Weekly Greenhouse Checklist turns due and upcoming care queue work into a lo
 
 App route: `/care/checklist`
 
-![Weekly Greenhouse Checklist](../public/manual/screenshots/weekly-checklist.png)
-
 ### How It Is Used
 
 - Open Care Queue, then choose Weekly checklist.
@@ -547,8 +521,6 @@ App route: `/care/checklist`
 Care Sheets package selected specimens, husbandry sections, photos, quick badges, and tasks into printable guides, weekly checklists, or limited plant-sitter sessions.
 
 App route: `/care-sheets`
-
-![Care Sheets and Plant Sitter Mode](../public/manual/screenshots/care-sheets.png)
 
 ### How It Is Used
 
@@ -573,8 +545,6 @@ App route: `/care-sheets`
 Collection Exhibits are curated, read-only public or unlisted showcase pages made from selected specimens and grouped by plant definition.
 
 App route: `/exhibits`
-
-![Collection Exhibits](../public/manual/screenshots/collection-exhibits.png)
 
 ### How It Is Used
 
@@ -607,8 +577,6 @@ Propagation records connect parent specimens to child specimens and preserve the
 
 App route: `/propagations`
 
-![Propagations and Lineage Graphs](../public/manual/screenshots/propagations.png)
-
 ### How It Is Used
 
 - Open Propagations and use Add propagation to record a propagation event.
@@ -629,8 +597,6 @@ Bloom tracking records bloom starts, first bloom flags, peak dates, flower count
 
 App route: `/blooms`
 
-![Bloom Tracker](../public/manual/screenshots/blooms.png)
-
 ### How It Is Used
 
 - Open a plant instance and use Bloom tracker to open a new bloom event.
@@ -647,8 +613,6 @@ App route: `/blooms`
 Sport review tracks suspected mutations, candidate sport lines, reverted specimens, and stable sport evidence through propagation generations.
 
 App route: `/sports`
-
-![Sport Review](../public/manual/screenshots/sports.png)
 
 ### How It Is Used
 
@@ -667,8 +631,6 @@ App route: `/sports`
 Search finds collection records, follows send email updates for records you care about, and reminders create scheduled plant check-ins or other tasks.
 
 App route: `/following`
-
-![Search, Follows, and Reminders](../public/manual/screenshots/following.png)
 
 ### How It Is Used
 
@@ -689,8 +651,6 @@ Labels generate printable QR codes and plant IDs for specimen tags.
 
 App route: `/labels`
 
-![Plant Labels](../public/manual/screenshots/labels.png)
-
 ### How It Is Used
 
 - Open Plant Labels to choose plants, locations, or both for label export.
@@ -709,8 +669,6 @@ App route: `/labels`
 Transfers let connected collections share plant definitions and queue specimen transfers while preserving privacy boundaries.
 
 App route: `/transfers`
-
-![Collection Transfers and Definition Sharing](../public/manual/screenshots/transfers.png)
 
 ### How It Is Used
 
@@ -737,8 +695,6 @@ App route: `/transfers`
 Taxonomic Authorities identify the registries, societies, institutions, and agencies responsible for naming or cultivar registration. Structured scope rules let AxilDB match plant definitions consistently.
 
 App route: `/taxonomic-authorities`
-
-![Taxonomic Authorities, Collection Tools, and Audit Log](../public/manual/screenshots/collection-tools.png)
 
 ### How It Is Used
 
@@ -791,8 +747,6 @@ App route: `/activity`
 Server Management is restricted to server admins and covers sitewide users, collection creation and archival, validated definition review, image moderation, event processing, AI availability, AI access requests, collection requests, maintenance mode, backups, restore planning, health metrics, incident history, and usage statistics.
 
 App route: `/server`
-
-![Server Management](../public/manual/screenshots/server-management.png)
 
 ### How It Is Used
 

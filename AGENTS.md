@@ -26,6 +26,10 @@ Follow [the vulnerability management guide](docs/security/README.md). Justify ne
 
 Exercise the isolated rehearsal in scripts/deployment-agent/phase2.py after building runner, worker, backup and builder. Check the effective UID, capabilities, mount permissions, network boundaries, secret scope, migration hold and restored OAuth state. Preserve the native amd64 assessment and bundle input inventory alongside image digests. Keep routine topology rejection in place. Require a fresh verified recovery point and explicit owner approval before any production ownership, role or credential change. Review docs/security/exceptions.json without suppressing raw findings.
 
+## Help illustrations
+
+For visible changes, describe the impact on Help in the pull request. Review the affected scene in lib/manual-scenes.ts against the real page and check the caption, alternative text and focus at phone, tablet and desktop widths. Use only fictional fixture records and approved offline artwork. See docs/design/documentation-showcase.md for outstanding acceptance checks.
+
 ## Feature deployment
 
 All future feature releases must be deployable end to end from the web application’s Updates interface on the hardened Phase II installation. Include required schema migrations, least-privilege grants, background services, backup verification, recovery and visible progress in the supported update workflow. Verify the upgrade from the currently deployed baseline and rehearse rollback before marking a feature release ready. A feature that requires manual VM commands is blocked for release until the updater supports it. Security mitigations may use separate owner-operated procedures. Preserve the current guard until a reviewed Phase II updater replaces the legacy path.

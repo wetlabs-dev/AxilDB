@@ -161,3 +161,5 @@ Use `operations.plan.receipt` with the original preview ID for an interrupted co
 **Intentionally restricted setup.** The synthetic operation test adds an in-memory candidate to the grouping check and requests its permission against existing grants. Both the existing ceiling and an enlarged ceiling without a new individual grant deny it. No live registry mutation or persistent wildcard. See `scripts/check-integrations-parity.ts`.
 
 On a managed server, verify that only a server administrator can rebuild Help screenshots. Confirm that a previous worker key cannot claim a job, a discarded batch cannot publish, and only the reviewed set becomes visible to signed-in readers.
+
+For Help illustrations, flag a draft and confirm publication fails. Clear the flag and review the complete set. Verify the enlarged view, Escape and keyboard focus return. On the same managed revision replace one illustration, compare untouched images byte for byte, then restore the previous set. Confirm stale baselines and arbitrary filenames are refused.

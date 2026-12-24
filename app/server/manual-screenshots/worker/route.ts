@@ -40,7 +40,7 @@ export async function PUT(req: Request) {
       const bytes = Buffer.from(await req.arrayBuffer())
       if (bytes.length !== size || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a')
         return denied()
-      image = await normalizeScreenshot(bytes)
+      image = await normalizeScreenshot(bytes,name)
     }
     await submitCapture(token, id, name, image)
     return new Response(null, { status: 204 })

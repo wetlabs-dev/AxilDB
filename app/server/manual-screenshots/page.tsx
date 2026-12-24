@@ -14,6 +14,7 @@ import {
   revision,
 } from '@/lib/admin/manual-screenshots'
 import { migrationOutboundHeld } from '@/lib/migration-hold'
+import { scenes } from '@/lib/manual-scenes'
 import { ManualProgress } from './progress'
 
 const page = '/server/manual-screenshots'
@@ -23,7 +24,13 @@ async function update(form: FormData) {
   const action = String(form.get('action'))
   try {
     if (action === 'publish' && form.get('reviewed') !== 'on') throw Error()
-    const id = await manageManual(action, String(form.get('value')), admin.id)
+    const id = await manageManual(
+      action,
+      String(form.get('value')),
+      admin.id,
+      form.getAll('image').map(String),
+      String(form.get('baseline') ?? '')
+    )
     if (id) after(() => captureLocal(id, admin.id))
   } catch {
     redirect(page + '?result=stale')
@@ -40,6 +47,8 @@ export default async function ManualScreenshots({
   const s = await readManualState()
   const held = await migrationOutboundHeld()
   const job = s.job
+  const compatibleSet =
+    s.published && (s.published.revision === revision() || s.compatible === revision() + s.published.id)
   const active = job && !expired(job) && ['queued', 'capturing'].includes(job.status)
   const native = deploymentAgentConfigured()
   const online = s.seen && Date.now() - s.seen < 120000
@@ -61,10 +70,10 @@ export default async function ManualScreenshots({
       <Link href="/server" className={secondary}>
         Server Management
       </Link>
-      <h1 className="font-serif text-3xl font-semibold">Manual Screenshots</h1>
+      <h1 className="font-serif text-3xl font-semibold">Documentation Illustrations</h1>
       <p>
-        Rebuild Help screenshots using a sample collection. Review the new images before publishing them.
-        Readers will see the current screenshots until you publish the complete set.
+        Explore Help images from Fernbank Conservatory, a fictional collection. Review changes before
+        publishing. Readers will see the current screenshots until you publish the complete set.
       </p>
       {(await searchParams).result === 'stale' && (
         <Card>
@@ -86,7 +95,8 @@ export default async function ManualScreenshots({
         </p>
         {native && (
           <p className="mt-3">
-            The built-in worker runs offline on this server and updates with AxilDB.
+            After an upgrade, the built-in worker prepares a draft offline on this server. You can also
+            rebuild it here. An existing draft stays in place until you discard or publish it.
           </p>
         )}
         {!native && !s.fingerprint ? (
@@ -118,6 +128,32 @@ export default async function ManualScreenshots({
                   Rebuild screenshots
                 </Button>
               </form>
+              {native &&
+                s.published?.showcase &&
+                compatibleSet &&
+                names.every((n) => s.published?.files?.includes(n)) && (
+                  <details className="w-full">
+                    <summary className="cursor-pointer font-semibold">Replace selected illustrations</summary>
+                    <form action={update} className="my-3 space-y-3">
+                      <p>
+                        The worker renders every topic. Only selected images change in the draft. All others
+                        carry over from the published set.
+                      </p>
+                      <input type="hidden" name="value" value={revision()} />
+                      <input type="hidden" name="baseline" value={s.published.id} />
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {manualScreenshotTargets.map((t) => (
+                          <label key={t.id}>
+                            <input type="checkbox" name="image" value={t.screenshot} /> {t.title}
+                          </label>
+                        ))}
+                      </div>
+                      <Button name="action" value="select" disabled={!compatible || held}>
+                        Prepare selected replacements
+                      </Button>
+                    </form>
+                  </details>
+                )}
               {!native && (
                 <form action={update}>
                   <input type="hidden" name="value" value={s.fingerprint} />
@@ -149,50 +185,123 @@ export default async function ManualScreenshots({
                     failed: 'Capture failed',
                   }[job.status]}
             </h2>
-            <progress className="w-full accent-[var(--ax-primary)]" max={names.length} value={job.count} />
+            <progress
+              className="w-full accent-[var(--ax-primary)]"
+              max={names.length}
+              value={active && job.native && !job.count ? undefined : job.count}
+            />
             <p>
-              {job.count} of {names.length} captured · {job.revision.slice(0, 12)}
+              {active && job.native && !job.count
+                ? 'Preparing the collection and rendering illustrations'
+                : job.count + ' of ' + names.length + ' verified'}{' '}
+              · {job.revision.slice(0, 12)}
             </p>
             {active && <p>You can leave this page while the worker runs.</p>}
             {!active && job.status !== 'review' && (
               <p>Check the worker log, then discard this attempt and rebuild.</p>
             )}
           </div>
-          {job.status === 'review' && (
+          {job.revision !== revision() && (
+            <p role="alert">
+              This draft belongs to a different release. Discard it to prepare the installed version.
+            </p>
+          )}
+          {job.status === 'review' && job.revision === revision() && (
             <>
               <p className="my-3">
-                Open each preview to check the text and layout. Published images will be visible across
-                collections to signed-in readers.
+                Check each new or changed illustration. Identical images keep their approval.{' '}
+                {job.approved?.length ?? 0} of {names.length} approved. Published images will be visible
+                across collections to signed-in readers.
               </p>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {manualScreenshotTargets.map((t) => {
-                  const url = '/help/screenshots/' + job.id + '/' + t.screenshot
-                  return (
-                    <a
-                      key={t.id}
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-lg border p-2"
-                    >
-                      <img
-                        src={url}
-                        loading="lazy"
-                        alt={t.title}
-                        className="aspect-video w-full rounded object-cover object-top"
-                      />
-                      <span className="mt-2 block text-sm font-semibold">{t.title}</span>
-                    </a>
+              <div className="grid gap-5">
+                {[...manualScreenshotTargets]
+                  .sort(
+                    (a, b) =>
+                      Number(job.unchanged?.includes(a.screenshot) ?? false) -
+                      Number(job.unchanged?.includes(b.screenshot) ?? false)
                   )
-                })}
+                  .map((t) => {
+                    const url = '/help/screenshots/' + job.id + '/' + t.screenshot
+                    return (
+                      <article key={t.id} className="space-y-2 rounded-lg border bg-white p-3 text-stone-900">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="font-serif text-xl font-bold">{t.title}</h3>
+                          <span className="rounded-full bg-stone-100 px-3 py-1 text-sm font-semibold">
+                            {job.unchanged?.includes(t.screenshot)
+                              ? 'Unchanged'
+                              : s.published?.files?.includes(t.screenshot)
+                              ? 'Changed'
+                              : 'New'}
+                          </span>
+                        </div>
+                        <p>{scenes[t.id].caption}</p>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          {s.published?.files?.includes(t.screenshot) && (
+                            <a
+                              href={'/help/screenshots/' + s.published.id + '/' + t.screenshot}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <span className="text-sm font-semibold">Published</span>
+                              <img
+                                className="w-full rounded border"
+                                loading="lazy"
+                                alt={'Published ' + t.title}
+                                src={'/help/screenshots/' + s.published.id + '/' + t.screenshot}
+                              />
+                            </a>
+                          )}
+                          <a href={url} target="_blank" rel="noopener noreferrer">
+                            <span className="text-sm font-semibold">Draft · Open full size</span>
+                            <img
+                              className="w-full rounded border"
+                              loading="lazy"
+                              alt={scenes[t.id].alt}
+                              src={url}
+                            />
+                          </a>
+                        </div>
+                        <p className="text-sm text-stone-600">Image description · {scenes[t.id].alt}</p>
+                        <form action={update} className="flex flex-wrap items-center gap-2 text-sm">
+                          <input type="hidden" name="value" value={job.id} />
+                          <input type="hidden" name="image" value={t.screenshot} />
+                          <button
+                            className="rounded border p-2 text-emerald-900"
+                            name="action"
+                            value="approve"
+                          >
+                            {job.approved?.includes(t.screenshot) ? '✓ Approved' : 'Approve'}
+                          </button>
+                          <button className="rounded border p-2 text-red-900" name="action" value="reject">
+                            {job.rejected?.includes(t.screenshot) ? 'Flagged for revision' : 'Flag issue'}
+                          </button>
+                        </form>
+                      </article>
+                    )
+                  })}
               </div>
+              {!!job.rejected?.length && (
+                <p role="alert">
+                  Publication is blocked. Review flagged illustrations or discard this draft and rebuild.
+                </p>
+              )}
               <form action={update} className="mt-4 space-y-3">
                 <input type="hidden" name="value" value={job.id} />
                 <label className="block">
                   <input required type="checkbox" name="reviewed" /> I reviewed all images and confirmed they
                   contain only sample data.
                 </label>
-                <Button name="action" value="publish" disabled={held || job.revision !== revision()}>
+                <Button
+                  name="action"
+                  value="publish"
+                  disabled={
+                    held ||
+                    job.approved?.length !== names.length ||
+                    !!job.rejected?.length ||
+                    !job.showcase ||
+                    job.revision !== revision()
+                  }
+                >
                   Publish to Help
                 </Button>
               </form>
@@ -216,6 +325,9 @@ export default async function ManualScreenshots({
         <Link href="/help" className={secondary}>
           Open Help
         </Link>
+        {s.published && (!s.published.showcase || !compatibleSet) && (
+          <p>These images come from an earlier build. Rebuild to refresh every topic.</p>
+        )}
         {(s.published || s.previous) && !job && (
           <form action={update}>
             <input type="hidden" name="value" value={s.published?.id ?? s.previous?.id} />

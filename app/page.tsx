@@ -1,3 +1,4 @@
+import { IllustrationNotice } from '@/components/IllustrationNotice'
 import { UpdateBanner } from '@/components/UpdateBanner'
 import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { formatTypography } from '@/lib/typography'
@@ -653,6 +654,7 @@ export default async function Dashboard({
         <Link className="rounded-md border border-stone-300 bg-white/70 px-3 py-2 text-sm font-semibold" href={collectionPath(collection.slug, '/activity')}>Collection Activity</Link>
       </div>
 
+      {context.user?.twoFactorVerifiedAt && isServerAdminRole(context.user.role) && <IllustrationNotice userId={context.user.id} />}
       {context.user && <UpdateBanner userId={context.user.id} />}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">

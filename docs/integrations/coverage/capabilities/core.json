@@ -971,7 +971,7 @@
     ],
     "operations": [],
     "coverage": "excluded",
-    "detail": "MFA-verified administrators queue, review and publish. Managed installations use a signed request for a fixed offline capture. Paired workers are restricted to unmanaged installations. REST and MCP cannot trigger a browser, upload, publish or access draft images. Published images require a signed-in reader.",
+    "detail": "MFA-verified administrators queue, compare, flag and approve illustrations, select same-revision replacements and publish. Managed installations use a signed request for a fixed offline capture. Paired workers are restricted to unmanaged installations. REST and MCP cannot trigger a browser, upload, publish or access draft images. Published images require a signed-in reader.",
     "authority": "Server administrator browser approval. No physical care event.",
     "evidence": [
       "lib/admin/manual-screenshots.ts",

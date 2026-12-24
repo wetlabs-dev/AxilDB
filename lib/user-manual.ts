@@ -317,6 +317,7 @@ export const manualSections: ManualSection[] = [
     id: 'substrates',
     title: 'Substrates and Potting History',
     route: '/substrates',
+    screenshot: 'substrates.png',
     purpose: 'The Substrate Library keeps reusable components, versioned recipes, plant recommendations, current specimen substrate, and repotting history together without treating substrate as inventory.',
     howTo: [
       'Open Substrates from the collection sidebar to browse the starter component and recipe library, create local records, and review usage.',
@@ -391,6 +392,7 @@ export const manualSections: ManualSection[] = [
     id: 'treatment-management',
     title: 'Treatment Management',
     route: '/treatments',
+    screenshot: 'treatments.png',
     purpose: 'Treatment Management keeps reusable treatment instructions, physical products, safety requirements, plans, actual applications, and observed outcomes together without replacing product labels or professional guidance.',
     howTo: [
       'Gardeners and managers can open Treatments from the Admin sidebar to create collection-scoped treatments and products, set applicable condition types, link products, and record deterministic safety details.',
@@ -423,6 +425,7 @@ export const manualSections: ManualSection[] = [
     id: 'workflows',
     title: 'Workflows',
     route: '/workflows',
+    screenshot: 'workflows.png',
     purpose: 'A protocol follows each accession through its own stages. Plants in one campaign may reach the same milestone on different dates.',
     howTo: [
       'Open Workflows and select Protocol library. A collection manager can add an example, duplicate a draft, or edit its stages.',
@@ -661,6 +664,7 @@ export const manualSections: ManualSection[] = [
     id: 'collection-activity',
     title: 'Collection Activity and Historical Events',
     route: '/activity',
+    screenshot: 'activity.png',
     purpose: 'Collection Activity is the structured, collection-scoped history produced by the Unified Event Engine. Current plant, care, and workflow records remain authoritative; AxilDB is not event-sourced.',
     howTo: [
       'Open Collection Activity from the Dashboard to filter durable events by type, source, visibility, date, plant, actor, or correlation ID.',

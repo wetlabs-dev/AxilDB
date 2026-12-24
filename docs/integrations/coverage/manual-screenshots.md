@@ -1,6 +1,6 @@
 # Refresh Help screenshots
 
-Use **Server Management → Manual Screenshots**. On a managed server, choose **Rebuild screenshots**. The built-in worker uses a fresh sample collection. Review every image before publishing the complete set. Closing the tab does not stop a rebuild. Signed-in readers see the published set in Help. Bundled assets remain the fallback. This does not rewrite repository files or export the Markdown manual.
+Use **Server Management → Documentation Illustrations**. On a managed server, choose **Rebuild screenshots**. The built-in worker uses a fresh sample collection. Review new and changed images before publishing the complete set. Closing the tab does not stop a rebuild. Signed-in readers see the published set in Help. Bundled assets remain the fallback. This does not rewrite repository files or export the Markdown manual.
 
 ## Built-in worker
 
@@ -42,3 +42,15 @@ On an unmanaged installation only, the private worker endpoint accepts a paired 
 Open **Help → Change log** or follow the dashboard link. Search by topic, date or the first 7–12 characters of a revision. A selection has its own shareable address. Dismissal is a private account preference for a single edition. Reading a note does not dismiss it. REST and MCP cannot read or change that preference.
 
 Follow the [release notes checklist](../../CHANGE_LOG.md) when publishing an update. The dashboard shows the latest edition’s individual changes. Help supports category filters, text search and direct links to the public commits behind each entry. Opening this page does not contact GitHub.
+
+## Reviewing Fernbank illustrations
+
+The isolated sample site creates Fernbank Conservatory from scratch. Its drawings are fictional examples for navigation, with no diagnostic or identification value. Open a preview to check that the relevant control is visible and the illustration matches its caption. Choose **Flag issue** to block publication. **Approve** clears that image’s flag. Approve every illustration before the final sample data confirmation. Discard an unsuitable set and rebuild after the underlying issue has been corrected.
+
+**Replace selected illustrations** appears for complete showcase sets on the same managed revision. The offline worker still renders the whole collection. Only the chosen replacements enter the new draft alongside copies of the other published files. Review the draft against the published images before confirming. Earlier releases and legacy sets require a full rebuild. During offline rendering there is no per-image progress signal. Counts reflect images checked by the server after the worker responds.
+
+### After an update
+
+The built-in worker prepares a private draft after a healthy upgrade. Signed-in readers keep their published set. Administrators can postpone the dashboard reminder for one day. Review changes first, enlarge either preview, check the description and flag any mistakes. Exact matches with an approved image and its scene metadata keep their approval. Identical automatic editions create no review. After a fully identical render, selected replacements remain available. A previous draft is never silently discarded.
+
+The deployment handoff, renderer controls and personal reminder are internal browser and host functions. No REST or MCP operation can queue, approve or publish an edition. The Markdown download at `/help/download` contains public instructions only. Regenerate the repository copy with `node --import tsx docs/tools/export-manual.ts`. The legacy generator and public artifact remain pinned by the deployment baseline.

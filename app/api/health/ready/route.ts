@@ -1,3 +1,4 @@
+import { scheduleEdition } from '@/lib/admin/edition-startup'
 import { scheduleDocuments } from '@/lib/integrations/document-scheduler'
 import { seedExhibitRevocations } from '@/lib/exhibit-revocations'
 import { NextResponse } from 'next/server'
@@ -16,6 +17,12 @@ export async function GET() {
         scheduleDocuments()
       }
     }
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.AXILDB_DEPLOY_AGENT_SOCKET &&
+      process.env.AXILDB_DEPLOY_AGENT_KEY_FILE
+    )
+      scheduleEdition()
     return NextResponse.json(
       { status: 'ready', revision: await applicationRevision() },
       { headers: { 'Cache-Control': 'no-store' } }
