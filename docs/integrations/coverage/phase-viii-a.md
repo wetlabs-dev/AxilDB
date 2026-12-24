@@ -16,7 +16,7 @@ Example with an existing plant. Substitute current identifiers, a fresh key and 
 {
   "collectionId": "COLLECTION_ID",
   "reason": "Document the accession and prepare its label",
-  "idempotencyKey": "27791ace-745d-4eee-b573-4aa359f492aa",
+  "idempotencyKey": "your-unique-request-id",
   "steps": [
     {
       "operation": "collection.notes.add.preview",
