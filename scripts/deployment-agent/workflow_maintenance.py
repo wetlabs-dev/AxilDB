@@ -77,10 +77,10 @@ GC_BASE = '8ed69a628c870e34af082419e339fd035041ecb7'
 GC_INPUTS = {
     LIB+'web_release.py': '2dec99f79cc7892e5216986033c978cffdbd71b376ab6ebfcb1233b5106f7e28',
     LIB+'web_bridge.py': '8d22cda1cfd43ca34e379fd7c8bd9b0933dd45b7defc5b2f664f93befc59bccb',
-    LIB+'retention.py': '661bd3aaa1d198d17c0ad28135ba0bbd064b2cf6a541acf45b253b57ff341abd',
+    LIB+'retention.py': '3dbd7d587231ab7861b67719e9d33e98b660c1260c3371a9c9da171cfefda9af',
     LIB+'phase1_retirement.py': 'd2d65094fc1f4cb164d9555eb8020c3c5dc317f3ed0df891724e7d92fa18053a',
     LIB+'manual_capture.py': 'd14c179a780e2bfa12e7640c3c8a9a25dc04b49b6b33af3b0897b58cef76e12f',
-    LIB+'garbage_collection.py': 'cce9ebc372b02c8a95815408c030c28fb5577fc3631085cc6423380e2738f021',
+    LIB+'garbage_collection.py': '7e226e16ffc6fff2f164f561a6df98bfa167dd044b73140092c17671831d5831',
 }
 
 MANUAL = False

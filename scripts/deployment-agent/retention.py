@@ -70,8 +70,8 @@ def references():
     return tags, used
 
 
-def trusted(root, path, directory=False):
-    # Only controller-owned paths. Reject links at every level, including the leaf.
+def trusted(root, path, directory=False, *, owners=(0,)):
+    # Root-owned parent chain. Reject links at every level, including the leaf.
     device = root.stat().st_dev
     for part in reversed(path.relative_to(root).parents):
         parent = root / part
@@ -79,7 +79,7 @@ def trusted(root, path, directory=False):
         require(stat.S_ISDIR(info.st_mode) and info.st_dev == device and info.st_uid == 0
                 and not info.st_mode & 0o022, 'Unsafe release directory')
     info = path.lstat()
-    require(info.st_dev == device and info.st_uid == 0 and not info.st_mode & 0o022 and
+    require(info.st_dev == device and info.st_uid in owners and not info.st_mode & 0o022 and
             (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1),
             'Unsafe release artifact')
     return info

@@ -9,12 +9,15 @@ import time
 from collections import defaultdict
 
 import retention as r
-from host_evidence import ARCHIVE
+from host_evidence import ARCHIVE, SHA
 from host_transition import digest, require
 
 ROLES = (('incoming', 'next'), ('recovery', 'previous'))
 SCRATCH = ('assessment/cache/db/trivy.db', 'assessment/trivy', 'assessment/' + ARCHIVE,
            'incoming.tar', 'recovery.tar')
+# GNU tar as root restores owner 1001 from the pinned Trivy 0.77.0
+# archive. Only the exact extracted binary may have that non-root UID.
+TRIVY = 'ced1c210b96d6c27142c6d08b2abcd5a818cc3248c9d98deb23e8f93ed39ac37'
 # Bound the response as well as the number of host operations. Never split a group.
 LIMIT = 1000
 
@@ -42,13 +45,23 @@ def fingerprint(info):
             info.st_blocks * 512]
 
 
+def checked_file(root, path, suffix):
+    binary = suffix == 'assessment/trivy'
+    info = r.trusted(root, path, owners=(0, 1001) if binary else (0,))
+    require(not path.is_mount(), 'Unexpected mount in build workspace')
+    if binary or suffix == 'assessment/'+ARCHIVE:
+        require(digest(path) == (TRIVY if binary else SHA), 'Scanner distribution changed')
+    return fingerprint(info)
+
+
 def scratch(root, folder):
     for suffix in SCRATCH:
         path = folder/suffix
-        info = r.artifact(root, path)
-        if info:
-            require(not path.is_mount(), 'Unexpected mount in build workspace')
-            yield [folder.name+'/'+suffix, fingerprint(info)]
+        try:
+            identity = checked_file(root, path, suffix)
+        except FileNotFoundError:
+            continue
+        yield [folder.name+'/'+suffix, identity]
 
 
 def verify_manifest(path, release):
@@ -214,7 +227,7 @@ def execute(web, items, retained, progress, guard):
             folder, suffix = name.split('/', 1)
             require(r.JOB.fullmatch(folder) and suffix in SCRATCH, 'Unknown scratch artifact')
             path = root/name
-            require(fingerprint(r.trusted(root, path)) == identity and not path.is_mount(),
+            require(checked_file(root, path, suffix) == identity,
                     'Scratch artifact changed. Review garbage collection again.')
             path.unlink()
         else:

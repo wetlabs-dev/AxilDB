@@ -238,6 +238,25 @@ class Storage(unittest.TestCase):
     def collect(self, review):
         return self.apply(review, retirement=r.GC_PHRASE, recoveryVerified=True)
 
+    def test_gc_through_queue(self):
+        self.gc_fixture(0)
+        agent = bridge.WebAgent.__new__(bridge.WebAgent)
+        agent.store = core.Store(r.HISTORY.parent)
+        agent.operation_lock = threading.RLock()
+        def send(op, **kw):
+            return agent.dispatch(dict(protocol=1, operation=op, actor='owner', **kw))
+        with patch.object(bridge, 'request', side_effect=lambda data, progress=None: web.handle(data, progress)):
+            review = send('STORAGE_REVIEW', policy='gc', days=0)
+            request = dict(confirmed=True, requestId=str(uuid.uuid4()), approval=review['approval'],
+                           retirement=r.GC_PHRASE, recoveryVerified=True)
+            job = send('STORAGE_APPLY', **request)
+            self.assertNotIn('migrationApproval', job['data'])
+            agent.worker_once()
+            result = agent.store.job(job['id'])
+            self.assertEqual(result['status'], 'CLEANED', result['data'].get('error'))
+            self.assertEqual(result['data']['cacheCleanup']['removed'], 30)
+            self.assertEqual(send('STORAGE_APPLY', **request)['id'], job['id'])
+
     def test_gc_count_and_evidence(self):
         self.gc_fixture()
         review = self.preview('gc',0)
@@ -290,6 +309,14 @@ class Storage(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'Unsafe'):
             self.preview('gc',0)
         self.assertTrue(all(db.exists() for db in self.dbs))
+
+    def test_gc_scanner_must_match_distribution(self):
+        self.gc_fixture()
+        binary = self.dbs[0].parents[2]/'trivy'
+        binary.write_bytes(b'unknown')
+        with self.assertRaisesRegex(RuntimeError, 'distribution changed'):
+            self.preview('gc',0)
+        self.assertTrue(binary.exists())
 
     def test_gc_interruption(self):
         self.gc_fixture()
