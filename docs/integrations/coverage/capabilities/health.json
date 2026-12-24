@@ -1463,7 +1463,7 @@
       "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "Activate a published treatment revision for a bounded reviewed selection with explicit exclusions. A coordinated plan can use the same reported condition and its existing or newly purchased accession for quarantine start and single treatment enrollment. Applications remain separate. Each new plant may join one botanical campaign and one condition-linked treatment plan together. Temporary care settings must agree across all stages.",
+    "detail": "Activate a published treatment revision for a bounded reviewed selection with explicit exclusions. A coordinated plan can use the same reported condition and its existing or newly purchased accession for quarantine start and single treatment enrollment. Applications remain separate. Pair one botanical campaign and one condition-linked treatment plan per existing or newly purchased plant. Match existing plants by explicit accession ID. Overlapping temporary settings must agree across both protocols and with active contributions on paired existing plants.",
     "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval. Coordinated plans require Gardener or higher and all step grants.",
     "evidence": [
       "lib/integrations/planning.ts",

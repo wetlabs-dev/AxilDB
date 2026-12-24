@@ -113,7 +113,7 @@ export async function planTreatment(
     applicableConditionTypes: recipe.conditionTypes.map((t) => t.conditionType),
   })
   return {
-    incomingProtocol: purchase ? { positions: [purchase.from.accession], plan } : undefined,
+    incomingProtocol: { positions: [purchase ? purchase.from.accession : reviewedId], plan },
     state: { hash, step, afterIsolation },
     summary: [
       ...(purchase
@@ -173,7 +173,14 @@ export async function planTreatment(
           })))
       )
         return fail(409, 'condition_target_changed')
-      const current = await assessEnrollment(db, ctx, resolved)
+      const current = await assessEnrollment(
+        db,
+        ctx,
+        resolved,
+        false,
+        undefined,
+        purchase ? undefined : prior
+      )
       if (fingerprint(current, prior) !== hash) return fail(409, 'treatment_review_changed')
       const actual = await prepareRecord(db, ctx, treatmentStep, {
         ...resolved,

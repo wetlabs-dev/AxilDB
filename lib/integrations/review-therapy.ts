@@ -1,3 +1,4 @@
+import { existingReview, type PriorEnrollments } from './plan-pairing'
 import {quantityEvidence} from './care-evidence'
 import type { DB, Context } from './record-contracts'
 import { type Proposal, zone, version } from './record-review'
@@ -306,7 +307,7 @@ async function applicationChange(db: DB, ctx: Context, op: string, input: unknow
     },
   }
 }
-export async function assessEnrollment(db: DB, ctx: Context, input: unknown, afterIsolation = false, incoming?: IncomingPlant) {
+export async function assessEnrollment(db: DB, ctx: Context, input: unknown, afterIsolation = false, incoming?: IncomingPlant, prior?: PriorEnrollments) {
   const { collectionId, values, revisionId, title, campaignId, singlePlan, targets, exclude } =
     s.enroll.parse(input)
   if (new Set(values.map((v) => v.key)).size !== values.length) return fail(400, 'duplicate_parameter')
@@ -322,11 +323,11 @@ export async function assessEnrollment(db: DB, ctx: Context, input: unknown, aft
   const now = new Date()
   const resolvePlan = afterIsolation ? reviewAfterIsolation : resolve
   const actor = { collectionId, userId: ctx.user.id }
-  const plan = await (incoming
+  const plan = existingReview(await (incoming
     ? reviewIncomingTreatment(db, actor, selection, now, incoming, afterIsolation)
     : resolvePlan(db, actor, selection, now)).catch(() =>
     fail(409, 'review_regimen_selection')
-  )
+  ), prior)
   if (!plan.regimen) return fail(400, 'treatment_revision_required')
   const recipe = await recipeDetail(db, collectionId, plan.regimen.recipe.id)
   const project = simulate(plan.def, plan.values, now, plan.timezone, recipe.minimumIntervalDays)

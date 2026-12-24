@@ -3,6 +3,7 @@ import {
   bindEnrollments,
   type IncomingProtocol,
   type BoundEnrollment,
+  type Target,
   type PriorEnrollments,
 } from './plan-pairing'
 import type { z } from 'zod'
@@ -138,6 +139,7 @@ async function access(db: DB, ctx: Context, plan: Plan) {
 type Checked = Awaited<ReturnType<typeof access>>
 type Action = {
   incomingProtocol?: IncomingProtocol
+  pairLabels?: string[]
   state: unknown
   summary: string[]
   warnings: string[]
@@ -151,7 +153,13 @@ type Action = {
     prior?: PriorEnrollments
   ) => Promise<{ id: string }>
 }
-async function prepare(db: DB, ctx: Context, steps: Checked, i: number): Promise<Action> {
+async function prepare(
+  db: DB,
+  ctx: Context,
+  steps: Checked,
+  i: number,
+  prior?: PriorEnrollments
+): Promise<Action> {
   const step = steps[i]
   const { operation, op, input, from } = step
   const order = from ? steps[from.step - 1].input : undefined
@@ -187,7 +195,7 @@ async function prepare(db: DB, ctx: Context, steps: Checked, i: number): Promise
     if (step.conditionStep) action.summary.unshift('Same plant as condition step ' + step.conditionStep)
     return action
   }
-  const current = await inspect(db, ctx, op, input)
+  const current = await inspect(db, ctx, op, input, prior)
   const { p, hash, summary, warnings } = current
   const attestation =
     operation === s.purchase
@@ -199,6 +207,10 @@ async function prepare(db: DB, ctx: Context, steps: Checked, i: number): Promise
       ? 'I confirm this observation was made on the stated date.'
       : careAttestation(operation, p)
   return {
+    incomingProtocol:
+      'enrollmentPlan' in current && current.enrollmentPlan
+        ? { positions: current.enrollmentPlan.members.map((m) => m.id), plan: current.enrollmentPlan }
+        : undefined,
     state: hash,
     summary: step.conditionStep
       ? ['Same plant as condition step ' + step.conditionStep, ...summary]
@@ -214,7 +226,7 @@ function evidence(step: Checked[number], action: Action): Evidence {
   return {
     operation: step.operation,
     title: step.op.displayName,
-    summary: action.summary,
+    summary: [...action.summary, ...(action.pairLabels ?? [])],
     warnings: action.warnings,
     ...(action.attestation ? { attestation: action.attestation } : {}),
   }
@@ -317,14 +329,17 @@ async function execute(db: DB, ctx: Context, id: string, collectionId: string) {
   if (!approval?.metadata || requestHash(JSON.parse(approval.metadata)) !== requestHash(proof))
     return fail(409, 'approval_required')
   const results: Result[] = []
-  const prior = new Map<number, BoundEnrollment>()
+  const prior = new Map<Target, BoundEnrollment>()
   for (const [i, step] of steps.entries()) {
     const { operation, from } = step
     // A prior step may have changed the next target. Never silently rebase.
     // Linked purchases and treatment plans recheck the newly saved target inside save().
     let action = actions[i]
     if (i && !from && !(step.conditionStep && operation === treatmentStep)) {
-      action = await prepare(db, ctx, steps, i)
+      const labels = action.pairLabels
+      action = await prepare(db, ctx, steps, i, labels ? prior : undefined)
+      // Pair labels are fixed by the full plan. Recheck the step's own evidence independently.
+      action.pairLabels = labels
       if (
         requestHash(action.state) !== hashes[i] ||
         requestHash(evidence(step, action)) !== requestHash(review.steps[i])

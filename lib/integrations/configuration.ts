@@ -1,3 +1,4 @@
+import type { PriorEnrollments } from './plan-pairing'
 import { order as orderInput } from './record-contracts'
 import { resolveModel } from '@/lib/task-models'
 import {prepareDigest,readDigest} from './wishlist-watch'
@@ -159,7 +160,8 @@ export async function inspect(
   db: DB,
   ctx: IntegrationContext,
   op: Operation,
-  params: unknown
+  params: unknown,
+  prior?: PriorEnrollments
 ) {
   const p = opFor(op.id.replace(/commit$/, 'preview')).inputSchema.parse(
     params
@@ -186,10 +188,10 @@ export async function inspect(
     ctx.disabledOperations,
   ]
   if(isProtocol(p)){
-    const reviewed=await inspectProtocol(db,{collectionId:c,userId:ctx.user.id},p)
+    const reviewed=await inspectProtocol(db,{collectionId:c,userId:ctx.user.id},p,prior)
     state.push(reviewed.state,ctx.user.id,ctx.authorizationId,p.idempotencyKey)
     if('protocolReport' in p) warnings[0]='Only report an action you explicitly confirmed was performed.'
-    return {hash:await reviewDigest(db,state),summary:reviewed.summary,warnings,p}
+    return {hash:await reviewDigest(db,state),summary:reviewed.summary,warnings,p,enrollmentPlan:'enrollmentPlan' in reviewed ? reviewed.enrollmentPlan : undefined}
   }
   if (recommendationId) {
     await requireCollectionScope(

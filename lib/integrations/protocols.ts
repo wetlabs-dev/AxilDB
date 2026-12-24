@@ -1,3 +1,4 @@
+import { existingReview, type PriorEnrollments } from './plan-pairing'
 import { designerReferences } from './review-designer'
 import { campaignSummary } from '../protocols/campaign'
 import { timeZoneForPreference } from '../time'
@@ -82,12 +83,12 @@ export function protocolReviewRole(operation:string){
   return /^protocols\.(edit|publish|control|migrate)\./.test(operation)?'MANAGER':'GARDENER'
 }
 
-export async function inspectEnrollment(db:DB,actor:Actor,p:ReturnType<typeof contracts.enroll.parse>,now:Date,purchase?:{plants:IncomingPlant[],step:number,positions:number[]}){
+export async function inspectEnrollment(db:DB,actor:Actor,p:ReturnType<typeof contracts.enroll.parse>,now:Date,purchase?:{plants:IncomingPlant[],step:number,positions:number[]},prior?:PriorEnrollments){
     const {plantInstanceIds,values,...fields}=p.enrollProtocol
     if(new Set(values.map(v=>v.key)).size!==values.length) throw Error('Duplicate parameter')
     const input=selectionSchema.parse({...fields,targets:{by:'ACCESSION',ids:plantInstanceIds},
       values:Object.fromEntries(values.map(v=>[v.key,v.value]))})
-    const plan=purchase?await reviewIncoming(db,actor,input,now,purchase.plants):await resolve(db,actor,input,now)
+    const plan=purchase?await reviewIncoming(db,actor,input,now,purchase.plants):existingReview(await resolve(db,actor,input,now),prior)
     if(plan.regimen||plan.count!==plantInstanceIds.length) throw Error('Use native safety review or select eligible accessions.')
     return {state:plan,summary:[plan.def.name+' · revision '+plan.revision,plan.input.title,
       input.campaignId?'Add to existing campaign · '+input.campaignId:'Create a new campaign',plan.timezone,
@@ -101,7 +102,7 @@ export async function inspectEnrollment(db:DB,actor:Actor,p:ReturnType<typeof co
       })],input}
   }
 
-export async function inspectProtocol(db:DB,actor:Actor,p:Change){
+export async function inspectProtocol(db:DB,actor:Actor,p:Change,prior?:PriorEnrollments){
   const {collectionId}=actor
   const now=new Date()
   const manager='protocolMigration' in p||'protocolEdit' in p||'protocolPublish' in p||'protocolControl' in p
@@ -123,7 +124,10 @@ export async function inspectProtocol(db:DB,actor:Actor,p:Change){
     ]
     return {state:review,summary,migration:review}
   }
-  if('enrollProtocol' in p)return {...await inspectEnrollment(db,actor,p,now)}
+  if('enrollProtocol' in p){
+    const review=await inspectEnrollment(db,actor,p,now,undefined,prior)
+    return {...review,enrollmentPlan:review.state}
+  }
   if('protocolEdit' in p||'protocolPublish' in p){
     const edit='protocolEdit' in p?p.protocolEdit:{operation:'PUBLISH' as const,...p.protocolPublish}
     if(edit.operation==='STARTER') return {state:starters[edit.index],summary:['Add draft · '+starters[edit.index].name,JSON.stringify(starters[edit.index])],edit}
