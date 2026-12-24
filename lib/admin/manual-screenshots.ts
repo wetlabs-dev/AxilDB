@@ -1,3 +1,5 @@
+import { callDeploymentAgent, deploymentAgentConfigured } from '../deployment-agent-transport'
+import { normalizeScreenshot } from './manual-png'
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -17,6 +19,7 @@ const batch = z.object({
   started: z.number(),
   updated: z.number(),
   status: z.enum(['queued', 'capturing', 'failed', 'review']),
+  native: z.boolean().optional(),
   count: z.number().int().min(0).nonnegative(),
   files: z.array(z.string()).optional(),
 })
@@ -67,6 +70,9 @@ async function removeBatch(id?: string) {
   if (id) await rm(path.join(root(), z.string().uuid().parse(id)), { recursive: true, force: true })
 }
 export async function manageManual(action: string, value: string, actor: string) {
+  const native = deploymentAgentConfigured()
+  if (native) check(action !== 'pair' && action !== 'disconnect')
+  let started: string | undefined
   const discarded = await change(async (s) => {
     const job = s.job
     if (action === 'pair') {
@@ -80,20 +86,25 @@ export async function manageManual(action: string, value: string, actor: string)
     } else if (action === 'queue') {
       check(
         !job &&
-          s.fingerprint &&
-          value === revision() &&
-          s.workerRevision === value &&
-          s.seen &&
-          Date.now() - s.seen < 120000
+          (native
+            ? /^[0-9a-f]{40}$/.test(value)
+            : s.fingerprint &&
+              value === revision() &&
+              s.workerRevision === value &&
+              s.seen &&
+              Date.now() - s.seen < 120000) &&
+          value === revision()
       )
       s.job = {
         id: randomUUID(),
-        status: 'queued',
+        native,
+        status: native ? 'capturing' : 'queued',
         count: 0,
         revision: value,
         started: Date.now(),
         updated: Date.now(),
       }
+      if (native) started = s.job.id
     } else if (action === 'restore') {
       check((s.published ?? s.previous)?.id === value && !job && value)
       const current = s.published
@@ -119,9 +130,11 @@ export async function manageManual(action: string, value: string, actor: string)
   })
   console.info(JSON.stringify({ event: 'manual_screenshots', action, actor, at: new Date().toISOString() }))
   await removeBatch(discarded)
+  return started
 }
 
 export function authenticate(s: State, token: string) {
+  check(!deploymentAgentConfigured() && !s.job?.native)
   check(
     s.fingerprint &&
       /^[a-f0-9]{64}$/.test(token) &&
@@ -174,4 +187,52 @@ export async function captureImage(id: string, name: string, admin: boolean) {
   )
     return null
   return readFile(path.join(root(), id, name))
+}
+
+export async function captureLocal(id: string, actor: string) {
+  try {
+    const pending = (await readManualState()).job
+    check(
+      pending?.native &&
+        pending.id === id &&
+        pending.status === 'capturing' &&
+        !expired(pending) &&
+        pending.revision === revision() &&
+        !(await migrationOutboundHeld())
+    )
+    const result = await callDeploymentAgent<{ revision: string; images: { name: string; png: string }[] }>(
+      'MANUAL_CAPTURE',
+      actor,
+      { revision: revision() }
+    )
+    check(
+      result.revision === revision() && Array.isArray(result.images) && result.images.length === names.length
+    )
+    for (const [index, item] of result.images.entries()) {
+      check(item.name === names[index] && typeof item.png === 'string')
+      const data = await normalizeScreenshot(Buffer.from(item.png, 'base64'))
+      check(data.length <= 5_000_000)
+      await change(async (s) => {
+        const job = s.job
+        check(
+          job?.native &&
+            job.id === id &&
+            job.status === 'capturing' &&
+            !expired(job) &&
+            job.revision === revision() &&
+            job.count === index
+        )
+        const dir = path.join(root(), id)
+        await mkdir(dir, { recursive: true, mode: 0o700 })
+        await writeFile(path.join(dir, names[index]), data, { mode: 0o600, flag: 'wx' })
+        if (++job.count === names.length) job.status = 'review'
+        job.updated = Date.now()
+      })
+    }
+  } catch {
+    console.warn('Manual screenshot capture failed', id)
+    await change(async (s) => {
+      if (s.job?.native && s.job.id === id && s.job.status === 'capturing') s.job.status = 'failed'
+    }).catch(() => {}) // Maintenance holds leave the attempt to expire.
+  }
 }

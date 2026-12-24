@@ -69,6 +69,10 @@ def merge(old, new):
 STORAGE = False
 LEGACY = False
 WATCH = False
+MANUAL = False
+MANUAL_ROLLBACK = False
+WATCH_REVISION = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
+MANUAL_INPUTS = {'scripts/deployment-agent/web_release.py': '1b79a6206bca8640d5b8787cfe4c77cc5e1f3c6d1ebf6786a147f4fd0089804e', 'scripts/deployment-agent/web_bridge.py': 'c3e6a3529367b1d3bf1b657df467cf7efc381442c0cd23590143178fcf306b23', 'scripts/deployment-agent/retention.py': '243a19da9562cb68c8c33e868e64d9e4910ee71fb8a3ffd415ee486e7289025d', 'scripts/deployment-agent/manual_capture.py': 'd14c179a780e2bfa12e7640c3c8a9a25dc04b49b6b33af3b0897b58cef76e12f'}
 LEGACY_REVISION = '6d691920b242dcfa90038312fafa3bd99d365a4d'
 WATCH_SQL = ('prisma/migrations/20261221180000_wishlist_watch/migration.sql',
              'prisma/migrations/20261221193000_watch_recovery/migration.sql',
@@ -128,12 +132,26 @@ def verify_watch_payload(files):
             'Unreviewed Watch controller inputs')
 
 
+def manual_mode():
+    global MANUAL, SAVED, OLD
+    watch_mode()
+    MANUAL=True
+    SAVED=Path('/opt/axildb-web-manual-exchange')
+    OLD={RELEASE:WATCH_INPUTS[RELEASE], LIB+'manual_capture.py':None,
+         LIB+'web_bridge.py':'2fbd8a33f3def80851cc34e3b202e0b6b45dfa5de98db6e52f4626a7ce4155be',
+         LIB+'retention.py':'2283ec58732a2b2b1a02e86ae9c4e71aba34f2ba81754cc0982b2d165820feae'}
+
+
+def verify_manual_payload(files):
+    require({k:digest(v) for k,v in files.items()}==MANUAL_INPUTS,'Unexpected renderer controller')
+
+
 def package(name):
     root = Path(__file__).resolve().parents[2]
     def committed(key):
         revision=(LEGACY_REVISION if LEGACY else STORAGE_REVISION) if STORAGE else '37cf493dc049ce3a4f2888a68276d922fb1329e8'
         if WATCH:
-            revision='HEAD'
+            revision='HEAD' if MANUAL else WATCH_REVISION
         return subprocess.check_output(['git','show',revision+':'+key],cwd=root)
     write_package(name,committed)
 
@@ -141,7 +159,11 @@ def package(name):
 def write_package(name,committed):
     files = {key:committed(key) for key in OLD}
     fixed = {key:digest(committed(key)) for key in COMMON if key not in OLD}
-    if WATCH:
+    if MANUAL:
+        verify_manual_payload(files)
+        fixed.update({k:v for k,v in WATCH_INPUTS.items() if k not in OLD})
+        fixed[LIB+'phase1_retirement.py']=digest(committed(LIB+'phase1_retirement.py'))
+    elif WATCH:
         verify_watch_payload(files)
         for module in ('web_bridge','retention','phase1_retirement'):
             key=LIB+module+'.py'
@@ -154,7 +176,7 @@ def write_package(name,committed):
     files['manifest.json'] = json.dumps(dict(fixed=fixed,units=units),sort_keys=True).encode()
     files['__main__.py'] = committed(LIB+'workflow_maintenance.py')
     if STORAGE:
-        files['storage-mode'] = b'3' if WATCH else b'2' if LEGACY else b'1'
+        files['storage-mode'] = b'4' if MANUAL else b'3' if WATCH else b'2' if LEGACY else b'1'
     with ZipFile(name,'x') as archive:
         for key,data in sorted(files.items()):
             archive.writestr(ZipInfo(key),data)
@@ -306,7 +328,11 @@ def idle():
         require(len(revision)==40 and all(ch in '0123456789abcdef' for ch in revision) and
                 execute('/usr/bin/docker','exec',PROJECT+'-app-1','cat','/app/REVISION')==revision,
                 'Unexpected running revision')
-        sql=storage_schema_sql(WATCH)
+        sql=storage_schema_sql(WATCH and not MANUAL)
+        if MANUAL:
+            require('manual' not in plan or not MANUAL_ROLLBACK, 'Restore the previous app before controller rollback')
+            checks=''.join(f" AND (SELECT count(*) FROM public._prisma_migrations WHERE rolled_back_at IS NULL AND finished_at IS NOT NULL AND migration_name='{Path(path).parent.name}' AND checksum='{WATCH_INPUTS[path]}')=1" for path in WATCH_SQL)
+            sql=sql.replace('count(*)=163','count(*)=167'+checks)
         require(execute('/usr/bin/docker','exec',PROJECT+'-db-1','psql','-XAtq','-v','ON_ERROR_STOP=1',
                         '-U','plants','-d','axildb','-c',sql)=='t', 'Review Workflow schema')
         return
@@ -437,7 +463,9 @@ def maintain(action):
     with ZipFile(package_path) as archive:
         manifest=json.loads(archive.read('manifest.json'))
         files={key:archive.read(key) for key in OLD}
-        if WATCH:
+        if MANUAL:
+            verify_manual_payload(files)
+        elif WATCH:
             verify_watch_payload(files)
     for key,sha in manifest['units'].items():
         unit=Path('/etc/systemd/system')/key
@@ -450,7 +478,7 @@ def maintain(action):
     after={**manifest['fixed'],**{k:digest(data) for k,data in files.items()},RELEASE:MERGED}
     rollback=action=='rollback'
     if action not in ('review','verify'):
-        phrase=action.upper()+(' WISHLIST WATCH CONTROLLER' if WATCH else ' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
+        phrase=action.upper()+(' SCREENSHOT CONTROLLER' if MANUAL else ' WISHLIST WATCH CONTROLLER' if WATCH else ' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
         require(input('Confirm fresh protected recovery and owner approval. Type '+phrase+' > ')==phrase,
                 'No confirmation')
     with (STATE/'lock').open('rb') as lock:
@@ -482,7 +510,10 @@ def maintain(action):
 
 
 if __name__=='__main__':
-    if len(sys.argv)==3 and sys.argv[1]=='package-watch':
+    if len(sys.argv)==3 and sys.argv[1]=='package-manual':
+        manual_mode()
+        package(sys.argv[2])
+    elif len(sys.argv)==3 and sys.argv[1]=='package-watch':
         watch_mode()
         package(sys.argv[2])
     elif len(sys.argv)==3 and sys.argv[1]=='package-legacy':
@@ -497,13 +528,16 @@ if __name__=='__main__':
         with ZipFile(sys.argv[0]) as archive:
             if 'storage-mode' in archive.namelist():
                 mode=archive.read('storage-mode')
-                require(mode in (b'1',b'2',b'3'),'Unexpected controller generation')
-                if mode == b'3':
+                require(mode in (b'1',b'2',b'3',b'4'),'Unexpected controller generation')
+                if mode == b'4':
+                    manual_mode()
+                elif mode == b'3':
                     watch_mode()
                 elif mode == b'2':
                     legacy_mode()
                 else:
                     storage_mode()
+        MANUAL_ROLLBACK = sys.argv[1]=='rollback'
         maintain(sys.argv[1])
         if STORAGE and sys.argv[1]=='verify':
             verify_storage()

@@ -1,4 +1,4 @@
-import sharp from 'sharp'
+import { normalizeScreenshot } from '@/lib/admin/manual-png'
 import {
   authenticate,
   checkCapture,
@@ -40,17 +40,7 @@ export async function PUT(req: Request) {
       const bytes = Buffer.from(await req.arrayBuffer())
       if (bytes.length !== size || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a')
         return denied()
-      const input = sharp(bytes, { limitInputPixels: 1440 * 4000, failOn: 'warning' })
-      const meta = await input.metadata()
-      if (
-        meta.format !== 'png' ||
-        meta.width !== 1440 ||
-        meta.height < 600 ||
-        meta.height > 4000 ||
-        (meta.pages ?? 1) > 1
-      )
-        return denied()
-      image = await input.png().toBuffer()
+      image = await normalizeScreenshot(bytes)
     }
     await submitCapture(token, id, name, image)
     return new Response(null, { status: 204 })

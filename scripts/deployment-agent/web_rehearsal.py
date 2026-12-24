@@ -121,6 +121,13 @@ def main(root, current=False):
     if amd64:
         for release in (old,new):
             check_release_images(release)
+    if baseline and Path('docs/tools/manual-native.ts').is_file():
+        from manual_capture import capture
+        image=web.run('docker','image','inspect','--format','{{.Id}}',PREFIX+'manual')
+        web.verify_packages('manual',image)
+        rendered=capture(image,REVISION)
+        require(len(rendered['images'])==21,'Incomplete screenshot rehearsal')
+        print('Verified offline renderer and 21 screenshots',flush=True)
     folder=root/('axilp2'+secrets.token_hex(8))
     folder.mkdir()
     generate(folder/'credentials')

@@ -5,6 +5,7 @@ import { createHmac, randomBytes } from 'node:crypto'
 export const deploymentProtocol = 1
 export type DeploymentOperation =
   | 'NOTIFICATIONS'
+  | 'MANUAL_CAPTURE'
   | 'STATUS'
   | 'CHECK_UPDATES'
   | 'CLEAN_BUILD_CACHE'
@@ -146,7 +147,7 @@ export async function callDeploymentAgent<T>(
         res.setEncoding('utf8')
         res.on('data', (chunk) => {
           data += chunk
-          if (data.length > 2_000_000)
+          if (data.length > (operation === 'MANUAL_CAPTURE' ? 32_000_000 : 2_000_000))
             req.destroy(new Error('Agent response exceeded its limit.'))
         })
         res.on('end', () => {
@@ -170,7 +171,7 @@ export async function callDeploymentAgent<T>(
       }
     )
     req.setTimeout(
-      operation === 'PREFLIGHT'
+      operation === 'PREFLIGHT' || operation === 'MANUAL_CAPTURE'
         ? 300_000
         : operation === 'CHECK_UPDATES' || operation === 'STORAGE_REVIEW'
           ? 180_000

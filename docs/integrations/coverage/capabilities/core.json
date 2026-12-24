@@ -969,11 +969,13 @@
     ],
     "operations": [],
     "coverage": "excluded",
-    "detail": "MFA-verified administrators queue, review and publish. A paired capture worker may claim and upload only. REST and MCP cannot trigger a browser, upload, publish or access draft images. Published images require a signed-in reader.",
+    "detail": "MFA-verified administrators queue, review and publish. Managed installations use a signed request for a fixed offline capture. Paired workers are restricted to unmanaged installations. REST and MCP cannot trigger a browser, upload, publish or access draft images. Published images require a signed-in reader.",
     "authority": "Server administrator browser approval. No physical care event.",
     "evidence": [
       "lib/admin/manual-screenshots.ts",
-      "docs/tools/manual-worker.ts"
+      "docs/tools/manual-worker.ts",
+      "docs/tools/manual-native.ts",
+      "scripts/deployment-agent/manual_capture.py"
     ],
     "backlog": []
   },
@@ -983,15 +985,18 @@
     "name": "Read the change log and dismiss dashboard updates",
     "native": [
       "app/help/changes/page.tsx",
+      "app/help/changes/change-browser.tsx",
+      "components/ChangeList.tsx",
       "app/page.tsx",
       "components/UpdateBanner.tsx"
     ],
     "operations": [],
     "coverage": "excluded",
-    "detail": "Browser-only editorial history and dashboard preference. No external operation reads or dismisses announcements. The server derives the account from the session and accepts only the current edition.",
+    "detail": "Browser-only categorized editorial history, public commit links and dashboard preference. Links contain only public revision IDs. No external operation reads or dismisses announcements. The server derives the account from the session and accepts only the current edition.",
     "authority": "Only the signed-in user can dismiss an update for their account. No care record or shared collection changes.",
     "evidence": [
       "lib/change-log.ts",
+      "docs/tools/check-change-log.ts",
       "docs/tools/check-manual.ts"
     ],
     "backlog": []

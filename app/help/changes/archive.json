@@ -4,17 +4,142 @@
     "date": "2026-12-23",
     "title": "Wishlist Watch",
     "notes": [
-      "Look for plants within your budget and follow restocks from sellers you’ve seen before. Manual Research has its own panel.",
-      "Connected tools can search across collections and help review purchases, plant names and research."
-    ],
-    "revisions": [
-      "5400ac5f3048",
-      "2c317b14d0f3",
-      "233ab419002c",
-      "6c84d140a1a9",
-      "1086063de6c6",
-      "b90762ce10cf",
-      "23d0412e3dc2"
+      {
+        "category": "New feature",
+        "title": "Scheduled price and availability checks",
+        "description": "Schedule repeat searches for plants that meet your rating and price preferences. Set a separate budget and revisit interval.",
+        "commits": [
+          "23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Seller sightings",
+        "description": "Save listing links, revisit out-of-stock offers and track changes in availability over time.",
+        "commits": [
+          "23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Unread opportunities",
+        "description": "Review new offers from the wishlist badge. Dismiss an offer personally or let a later check retire a listing that is no longer valid.",
+        "commits": [
+          "23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Price digests",
+        "description": "Choose a delivery schedule in Account to receive matching offers together by email.",
+        "commits": [
+          "23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Background research",
+        "description": "Choose a model for each research task and use discounted processing for work that can wait.",
+        "commits": [
+          "23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Exhausted credits",
+        "description": "A credit error pauses new AI work. An administrator can resume after confirming funds are available.",
+        "commits": [
+          "23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Fertilizer reviews",
+        "description": "When a plant has no assigned fertilizer, review a matching recipe or proposed products before researching the schedule.",
+        "commits": [
+          "23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Missing reference photos",
+        "description": "Plants that need an original photo are identified for human follow-up instead of repeatedly requesting an AI image.",
+        "commits": [
+          "23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Botanical authority access",
+        "description": "Restored the Curator’s ability to read the rules needed to check a botanical name.",
+        "commits": [
+          "23d0412e3dc2fd1d12c6effd9e97c5dfe39813d1"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Reviewing acquisitions",
+        "description": "Connected tools can propose order, wishlist and source changes. Review the supporting evidence before accepting.",
+        "commits": [
+          "b90762ce10cf3379496ce1bd7d5f86dad7709bb8"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Purchase evidence",
+        "description": "A manager must use a verified browser session to approve purchase evidence.",
+        "commits": [
+          "1086063de6c66918cdb5b47057f22d37ea041e9d"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Plant identity reviews",
+        "description": "Check local names, registration evidence and the identity of linked specimens when reviewing changes from an integration.",
+        "commits": [
+          "6c84d140a1a9b3ff8245d1a0fd0b69417a6228ea"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Curator requests from tools",
+        "description": "Managers can review a connected tool’s request for research and check the evidence behind a recommendation.",
+        "commits": [
+          "233ab419002c17a633bee7b37253ae731d123bc5"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Manual Research",
+        "description": "The wishlist separates automatic monitoring from the collapsed panel for starting a search yourself.",
+        "commits": [
+          "2c317b14d0f3316ae45b4d54a7661cae46272ec4"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Combined search",
+        "description": "Search across the collections your connection can access without running a separate search for each one.",
+        "commits": [
+          "5400ac5f3048dddf9492a507c7f1e56bdad922e3"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Photo handoffs",
+        "description": "A connection can request bloom or definition photos only within its approved scope.",
+        "commits": [
+          "5400ac5f3048dddf9492a507c7f1e56bdad922e3"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Care digest settings",
+        "description": "Review proposed changes to your personal care digest before saving them.",
+        "commits": [
+          "5400ac5f3048dddf9492a507c7f1e56bdad922e3"
+        ]
+      }
     ]
   },
   {
@@ -22,16 +147,63 @@
     "date": "2026-12-21",
     "title": "Pot sizes and care history",
     "notes": [
-      "Review pot sizes recorded at purchase and correct discrepancies. Connected tools can browse longer care histories and look up printed plant labels."
-    ],
-    "revisions": [
-      "32e132fea698",
-      "e096bd7e3dbf",
-      "4c58c6f5292e",
-      "e7a04a41ad5d",
-      "33203937fabe",
-      "a5d539674a24",
-      "47265a4fa585"
+      {
+        "category": "New feature",
+        "title": "Printed plant lookup",
+        "description": "A connected tool can look up a specimen using the identifier on its printed label.",
+        "commits": [
+          "47265a4fa5857a62ab25760c5086e7a7a9b6feec"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Observation history",
+        "description": "Review past observations when deciding whether to adjust a care interval or a personal setting.",
+        "commits": [
+          "47265a4fa5857a62ab25760c5086e7a7a9b6feec"
+        ]
+      },
+      {
+        "category": "Performance",
+        "title": "Release checks",
+        "description": "Checks for compatibility with external tools use less memory during a build.",
+        "commits": [
+          "a5d539674a24c6f5ab6e6ea91415b4dc3a63f133"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Acquired pot sizes",
+        "description": "Review the size recorded at purchase, reconcile discrepancies and retain a history of corrections.",
+        "commits": [
+          "33203937fabebd20f187153d3c672bfbf464b494"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Longer care histories",
+        "description": "Connected tools can retrieve care history in smaller pages and check the permissions needed for each action.",
+        "commits": [
+          "e7a04a41ad5d3954b48ed1f1f887f5688ff0cc33"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Safe retries",
+        "description": "Retrying a reviewed care request from another supported tool preserves the original evidence and avoids repeating the action.",
+        "commits": [
+          "e096bd7e3dbf22904b374d54c9f7eb17ad77f683",
+          "4c58c6f5292e4cf93e48c6151f488416cc9d7e0b"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Treatment attribution",
+        "description": "Confirm who performed the treatment and check that the person recording it still has permission.",
+        "commits": [
+          "32e132fea698b88dfcd81be2be083e6839decff2"
+        ]
+      }
     ]
   },
   {
@@ -39,30 +211,160 @@
     "date": "2026-12-20",
     "title": "A clearer acquisition pipeline",
     "notes": [
-      "Review wishlist changes and research drafts before accepting them. Recipe changes preserve what you mixed in earlier treatments."
-    ],
-    "revisions": [
-      "36b2698a1760",
-      "3a49877569db",
-      "9d704e12974e",
-      "1aa5832488ac",
-      "bcec2a008321",
-      "78f38f13b186",
-      "1786ceb3ca81",
-      "acd46369479f",
-      "15a7d61fc6ec",
-      "8b6da18d95da",
-      "cf9bb43c01d8",
-      "b370863d39fa",
-      "aeec23bdb77e",
-      "835145779b79",
-      "48c7fc734071",
-      "c90370fd52a9",
-      "c2d306b9fe1e",
-      "6224b9a770a3",
-      "d140bffc918b",
-      "645d4d1480c7",
-      "2310b34cf50f"
+      {
+        "category": "Bug fix",
+        "title": "Preflight badges",
+        "description": "Status labels stay together alongside long recovery messages.",
+        "commits": [
+          "2310b34cf50ff52ca65d24b54806c66e4a954a06"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Care shortcuts",
+        "description": "The redesigned overview brings collection findings, inspections and common care actions closer together.",
+        "commits": [
+          "645d4d1480c7b36cfb3c82510ab74500c86abcdb"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Inherited Quiet Days",
+        "description": "The same days off apply to schedules, forecasts, reminders and connected tools. Conflicts are counted separately from upcoming work.",
+        "commits": [
+          "6224b9a770a36bbbc5637ccfdf2c20bb179556c5",
+          "d140bffc918bb74f41fec54d7894c7701f37d685"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Integration guide",
+        "description": "A coverage review shows which actions connected tools can perform and which still require the browser.",
+        "commits": [
+          "48c7fc7340718a937d7ac645452d5c9a93d55f1f",
+          "c2d306b9fe1e9d450c42bc754cb9a66aaef73dbe"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Measured treatments",
+        "description": "An approval covers the measured application and retains the recipe evidence used to make the decision.",
+        "commits": [
+          "c90370fd52a91ee417e50dc2e9f9085e10f46535"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Purchase records",
+        "description": "Review proposed changes to a specimen’s purchase and origin before accepting them from a connected tool.",
+        "commits": [
+          "aeec23bdb77e57b33d0d812863f626e2676a8296",
+          "835145779b7921a4871ec17a4bd5664cda4c6f45"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Product catalog",
+        "description": "Authorized connections can manage additional product details within their assigned permissions.",
+        "commits": [
+          "aeec23bdb77e57b33d0d812863f626e2676a8296",
+          "835145779b7921a4871ec17a4bd5664cda4c6f45"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Collection transfers",
+        "description": "Review the collections involved before consolidating records or transferring plants through a connection.",
+        "commits": [
+          "cf9bb43c01d86fd863249ffa18c0453b10412845",
+          "b370863d39fab91816871b93bf58abd9ae63418b"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Connected care scheduling",
+        "description": "Tools can propose changes to schedules, inspections and treatment plans for review.",
+        "commits": [
+          "15a7d61fc6ecaa2dd99e7422a8c9baf748e946e8",
+          "8b6da18d95daa81344c2ce6c56d522257cb8ce8e"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Botanical history",
+        "description": "Review changes to parentage and plant lifecycle records submitted by connected tools.",
+        "commits": [
+          "1786ceb3ca81eb7c1667397f6e6064723cd0307d",
+          "acd46369479f0d44e5848c12e8866f6e7a186fd2"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Connected campaigns",
+        "description": "Authorized tools can draft a protocol and propose which plants enter or progress through a campaign.",
+        "commits": [
+          "1786ceb3ca81eb7c1667397f6e6064723cd0307d",
+          "acd46369479f0d44e5848c12e8866f6e7a186fd2"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Research sources",
+        "description": "Trace reports and recommendations back to the records used to produce them and review personal monitoring choices.",
+        "commits": [
+          "bcec2a008321a7c69a967bad12ff31c6ed61aba0",
+          "78f38f13b186706b75881e371687ce0775fd80ca"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Private documents",
+        "description": "Saved reports are checked again before delivery. Private handoffs and uploads have a record of their progress.",
+        "commits": [
+          "9d704e12974e608d37f08b0aa09a7f9cb157039e",
+          "1aa5832488ac2042e2a7e0fec00e893a0a6504fe"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Gallery corrections",
+        "description": "Review proposed photo corrections from connected tools before applying them.",
+        "commits": [
+          "1aa5832488ac2042e2a7e0fec00e893a0a6504fe"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Acquisition workspace",
+        "description": "Manage wishlist items, review research drafts and export acquisition details from the redesigned workspace.",
+        "commits": [
+          "3a49877569dba66e654b1aaf9354cf6d3a2a200e"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Wishlist changes",
+        "description": "Changes to a wish are checked separately and recorded for later review.",
+        "commits": [
+          "3a49877569dba66e654b1aaf9354cf6d3a2a200e"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Mixing history",
+        "description": "Changing fertilizer or treatment recipes preserves what was actually mixed on earlier occasions.",
+        "commits": [
+          "36b2698a17600efffb0c4ce36a1375845e093d55"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Substrate preferences",
+        "description": "Connected tools can review changes against a specific version of your growing mix preferences.",
+        "commits": [
+          "36b2698a17600efffb0c4ce36a1375845e093d55"
+        ]
+      }
     ]
   },
   {
@@ -70,120 +372,474 @@
     "date": "2026-12-19",
     "title": "Workflows and safer updates",
     "notes": [
-      "Follow plant care and treatments over time. Server administrators can review releases, watch an update progress and check storage before cleanup."
-    ],
-    "revisions": [
-      "6d691920b242",
-      "ead5e609f598",
-      "ab17c312c7d6",
-      "cd4c60ed447d",
-      "b02554454cda",
-      "73f4dc4b0581",
-      "2c87cda77f38",
-      "c629060b7719",
-      "081ab593da08",
-      "37cf493dc049",
-      "365bc4363982",
-      "aee4ab426242",
-      "a779ad26aad3",
-      "4f90858a9c1e",
-      "eca461470745",
-      "ae173d846e6b",
-      "f10a70b441e4",
-      "3e2a3e6723cf",
-      "55d294f5a678",
-      "e585d800dbb3",
-      "bc7966a48f58",
-      "e40ddd307f5e",
-      "af5c87b59d39",
-      "ae148c2294ca",
-      "56805a5238de",
-      "24e96d03aa64",
-      "34ea63dd9fcf",
-      "ed6b188d1f20",
-      "881ea9841c1b",
-      "024d17edfb4f",
-      "ae2ca020c978",
-      "ce5b1320fe28",
-      "75c7683f01b2",
-      "7e9003b8ed29",
-      "c70c4c780c20",
-      "e584e88a1d2c",
-      "cf65c548cbe8",
-      "b195fe75e4b4",
-      "64dd0f24cabf",
-      "cc2299afcbbc",
-      "16071956e3c4",
-      "e398a209ecfa",
-      "cc50838d1556",
-      "d016eb6f68e4",
-      "8fd55c3ffaa2",
-      "e15e0853ec6e",
-      "331f14373b63",
-      "5ed32dae3f32",
-      "3e758c59c348",
-      "2935565ef198",
-      "6c2a493f6eb1",
-      "2ca5e7e4c031",
-      "66eb1ca455e2",
-      "2424d17c1bdf",
-      "56dcd2d3eea7",
-      "f38c9ad23ac7",
-      "25ae20cb151d",
-      "22b48140c236",
-      "df38339aa783",
-      "62fce56b0646",
-      "8ef54c9a173f",
-      "ae908bfe777e",
-      "09cee063d2b5",
-      "255780e6871b",
-      "dbac91ec0ca6",
-      "aad048164f58",
-      "8d7d43e9dd58",
-      "cfc659885f4d",
-      "405da4bf206f",
-      "0d436a2f0d85",
-      "54c5ac1a6f32",
-      "343f33d02850",
-      "309baf385df6",
-      "d19c0f490d35",
-      "b0317913480e",
-      "4c7640c3a958",
-      "7282665e8bca",
-      "98195769b512",
-      "0050410a8a2e",
-      "c7c48b703602",
-      "bd16f7566dcb",
-      "b9108cb24e3f",
-      "202422845e08",
-      "0bfb3b0babfb",
-      "45ed7728a80a",
-      "71c4229d96e6",
-      "6934f529d117",
-      "513c19805ccd",
-      "983503675b56",
-      "41de49e2caed",
-      "1cbfd0579119",
-      "494783983a17",
-      "eabcaf9e02f5",
-      "c9e1cdb07640",
-      "00886fe00ada",
-      "73cdda00e41e",
-      "f378a71a1e62",
-      "adf0de9afc82",
-      "9dde99b2b56f",
-      "29e5cd00d8e4",
-      "77785c1a2171",
-      "7f00d6a1eff5",
-      "26aa2dbd687d",
-      "761e228db4de",
-      "db72431cdb3c",
-      "1318b83ffa60",
-      "c5c448b2e0d4",
-      "57501151b3eb",
-      "06306ac2e5f0",
-      "40dc030f901c",
-      "391dea25ea8b"
+      {
+        "category": "Security hardening",
+        "title": "Treatment cautions",
+        "description": "The current precautions are checked again before each application, even if enrollment happened earlier.",
+        "commits": [
+          "391dea25ea8bb562203fdc2fbae2a495a3e155a7"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Enrollment lists",
+        "description": "Browse filtered results in pages and distinguish plants taking part from people assigned to care for them.",
+        "commits": [
+          "40dc030f901cd6b0928ec2f0cd6ddb348cd755a8"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Who did what",
+        "description": "History separates approval, attaching evidence and the person who actually applied a treatment.",
+        "commits": [
+          "06306ac2e5f07b2bc84fed8cc48b34e0deb9a4f9"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Treatment schedules",
+        "description": "Only reviewed schedules appear. Plans awaiting assessment stay on hold and custom instructions carry into approval.",
+        "commits": [
+          "c5c448b2e0d4d4b073531fe0c7659075af192d2b",
+          "57501151b3ebea96fccfd6c7bc7ab4abdef81e0b"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Treatment progress",
+        "description": "Corrected the totals for prepared treatments after an application is voided and retained links to the original condition.",
+        "commits": [
+          "1318b83ffa60a02f77de4954c1a541aa4bf8f7ac"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Help bookmarks",
+        "description": "Existing manual links keep working as new workflow and recovery guidance is added.",
+        "commits": [
+          "db72431cdb3c6db0c0c4dbc00e2e2b716a206a13"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Weekly tasks",
+        "description": "Members see only work they can access and the specific action a task requires.",
+        "commits": [
+          "761e228db4de71ad0c552d49363719ac5c2b4cc7"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Missed deadlines",
+        "description": "Overdue decisions are caught immediately without shifting future fixed dates.",
+        "commits": [
+          "26aa2dbd687d760d474f52f7faece2f1cde811a5"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Inspection digests",
+        "description": "Inspections due on the same day are grouped into a single summary.",
+        "commits": [
+          "7f00d6a1eff5d10d80d58cf15f9ba2e9b101968a"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Protecting plant history",
+        "description": "Transfers, merges and archival check for active plans before changing a specimen. Historical records stay attached to their source.",
+        "commits": [
+          "adf0de9afc826040ae2cb76cbf5ae946cad15bee",
+          "9dde99b2b56f8d88e08022f9e1e46488c7977eca",
+          "29e5cd00d8e42d06185f8936cefe17835c808c22",
+          "77785c1a2171a81c1c9b8c3b2680b52f841449e8"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Duplicate photos",
+        "description": "A workflow photo appears once in the timeline even when more than one record refers to it.",
+        "commits": [
+          "f378a71a1e62cd1bb4749266ee257b15df782a60"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Actual treatment details",
+        "description": "Recorded amounts are checked against the application while preserving the link to a shared preparation.",
+        "commits": [
+          "73cdda00e41e15c27691b2842a199d1827679b28"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Membership checks",
+        "description": "Linked treatment plans require current membership and sensitive care views require a verified session.",
+        "commits": [
+          "00886fe00ada576de7f862d4ce20b1d626c4b12d"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Conflicting decisions",
+        "description": "When a workflow decision conflicts with newer information, review the affected stage and inspection before saving.",
+        "commits": [
+          "eabcaf9e02f58bcd6c3f3f699f009adcae458dc8"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Campaign outcomes",
+        "description": "Track milestones and results for plants in a campaign from AxilDB or an authorized connected tool.",
+        "commits": [
+          "494783983a1761322ae94f3ff7b2cdf4e39afc12"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Campaign guide",
+        "description": "The update process checks that the reviewed campaign instructions are included.",
+        "commits": [
+          "1cbfd0579119eaf68332181d394e40910c17e2b0"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Distinct inspections",
+        "description": "A confirmed bloom inspection and a propagation inspection each point to their own care record.",
+        "commits": [
+          "983503675b56eac421d794cc8c6ba2e53f2453c1",
+          "41de49e2caeda4fe5c78c60314620fbf03c39c9b"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Watering corrections",
+        "description": "Correcting a watering record recalculates the next date and rechecks permissions before the routine resumes.",
+        "commits": [
+          "513c19805ccdc617069fdf55e0a999ee3a0b33f3"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Pending photo reviews",
+        "description": "A treatment that depends on an image waits while the image is being reviewed.",
+        "commits": [
+          "6934f529d1177f179467cb608cf04d6d9d8e9c48"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Expired access",
+        "description": "Plans pause when required access is lost. Pending evidence stays available for a qualified reviewer.",
+        "commits": [
+          "c7c48b703602d5e5fa5173312b55be5b603e5ad1",
+          "bd16f7566dcbaf4ee02c323081d96b29abc4cb24",
+          "b9108cb24e3ff5c616030b80978c9a5f5c6b372f",
+          "45ed7728a80a9fc2e1ad675292d96e7d1aff982d",
+          "71c4229d96e6e0731cb11c3f7145804fe8f9be61"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Conflicting locations",
+        "description": "Active plans block moves or repotting choices that conflict with another plan for the plant.",
+        "commits": [
+          "0bfb3b0babfbf78dc1630823cd4f7eecf403a5b7"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Feeding pauses",
+        "description": "The care queue respects a pause in feeding and keeps private watering guidance visible to authorized members.",
+        "commits": [
+          "0050410a8a2e26198e80f896b0f1744124fac852"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Shared exhibits after recovery",
+        "description": "Temporary sharing starts disabled after a restore and previous denials remain in effect.",
+        "commits": [
+          "98195769b5123de8c16a18aa50ecac2736c206c6"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Quarantine decisions",
+        "description": "The review includes the specimen notes and quarantine information used for the evaluation.",
+        "commits": [
+          "7282665e8bcad00f2ee8a06999f37751c4afb2a6"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Temporary care history",
+        "description": "Changes identify the person or background task that applied the temporary settings.",
+        "commits": [
+          "4c7640c3a958abbf9ead6d8a27b77821b93c516a"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Restored media",
+        "description": "Recovery checks the upload destination before allowing work to resume.",
+        "commits": [
+          "b0317913480e34b38eebebffe13182d54814acfe"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Recipe precautions",
+        "description": "Instructions for handling a mix remain visible during review and in the record of what was applied.",
+        "commits": [
+          "309baf385df61004f60bbab75306977e6e8c893e"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Protocol defaults",
+        "description": "Publishing a plan requires approval of the actual settings that passed validation.",
+        "commits": [
+          "343f33d028500d77622c91912d291dbc34c68f92"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Overlapping treatments",
+        "description": "A warning identifies regimens that would use the same product at the same time. Conflicting courses cannot run together.",
+        "commits": [
+          "0d436a2f0d8594423cb0222ab144edd8d8396e21",
+          "54c5ac1a6f32b19bd2ef074abaa13950f5c76aac"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Database permissions",
+        "description": "Upgrade checks stop if database access extends beyond the reviewed columns.",
+        "commits": [
+          "405da4bf206f2c7c777a81d2072429325a719300"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Resuming repotting",
+        "description": "A paused plan checks recommendations again when it resumes. Retrying uses the selected version.",
+        "commits": [
+          "8d7d43e9dd58b1ca6c6f9f17168eda568edbc3e2"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Inspection status",
+        "description": "Checks made before enrollment appear separately from current inspections. Blocked work is separated in the queue.",
+        "commits": [
+          "aad048164f58d81b8724d093c126b288d4298995"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Resume approval",
+        "description": "Resuming a plan uses the exact decision approved during review.",
+        "commits": [
+          "09cee063d2b54bf1613cb967ace3a9d5e43b614a"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Checklist migration",
+        "description": "The updater recounts records after writes stop and checks that cancelled runs survive the move to the new history.",
+        "commits": [
+          "66eb1ca455e27ff4801dc07209221ea8450f3092",
+          "255780e6871b62e2194e6b8b7b7c45a1e95b0498"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Upgrade rehearsals",
+        "description": "The team tested the prior and incoming versions together on Linux, including migration retries, and recorded outstanding release checks.",
+        "commits": [
+          "2935565ef198f36e30255bba6344f3afcc004dec",
+          "6c2a493f6eb1d724410bcf2ba7504d7d1e5b80ed",
+          "2ca5e7e4c03167403ec95246934f11ae2140a842",
+          "f38c9ad23ac7acdc216fc168d75f006a358d6fd2",
+          "25ae20cb151dfe560ab782fa1cc01b6341ed409f",
+          "22b48140c23663c1a9b999fe248e41aef26b3baa",
+          "df38339aa783112ba81fbdf914ec0b418600612b",
+          "62fce56b0646970c5ec7db6e5168481b877a0e5a",
+          "8ef54c9a173f8babab5aa46f00a090e5999f250a",
+          "ae908bfe777e92385ccd18bc20f6896126542eb3",
+          "dbac91ec0ca61622da8923b6366138a925a4877c",
+          "cfc659885f4dc6d29a6560a17eb43fcb3aed89e9",
+          "d19c0f490d35271f0c863bfbf0567321b42221c3",
+          "202422845e08cb98f8a2fe8b2d5b94c7878e114a",
+          "c9e1cdb07640ea75ed7f7cbb9a7c7c5ec64a85f9"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Update service recovery",
+        "description": "The administrator can recover an interrupted replacement of the update service while retaining migration and cleanup controls.",
+        "commits": [
+          "5ed32dae3f325e316735f66760c3741cbb61cd1a",
+          "3e758c59c348c7e39b4f6e857219292f905421ee",
+          "2424d17c1bdf50ec7e624e12bf3e93138aefb570",
+          "56dcd2d3eea714fb63fb9f56badcaf77209e007d"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Package integrity",
+        "description": "Installation verifies downloaded archives before extracting them and refreshes the software used by the network proxy.",
+        "commits": [
+          "e15e0853ec6e745f3d80439f6854657027817f9f",
+          "331f14373b63c811e30b81d4377557581ac7394a"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Manual generation",
+        "description": "The manual build was checked with the project’s supported Node version and updated development tools.",
+        "commits": [
+          "8fd55c3ffaa20d81129c34cf14c15e43be10c246"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Database recovery",
+        "description": "Recovery uses the database image recorded for the running installation. Tests cover rollback with both the previous and replacement images.",
+        "commits": [
+          "75c7683f01b2ced06b44cf8a38b9274191b71d48",
+          "7e9003b8ed295834e344a62c7c243840b9597265",
+          "c70c4c780c20bbe28605c6c91fe2c15f79ed3b0a",
+          "e584e88a1d2cd4d1224fbdbb7a6ee848c498c908",
+          "cf65c548cbe8daaeeb1eabc44dcd7e162a1ba2f4",
+          "b195fe75e4b40bf1c1a2d79f658cd397b1ec06a2",
+          "64dd0f24cabf8adba0e12225e29cc42e2a8152e4",
+          "cc2299afcbbc3fcb192c818ac4f3f68f3816be92",
+          "16071956e3c40013cdc7bf65922bc1a17360611e",
+          "e398a209ecfa116fb999d498d2d945e89a0ae7d2",
+          "cc50838d1556ea2d3da162e4bc5f5cf63e37673c",
+          "d016eb6f68e46af4f5ff321d137a32b95e570923"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Update service verification",
+        "description": "The maintenance procedure verifies recovery files and checks authenticated connections after the update service changes.",
+        "commits": [
+          "024d17edfb4f17a73804836087ad9113d2144e9b",
+          "ae2ca020c978ef3ee96d25e36fd5a37cf52ee542",
+          "ce5b1320fe28487d805b4425ec915526cdd5cbe1"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Staged maintenance",
+        "description": "Administrators can replace one infrastructure service at a time and follow a tested recovery order if a check fails.",
+        "commits": [
+          "e585d800dbb388b857a6c319445509323c75afa4",
+          "bc7966a48f58befbd2706b39e8b879ba66202184",
+          "e40ddd307f5eef84478a11d7f74440545fb53152",
+          "af5c87b59d39972eed5ddda04e602724c839cf02",
+          "ae148c2294ca156a99721265e30102765249f7b2",
+          "56805a5238de35501812b7bde3fea2ed9f145655",
+          "24e96d03aa640e59ef7f1ee6fdfb5c78d701ac8f",
+          "34ea63dd9fcf8c3f9b61129bc1fb6e9e6b590a70",
+          "ed6b188d1f203387775abc5c2aceed50de7930db",
+          "881ea9841c1bcdaf7dc82b442180720dd12eca23"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Recovery evidence",
+        "description": "The maintenance record documents database restore drills and tests of encrypted access through the proxy and tunnel.",
+        "commits": [
+          "eca461470745db006fc2aa1b46b5594d4d0010b0",
+          "ae173d846e6b77ca7cdffddee7480c7ccaf855d2",
+          "f10a70b441e4bd41244da0857a5ccdaa7e62e403",
+          "3e2a3e6723cf0f908d12aea303cf6d22df7d71a7",
+          "55d294f5a6780d6e35ad184566cd9374e3086542"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Long-running workflows",
+        "description": "The web updater can install multi-stage botanical routines and treatment plans that continue across visits.",
+        "commits": [
+          "4f90858a9c1e3ce170bbf5442a1e0798418fc4a2"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Connection permissions",
+        "description": "Related permissions appear together when authorizing a tool, reviewing it in Account or changing access as an administrator.",
+        "commits": [
+          "a779ad26aad39e43c0f1618533cf77794d3acf59"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Integration activity",
+        "description": "Activity distinguishes a connection failure from a request that reached AxilDB but could not run.",
+        "commits": [
+          "aee4ab426242d432ca0eda83b54eb3d05e3d29e4"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Revision confirmation",
+        "description": "The upgrade dialog asks for a typed revision only when the review requires it.",
+        "commits": [
+          "365bc43639821bb10c48b625778933fd4aa45f04"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Botanical search compatibility",
+        "description": "Connected assistants can read the search rules while AxilDB continues to accept genus names containing Unicode letters.",
+        "commits": [
+          "37cf493dc049ce3a4f2888a68276d922fb1329e8"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Storage review",
+        "description": "Review inactive installation files and build cache before removal. Cleanup waits for active update work to finish.",
+        "commits": [
+          "081ab593da080e3b52b8813e64dafba833ecd583"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Installation assessment",
+        "description": "Checks distinguish the running security configuration from retired components and keep historical findings available for review.",
+        "commits": [
+          "b02554454cda8a2d6361f1ecf2232cc2e247dd66",
+          "73f4dc4b058139a0a6c24da409d64f5284d6cceb",
+          "2c87cda77f389396608473561fa3b7020d88d357",
+          "c629060b77199c0ae0b6a1d778815ce9c9fc3292"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Application Updates",
+        "description": "Review the proposed release first, then follow its progress and recent logs in a dedicated view.",
+        "commits": [
+          "cd4c60ed447dcc13a5fe54bbcae7f246249c5fbc"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Safe cleanup",
+        "description": "Storage reports separate files found from files selected for removal. Cleanup protects rollback versions and requires separate approval for older resources.",
+        "commits": [
+          "6d691920b242dcfa90038312fafa3bd99d365a4d",
+          "ead5e609f598286a89d8836749745afe04403718",
+          "ab17c312c7d6fd9c5b59de5ded14da57e29f15a9"
+        ]
+      }
     ]
   },
   {
@@ -191,72 +847,377 @@
     "date": "2026-12-18",
     "title": "Keeping track of ongoing care",
     "notes": [
-      "See which workflows need attention and keep your selection while searching for plants. Treatment records retain measured portions."
-    ],
-    "revisions": [
-      "417d95f1eced",
-      "b0b01fffb0ef",
-      "9de74dd7b1cc",
-      "8ec448cd37da",
-      "f2469ba45f61",
-      "c1ee2a605ce3",
-      "a89a2d57511c",
-      "098abbce597d",
-      "818f73931043",
-      "9273e84e6354",
-      "25a6139ba85b",
-      "e0a7938e7b75",
-      "e1932c8bb8ff",
-      "03cf54e7b90f",
-      "e179cec48c96",
-      "ffdb12ec6951",
-      "5597c08b5ea6",
-      "5597b7656e02",
-      "f8598666c19b",
-      "f88957932925",
-      "46954e3c9cd2",
-      "66160d4baf5d",
-      "40a64a20a1e9",
-      "97f1a757b285",
-      "70eb98c5a753",
-      "203cdbe67a5e",
-      "0a8d02c6e914",
-      "de172635e608",
-      "b348f6a073d1",
-      "1d6412a2df2b",
-      "1125909c757e",
-      "0ba82c20105c",
-      "919b980bb3f1",
-      "daecebdafde6",
-      "229e9ec3307f",
-      "87b358540b74",
-      "dfcbfcbceb7b",
-      "956f9f3a5142",
-      "ffd487d59033",
-      "8d08467d2d50",
-      "172134d5e553",
-      "625c82670c92",
-      "aa8b75726fe7",
-      "842fcb313d2b",
-      "1dbcc0756615",
-      "462d148b2d63",
-      "474a7d09b62d",
-      "88c52e3f6d37",
-      "6440abcbf48f",
-      "ee1a04cbc086",
-      "854b2d286c2d",
-      "48b9d5311f6f",
-      "56ad04987111",
-      "b24cfb5feae7",
-      "59b6060d40b6",
-      "79065ac032d8",
-      "31d708b2ec2a",
-      "1422aedc6a1d",
-      "de1b54b49db4",
-      "ed8d39495a27",
-      "5dd959212653",
-      "68f9a8bda456",
-      "0d82138fbc39"
+      {
+        "category": "New feature",
+        "title": "Protocol editor",
+        "description": "Create stages and specify which care or treatment evidence a visit needs.",
+        "commits": [
+          "0d82138fbc3983cdc516eaa2b37a2deef6561e78"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Disputed evidence",
+        "description": "Review conflicting records against the approved treatment targets and timing.",
+        "commits": [
+          "68f9a8bda456104863cdee89c108187f9dc0f238"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Correcting treatment mistakes",
+        "description": "Void an incorrect application while retaining its original evidence and batch connection.",
+        "commits": [
+          "5dd959212653eef7ae3454b82aa71cf4eebb5ed3"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Historical records",
+        "description": "Closed checklist records stay intact. Ambiguous evidence needs an explicit decision before migration.",
+        "commits": [
+          "de1b54b49db4332c59b272792e51575ecc7e25c3",
+          "ed8d39495a27bb70b1695a02834ab363ce6a0219"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Photo evidence",
+        "description": "Review late or withdrawn photos against the correct plant and stage. Connected reviews use the same limits.",
+        "commits": [
+          "31d708b2ec2a71e090f0fb9ae63fb3495ca03677",
+          "1422aedc6a1dde4f275b4a3e2ce6bc7d3dd1378b"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Recovery images",
+        "description": "Upgrade checks distinguish the version being installed from the version available for rollback.",
+        "commits": [
+          "79065ac032d84841127e31971c3cfbd52fd9d6f8"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Treatment preparation",
+        "description": "Each reviewed preparation belongs to a specific step and its recorded concentration is checked.",
+        "commits": [
+          "59b6060d40b679f0bb48d724fdc96f9a5284096a"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Treatment totals",
+        "description": "Compare planned amounts with observed responses without counting voided applications.",
+        "commits": [
+          "b24cfb5feae7e6d2829322d3f1247b1cd591fe34"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Care summaries",
+        "description": "Delivery is tracked by channel so one notification route does not take another’s place.",
+        "commits": [
+          "56ad049871110ab806133ba0f3fe57c8c5f1fd28"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Quick Care inspections",
+        "description": "Record related inspections together and reuse matching evidence for independent plans when appropriate.",
+        "commits": [
+          "48b9d5311f6f3a212fbf428dac320aaa36c62e2a"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Schedule adjustments",
+        "description": "A manual adjustment applies to the schedule you reviewed and preserves existing protocol deadlines.",
+        "commits": [
+          "854b2d286c2d299d2ef44ea03e8f9b73192b6e45"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Reviewing existing plans",
+        "description": "See conflicts before moving older plans into a new workflow. Changes to the template require a fresh review.",
+        "commits": [
+          "88c52e3f6d370b5eee061d61554ed8fa21042d9b",
+          "6440abcbf48f04702898991779266af254bd0670",
+          "ee1a04cbc08648e5ae86298dcf2b65fd35f0bb20"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Assigning responsibility",
+        "description": "Changing who is responsible for a plant invalidates approval based on the previous assignment.",
+        "commits": [
+          "474a7d09b62dd6374fe5c89c549080da5480bb6e"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Concurrent changes",
+        "description": "A page loading again can retry its own work without interfering with an update on another page.",
+        "commits": [
+          "462d148b2d63b54e6e8ffb7b8f7c9390b324606a"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Filtered milestones",
+        "description": "Dashboard counts and milestones reflect the plants included by the active filters.",
+        "commits": [
+          "1dbcc0756615c3a540700bcf3c5b77d130aa7799"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Campaigns",
+        "description": "Preview how a campaign is distributed across plants, check the exact selection and apply approved changes together.",
+        "commits": [
+          "aa8b75726fe77afa7fbbf9a78abd794b864e919b",
+          "842fcb313d2b8fa3977b2689b9c82cb7a6370b1f"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Protocol history",
+        "description": "Open current protocols from a specimen and follow recorded care back to the relevant visit.",
+        "commits": [
+          "625c82670c92888422cf818874eb27ef2f025b0c"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Simulating a routine",
+        "description": "Try a draft against a specimen’s settings without changing records. Preview how the chosen values affect timing.",
+        "commits": [
+          "8d08467d2d50555c0d7d1972eb6d5ebd997dbcc3",
+          "172134d5e553f6c9791ec4c59bbb3ea424699303"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Reusable treatment plans",
+        "description": "Start a protocol from a treatment recipe and preview the dates of future applications.",
+        "commits": [
+          "ffd487d590339d661546b5e2eff0f6e1a07e97f9"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Starting treatment",
+        "description": "Review enrollment for a condition or follow-up treatment before it begins, including plans proposed by connected tools.",
+        "commits": [
+          "87b358540b74a7ed324832df2dd9cc5d71892865",
+          "dfcbfcbceb7baac9a91a11f3351e19f5ffd78b4b",
+          "956f9f3a51425930617d4f1db86a54be2b3a5d4e"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Treatment progress",
+        "description": "See progress through a regimen separately from observations and the condition’s status.",
+        "commits": [
+          "229e9ec3307fcb143b0a213383da08597d5a1311"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Unknown quantities",
+        "description": "Keep measured portions without assigning an invented volume to applications that were never measured.",
+        "commits": [
+          "daecebdafde689a7ba1001c46478642f6374113f"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Delayed doses",
+        "description": "Review late applications and preserve the actual elapsed interval between doses across clock changes.",
+        "commits": [
+          "919b980bb3f18940c477a6628f4fe35cd9ddea54"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Active work and transfers",
+        "description": "A plant’s ongoing work and history are checked before removal or transfer. Rejected transfers leave no extra copy.",
+        "commits": [
+          "1d6412a2df2ba453bb5ed03d48267be2b7116e0a",
+          "0ba82c20105c13e4c0a4b0124cfa3203ee09955b"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Inspection requirements",
+        "description": "A general completion action cannot stand in for a required inspection.",
+        "commits": [
+          "1125909c757ea2713b740b8ca1085ba47d7a1824"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Watering changes",
+        "description": "Review the visits affected by a watering change and keep the approved schedule.",
+        "commits": [
+          "b348f6a073d1ec6bdbaeb436516b5fa948308e70"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Approvals after recovery",
+        "description": "Restoring records expires unused approvals while keeping receipts for work that was completed.",
+        "commits": [
+          "0a8d02c6e914a6992c1e6df21e7ec198353e250c",
+          "de172635e6085c84d59330979c04fd144982af53"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Workflow recovery",
+        "description": "Managers can inspect repeated failures and recover a stalled transition. Automatic retries slow down after errors.",
+        "commits": [
+          "97f1a757b2850e33eee5a3037972f3d72de2a499",
+          "70eb98c5a7536ddd348ef1476dd7782e0a0d1365",
+          "203cdbe67a5e151f675159559fbf94eaccc648d7"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Unfinished drafts",
+        "description": "Save a protocol before it is complete and review revisions before publication. Outdated edits cannot replace a recreated draft.",
+        "commits": [
+          "66160d4baf5dec52499c536518e48100613b6d3d",
+          "40a64a20a1e9053d3c4a327e61f103c5b569e459"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Publishing a protocol",
+        "description": "Check the required records before publication. Unsafe default recipes block publication.",
+        "commits": [
+          "46954e3c9cd2a466138b26c8152ddd270688c65e"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Enrollment preview",
+        "description": "Compare the proposed plan with ordinary care and inspect units, timing limits and the recipe for repotting.",
+        "commits": [
+          "5597b7656e028b49730507961025937a3a792851",
+          "f8598666c19b0c5509694c7b32efb8ac1b88b70b",
+          "f88957932925c9466ec415317393c5a685dc2c97"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Repeat evaluations",
+        "description": "Each visit uses its own evidence, including when a blocked repotting step resumes.",
+        "commits": [
+          "5597c08b5ea6dd1492546955deb7eadda6c23d57"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Missed visits",
+        "description": "Recurring visits track missed windows separately and retain late evidence for review.",
+        "commits": [
+          "e179cec48c96fc90246b339f30ddbb1b3e8e2b20",
+          "ffdb12ec695152852b0ca42f7749eb033844e338"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Leaving a stage",
+        "description": "Required steps must be complete before exit. Manual advances and waivers are recorded for manager review.",
+        "commits": [
+          "e1932c8bb8ff17d52f4fd2b9d22686bf4b5771be",
+          "03cf54e7b90f44e03066fac18300c86715d99043"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Evaluation details",
+        "description": "Link a plant’s issues, observations and measurements to the evaluation that used them.",
+        "commits": [
+          "e0a7938e7b75ae3f719dc768e74aead895974e11"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Resuming care",
+        "description": "Review overdue work and temporary settings before resuming a specimen’s plan or returning to ordinary care.",
+        "commits": [
+          "818f739310436cd6ded4bcba72b9ef28b3a3d797",
+          "25a6139ba85bc2883afa483ba63851dad093b7e1"
+        ]
+      },
+      {
+        "category": "Performance",
+        "title": "Long histories",
+        "description": "Workflow history loads in pages and the queue limits the enrollment records it reads for each plant.",
+        "commits": [
+          "9de74dd7b1cc5ce994693021505ece7b2d226c73",
+          "9273e84e6354bea003b7499378c50fc3ebddb872"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Interrupted treatments",
+        "description": "Recovery checks verify the origin of older treatment records after a save is interrupted.",
+        "commits": [
+          "098abbce597d27ca605067b1137134d5b15e5167"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Workflow editing",
+        "description": "Follow the current step while editing and open the evidence for a specific transition.",
+        "commits": [
+          "a89a2d57511c468d2c5e7a37d56fc6ac41d10a5e"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Measured doses",
+        "description": "Checks account for expiry and intervening treatments when comparing a measured dose to a plan.",
+        "commits": [
+          "c1ee2a605ce35a1ab5505cfe627377f14f56cc9d"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Postpone an application",
+        "description": "Managers can move a pending treatment after safety checks. The change remains in dated history.",
+        "commits": [
+          "f2469ba45f619d897baf0cf4d6499731c8601202"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Attention counts",
+        "description": "Workflow totals show only items the current viewer can access.",
+        "commits": [
+          "8ec448cd37dac4755399cb9f0537471f31c56cd0"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Quarantine reviews",
+        "description": "Follow links to the active protocol and blocked decisions while reviewing a plant in quarantine.",
+        "commits": [
+          "b0b01fffb0ef13ea176c57ac737f8170ba26959b"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Enrollment selection",
+        "description": "Searching for more plants preserves earlier selections. Visit history records the stages actually reached.",
+        "commits": [
+          "417d95f1eced9430740b8244c20204b365dbcde3"
+        ]
+      }
     ]
   },
   {
@@ -264,11 +1225,30 @@
     "date": "2026-12-17",
     "title": "Care beyond a checklist",
     "notes": [
-      "Plan timed visits, temporary care and longer routines for individual plants. Review corrections to watering records."
-    ],
-    "revisions": [
-      "a829cdb7fefb",
-      "a06d2c1bb892"
+      {
+        "category": "Feature upgrade",
+        "title": "Care corrections",
+        "description": "Filter care history and review watering corrections, reminders and treatment decisions.",
+        "commits": [
+          "a06d2c1bb892ec3596aca3c267992ff26d0c073b"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Specimen protocols",
+        "description": "Plan timed visits for an individual plant and apply temporary care instructions for the duration of the plan.",
+        "commits": [
+          "a829cdb7fefbeaae9a817de5b0dc18cef3499e24"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Earlier checklists",
+        "description": "Existing checklist activity moves into the archive so the original history stays available.",
+        "commits": [
+          "a829cdb7fefbeaae9a817de5b0dc18cef3499e24"
+        ]
+      }
     ]
   },
   {
@@ -276,10 +1256,14 @@
     "date": "2026-12-15",
     "title": "Preparing treatments",
     "notes": [
-      "A treatment batch now keeps a single record of its preparation."
-    ],
-    "revisions": [
-      "2b31a94082ee"
+      {
+        "category": "Bug fix",
+        "title": "Batch preparation",
+        "description": "A mixed treatment has one preparation record. Individual applications remain linked even when their separate doses are unknown.",
+        "commits": [
+          "2b31a94082ee7d8a222154dbf93089481d2c6994"
+        ]
+      }
     ]
   },
   {
@@ -287,18 +1271,80 @@
     "date": "2026-12-14",
     "title": "Collection insights",
     "notes": [
-      "Use connected tools to inspect collection information and review care and treatment plans."
-    ],
-    "revisions": [
-      "5d2c8e1ab2ae",
-      "c4159b15a356",
-      "bebacbcead00",
-      "195b050c806b",
-      "0873c23cbf39",
-      "c4a4c44b1463",
-      "d9dc28980866",
-      "155c1c6d83d7",
-      "46a4ed611539"
+      {
+        "category": "New feature",
+        "title": "Collection findings",
+        "description": "Follow a finding back to the records behind it. Connected tools can simulate inspections and submit advice for review.",
+        "commits": [
+          "155c1c6d83d704ab19f5d9f78b0bf277d676ab43",
+          "46a4ed611539229f2828c8641d33d0b9b1af9cf6"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Private reports",
+        "description": "Request a botanical report through an authorized tool and retrieve the document privately.",
+        "commits": [
+          "d9dc28980866db366294548ed529ef59323b463e"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Temporary exhibits",
+        "description": "Review which material a connected tool may include in a time-limited exhibit.",
+        "commits": [
+          "195b050c806b49ef8a4d621002e9b22482e0a6d8",
+          "d9dc28980866db366294548ed529ef59323b463e"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Photo review",
+        "description": "Check the exact caption, attribution and cover selection before saving the photo changes together.",
+        "commits": [
+          "c4a4c44b1463989b2177b8c9f97de91672c2f3a6"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Download limits",
+        "description": "Downloads for a recipient have limits and an access record. Expired links are checked before delivery.",
+        "commits": [
+          "0873c23cbf395df655da7beefc7c617344c0044c"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Mobile permissions",
+        "description": "The page header no longer hides permission filters when you scroll.",
+        "commits": [
+          "bebacbcead00eacb08c90cf2dfe972525fa40aa8"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Exhibit links",
+        "description": "Shared addresses survive restarts. Previously withdrawn access stays withdrawn after database recovery.",
+        "commits": [
+          "c4159b15a3562c2b4d94f7c5828e9ee03bb82ad7"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Related care decisions",
+        "description": "Review operational care and treatment proposals together before saving a group of approved changes.",
+        "commits": [
+          "5d2c8e1ab2ae5f21694933ab3f20f570fbd74548"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Acquisition proposals",
+        "description": "Authorized connections can submit acquisition changes for review.",
+        "commits": [
+          "5d2c8e1ab2ae5f21694933ab3f20f570fbd74548"
+        ]
+      }
     ]
   },
   {
@@ -306,33 +1352,114 @@
     "date": "2026-12-13",
     "title": "Botanical records",
     "notes": [
-      "Connected tools can work with plant life events within the limits of the access you grant."
-    ],
-    "revisions": [
-      "be000dd55b54",
-      "4f5f4f223706",
-      "841df9f88334",
-      "f6d8e82bd326",
-      "c1caeec588a5",
-      "fe8f9a0c4897",
-      "e770fd3c5539",
-      "7c73eb319b54",
-      "98afa2275e5d",
-      "1ce941922edf",
-      "bca10610c595",
-      "988ca27699e3",
-      "e4553d27c00a",
-      "125818f0392e",
-      "b55ae65e7c19",
-      "734742ffa41a",
-      "989920f6b69e",
-      "77b05ef618c1",
-      "093e256e8244",
-      "f45af537e518",
-      "8dff0e0b7a4e",
-      "37ca69933ab0",
-      "21ed0f08ad25",
-      "ae6180317e95"
+      {
+        "category": "Security hardening",
+        "title": "Restore verification",
+        "description": "Recovery tests check media ownership, connected account identities and the contents of a backup before reopening access.",
+        "commits": [
+          "ae6180317e9553bd6c1cc08ac8ae90568be2845b"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Server transition",
+        "description": "The installation procedure checks the existing host and supports a staged move with a recovery point if the change is interrupted.",
+        "commits": [
+          "093e256e8244e0fb472c28de70dd928694d62425",
+          "f45af537e5180d790a3eb4a5d2b4fb0a207df99e",
+          "8dff0e0b7a4e2e3969893ad0f9ee0c7d9d8133d1",
+          "37ca69933ab080c750af5a5440bc22fcaa408a7f",
+          "21ed0f08ad256511691279a290e2bd18bc1bf89a"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Storage access",
+        "description": "Separated the read-only maintenance signal from writable media and checked file ownership on Linux.",
+        "commits": [
+          "77b05ef618c1cbad5a6f1105b549b655f3b9f726"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Server recovery guide",
+        "description": "The administrator guide describes preparation, recovery steps and the conditions for completing a server transition.",
+        "commits": [
+          "7c73eb319b541f958dcd0a4e32d5fe930daffaed",
+          "989920f6b69ec1dcd5562de79e09aa47ea95395a"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Curator permissions",
+        "description": "Restored the specific database reads needed by restricted Curator jobs and tested them in isolation.",
+        "commits": [
+          "b55ae65e7c19f8e92f9dd225fc74b3dbeb2de0a3",
+          "734742ffa41aaae4dcacad4b764a8d94f20e6619"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Worker diagnostics",
+        "description": "Past restarts are shown separately from current access and recovery checks.",
+        "commits": [
+          "125818f0392e8ad2d269b7621b459ad55c887fc2"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Network connection",
+        "description": "The host checks which tunnel software is running and requires owner review before changing it.",
+        "commits": [
+          "bca10610c595d7ca6c1b18d9c38f69e3be7f046c",
+          "988ca27699e35a8d2b1fb14ff46cbcfa9959caeb",
+          "e4553d27c00a79b9e16270e7678109500cd47cc0"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Restart and rollback",
+        "description": "Update checks account for workers starting slowly and verify the application image used for recovery.",
+        "commits": [
+          "98afa2275e5d84b75b4d096e82b62ff0e2d1660d",
+          "1ce941922edf447c109323e5c0d16db167bb1e0f"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Inspection profiles",
+        "description": "Connect inspections to plant issues and care records. Monitoring can continue independently of the original inspection.",
+        "commits": [
+          "fe8f9a0c48975fef29551fcd4fb19d245cda2859",
+          "e770fd3c55395a22c5c55ff206091ccd83bcfd73"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Web upgrades",
+        "description": "The update page checks backups and database changes and tests recovery before a release is considered ready.",
+        "commits": [
+          "841df9f883343f99f5d3bd2a3821ee0ab780da95",
+          "f6d8e82bd326d07019d9e1330cc91a47e58dce52",
+          "c1caeec588a5daad30995a34fea427a94f6a8d1a"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Inspection evidence",
+        "description": "Unassigned notes and attachments stay visible for resolution instead of disappearing during review.",
+        "commits": [
+          "4f5f4f223706003c04405e6b7718af2b523e00b2"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Botanical changes through integrations",
+        "description": "Review proposals to change parentage, propagation details, cultivars and archived records before they take effect.",
+        "commits": [
+          "be000dd55b542f61b22a0ad9dc800d63b3b33982"
+        ]
+      }
     ]
   },
   {
@@ -340,17 +1467,57 @@
     "date": "2026-12-12",
     "title": "Moving plants and combining recipes",
     "notes": [
-      "Review plant moves and combine recipes through connected tools while preserving related records."
-    ],
-    "revisions": [
-      "0160e515a2a2",
-      "63a73ee4a153",
-      "f3297a2627fb",
-      "9c593193dd66",
-      "7b0467f4c8c9",
-      "14f6de68a9ce",
-      "d8cb65126411",
-      "93fa5662cf36"
+      {
+        "category": "Feature upgrade",
+        "title": "Plant moves",
+        "description": "Connected tools can move plants after checking permissions for the locations involved.",
+        "commits": [
+          "93fa5662cf36a5e0ac2e933d1b63bca72e5f6e9c"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Combining recipes",
+        "description": "Related recipe changes are saved together so a failed step cannot leave a partial merge.",
+        "commits": [
+          "93fa5662cf36a5e0ac2e933d1b63bca72e5f6e9c"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Recipe status",
+        "description": "Draft recipes need an explicit activation step before use.",
+        "commits": [
+          "d8cb65126411d822b4d94f5368493b3579285169"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Software checks",
+        "description": "Added monitoring for known security issues in the packages and images used to run AxilDB.",
+        "commits": [
+          "14f6de68a9cec3ad0b870351dc1ae443a9830080"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Installation review",
+        "description": "Administrators can inspect the running services without changing them. Configuration checks protect the private database connection.",
+        "commits": [
+          "f3297a2627fb65382169dd25c7f64c46c0e1880b",
+          "9c593193dd6608a422f4d256743f6f952314bbd6",
+          "7b0467f4c8c91fb490df9d0322e322f1863bf33a"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Recovery rehearsal",
+        "description": "An isolated test checks that restricted services can start and restore their data before a server upgrade.",
+        "commits": [
+          "0160e515a2a2bf319f395824008157dbb3340593",
+          "63a73ee4a15358adf3f40a11c3b88e6bda6deaff"
+        ]
+      }
     ]
   },
   {
@@ -358,10 +1525,14 @@
     "date": "2026-12-11",
     "title": "Care and recipe connections",
     "notes": [
-      "Grant connected tools access to products, recipes and approved care tasks."
-    ],
-    "revisions": [
-      "357d7cf03e8d"
+      {
+        "category": "New feature",
+        "title": "Connected care",
+        "description": "Approved tools can work with products, recipes and care records within the permissions you grant.",
+        "commits": [
+          "357d7cf03e8db8fb84d35d8488bb74d9f1b55202"
+        ]
+      }
     ]
   },
   {
@@ -369,10 +1540,14 @@
     "date": "2026-12-09",
     "title": "Signing in to connected tools",
     "notes": [
-      "Use your AxilDB account to authorize a connection directly."
-    ],
-    "revisions": [
-      "74a16acc6170"
+      {
+        "category": "Security hardening",
+        "title": "AxilDB authorization",
+        "description": "Review and authorize connections directly in your AxilDB account.",
+        "commits": [
+          "74a16acc61708c9265fe44bcc19908843f208976"
+        ]
+      }
     ]
   },
   {
@@ -380,10 +1555,14 @@
     "date": "2026-12-08",
     "title": "Connecting other tools",
     "notes": [
-      "AxilDB introduced a way for outside tools to work with selected parts of your collection."
-    ],
-    "revisions": [
-      "d35bfd6c75ca"
+      {
+        "category": "New feature",
+        "title": "Connected tools",
+        "description": "Grant an external app or assistant specific access through the AxilDB API or MCP.",
+        "commits": [
+          "d35bfd6c75cabab51bdc76a83108fa3641ff9b1c"
+        ]
+      }
     ]
   },
   {
@@ -391,11 +1570,22 @@
     "date": "2026-11-25",
     "title": "Your care queue",
     "notes": [
-      "Prioritize the care you need to do and keep your preferred queue view between visits."
-    ],
-    "revisions": [
-      "a2dfadeed270",
-      "0f9a54c3a1e0"
+      {
+        "category": "Feature upgrade",
+        "title": "Personal care queue",
+        "description": "Put the most important actions first and return to your preferred view between visits.",
+        "commits": [
+          "0f9a54c3a1e08587a1e31cc714be74f58cb5a076"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Bulk care selection",
+        "description": "When completing several kinds of care at once, the action is limited to the visible selection.",
+        "commits": [
+          "a2dfadeed270d0fe9a3cf92fcac1ec474f2c9ac5"
+        ]
+      }
     ]
   },
   {
@@ -403,12 +1593,30 @@
     "date": "2026-11-23",
     "title": "More flexible watering",
     "notes": [
-      "Record early watering and review scheduling conflicts. Past Quiet Days stay out of the upcoming list."
-    ],
-    "revisions": [
-      "8d07166ab089",
-      "c9224c21b2e3",
-      "c8bb3dafc5bb"
+      {
+        "category": "Bug fix",
+        "title": "Past Quiet Days",
+        "description": "Expired days off no longer appear in the list of upcoming dates.",
+        "commits": [
+          "c8bb3dafc5bb8682101b3b6dd5f9a48fd1586b41"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Scheduling conflicts",
+        "description": "Review overlapping tasks in stages and save how each conflict should be resolved.",
+        "commits": [
+          "c9224c21b2e365b1f7c780e404e948cd0c8199cf"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Early watering",
+        "description": "Explicitly record watering before it is due while keeping moisture warnings visible.",
+        "commits": [
+          "8d07166ab089f687d467426c32d398a16279ef7d"
+        ]
+      }
     ]
   },
   {
@@ -416,10 +1624,14 @@
     "date": "2026-11-21",
     "title": "Planning the first visit",
     "notes": [
-      "Schedule recurring care before you’ve recorded the first session."
-    ],
-    "revisions": [
-      "c19ee508aa47"
+      {
+        "category": "Bug fix",
+        "title": "First recurring task",
+        "description": "Schedule the first visit even when a plant has no completed care on file.",
+        "commits": [
+          "c19ee508aa4796942d4da9b764131b29afdccc81"
+        ]
+      }
     ]
   },
   {
@@ -427,10 +1639,14 @@
     "date": "2026-11-20",
     "title": "Easier QR scanning",
     "notes": [
-      "Improved the camera frame and how the scanner recognizes a code and opens its destination."
-    ],
-    "revisions": [
-      "5dd1dca10dbd"
+      {
+        "category": "Feature upgrade",
+        "title": "Scanner framing",
+        "description": "Clearer framing helps the camera recognize a code and open the intended record.",
+        "commits": [
+          "5dd1dca10dbd779d2a91b3fb53c44ab9b7b25fb4"
+        ]
+      }
     ]
   },
   {
@@ -438,14 +1654,39 @@
     "date": "2026-11-19",
     "title": "Scan a plant or location",
     "notes": [
-      "Open plant and location records with the built-in scanner. Scientific names are easier to read in the refreshed light theme."
-    ],
-    "revisions": [
-      "e4de179492fa",
-      "b1852dbadd44",
-      "d88166b64281",
-      "91f8b8958367",
-      "fb61035f97d6"
+      {
+        "category": "Feature upgrade",
+        "title": "Botanical light theme",
+        "description": "Shared colors give controls and status messages a consistent appearance on light backgrounds.",
+        "commits": [
+          "fb61035f97d6daf9fe410163af699b936d786091"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Botanical lettering",
+        "description": "Scientific names use different styling for Latin names, cultivar names and authors so each part is recognizable.",
+        "commits": [
+          "d88166b6428153c21f31fc314b84ca1bc1b823b4",
+          "91f8b89583675f0791c0624a91b2690263fcac85"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Quick Care",
+        "description": "Open common care actions from the top of a specimen record.",
+        "commits": [
+          "b1852dbadd442779f3f169cd008e0164a5a3f1ec"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Scan a label",
+        "description": "Use the built-in camera scanner to open a plant or location directly from its QR code.",
+        "commits": [
+          "e4de179492fab40e761c6d591a21855c03c800a6"
+        ]
+      }
     ]
   },
   {
@@ -453,13 +1694,31 @@
     "date": "2026-11-18",
     "title": "A new dark theme",
     "notes": [
-      "Botanical Charcoal adds a darker reading option. Care categories use consistent colors and recorded care can help refine intervals."
-    ],
-    "revisions": [
-      "bc646216ecfa",
-      "c5cd17288e7e",
-      "952ab1b63e3c",
-      "68d77ce12b07"
+      {
+        "category": "New feature",
+        "title": "Learning from care history",
+        "description": "Compare a planned interval with how often care actually occurred to decide whether to adjust it.",
+        "commits": [
+          "68d77ce12b07b22799934e6a2240a83045328820"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Care colors",
+        "description": "The queue and plant tags use the same colors for each care category.",
+        "commits": [
+          "952ab1b63e3c9cc19f0c9082c600f71089f93ee1"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Botanical Charcoal",
+        "description": "The refreshed dark theme improves contrast across common pages and controls.",
+        "commits": [
+          "bc646216ecfa5e0f1915efa8973ad541e522a84c",
+          "c5cd17288e7e516e327093993854ff4b6d8b2010"
+        ]
+      }
     ]
   },
   {
@@ -467,10 +1726,14 @@
     "date": "2026-11-06",
     "title": "Quiet Day changes",
     "notes": [
-      "Adjust days off with fewer conflicts between rescheduled tasks."
-    ],
-    "revisions": [
-      "b849f8882b21"
+      {
+        "category": "Bug fix",
+        "title": "Rescheduling days off",
+        "description": "Changing a Quiet Day avoids collisions while preserving the regular care interval.",
+        "commits": [
+          "b849f8882b21107e2961c078e7810a554905c8e1"
+        ]
+      }
     ]
   },
   {
@@ -478,10 +1741,14 @@
     "date": "2026-10-29",
     "title": "Reclaiming server space",
     "notes": [
-      "Administrators can review and confirm removal of temporary build files."
-    ],
-    "revisions": [
-      "153720957157"
+      {
+        "category": "Administration",
+        "title": "Freeing disk space",
+        "description": "Review and confirm removal of temporary build files through the update controls.",
+        "commits": [
+          "153720957157d109f0bb697fb005c04de1fb8c37"
+        ]
+      }
     ]
   },
   {
@@ -489,16 +1756,63 @@
     "date": "2026-10-28",
     "title": "Photos during care",
     "notes": [
-      "See specimen and progress photos while working through care. Curator reviews show fertilizer recipe names."
-    ],
-    "revisions": [
-      "62b01619657c",
-      "2b9be7ac4251",
-      "fb59b2a83247",
-      "42cdfc20ebca",
-      "b2ad5e79a0ef",
-      "7126116c8b11",
-      "e92c0f6390b3"
+      {
+        "category": "New feature",
+        "title": "Care photos",
+        "description": "View specimen and progress photos directly in the care queue.",
+        "commits": [
+          "e92c0f6390b302c3e0aea734c1e3c08303e8e148"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Finding labels",
+        "description": "The former Bulk Tags page is now Plant Labels, marked with a barcode icon.",
+        "commits": [
+          "7126116c8b11d4a6e39770ef7a84a909595da486"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Configurable plant tags",
+        "description": "Customize the tags available for organizing plants.",
+        "commits": [
+          "b2ad5e79a0efa615e56ce3286d97f930600a7388"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Magic Fill schedules",
+        "description": "Review suggested intervals before adding them to a plant’s care plan.",
+        "commits": [
+          "b2ad5e79a0efa615e56ce3286d97f930600a7388"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Fertilizer names",
+        "description": "Curator reviews identify the recommended fertilizer recipe by name.",
+        "commits": [
+          "42cdfc20ebca306890750f17d54a32f1a1fe3027"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Backup cleanup",
+        "description": "The server tracks removal requests, compares results with disk usage and reports failures next to the affected backup.",
+        "commits": [
+          "62b01619657cb10b6475b488583b332c0f1d705d",
+          "fb59b2a83247c503b100fbb6d88f0f180946dd54"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Unresolved research",
+        "description": "An unanswered care interval stays visible so you can review it or try again.",
+        "commits": [
+          "2b9be7ac4251a8ad23118581c04bdc5244a4fb88"
+        ]
+      }
     ]
   },
   {
@@ -506,14 +1820,39 @@
     "date": "2026-10-22",
     "title": "Days off by location",
     "notes": [
-      "Manage Quiet Days for a collection and its locations together. Plant definition fields are easier to navigate."
-    ],
-    "revisions": [
-      "70b6d4eb2587",
-      "045b1ead1431",
-      "a74a3859f632",
-      "e83c8bbb61f6",
-      "29b00c91b2b6"
+      {
+        "category": "Feature upgrade",
+        "title": "Quiet Day schedules",
+        "description": "Review collection days off and location exceptions in a shared scheduling flow.",
+        "commits": [
+          "29b00c91b2b60ed483fc5dbf8289e36dbac44079"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Editing plant definitions",
+        "description": "The plant’s identity remains visible as you scroll through the reorganized editor. Compact cards adapt to their contents.",
+        "commits": [
+          "a74a3859f632687d50228dcd019ca14e30d8d372",
+          "e83c8bbb61f6dae385ecd38ea413e4186cb74abb"
+        ]
+      },
+      {
+        "category": "Performance",
+        "title": "Busy collections",
+        "description": "Reduced repeated page refreshes and temporary memory use during bursts of activity.",
+        "commits": [
+          "045b1ead1431a51c47212297e75afe2a45ea62d1"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Upgrade compatibility",
+        "description": "Kept existing service configuration compatible with the web stability update.",
+        "commits": [
+          "70b6d4eb2587b96709f05cc16fbfe8b131e3b6de"
+        ]
+      }
     ]
   },
   {
@@ -521,11 +1860,22 @@
     "date": "2026-10-21",
     "title": "Repotting advice",
     "notes": [
-      "Improved how the Curator checks suggestions and handles seasonal repotting windows."
-    ],
-    "revisions": [
-      "dde200ebe43e",
-      "007d8216288b"
+      {
+        "category": "Documentation",
+        "title": "Repotting research",
+        "description": "The guide explains how the Curator researches suitable times to repot.",
+        "commits": [
+          "007d8216288bf50e1a671978c414055b0e86f8e7"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Blocked research",
+        "description": "Corrected how Curator requests ask for structured results and added recovery for affected jobs.",
+        "commits": [
+          "dde200ebe43eb1b8401614baa02ad0bef5e4f794"
+        ]
+      }
     ]
   },
   {
@@ -533,20 +1883,73 @@
     "date": "2026-10-19",
     "title": "Printing labels in batches",
     "notes": [
-      "AxilDB remembers print settings by label category. Update checks are easier for administrators to read."
-    ],
-    "revisions": [
-      "8f1e3c653b78",
-      "fd13463f2be6",
-      "a007a21405f0",
-      "a2a45720c748",
-      "2ee69b9b2737",
-      "ad473295c3c1",
-      "2d259ddcadb9",
-      "3a05422fcdfb",
-      "7a0af9a8541d",
-      "ad5e5cc708de",
-      "1fe815478534"
+      {
+        "category": "Bug fix",
+        "title": "Recovering Curator jobs",
+        "description": "Corrected conflicts in completed job history and handling of unexpected responses. Affected work can be retried selectively.",
+        "commits": [
+          "ad5e5cc708de759a9cfd30b78514fa3d59c8f2d0",
+          "1fe815478534af7a45acf41f9cf688515cb1b91d"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Linked care guides",
+        "description": "Curator reviews respect shared husbandry guidance. Consolidating guides preserves dependencies and a way to restore previous guidance.",
+        "commits": [
+          "2d259ddcadb9831df27c46f69466e2203597cd11",
+          "7a0af9a8541dee09752e1b22db3c1593f636e323"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Repotting planner",
+        "description": "See seasonal windows for repotting and review suggested timing before using it.",
+        "commits": [
+          "3a05422fcdfb6833c56fe893e94cd137b8ab5ad1"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Upgrade progress",
+        "description": "Read preflight results in a clearer table and follow an accessible timeline as the update runs.",
+        "commits": [
+          "a007a21405f082889367ee09bf21d8604b586edb",
+          "ad473295c3c1ba15a75ef57c5ee770c298d72e5d"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Duplicate care",
+        "description": "Bulk actions check for care already recorded that day to avoid logging it twice.",
+        "commits": [
+          "2ee69b9b273760b02e4693d5750c219b4c78aaf5"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Care forecast",
+        "description": "See upcoming tasks by calendar day and plan around saved Quiet Days.",
+        "commits": [
+          "a2a45720c748550cd312d7547b1e39be5c595fb4"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Upgrade alerts",
+        "description": "Administrators receive a lasting record of successful and failed updates.",
+        "commits": [
+          "fd13463f2be63946b1361803f72325fb1427dd1e"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Label print settings",
+        "description": "The browser remembers PDF settings separately for each user and label category.",
+        "commits": [
+          "8f1e3c653b78665c0aa93e4721ce6e82d4b98b2f"
+        ]
+      }
     ]
   },
   {
@@ -554,20 +1957,94 @@
     "date": "2026-10-18",
     "title": "Inherited care schedules",
     "notes": [
-      "Plants can follow the care schedule on their definition. Administrators can review database changes for a specific update."
-    ],
-    "revisions": [
-      "dcc4bebcd41c",
-      "e036cb5e8e14",
-      "2a9dc3ce8c3d",
-      "42726e820bd4",
-      "ef00035a53a3",
-      "cf5402776f2d",
-      "f99037d9e1b0",
-      "5d6ef0873fb7",
-      "cbbc3a82b87a",
-      "85c0c58eed5b",
-      "e2d898d7f255"
+      {
+        "category": "New feature",
+        "title": "Inherited schedules",
+        "description": "Specimens can follow their definition’s recurring care intervals. Open a specimen to inspect its individual settings.",
+        "commits": [
+          "e2d898d7f255809849f8f3d39186ac6305233cc5"
+        ]
+      },
+      {
+        "category": "Performance",
+        "title": "Faster care actions",
+        "description": "The queue shows changes immediately and handles retries when two actions overlap.",
+        "commits": [
+          "85c0c58eed5bf79b28b488a25632765b99974e73"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Research care intervals",
+        "description": "Ask AI to suggest how often to perform care. Review recommendations individually or approve eligible suggestions together.",
+        "commits": [
+          "cbbc3a82b87a6481b4c7c3af59a2a33258554ffb"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Application Updates",
+        "description": "Check for releases and manage upgrades in the browser through a separate service on the host.",
+        "commits": [
+          "5d6ef0873fb7feef5712600027be645546cec6b9"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Editable care tiles",
+        "description": "Change an interval directly from a compact tile that fits the available screen.",
+        "commits": [
+          "f99037d9e1b0e7a090285d54f98e7572b06d8db0"
+        ]
+      },
+      {
+        "category": "Performance",
+        "title": "Server memory",
+        "description": "Limited how much information stays in memory after a request finishes.",
+        "commits": [
+          "cf5402776f2dca594208c780d9cbc701c79566b3"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Secure form submissions",
+        "description": "The server checks where changes came from even when a proxy handles the encrypted connection.",
+        "commits": [
+          "ef00035a53a3dc25eed467ff2e6950f7c2afc3ea"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "More reliable builds",
+        "description": "Updates reuse downloaded packages and retry temporary download failures.",
+        "commits": [
+          "42726e820bd4eb5a71dd4aa3bf5c6e8b5ce654ee"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Dashboard reviews",
+        "description": "Open outstanding care interval decisions directly from the dashboard.",
+        "commits": [
+          "2a9dc3ce8c3dbbb66e30640def79e6ee7716715a"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Care that doesn’t apply",
+        "description": "Mark an activity as unnecessary so it can be distinguished from an unanswered scheduling question.",
+        "commits": [
+          "e036cb5e8e14568015f09a4e3bfa47be0b8d2b94"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Database review",
+        "description": "Approval of a database change applies only to the revision reviewed. A different revision requires a new decision.",
+        "commits": [
+          "dcc4bebcd41ce89461d320cde2b52d2ec6e336f4"
+        ]
+      }
     ]
   },
   {
@@ -575,11 +2052,22 @@
     "date": "2026-10-06",
     "title": "Browsing galleries",
     "notes": [
-      "Moving between pages of photos is more reliable. Administrators gained a way to verify a move to another server."
-    ],
-    "revisions": [
-      "b311fc6d1939",
-      "12ea291fade1"
+      {
+        "category": "Administration",
+        "title": "Moving installations",
+        "description": "Administrators can verify a complete installation before restoring it in stages on another server.",
+        "commits": [
+          "12ea291fade1ae726e818ffc169b45667f4e6518"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Gallery pages",
+        "description": "Photo navigation works consistently as you move between result pages.",
+        "commits": [
+          "b311fc6d1939427f982c7b01cb5b60d4ce961189"
+        ]
+      }
     ]
   },
   {
@@ -587,11 +2075,22 @@
     "date": "2026-09-01",
     "title": "Fewer duplicate definitions",
     "notes": [
-      "Get a warning when a plant definition already exists. Cards have more room for names."
-    ],
-    "revisions": [
-      "68b30c077487",
-      "89c27ca3fafd"
+      {
+        "category": "Feature upgrade",
+        "title": "Readable cards",
+        "description": "A minimum width gives definition cards enough space for longer plant names.",
+        "commits": [
+          "89c27ca3fafdeccf6dad4c44ab26bb3520f538f1"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Duplicate warnings",
+        "description": "A warning appears when you try to add a definition that already exists.",
+        "commits": [
+          "68b30c0774875bc9162ca2a3059cf7cea1d7ca56"
+        ]
+      }
     ]
   },
   {
@@ -599,19 +2098,51 @@
     "date": "2026-08-31",
     "title": "A fresher care queue",
     "notes": [
-      "Moving a plant refreshes its place in the care queue. AI cost reporting also received corrections."
-    ],
-    "revisions": [
-      "1898af81dc15",
-      "66ece0902625",
-      "9aa5d1a7fd44",
-      "37774cd85c9b",
-      "38d6a3f0a3e3",
-      "115285446a3b",
-      "7e6aeb579ed6",
-      "3f94114c1021",
-      "2e0f71f36de8",
-      "c6f897d83dc5"
+      {
+        "category": "Bug fix",
+        "title": "AI cost totals",
+        "description": "Reconciled recorded AI usage with the amounts used in spending totals.",
+        "commits": [
+          "c6f897d83dc5e9d1a317f354576bebeba4106777"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Specimen types",
+        "description": "Record a plant’s lifecycle type and choose its definition through a sequence of related choices.",
+        "commits": [
+          "3f94114c1021a058a293fd3f4de6bcaed75ef9d9",
+          "2e0f71f36de8d6319221004b608626078f25b8b8"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Taxonomy filters",
+        "description": "Narrow the list of specimens or definitions by botanical classification as you make selections.",
+        "commits": [
+          "66ece09026250daa8ac7ffc8497f8ea2958acdb0",
+          "7e6aeb579ed6b5be6e4712847a01779fd771f549"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Definition grids",
+        "description": "Filters stay inside the page and cards retain their column width even when only a few results match.",
+        "commits": [
+          "9aa5d1a7fd44583ab4a91966d8b877ef4ca4d6af",
+          "37774cd85c9b8ba1c8049d7474b698cdcf69db38",
+          "38d6a3f0a3e32b7c90d9b6d41920987b2b4074f0",
+          "115285446a3bc77312e48bac3c5d77e3d4f220ce"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Location changes",
+        "description": "Moving a plant refreshes the care queue so the plant appears in the correct group.",
+        "commits": [
+          "1898af81dc157ec7c7127c00682d1d10e6ef38f8"
+        ]
+      }
     ]
   },
   {
@@ -619,14 +2150,32 @@
     "date": "2026-08-28",
     "title": "Clearer Curator feedback",
     "notes": [
-      "Review AI usage charts more easily and clear old error timestamps. Suggestions receive additional checks."
-    ],
-    "revisions": [
-      "ee4407048dc2",
-      "11b7cb388fd9",
-      "d381aa187acf",
-      "57b20362861c",
-      "a92c08d8284c"
+      {
+        "category": "Feature upgrade",
+        "title": "Suggestion checks",
+        "description": "The Curator checks the format of proposed values and presents them more clearly for review.",
+        "commits": [
+          "57b20362861c328fa6b6e5346c975f56367f2575",
+          "a92c08d8284c276227b35851a73ba945279ee9d5"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Error timestamps",
+        "description": "Administrators can clear a Curator error timestamp after investigating it.",
+        "commits": [
+          "d381aa187acf2a7edbeaf841c53f1e3a2388fdd0"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "AI usage breakdown",
+        "description": "Explore costs in an interactive chart with details that stay visible above nearby controls.",
+        "commits": [
+          "ee4407048dc269904545889c414ff7beb4db35f7",
+          "11b7cb388fd966a8158677268895838be2fef3a5"
+        ]
+      }
     ]
   },
   {
@@ -634,24 +2183,98 @@
     "date": "2026-08-27",
     "title": "Label downloads on iPhone",
     "notes": [
-      "Save label PDFs directly on iOS. Labels support hybrid names and sorting by date."
-    ],
-    "revisions": [
-      "8fbd3c950df0",
-      "b9c8bedf47c8",
-      "8f2773730aee",
-      "83ae44c404d3",
-      "4300fac3f40e",
-      "a15e26d46ae7",
-      "93ff19ae1367",
-      "bf203b4f57be",
-      "cab6369083fd",
-      "ba8d0342f70b",
-      "91e85251f754",
-      "1192eb20cb75",
-      "08ce3974c08f",
-      "3db610465796",
-      "a4282e96b6f7"
+      {
+        "category": "Feature upgrade",
+        "title": "Curator research",
+        "description": "Research uses more of the plant’s existing information and can suggest details for more fields.",
+        "commits": [
+          "a15e26d46ae7a48200c32b4399c68ee0f8a3ce01",
+          "a4282e96b6f712caee31f17258c6be08bf3c4d2d"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Reviewing suggestions",
+        "description": "The Curator review screen makes proposed edits easier to inspect.",
+        "commits": [
+          "3db6104657963680705a425d5f13265689c178d6"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Research costs",
+        "description": "Fixed how Curator jobs record spending.",
+        "commits": [
+          "08ce3974c08f30e7ec7edda57f09358f70d7447b"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Reference image picker",
+        "description": "Choose a representative image for a plant definition from available photos.",
+        "commits": [
+          "1192eb20cb755b7a115c3e14a75dc0790d5aa6c6"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Unchanged suggestions",
+        "description": "The review queue skips proposals that would leave the record unchanged.",
+        "commits": [
+          "91e85251f75467f58cebdba6d34e518dd6cc11ce"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Open reviews",
+        "description": "A dashboard card shows outstanding reviews and opens the AI Curator.",
+        "commits": [
+          "cab6369083fd378d93fa783b3caae746cea1abf8",
+          "ba8d0342f70b1d8df45a034676320d0a981efcff"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Hybrid labels",
+        "description": "Plant labels include hybrid names and can be sorted by date.",
+        "commits": [
+          "bf203b4f57beaab52a577d8d319c595f77c87a65"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Photo blockers",
+        "description": "Curator jobs recognize an existing reference photo instead of continuing to request one.",
+        "commits": [
+          "93ff19ae13676d67f92bb678d682396f8b1c9aa8"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "iPhone camera experiment",
+        "description": "Direct camera capture for specimen photos was introduced and then withdrawn in the same update.",
+        "commits": [
+          "83ae44c404d3961f76f48fee28f2dfc70c165b4a",
+          "4300fac3f40edb50aea4a7c32346cd37ca504c46"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Mobile QR controls",
+        "description": "Corrected the actions available from a specimen’s QR code on phones.",
+        "commits": [
+          "8f2773730aeecf009214c731342b431f1991e170"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Mobile label PDFs",
+        "description": "Revised the mobile print flow so iOS downloads the label PDF for printing.",
+        "commits": [
+          "8fbd3c950df0f153eecb13525565f8b11af5f9ac",
+          "b9c8bedf47c8f2e1c292d476a05e58ff67583c08"
+        ]
+      }
     ]
   },
   {
@@ -659,13 +2282,31 @@
     "date": "2026-08-26",
     "title": "Meet the AI Curator",
     "notes": [
-      "The Curator can work on plant information in the background and avoid duplicate jobs."
-    ],
-    "revisions": [
-      "f7d8ab8ed150",
-      "25fee3feb608",
-      "89dfbac9c657",
-      "330a11b42b3f"
+      {
+        "category": "New feature",
+        "title": "AI Curator",
+        "description": "A background service researches plant information while you continue working.",
+        "commits": [
+          "89dfbac9c6572766d13212fa192d4ba722f4881b",
+          "330a11b42b3f24731d9b09d0b87ba29f5e909a9e"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Research shortcuts",
+        "description": "Open the relevant plant definition from its Curator job.",
+        "commits": [
+          "25fee3feb608f0d842a89e3e6b538bc77779f1cf"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Duplicate research",
+        "description": "Improved handling of duplicate jobs in the Curator queue.",
+        "commits": [
+          "f7d8ab8ed150c4a6b305ca03aa447c9fcdc48e33"
+        ]
+      }
     ]
   },
   {
@@ -673,11 +2314,22 @@
     "date": "2026-08-24",
     "title": "Care by location",
     "notes": [
-      "Related care tasks are grouped by location so you can work through one area at a time."
-    ],
-    "revisions": [
-      "d2d337929f31",
-      "c1d25a7e6143"
+      {
+        "category": "Feature upgrade",
+        "title": "Location groups",
+        "description": "The care queue groups plants under consistent location names.",
+        "commits": [
+          "c1d25a7e6143db4bd397a7c667a468cab77da748"
+        ]
+      },
+      {
+        "category": "Performance",
+        "title": "Large collections",
+        "description": "Reduced memory use in large views and improved the tools for measuring it.",
+        "commits": [
+          "d2d337929f3190f711d4ab25aded9f66a157fc8d"
+        ]
+      }
     ]
   },
   {
@@ -685,12 +2337,30 @@
     "date": "2026-08-19",
     "title": "Plant record readiness",
     "notes": [
-      "Check how complete a definition is and record cultivars even when the species is unknown."
-    ],
-    "revisions": [
-      "e728e39d0859",
-      "135fb81cb9c7",
-      "cfed88b4ad13"
+      {
+        "category": "New feature",
+        "title": "Combine specimens",
+        "description": "Merge duplicate records for the same specimen. This operation is permanent.",
+        "commits": [
+          "cfed88b4ad136e0758dd52131d456c8b75df543f"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Definition readiness",
+        "description": "A score helps identify plant definitions that still need information.",
+        "commits": [
+          "135fb81cb9c73079da9ad72d924cb160f672628e"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Cultivar names",
+        "description": "Display a cultivar name correctly even when the species name is unavailable.",
+        "commits": [
+          "e728e39d08592d0650c7e130309dedae3189faf4"
+        ]
+      }
     ]
   },
   {
@@ -698,10 +2368,14 @@
     "date": "2026-08-18",
     "title": "Unresolved species",
     "notes": [
-      "Save a named cultivar while you’re still researching its species."
-    ],
-    "revisions": [
-      "432802771a8d"
+      {
+        "category": "Feature upgrade",
+        "title": "Saving a cultivar without a species",
+        "description": "Keep a named cultivar on file while its species is still under investigation.",
+        "commits": [
+          "432802771a8de40f6315ff57d71f316c1121daf1"
+        ]
+      }
     ]
   },
   {
@@ -709,12 +2383,30 @@
     "date": "2026-08-11",
     "title": "Inside a substrate mix",
     "notes": [
-      "See the ingredients of a growing mix visually. Plant names can also be checked against botanical authorities."
-    ],
-    "revisions": [
-      "62734ede2346",
-      "33d715189c4b",
-      "4bfb7c123842"
+      {
+        "category": "New feature",
+        "title": "Taxonomic authorities",
+        "description": "Manage the sources used to check botanical names.",
+        "commits": [
+          "4bfb7c123842c98e06b489d0ea0cfc912715fad6"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Substrate suggestions",
+        "description": "Corrected growing mix recommendations returned by Magic Fill.",
+        "commits": [
+          "33d715189c4b99742922b8c04ef115573892476f"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Mix diagrams",
+        "description": "See the relative amounts of ingredients in a growing mix.",
+        "commits": [
+          "62734ede2346e1d58b95e28bfce5c755a4e39304"
+        ]
+      }
     ]
   },
   {
@@ -722,14 +2414,32 @@
     "date": "2026-08-10",
     "title": "Where a plant came from",
     "notes": [
-      "Record sellers and their storefronts separately for a clearer purchase history."
-    ],
-    "revisions": [
-      "2c88bc3bf47d",
-      "66ae0943b048",
-      "a8d67901fab2",
-      "320d2fe77687",
-      "56762205d1a3"
+      {
+        "category": "Feature upgrade",
+        "title": "Seller history",
+        "description": "Record the seller separately from the storefront used to purchase a plant.",
+        "commits": [
+          "66ae0943b048bfc0aa5d3cd684b72e404ef4ce1b",
+          "56762205d1a38849574fb0f9303df25d239c746a"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Substrate library",
+        "description": "Save growing mixes and review which ones a plant has been potted in over time.",
+        "commits": [
+          "320d2fe776872cc4ff94f996e69a751cf4437a15"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "New installations",
+        "description": "Corrected the order and names of database updates for growing mixes and purchase history.",
+        "commits": [
+          "2c88bc3bf47d8789f7a0b30750fd518859f6266d",
+          "a8d67901fab2acaad35dfb965399afe71e01a153"
+        ]
+      }
     ]
   },
   {
@@ -737,10 +2447,14 @@
     "date": "2026-07-27",
     "title": "Exact purchase prices",
     "notes": [
-      "Include cents when recording what you paid for a plant."
-    ],
-    "revisions": [
-      "8a57ac9d8d04"
+      {
+        "category": "Bug fix",
+        "title": "Exact prices",
+        "description": "Enter cents as well as whole currency amounts when recording a purchase.",
+        "commits": [
+          "8a57ac9d8d04799afe4ee0cd904a34c315715e3c"
+        ]
+      }
     ]
   },
   {
@@ -748,10 +2462,14 @@
     "date": "2026-07-24",
     "title": "Visual tag filters",
     "notes": [
-      "See matching plants as you change tag filters."
-    ],
-    "revisions": [
-      "63d3baf8a50a"
+      {
+        "category": "Feature upgrade",
+        "title": "Live tag filters",
+        "description": "Matching plants update as you select or remove visual tag filters.",
+        "commits": [
+          "63d3baf8a50af95de3d05fc36f68de3dc3733983"
+        ]
+      }
     ]
   },
   {
@@ -759,12 +2477,23 @@
     "date": "2026-07-21",
     "title": "Treatment records",
     "notes": [
-      "Plan and record treatments for plants in your collection."
-    ],
-    "revisions": [
-      "275d99e874d0",
-      "113e175c95fe",
-      "d23f1b897eb4"
+      {
+        "category": "New feature",
+        "title": "Plan a course of treatment",
+        "description": "Plan treatments and track their progress for the plants involved.",
+        "commits": [
+          "113e175c95fe3a32552c69788172a7e5f2e54e55",
+          "d23f1b897eb41ba7ba6918f68370a323e4da7dce"
+        ]
+      },
+      {
+        "category": "Performance",
+        "title": "Building updates",
+        "description": "Reduced the memory needed to build application containers.",
+        "commits": [
+          "275d99e874d0b2745741fe93ff90e965a0e27a19"
+        ]
+      }
     ]
   },
   {
@@ -772,16 +2501,41 @@
     "date": "2026-07-20",
     "title": "Colorful tags and wishlist cards",
     "notes": [
-      "Choose from more tag icons and colors and find wishlist exports more easily."
-    ],
-    "revisions": [
-      "7a0523113c22",
-      "92857453ce04",
-      "c870d8996999",
-      "e0e18ded9862",
-      "47551667652c",
-      "2cd12f41fe8d",
-      "c807eb18db63"
+      {
+        "category": "Bug fix",
+        "title": "Wishlist links",
+        "description": "Fixed navigation to the wishlist and its export downloads.",
+        "commits": [
+          "2cd12f41fe8daccb5211ece2ca3287b4bd748813",
+          "c807eb18db63c12e3d9e65c0e445e88bce31e8ee"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Measurement preferences",
+        "description": "Choose the units you prefer for displayed measurements.",
+        "commits": [
+          "47551667652c99088733625433c472268b95aeb2"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Wishlist cards",
+        "description": "Rearranged wishlist details for quicker comparison.",
+        "commits": [
+          "e0e18ded9862cc2c5602fa913b4fe711f5d3f8bb"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Plant tags",
+        "description": "Organize definitions with structured tags and choose colors and icons from a visual picker.",
+        "commits": [
+          "7a0523113c225947579c780976bc03ad2a21d5b4",
+          "92857453ce04f521894665acf6b8d067d2afa89e",
+          "c870d8996999b7c9a1c1f1b89c2a995eba524c9d"
+        ]
+      }
     ]
   },
   {
@@ -789,15 +2543,54 @@
     "date": "2026-07-19",
     "title": "From wishlist to collection",
     "notes": [
-      "Track a plant through the acquisition pipeline and keep its source alongside the specimen."
-    ],
-    "revisions": [
-      "1e37207603cf",
-      "fab7f9881103",
-      "275436e47d48",
-      "4dc8a92c21a4",
-      "bc51872f60fa",
-      "fb1526f565fb"
+      {
+        "category": "New feature",
+        "title": "Acquisition pipeline",
+        "description": "Track prospective plants from initial interest through acquisition.",
+        "commits": [
+          "fb1526f565fb1a0ed7115f31fcf3fe611c17d408"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Location suitability",
+        "description": "Compare environmental conditions in a location with a plant’s needs.",
+        "commits": [
+          "bc51872f60fa2ea73af88a38d330f5fa45b2e9cb"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Acquisition history",
+        "description": "Record where a plant came from in dedicated fields.",
+        "commits": [
+          "4dc8a92c21a4d5b635cc1bc8bfcda2321182c16e"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Fulfilling a wish",
+        "description": "Carry a wishlist item into the acquisition process without starting from scratch.",
+        "commits": [
+          "275436e47d48fb8724f73b39dba4f575787167a2"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Protect existing entries",
+        "description": "Magic Fill uses consistent safeguards before replacing information you’ve entered.",
+        "commits": [
+          "fab7f98811032cd507d695bc04bfff6ebfa83fc9"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Specimen labels",
+        "description": "Find acquisition labels on the individual plant record.",
+        "commits": [
+          "1e37207603cfb232ea0720a3fca6d82b6de64640"
+        ]
+      }
     ]
   },
   {
@@ -805,10 +2598,14 @@
     "date": "2026-07-13",
     "title": "Large care queues",
     "notes": [
-      "Opening a long list of care tasks uses less server memory."
-    ],
-    "revisions": [
-      "2225e91f010a"
+      {
+        "category": "Performance",
+        "title": "Less memory per visit",
+        "description": "The queue uses less memory when many plants need care at once.",
+        "commits": [
+          "2225e91f010afbf0e56f1a680b8a326c4822268e"
+        ]
+      }
     ]
   },
   {
@@ -816,10 +2613,14 @@
     "date": "2026-07-10",
     "title": "Collection activity",
     "notes": [
-      "AxilDB began recording different kinds of activity in a common format."
-    ],
-    "revisions": [
-      "cb12bb79f4ae"
+      {
+        "category": "Administration",
+        "title": "Collection events",
+        "description": "A common recording system tracks different kinds of activity together.",
+        "commits": [
+          "cb12bb79f4aeee8cb23b8702519315cf5943a91d"
+        ]
+      }
     ]
   },
   {
@@ -827,11 +2628,22 @@
     "date": "2026-07-09",
     "title": "Fertilizer products",
     "notes": [
-      "Record product details and use fertilizer recommendations when planning care."
-    ],
-    "revisions": [
-      "47dd1aa23b03",
-      "7fbff2755c57"
+      {
+        "category": "New feature",
+        "title": "Fertilizer library",
+        "description": "Keep fertilizer products together and refer to feeding recommendations in care guidance.",
+        "commits": [
+          "7fbff2755c5728482d3be51b86fe48bd469c0009"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Fertilizer analysis",
+        "description": "Magic Fill can help interpret the details of a fertilizer product.",
+        "commits": [
+          "47dd1aa23b0386d45c87bcb594a85e9fc46e6695"
+        ]
+      }
     ]
   },
   {
@@ -839,11 +2651,22 @@
     "date": "2026-07-07",
     "title": "Conditions during care",
     "notes": [
-      "Record changes in a plant’s condition from the care queue. Desktop cards have a clearer layout."
-    ],
-    "revisions": [
-      "8157837c326c",
-      "25001f6e05cb"
+      {
+        "category": "New feature",
+        "title": "Condition updates",
+        "description": "Record a plant’s condition while going through the care queue.",
+        "commits": [
+          "25001f6e05cbcbe7f6ceeaf070e5cfd29e6d4e6b"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Desktop queue",
+        "description": "Care cards make better use of a wider screen.",
+        "commits": [
+          "8157837c326ce4f18c28c78511f8492ab141aeb3"
+        ]
+      }
     ]
   },
   {
@@ -851,13 +2674,32 @@
     "date": "2026-06-29",
     "title": "Quiet Days",
     "notes": [
-      "Set days aside and review how changes to a care schedule affect upcoming tasks."
-    ],
-    "revisions": [
-      "0643ae6530a0",
-      "473699429ab4",
-      "64ec6b3a3802",
-      "61772416a9b5"
+      {
+        "category": "New feature",
+        "title": "Set aside days off",
+        "description": "Set aside days when routine care should not be scheduled.",
+        "commits": [
+          "61772416a9b599b72023a7ed872444a65a99fde8"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Schedule synchronization",
+        "description": "Bring existing care schedules into line with a shared interval.",
+        "commits": [
+          "64ec6b3a3802dcfe0665765a2bb94a9b9bb03ff9",
+          "61772416a9b599b72023a7ed872444a65a99fde8"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Reviewing schedule changes",
+        "description": "Selected filters and checkboxes carry through to the review before intervals are applied.",
+        "commits": [
+          "0643ae6530a0ed64cb225048b292b7c1e39a8b77",
+          "473699429ab42663fda9fd58934fd40cd9d5f3d1"
+        ]
+      }
     ]
   },
   {
@@ -865,10 +2707,14 @@
     "date": "2026-06-17",
     "title": "Consistent workflow cards",
     "notes": [
-      "Action buttons line up across workflow cards."
-    ],
-    "revisions": [
-      "aac8cac0b837"
+      {
+        "category": "Feature upgrade",
+        "title": "Workflow controls",
+        "description": "Common actions stay in the same place from one workflow card to the next.",
+        "commits": [
+          "aac8cac0b837eb2dd564c06c807e6b2a761530a7"
+        ]
+      }
     ]
   },
   {
@@ -876,26 +2722,87 @@
     "date": "2026-06-16",
     "title": "Greenhouse rounds",
     "notes": [
-      "Record care for multiple plants by location and organize collection exhibits."
-    ],
-    "revisions": [
-      "2f1be0b23c63",
-      "c8a228dd16d3",
-      "efc6a012f57a",
-      "4876d4cfec4a",
-      "7d868e765ef2",
-      "443ebd34a869",
-      "db81ece0f125",
-      "ad8d425f485d",
-      "fccbc026bc5a",
-      "28f465f20c96",
-      "443a9281f5d5",
-      "6af00c2f423c",
-      "fb74591c50dc",
-      "abeb8916bb7e",
-      "74fdb0058809",
-      "d637f75a53fd",
-      "2adef6508447"
+      {
+        "category": "New feature",
+        "title": "Collection exhibits",
+        "description": "Curate a selection of plants to show together as an exhibit.",
+        "commits": [
+          "2adef6508447d3f4af9fdda0bb9b5edea6d3c79f"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Exhibit subscriptions",
+        "description": "Visitors can subscribe to exhibit digests. Corrected the layout and controls for sharing.",
+        "commits": [
+          "6af00c2f423c6d97d9f9d0ee1cdf94dfca1c8aa4",
+          "74fdb005880992fde13f2471e9fc2de852267a7a",
+          "d637f75a53fdca5cbad99d2b521350f2f6e1dbc0"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Exhibit PDFs",
+        "description": "Export an exhibit with notes and links. The print layout uses the app’s fonts and handles page breaks more reliably.",
+        "commits": [
+          "443ebd34a869369ff9615db1f7114049c090372b",
+          "ad8d425f485d1e41ae245f39637821de7244c740",
+          "28f465f20c96d77c7f1c257ee13336c005090c92",
+          "443a9281f5d5b5d86bf052892cd63e9bf62a3a65",
+          "fb74591c50dcaf5d627f35717fb9c840fcef4f59",
+          "d637f75a53fdca5cbad99d2b521350f2f6e1dbc0"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Public exhibits",
+        "description": "Shared exhibit pages use a consistent light appearance for visitors.",
+        "commits": [
+          "abeb8916bb7e0fe46d76efadddd6480cecb81b2d"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Choosing exhibit plants",
+        "description": "A redesigned builder makes it easier to assemble a selection and read it in dark mode.",
+        "commits": [
+          "7d868e765ef2746105eabc7e1e4acb1f1cba2656",
+          "db81ece0f125baac91f1cfc87e64da00af0edda4"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Care by location",
+        "description": "Record the same care for several plants in a selected area.",
+        "commits": [
+          "fccbc026bc5aa15660c8ed59e3178662f71e3b9b"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Backup management",
+        "description": "Refined the controls for reviewing and managing saved backups.",
+        "commits": [
+          "4876d4cfec4a502387222ce8f3b43a51c6438478"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Public feature guide",
+        "description": "Updated the welcome page to introduce the latest tools.",
+        "commits": [
+          "efc6a012f57aa51433c069317522b7b4672e3e37"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Greenhouse routines",
+        "description": "Use dedicated workflows to organize recurring greenhouse work.",
+        "commits": [
+          "2f1be0b23c639e43b00d28b68462f34056cc8a27",
+          "c8a228dd16d30793ae8a29d3295e4f5e60f23e23"
+        ]
+      }
     ]
   },
   {
@@ -903,16 +2810,48 @@
     "date": "2026-06-15",
     "title": "Propagation links",
     "notes": [
-      "Follow the connection between a propagation and its parent. Administrators can access backups in the browser."
-    ],
-    "revisions": [
-      "15e1877aca3b",
-      "03c361175efc",
-      "d770a61e338c",
-      "4367c0c85f4d",
-      "cf8295a2155b",
-      "d3710ef86e47",
-      "78c54b76a0b5"
+      {
+        "category": "Bug fix",
+        "title": "Plant identifiers",
+        "description": "Specimen IDs and mother plant codes display consistently.",
+        "commits": [
+          "78c54b76a0b557883fb73cd7defdfe87e2aa4351"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Daily care timing",
+        "description": "The queue uses more consistent timing when determining today’s work.",
+        "commits": [
+          "d3710ef86e471527c2d68a6a1e021fe073f095c7"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Backup recovery",
+        "description": "Administrators can access saved backups through the browser and manage restore requests.",
+        "commits": [
+          "15e1877aca3b354ba2624e47e48d3d5bdde8b6d6",
+          "cf8295a2155b60ef04e83724175c20b1abfa221f"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Find the parent specimen",
+        "description": "Corrected parent relationships between plant instances and their propagations.",
+        "commits": [
+          "4367c0c85f4d68e97f6f12a1289cd7e3c1a5c4d6"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Quick plant previews",
+        "description": "Hover over a plant ID to inspect it without leaving the page. Recent activity stays compact without previews.",
+        "commits": [
+          "03c361175efc62e7407243edae629e8deb6df968",
+          "d770a61e338c985f9ba991c24bf1a56af3b834f4"
+        ]
+      }
     ]
   },
   {
@@ -920,12 +2859,23 @@
     "date": "2026-06-12",
     "title": "Server incident timeline",
     "notes": [
-      "Administrators can follow the sequence of events around a server problem."
-    ],
-    "revisions": [
-      "affdf61d3ecc",
-      "aeddd87aa225",
-      "9746d05f539c"
+      {
+        "category": "Feature upgrade",
+        "title": "Regenerate controls",
+        "description": "A compact icon identifies actions that create a fresh result.",
+        "commits": [
+          "9746d05f539cbcfee9599ffca863f9f2e1a76fce"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Incident timeline",
+        "description": "Follow the sequence of events around a server problem from a single page.",
+        "commits": [
+          "affdf61d3ecc0f5c99d1e07b5c5a96d652567fa0",
+          "aeddd87aa2259d0f42bf91a2693cc792166aa54c"
+        ]
+      }
     ]
   },
   {
@@ -933,18 +2883,57 @@
     "date": "2026-06-11",
     "title": "Location maps",
     "notes": [
-      "Use clearer location labels and codes. Menus fit better on smaller screens."
-    ],
-    "revisions": [
-      "f2b3cac9c9ab",
-      "36d3c7f18d5f",
-      "da893934a9b3",
-      "aa8f24dc6f79",
-      "f80733416c6e",
-      "8e82ba17608b",
-      "ca6bac3bf627",
-      "0040c4b18daf",
-      "fc2925122e30"
+      {
+        "category": "Bug fix",
+        "title": "Mobile menus",
+        "description": "Menus fit the visible screen without creating horizontal scrolling.",
+        "commits": [
+          "f2b3cac9c9abe4e0bf0f9924fea3071e230fad81",
+          "fc2925122e30c0fe616e2367a80add861d32613c"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Current instructions",
+        "description": "The user guide covers the latest collection features.",
+        "commits": [
+          "0040c4b18dafc3c8b6d7e271593958cc2cf2b3da"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Screenshot navigation",
+        "description": "Documentation capture can continue when a page has loaded but background requests remain active.",
+        "commits": [
+          "ca6bac3bf6276090565476cf60379c18feb11b72"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Organize nested locations",
+        "description": "Arrange locations inside larger areas so a plant’s place in the collection is easier to follow.",
+        "commits": [
+          "aa8f24dc6f793635dfb6f6b90bfa20c47a916659",
+          "f80733416c6e58e8ee00c8f414a3ae8ce7ca0fb3",
+          "8e82ba17608b6896687a4d8de26ad8aa99e83f62"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Reorganizing locations",
+        "description": "Drag locations into position in the location manager.",
+        "commits": [
+          "da893934a9b3d4367ada025f656d1d32ba8bae75"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Location identification",
+        "description": "Clearer labels and codes distinguish locations with similar names.",
+        "commits": [
+          "36d3c7f18d5f6cebbad9cf717a0d104ce9976158"
+        ]
+      }
     ]
   },
   {
@@ -952,18 +2941,50 @@
     "date": "2026-06-10",
     "title": "Photo captions",
     "notes": [
-      "Generate captions from plant image checks and give Sunshine to individual specimens."
-    ],
-    "revisions": [
-      "861456fabfa1",
-      "f8c556603988",
-      "744649e8d915",
-      "3216687ccb16",
-      "4bbd727a2235",
-      "d36f7db1fd2c",
-      "7a50fef05387",
-      "151abd30de82",
-      "2b022e4ff053"
+      {
+        "category": "Feature upgrade",
+        "title": "Sunshine for specimens",
+        "description": "Give Sunshine to a particular specimen using the sun icon beside its other actions.",
+        "commits": [
+          "744649e8d915cedf5c2bd562970ce978009f66b0",
+          "7a50fef05387b1c866d5ca8e2971d9159af340ff",
+          "2b022e4ff0534dc906339726cb889e9e930a6454"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Recent appreciation",
+        "description": "Sunshine appears in recent activity with cards designed for dark mode too.",
+        "commits": [
+          "d36f7db1fd2cce622ed621a9150c50a79da4108e",
+          "151abd30de8267b68e6d56202e5ca720ffc5e88b"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Edit a suggested caption",
+        "description": "Generate a draft caption during a plant image check and edit it before keeping it.",
+        "commits": [
+          "3216687ccb164623521d6b1bd890189ac282c023",
+          "4bbd727a223547f481744391739032406755bbaa"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Established propagations",
+        "description": "Mark the point when a propagation has become established.",
+        "commits": [
+          "f8c556603988cefa7d5707a9f39a4c91fe6e7028"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Phone cards",
+        "description": "Cards stay within the phone screen instead of stretching the page sideways.",
+        "commits": [
+          "861456fabfa1717b43c11b0428e6cb09a0bb685b"
+        ]
+      }
     ]
   },
   {
@@ -971,18 +2992,64 @@
     "date": "2026-06-09",
     "title": "Identification history",
     "notes": [
-      "Revisit past ID My Plant results and choose whether to receive Sunshine notifications."
-    ],
-    "revisions": [
-      "ed78138b5b41",
-      "b384a8647068",
-      "3ab93ef70a90",
-      "a36760c83913",
-      "39094100dc3b",
-      "4d94e8ac8cf2",
-      "d4daaa5be460",
-      "dd4374ce19f6",
-      "781ab85d4ac0"
+      {
+        "category": "Feature upgrade",
+        "title": "Sunshine alerts",
+        "description": "Choose whether to get a push notification when someone leaves Sunshine.",
+        "commits": [
+          "781ab85d4ac03c38f738572e7d6343da7605b3ca"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Email opt-outs",
+        "description": "Added checks around requests to stop care digest emails.",
+        "commits": [
+          "dd4374ce19f68e72745cb6e2381c6733d2732312"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Collection digest",
+        "description": "Receive a summary of collection changes in one message.",
+        "commits": [
+          "d4daaa5be4601a843cefe90c4948706aa03e7502"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Image moderation",
+        "description": "Uploaded images go through two levels of review in the background.",
+        "commits": [
+          "3ab93ef70a90470e2a681c07732f5015a57af00e",
+          "4d94e8ac8cf2686f6746c5a8ce18eb4832dd6fa3"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Revisit earlier results",
+        "description": "Return to earlier ID My Plant requests and review their results.",
+        "commits": [
+          "39094100dc3baad9dbd5a61d700f6e56f368722c"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Photo and Sunshine controls",
+        "description": "Leaving Sunshine keeps the page at the same position, near the image you were viewing.",
+        "commits": [
+          "ed78138b5b41120e361536063a757830524b1d57",
+          "a36760c83913bb149119533b3c6609f0354d1ce2"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Unused images",
+        "description": "Administrators can locate and clean up images no longer tied to records.",
+        "commits": [
+          "b384a86470689943b5bc55ee15b390fe22f7f5c4"
+        ]
+      }
     ]
   },
   {
@@ -990,15 +3057,55 @@
     "date": "2026-06-08",
     "title": "Plant definitions and briefings",
     "notes": [
-      "Work with validated definitions and follow plant references from collection briefings."
-    ],
-    "revisions": [
-      "cf81a238d370",
-      "c632fb8d79b7",
-      "92dab5975745",
-      "3a3db2ee1b74",
-      "4ea057cd71ff",
-      "4bd90e3ee7d0"
+      {
+        "category": "Bug fix",
+        "title": "Briefing references",
+        "description": "Plant IDs in briefings point to the intended records.",
+        "commits": [
+          "4bd90e3ee7d08c128e8497e53afd731c368167a1"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Digest opt-outs",
+        "description": "Corrected how requests to stop receiving summaries are applied.",
+        "commits": [
+          "4bd90e3ee7d08c128e8497e53afd731c368167a1"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Validated definitions",
+        "description": "Keep checked plant definitions available as references.",
+        "commits": [
+          "4ea057cd71ff020f77ab7dfb4b164cf7b8aab880"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Help in dark mode",
+        "description": "Increased the contrast of tooltip text against dark backgrounds.",
+        "commits": [
+          "3a3db2ee1b7487dd5338f7d85a6f38d52c4ba852"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Sunshine",
+        "description": "Show appreciation for a plant using a visible Sunshine button and return to your place afterward.",
+        "commits": [
+          "cf81a238d3708eeaf7f27dc6f4b8b3f36074911d",
+          "92dab59757456527001130ba4f587fe768e1f9c5"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Briefing language",
+        "description": "Daily summaries use more conversational phrasing.",
+        "commits": [
+          "c632fb8d79b79822665efd0c5096b4d755f9044c"
+        ]
+      }
     ]
   },
   {
@@ -1006,16 +3113,41 @@
     "date": "2026-06-02",
     "title": "Clearer briefings",
     "notes": [
-      "Longer collection briefings are less likely to be cut short. Identification results use more consistent capitalization."
-    ],
-    "revisions": [
-      "145ee53d138f",
-      "551e64e18b1d",
-      "12a8048572b5",
-      "594f6eb5b644",
-      "96119dd47ac1",
-      "5862e3704a85",
-      "1a8c6e7a25b4"
+      {
+        "category": "Bug fix",
+        "title": "Collection selection",
+        "description": "The selector has a clearer label and respects the designated default collection.",
+        "commits": [
+          "5862e3704a854625b7a72aaaea0e222f393971bf",
+          "1a8c6e7a25b429ac8c9a7f7e1c8f0e957dacaf86"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "ID My Plant",
+        "description": "Ask for help identifying a plant and follow progress in the identification window.",
+        "commits": [
+          "12a8048572b5678c5c0246af10967f1d4ae7e55d",
+          "96119dd47ac1133c05c66ac063e99fd831673afe"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Complete briefings",
+        "description": "Long summaries are less likely to end mid-sentence. Progress appears while a new briefing is prepared.",
+        "commits": [
+          "551e64e18b1d605c0e6a1744393c4952884408a0",
+          "594f6eb5b644417b17be72a8e9ecac20b588112f"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Name capitalization",
+        "description": "Identification results follow consistent capitalization for botanical names.",
+        "commits": [
+          "145ee53d138f8c1f1c1c6326e4471d6575a076c5"
+        ]
+      }
     ]
   },
   {
@@ -1023,29 +3155,110 @@
     "date": "2026-06-01",
     "title": "Push notifications",
     "notes": [
-      "Receive alerts on supported devices and browse a more compact activity timeline."
-    ],
-    "revisions": [
-      "5e750db28315",
-      "f66ed97bda0c",
-      "df7d86614e5a",
-      "496ad9e7624a",
-      "0ca192af1435",
-      "6d72db7a3413",
-      "4e25dfc4cbc2",
-      "a68bdf46e3e0",
-      "52860fe1b861",
-      "1b95d8e3970e",
-      "a20f2548d308",
-      "4e5ef3f06dd6",
-      "396e763d55a6",
-      "e9a130f69fec",
-      "b7d57eb6606c",
-      "bd54ebe65945",
-      "3da8615c09f9",
-      "6b4c25fa49b2",
-      "9ff9de038b92",
-      "f3f36bb2ba88"
+      {
+        "category": "New feature",
+        "title": "Alerts on your devices",
+        "description": "Receive alerts on supported devices and see whether changes to notification settings were saved.",
+        "commits": [
+          "3da8615c09f9922dca10124d061acdfe65a1db31",
+          "f3f36bb2ba889c7e45e00eea5f3f2b40155692c4"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "iPhone home screen",
+        "description": "An AxilDB icon identifies the saved app on iOS.",
+        "commits": [
+          "9ff9de038b92cb8119c2ecca4b0fdd4d99cdd92e"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Dashboard totals",
+        "description": "Corrected the counts shown on the dashboard’s summary cards.",
+        "commits": [
+          "6b4c25fa49b2cf85551005a76b760e3e128dd892"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Database upgrades",
+        "description": "Additional checks protect existing databases when production changes are applied.",
+        "commits": [
+          "bd54ebe65945a62c25f7cf7eaa30f68b8dd2ec5a"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Export definitions",
+        "description": "Download plant definitions as a spreadsheet-friendly CSV file.",
+        "commits": [
+          "b7d57eb6606cced4a926d1e3d32784fe892535ef"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Duplicate definitions",
+        "description": "Combine overlapping definitions instead of maintaining two records for one plant.",
+        "commits": [
+          "e9a130f69fecbf59068af70ae9ed87d1fbc4d3ed"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Welcome cards",
+        "description": "The last row of features fits the available width.",
+        "commits": [
+          "396e763d55a624716ce96e65d2e4532dc66419b5"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Propagation records",
+        "description": "The list includes acquired propagations. The card no longer offers a direct delete action.",
+        "commits": [
+          "a20f2548d3080d95cf3411524f5bd8ffb64c4f2d",
+          "4e5ef3f06dd692e53133409605a8cd56219554ef"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Digest delivery",
+        "description": "Choose the time of day to receive the care summary.",
+        "commits": [
+          "1b95d8e3970e2b3ff73c6ad25c6dcc870daebc69"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Daily briefing",
+        "description": "Read a formatted overview of the day’s collection activity.",
+        "commits": [
+          "a68bdf46e3e0fbdfde5de5e05c2ab51f5166c871",
+          "52860fe1b861b47cc9b7fb0790cbd2853bf10d58"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Briefing permissions",
+        "description": "Only server administrators can request a replacement briefing.",
+        "commits": [
+          "4e25dfc4cbc29c52f9c0671b82cb2c6487c1af59"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Plant health timeline",
+        "description": "Follow health changes in order and open event details. Markers align with the timeline and details fit in the available space.",
+        "commits": [
+          "5e750db28315aa5509d95d064f6efab214f256c1",
+          "f66ed97bda0c1e63eca14d324fef5463207b2ab5",
+          "df7d86614e5a51e1e5191b6d074f6bb57f2553f1",
+          "496ad9e7624aab359d8ba94a8e3a70711e7ac0d4",
+          "0ca192af14352293168089329c9aba1a21ff9f38",
+          "6d72db7a341334657b2ee772c115ac4d910975fd"
+        ]
+      }
     ]
   },
   {
@@ -1053,13 +3266,38 @@
     "date": "2026-05-31",
     "title": "Reminders in local time",
     "notes": [
-      "Reminders follow your time zone. Choose the orientation when exporting labels."
-    ],
-    "revisions": [
-      "76a22063be2c",
-      "e6f6e74f55a9",
-      "3b5c49a7781b",
-      "12eaa96fcfe1"
+      {
+        "category": "Feature upgrade",
+        "title": "Sidebar controls",
+        "description": "Utility links and actions on cards take up less space.",
+        "commits": [
+          "12eaa96fcfe11dc1151f039ce2ecc16e088b12db"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Label orientation",
+        "description": "Choose portrait or landscape when exporting labels.",
+        "commits": [
+          "3b5c49a7781b0ca3178758878b3fb15bf79b37ef"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Email alerts",
+        "description": "The application can send email when supported events occur.",
+        "commits": [
+          "e6f6e74f55a90b6559443c592c40ebbc812159ee"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Local reminders",
+        "description": "Reminder timing follows the selected time zone.",
+        "commits": [
+          "76a22063be2c336eeb33556af3e6187cc3ff563b"
+        ]
+      }
     ]
   },
   {
@@ -1067,10 +3305,14 @@
     "date": "2026-05-26",
     "title": "Privacy and terms",
     "notes": [
-      "Read the privacy policy and terms from within AxilDB."
-    ],
-    "revisions": [
-      "75d602bffdf9"
+      {
+        "category": "Documentation",
+        "title": "Read the site policies",
+        "description": "Read the site’s privacy policy and terms directly in the application.",
+        "commits": [
+          "75d602bffdf990efeee2aff0675bc18f7fb720b8"
+        ]
+      }
     ]
   },
   {
@@ -1078,23 +3320,90 @@
     "date": "2026-05-25",
     "title": "Printable labels",
     "notes": [
-      "Choose a print format for plant labels. Care sheets reflect inherited care instructions."
-    ],
-    "revisions": [
-      "5608df6d32cb",
-      "a17038645edb",
-      "71c1ef833e97",
-      "23e83efafffc",
-      "feb510dc1a1a",
-      "4f3692ce7323",
-      "792f8cad63b7",
-      "8101d810a49a",
-      "32b8a1e9bc4f",
-      "c997ac8310e9",
-      "a087676a9fe6",
-      "e421020b1f97",
-      "f4a62e06a77b",
-      "a42a3a7cba8e"
+      {
+        "category": "Bug fix",
+        "title": "Inherited instructions",
+        "description": "Care sheets include guidance passed down from the plant definition.",
+        "commits": [
+          "a42a3a7cba8e8e9d838c18ff0f4ee2181df6ea20"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Propagation total",
+        "description": "Acquired propagations count toward the dashboard total under a shorter label.",
+        "commits": [
+          "a087676a9fe62e4f79b273492e0189e9e6f5bc23",
+          "f4a62e06a77b057ec814e48d8f6843dd22425f1a"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Printed checklists",
+        "description": "The checklist action and printed rows line up with the intended tasks.",
+        "commits": [
+          "e421020b1f971b59ab0252fa2c0a9b10390a98b7"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Sidebar counts",
+        "description": "Badges show how many items are in a section before you open it.",
+        "commits": [
+          "c997ac8310e989bf216e96c36944c4f54c9fd3a8"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Default collection",
+        "description": "A server administrator can choose which collection opens by default.",
+        "commits": [
+          "32b8a1e9bc4f3ef02db7416d00028f719b8771f3"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Label formats",
+        "description": "Choose a print format that suits your plant labels.",
+        "commits": [
+          "8101d810a49af60925964d2c1be8b13561a429a8"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Definition photos",
+        "description": "The gallery now includes reference images from plant definitions.",
+        "commits": [
+          "792f8cad63b78f61185a9179691605ee4b875d48"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Finding the manual",
+        "description": "Updated the welcome page and its entry points to the user guide.",
+        "commits": [
+          "4f3692ce7323facdc13fba9cd7072197e576cf0f"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Typography",
+        "description": "Shared lettering and spacing make headings and body text more consistent.",
+        "commits": [
+          "feb510dc1a1ab5934de2d3b373cb8436175aa735"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Dark mode",
+        "description": "Choose a dark interface with adjusted contrast. The public welcome page keeps its light design.",
+        "commits": [
+          "5608df6d32cb6778838f0c345e3fab2bf5992b3b",
+          "a17038645edbcb698c12facf45dbdce2bcf45ddd",
+          "71c1ef833e97bf89cf1084d8e388ff1186c53106",
+          "23e83efafffcfdff5b5c8a34494879c501cdd3d0"
+        ]
+      }
     ]
   },
   {
@@ -1102,11 +3411,30 @@
     "date": "2026-05-24",
     "title": "Care while you’re away",
     "notes": [
-      "Prepare care sheets and sitter plans to share instructions with someone looking after your plants."
-    ],
-    "revisions": [
-      "fd7aaff56aeb",
-      "8e794561f4d1"
+      {
+        "category": "Bug fix",
+        "title": "Propagation filters",
+        "description": "The dashboard includes propagations acquired from another source when filtering activity.",
+        "commits": [
+          "8e794561f4d169afc19726fe2a55c6c349a1718a"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Care sheets",
+        "description": "Gather a plant’s care instructions into a sheet you can share.",
+        "commits": [
+          "fd7aaff56aeb11462f51fb00899bc39c06b133e5"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Sitter plans",
+        "description": "Prepare a list of tasks for someone looking after the collection while you’re away.",
+        "commits": [
+          "fd7aaff56aeb11462f51fb00899bc39c06b133e5"
+        ]
+      }
     ]
   },
   {
@@ -1114,17 +3442,49 @@
     "date": "2026-05-23",
     "title": "Remembered sorting",
     "notes": [
-      "Keep the order you prefer in different sections and return to your place after more actions."
-    ],
-    "revisions": [
-      "07c8d784090a",
-      "4b7a16c89b14",
-      "5fae470ba98e",
-      "6eb9267081e5",
-      "0462064cbd5b",
-      "a493cda052a4",
-      "0aa5bd3eb1d4",
-      "730bcddeca13"
+      {
+        "category": "Feature upgrade",
+        "title": "Saved sorting",
+        "description": "Each section remembers how you last arranged its records.",
+        "commits": [
+          "730bcddeca134e5bc24ebd1bec726ac81f359988"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Photo framing",
+        "description": "Adjust the crop used on a card and keep the image inside its frame.",
+        "commits": [
+          "6eb9267081e59c957cdb0090486b7ae2a3632559",
+          "a493cda052a429aaf3c8b31298f1ee83b854ff5e"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Keeping your place",
+        "description": "After a page action, the view returns to the part of the page you were using.",
+        "commits": [
+          "0462064cbd5b4e04d3e1e0357d2f6697d525812d"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Green Thumb requests",
+        "description": "A confirmation window explains the action before it runs. Each collection has its own request limit.",
+        "commits": [
+          "4b7a16c89b148ae214741a68f8150fbada8b09fe",
+          "0aa5bd3eb1d49d1fe6cfe0ec6fb85b25cf33099a"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Care documentation",
+        "description": "The manual and welcome page explain the new care tools.",
+        "commits": [
+          "07c8d784090acc0de97935f4dce09f41017271c1",
+          "5fae470ba98e1230cb57e74b7c67f90489fc0fab"
+        ]
+      }
     ]
   },
   {
@@ -1132,24 +3492,84 @@
     "date": "2026-05-22",
     "title": "Green Thumb and the manual",
     "notes": [
-      "Get help with care, see specimen photos on reminder cards and browse the user manual."
-    ],
-    "revisions": [
-      "3b654a2b9a7b",
-      "8720668f3baf",
-      "b16a77a1ff6a",
-      "a1e01fd7b002",
-      "0fcda791dd3b",
-      "7cbcb4604e1a",
-      "9cab6fc91c98",
-      "de8b09a61389",
-      "f127908bf396",
-      "3fb800b56968",
-      "64bde19371a1",
-      "1852e049ae13",
-      "edc0e1d6e474",
-      "524a98a91b92",
-      "0d9c164cf48f"
+      {
+        "category": "New feature",
+        "title": "Generated manual",
+        "description": "A dedicated documentation task builds the manual and makes its output available outside the container.",
+        "commits": [
+          "edc0e1d6e474e6cf218b8721e234ae9b66d0debc",
+          "524a98a91b9271d999f3a42206f3bd3669e88ae7",
+          "0d9c164cf48f566525f467dc3a548754407c545a"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Screenshot sign-in",
+        "description": "The documentation tool waits for login and two-step verification and gives clearer diagnostics when either fails.",
+        "commits": [
+          "9cab6fc91c9858869cd78e137f540b432e907f2a",
+          "de8b09a6138942f864fa022355bb9278a0a0d8b2",
+          "f127908bf396a903548b6dc5784df6e39015d01c",
+          "3fb800b56968981f717831b3d03d5ba99f9deac1",
+          "1852e049ae13671808cd2a449bdc3abb6c5b4392"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Navigation icons",
+        "description": "Help and Account now have distinct icons.",
+        "commits": [
+          "64bde19371a185d418199e646bbae2ee20b4fc0f"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Care queue",
+        "description": "See plants needing attention together in a prioritized list.",
+        "commits": [
+          "7cbcb4604e1ad8f47d1421a0aca5a2272f07e368"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Documentation connection",
+        "description": "Corrected the database address used by the documentation container.",
+        "commits": [
+          "0fcda791dd3b8a0ad1ebbde1275c0642fa7d560e"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Integrity checks",
+        "description": "The check refreshes its database tools first so they reflect the current records.",
+        "commits": [
+          "a1e01fd7b00281b3b96ee17da626ec5a9fc48be7"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Reminder photos",
+        "description": "Care reminder cards show the specimen so you can recognize it at a glance.",
+        "commits": [
+          "b16a77a1ff6ada699d6e93b140d2515f53bb49e6"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Replacing plant IDs",
+        "description": "Confirm before generating a replacement identifier for a plant.",
+        "commits": [
+          "8720668f3baf0803e980a1d6c5cd9c4af6cfefe2"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Green Thumb",
+        "description": "Ask for help with a plant’s care while reviewing what it needs.",
+        "commits": [
+          "3b654a2b9a7ba659e345b9c9f3505076f010d2f3"
+        ]
+      }
     ]
   },
   {
@@ -1157,20 +3577,95 @@
     "date": "2026-05-21",
     "title": "Plant transfers",
     "notes": [
-      "Manage transfer connections and use a revised plant label layout."
-    ],
-    "revisions": [
-      "902e4f63f428",
-      "48cd7a3ccf67",
-      "fb3653e9e129",
-      "f2cdb81f3ed9",
-      "9a22a2742c1c",
-      "e3b1e3f99dc4",
-      "0059c9a0182b",
-      "0e6deb1e6021",
-      "eacbda227fe2",
-      "43773d636a01",
-      "eea0da6aa389"
+      {
+        "category": "Feature upgrade",
+        "title": "Plant labels",
+        "description": "Rearranged printed details so the plant’s identifying information is easier to pick out.",
+        "commits": [
+          "eea0da6aa389406e43a24e6a9a6062039f5ac3ca"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Feature overview",
+        "description": "The welcome page presents the available tools in a revised grid.",
+        "commits": [
+          "43773d636a01640f8822327989b44148bd571553"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Husbandry suggestions",
+        "description": "Restored the missing Magic Fill action for plant care.",
+        "commits": [
+          "eacbda227fe24d8ecbe1cc728d2b06e75fb609f7"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Copy a definition",
+        "description": "Use an existing plant definition as the starting point for a new record.",
+        "commits": [
+          "0e6deb1e6021f3d2ab5d56280e1a99d119be8356"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Label lettering",
+        "description": "A dedicated typeface improves the appearance of printed labels.",
+        "commits": [
+          "0e6deb1e6021f3d2ab5d56280e1a99d119be8356"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Clearing optional values",
+        "description": "Deleting the contents of an optional field now removes the old value when you save.",
+        "commits": [
+          "0059c9a0182bb7dc9f43d6e3c22c698badcb75dc"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Service recovery",
+        "description": "Long-running services restart automatically after an interruption.",
+        "commits": [
+          "e3b1e3f99dc4cc537f73f4d1b7c1621a20679ce0"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Move a specimen between collections",
+        "description": "Move a plant between collections using the transfer workflow.",
+        "commits": [
+          "9a22a2742c1c20c0bc0a53a0e10d61db501f1f34"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Shared definitions",
+        "description": "Share a plant definition with another collection so it can reuse the same information.",
+        "commits": [
+          "f2cdb81f3ed936668056ace6eab4f75216b9cd8d"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Transfer updates",
+        "description": "Email alerts let people know when a transfer needs attention.",
+        "commits": [
+          "fb3653e9e1291cbbbde31fefa301faa2d882b5bc"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Transfer connections",
+        "description": "Review and manage which collections are connected for transfers.",
+        "commits": [
+          "902e4f63f4283d4ea10a053584c6f980213cbda1",
+          "48cd7a3ccf679e759139dc24cb069987c7411104"
+        ]
+      }
     ]
   },
   {
@@ -1178,18 +3673,64 @@
     "date": "2026-05-20",
     "title": "Opening a plant from a label",
     "notes": [
-      "After signing in, continue to the record you scanned. Adjust care for an individual specimen."
-    ],
-    "revisions": [
-      "3bed7cb08d38",
-      "dbd5c7bedc9e",
-      "43b59227b006",
-      "9d3f4469255e",
-      "a1596d793ec0",
-      "4927c830ea4d",
-      "fa10219b9365",
-      "ba06ddf71e5b",
-      "490b6f13b7e3"
+      {
+        "category": "Feature upgrade",
+        "title": "Individual care",
+        "description": "Adjust a specimen’s care where it differs from the shared guide.",
+        "commits": [
+          "490b6f13b7e3856db9b4b3c43ee8c58c46248e7e"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Editing care fields",
+        "description": "Change a single care instruction without reopening the entire guide.",
+        "commits": [
+          "ba06ddf71e5bc1b3941e4ae78e9d632ef3073644"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Specimen layout",
+        "description": "Rebalanced the detail page and standardized the badges that summarize care.",
+        "commits": [
+          "43b59227b006b73fa29c8f77c69682c33dfdb991",
+          "4927c830ea4d771427396a0c626ef5b4cb4c3128",
+          "fa10219b9365280746979598b5070d166487b370"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Care editing",
+        "description": "Editing panels can extend beyond their cards without getting cut off.",
+        "commits": [
+          "a1596d793ec0a02ed32d5ca509cd4b0fb3f8d151"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Author citations",
+        "description": "The name field now says “Author citation” to clarify which botanical credit belongs there.",
+        "commits": [
+          "9d3f4469255e3271de598f07d60264d298acc7e3"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Collection AI access",
+        "description": "Control whether a collection can use AI features.",
+        "commits": [
+          "dbd5c7bedc9e99013227cb57a2e37e4aad6f8423"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Scanning while signed out",
+        "description": "After signing in, continue to the plant or location that the scanned code points to.",
+        "commits": [
+          "3bed7cb08d38c76506e19a525709c3e4f3061429"
+        ]
+      }
     ]
   },
   {
@@ -1197,10 +3738,14 @@
     "date": "2026-05-19",
     "title": "Husbandry guides",
     "notes": [
-      "Keep plant care instructions together in a guide."
-    ],
-    "revisions": [
-      "b0015a75b788"
+      {
+        "category": "New feature",
+        "title": "Keep instructions with a definition",
+        "description": "Keep care instructions with a plant definition so they are available to its specimens.",
+        "commits": [
+          "b0015a75b78861211dcdb28542653703c28af3df"
+        ]
+      }
     ]
   },
   {
@@ -1208,26 +3753,107 @@
     "date": "2026-05-18",
     "title": "Joining a collection",
     "notes": [
-      "Review requests to join a collection and control access to collection emails."
-    ],
-    "revisions": [
-      "dc488766f226",
-      "a48c26f12ce2",
-      "eab6ff00050f",
-      "3a823de4f7be",
-      "37f1845e015f",
-      "1dfbc11b71c5",
-      "db33ce26dfa4",
-      "a9a349083cf6",
-      "b3dbaefb2530",
-      "c5d22e9d16b6",
-      "68ad52e323d5",
-      "f936019cfcf6",
-      "6a87cb09a7d9",
-      "0fede4f7b5b1",
-      "ae2d097dcc68",
-      "cea8b8e6d05d",
-      "56b66c271dcf"
+      {
+        "category": "Security hardening",
+        "title": "Collection email",
+        "description": "Permission checks limit who can send messages for a collection.",
+        "commits": [
+          "56b66c271dcfa9941a4769435804d736a2a4f80f"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Recovery tools",
+        "description": "Administrators gained scripts to save a backup and restore an installation.",
+        "commits": [
+          "cea8b8e6d05d3a9a5a7da5be7d5072102451030f"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Collection boundaries",
+        "description": "Checks catch records linked to the wrong collection and restrict lookups to the intended workspace.",
+        "commits": [
+          "b3dbaefb2530ed088581f90c8125b8c905a81c62",
+          "f936019cfcf651524a472058cb1c195d268da244",
+          "6a87cb09a7d95a73e3e09f7e19bbe5f87b892cb5",
+          "ae2d097dcc68be6a3097726ebdfe37ccc791dfe9"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Navigation context",
+        "description": "Opening a shared page keeps track of the collection you came from.",
+        "commits": [
+          "0fede4f7b5b112d9e5318f9203e13daa289bd7dd"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Production checks",
+        "description": "Administrators can run a readiness check before using the live installation.",
+        "commits": [
+          "68ad52e323d5789c0c88b9f20bd29a33f8ac6a4e"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Default collection",
+        "description": "An explicit setting identifies the default collection without relying on its name.",
+        "commits": [
+          "c5d22e9d16b6f19f6973e6b3ae29a79fd48f529c"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Collection plant IDs",
+        "description": "Different collections can use their own plant numbering systems.",
+        "commits": [
+          "a9a349083cf6cb84fc6375856d59cfac4bd5bedc"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Bloom tracker",
+        "description": "The tracker explains what to do when no blooms have been recorded yet.",
+        "commits": [
+          "db33ce26dfa4c1ef9077d3eb9ca038eec4698953"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Roles and memberships",
+        "description": "Server roles are separate from collection roles. Administrators can assign a user to the intended collection.",
+        "commits": [
+          "eab6ff00050fef57bba097ecb8cde91b4f98bb52",
+          "37f1845e015f0d6c96a892b610d928f6e14b11e3",
+          "1dfbc11b71c554e754cf047a35e84f5324332e77"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Server metrics",
+        "description": "A dashboard brings server resource measurements together for administrators.",
+        "commits": [
+          "3a823de4f7be126f7bb8b1b9643a8a66eb5a0fa7"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Backup requests",
+        "description": "Request a backup covering the entire installation.",
+        "commits": [
+          "a48c26f12ce25494358605da23ab9ea01702eb6c"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Collection requests",
+        "description": "New collection requests go through an approval step.",
+        "commits": [
+          "dc488766f2266b176e298bf70d2a975ffc06b0ac"
+        ]
+      }
     ]
   },
   {
@@ -1235,24 +3861,98 @@
     "date": "2026-05-17",
     "title": "Collection members",
     "notes": [
-      "Manage access to your collection and draft plant definitions with Magic Fill."
-    ],
-    "revisions": [
-      "33fc1cc007c4",
-      "49467843ad84",
-      "39ea4a2198be",
-      "6ded0c4b1374",
-      "c605f602610e",
-      "8a251b750e97",
-      "0def6ada2cf9",
-      "2d1b089bb83f",
-      "6256c1f02ddc",
-      "2f5bb9cfab7b",
-      "6005e13aff55",
-      "3712ce0fd6d2",
-      "52d17548a189",
-      "a234c377b100",
-      "c0eccab1299d"
+      {
+        "category": "New feature",
+        "title": "Magic Fill",
+        "description": "Draft information for a plant definition and review the suggested fields together.",
+        "commits": [
+          "a234c377b100a700b9928e22ab013952273cdcf8",
+          "c0eccab1299dc6b4ffac699fc898f6648a44cccd"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Viewer accounts",
+        "description": "Visitors can register as viewers. Follower counts show interest in a plant.",
+        "commits": [
+          "52d17548a1896aef6bb0361102ffa79a180c1a42"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "AI progress",
+        "description": "AI tools use consistent messages to show when a request is working.",
+        "commits": [
+          "3712ce0fd6d2368c56947a6bcdcdae2eb859a0b1"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Separate collections",
+        "description": "Each collection has its own workspace for plants and member activity.",
+        "commits": [
+          "6005e13aff553199c3b63ca5c215244c0e57a808"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Collection creation",
+        "description": "Only owners can create a new collection.",
+        "commits": [
+          "2f5bb9cfab7bc5badb2c3c6f7ce33a9ebb92c773"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Collection settings",
+        "description": "A dedicated page brings each collection’s controls together.",
+        "commits": [
+          "6256c1f02ddcaa836ebd10bfce50aa2e0b1d1598"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Switching collections",
+        "description": "Sidebar links keep the selected collection and redirects follow changes to its web address.",
+        "commits": [
+          "c605f602610e42f9c60bad20cf876de0fd1268e3",
+          "8a251b750e977e0d068f85bece9643dde916f466",
+          "2d1b089bb83fb85da42825cdeecd65725b5ea261"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Welcome page",
+        "description": "Updated the feature descriptions and bloom artwork on the public site.",
+        "commits": [
+          "39ea4a2198be628f9a4569ab922d1c11a852e181",
+          "0def6ada2cf9caac5a7dd8916822490c11a0d91b"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Following across collections",
+        "description": "Follow records and cleanup stay within their collection.",
+        "commits": [
+          "6ded0c4b1374c28d9feed2e99bbf063e396981a3"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Database updates",
+        "description": "Deployment can apply changes to database rules when upgrading an existing installation.",
+        "commits": [
+          "49467843ad8419d48bb1aa877cab60bb65ed0195"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Member management",
+        "description": "Review who has access and manage membership from the collection.",
+        "commits": [
+          "33fc1cc007c4c629e2ea9622dfa990f01f5da614"
+        ]
+      }
     ]
   },
   {
@@ -1260,20 +3960,81 @@
     "date": "2026-05-16",
     "title": "Specimen galleries",
     "notes": [
-      "Browse photos of individual plants and draft plant descriptions with AI assistance."
-    ],
-    "revisions": [
-      "eb0dcb945990",
-      "91df4ed4f531",
-      "51f0a5fb1f05",
-      "134802826160",
-      "af78d1559933",
-      "33de581b59fe",
-      "893270fe560d",
-      "8ce6af0203f9",
-      "8ec9dd188407",
-      "5773499dd75a",
-      "febdad43d5a4"
+      {
+        "category": "Feature upgrade",
+        "title": "Mobile controls",
+        "description": "Phone layouts give accession details and common controls more room.",
+        "commits": [
+          "8ec9dd188407aef6627b4cc3f4e7b520c005ea5b",
+          "febdad43d5a410954689037528a04ba8c2fceab5"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Two-step sign-in",
+        "description": "Protect accounts with an additional sign-in check and save recovery codes for use if the device is lost.",
+        "commits": [
+          "8ce6af0203f9ff5a8acec901fba30b01f0bac521",
+          "8ec9dd188407aef6627b4cc3f4e7b520c005ea5b",
+          "5773499dd75af27b275b695dc37fdb19ea427fbe"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Help bubbles",
+        "description": "Hints appear closer to their controls and are less likely to overlap nearby fields.",
+        "commits": [
+          "893270fe560d15ab3e554d00089c6d23041089fe"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Specimen gallery",
+        "description": "Browse the photographs attached to an individual plant.",
+        "commits": [
+          "33de581b59fee5f93aa07975c30b3533c6651ddb"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Navigation",
+        "description": "The main menu groups related pages together to make common destinations easier to find.",
+        "commits": [
+          "af78d15599339037083c01ad40a496ae33fcc1db"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Field suggestions",
+        "description": "Reuse previously entered values when adding several plants with details in common.",
+        "commits": [
+          "1348028261609977bb1fa092c39004dcd86a8595"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Collection search",
+        "description": "Capitalization no longer changes which collection names match.",
+        "commits": [
+          "51f0a5fb1f05d1ffec7b0e97fde86c02afd84c23"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Scientific names",
+        "description": "Species epithets use lowercase spelling consistently.",
+        "commits": [
+          "91df4ed4f531f12a7d3567a6a284c5c167172c8c"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Draft descriptions",
+        "description": "Ask AI for a starting description while preparing a plant record.",
+        "commits": [
+          "eb0dcb945990fb956a92124079a3a3f01961b0ca"
+        ]
+      }
     ]
   },
   {
@@ -1281,39 +4042,186 @@
     "date": "2026-05-15",
     "title": "Follow a plant",
     "notes": [
-      "Receive email updates about plants you follow and choose which photos appear on cards."
-    ],
-    "revisions": [
-      "a81f520dc4cb",
-      "6d713ea4d847",
-      "b95558af42d6",
-      "785f7917e34a",
-      "8b10f937ecf2",
-      "739138ea53fc",
-      "b7e95c4f1e71",
-      "a1ad8628d876",
-      "054f93c487f2",
-      "7a3621d3422d",
-      "306261ab027f",
-      "6c4791cfd5ff",
-      "76a4f9066301",
-      "743bbbcc9ff6",
-      "ff9efa7bcf20",
-      "23de71bf9a7d",
-      "a2e24a92312e",
-      "1ee2ec4adef9",
-      "b742fabe9fcb",
-      "5f2981b9e89d",
-      "ece82b29949e",
-      "df89f0440cf4",
-      "641185999885",
-      "3a3378e47796",
-      "6c7aca232032",
-      "06747334b855",
-      "1e6d49600c87",
-      "c1ede93dfdac",
-      "4431eacd2cf2",
-      "85ecb7268c01"
+      {
+        "category": "Feature upgrade",
+        "title": "Cover photos",
+        "description": "Select which photo appears on a plant card. Uploads also received image processing improvements.",
+        "commits": [
+          "85ecb7268c014c4c3b7f8762ad176d34f1742c0b"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Activity cards",
+        "description": "Smaller cards put more recent events on screen together.",
+        "commits": [
+          "4431eacd2cf2402ec5312c093788384ab17cc4b0"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Automatic plant IDs",
+        "description": "AxilDB assigns an identifier when you create a specimen.",
+        "commits": [
+          "c1ede93dfdacfd228d06cedfbfcfc1fbc6e8e5ac"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Reverted sports",
+        "description": "Manage unusual growth from the specimen page and record when it returns to its earlier form.",
+        "commits": [
+          "6c7aca2320325e7b3a2a53997de67576fbf2cb97",
+          "1e6d49600c8748bbdc2dbb4cff57f5b0cd974f58"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Shorter forms",
+        "description": "Add forms stay collapsed until you need them, leaving more room to read existing records.",
+        "commits": [
+          "6411859998857c4acd3e25108caca1de4e9a6ee3",
+          "3a3378e477965f9aafcc86679c566edb698f705a"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "More aliases",
+        "description": "Add another name field as needed when a plant has several names.",
+        "commits": [
+          "df89f0440cf4857af8c15e052ad20af2cbf176b4"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Explore ancestors",
+        "description": "Select a plant in the family tree to redraw the graph around that ancestor.",
+        "commits": [
+          "5f2981b9e89daafe4944067c27b7b68db2a2af98",
+          "ece82b29949e56483d4ee977b4f1a45ae223d35e",
+          "6411859998857c4acd3e25108caca1de4e9a6ee3"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Reference photos",
+        "description": "Attach a representative image to a definition and follow its source link.",
+        "commits": [
+          "743bbbcc9ff62b5f903d4a93f9d05d4f0ce9f641",
+          "ece82b29949e56483d4ee977b4f1a45ae223d35e"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Dashboard activity",
+        "description": "A single feed brings recent events together in cards with consistent heights.",
+        "commits": [
+          "76a4f9066301e31fa1285811b2c5cc647d4b0a65",
+          "b742fabe9fcb96dc304ee0b0beb8e140d8ddb8fa"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Site branding",
+        "description": "The app header uses the AxilDB logo and the welcome page groups feature descriptions more evenly.",
+        "commits": [
+          "a2e24a92312eb72de5881237c680f959f01ebbaa",
+          "1ee2ec4adef934076cfb110893c51c5800fd9642",
+          "06747334b855869535ef1daefc45006fc6c024a7"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Returning after uploads",
+        "description": "Photo uploads return to the correct page behind a proxy and report processing failures.",
+        "commits": [
+          "6c4791cfd5ffef2c4fbf554bded24b292cc60b0e",
+          "ff9efa7bcf202df455f06eed2b0f928b866509d2",
+          "23de71bf9a7d66c0a5bab976f2f30fabe5a2d63c"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Form guidance",
+        "description": "Field help explains what to enter while you edit a record.",
+        "commits": [
+          "306261ab027f59bbd78cb8c6bd6cb4252372731a"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Uploaded images",
+        "description": "The app can serve newly uploaded images without rebuilding the site.",
+        "commits": [
+          "306261ab027f59bbd78cb8c6bd6cb4252372731a"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Bloom photos",
+        "description": "Remove an unwanted photo from a bloom record.",
+        "commits": [
+          "7a3621d3422d0cc6a7e4bfc9665fdeae87a8a223"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Installation overview",
+        "description": "The project guide describes how the application components fit together.",
+        "commits": [
+          "054f93c487f2cc5991604421358ad3638013075b"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Email preferences",
+        "description": "Choose which messages to receive. Administrators can configure delivery through server settings.",
+        "commits": [
+          "b7e95c4f1e71d1dcd181278166c420989869a0d5",
+          "a1ad8628d87617214ae733bfe6a90acd073b7af1"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Activity filters",
+        "description": "Choose an event type to narrow the dashboard feed.",
+        "commits": [
+          "739138ea53fcc6398e65596f1e6a290689049dcf"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Account verification",
+        "description": "Request a replacement verification email when the first one doesn’t arrive.",
+        "commits": [
+          "8b10f937ecf2b788026f47afa411a9bcd949ba5b"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Email sign-in",
+        "description": "Request a password reset or sign in by email link. Links return to the public app address.",
+        "commits": [
+          "b95558af42d6feabc8d493b2e36e7a9445dcce0b",
+          "785f7917e34a7c879a4a7d25b474860458304414"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Scheduled reminders",
+        "description": "Get an email when a scheduled reminder comes due.",
+        "commits": [
+          "6d713ea4d847b491f985bc976699d2a348472243"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Followed plants",
+        "description": "Receive updates by email about plants you follow.",
+        "commits": [
+          "a81f520dc4cbc5727a1be56d79ea0468494d8237"
+        ]
+      }
     ]
   },
   {
@@ -1321,48 +4229,195 @@
     "date": "2026-05-14",
     "title": "AxilDB takes root",
     "notes": [
-      "The first version of AxilDB tracked plants and their family connections."
-    ],
-    "revisions": [
-      "9941f05dcda6",
-      "2387a232acbd",
-      "7eb7d8104139",
-      "64dc85929d71",
-      "5318c49ea6bc",
-      "7fa1a02243ad",
-      "a38bed432473",
-      "b76bb1463ec4",
-      "5a121ff96580",
-      "4da0eb33f2e5",
-      "060d81c77010",
-      "2130f550ca9e",
-      "eee2f210da0d",
-      "f64aa6ff1754",
-      "6e0b11397a28",
-      "afc2ee1c70ec",
-      "bc28c4f71fe1",
-      "089c0bf42692",
-      "72e3219502d5",
-      "cf84f44930f8",
-      "9dc0ec3f4eea",
-      "b2d3beba6bff",
-      "8a27a86269bb",
-      "32a492dbe805",
-      "29e4ea1d5e21",
-      "c05f9bf2a357",
-      "68eb842701c6",
-      "53d292bb78c2",
-      "5c465847ffba",
-      "4457a433e9a1",
-      "68c5e7674214",
-      "4a952645e53b",
-      "0e9602e49e02",
-      "3df22a455ebf",
-      "a5a3034d0593",
-      "8144f60808fe",
-      "1a544636d7ba",
-      "ad5c3dc0ad63",
-      "a32d43a0a64d"
+      {
+        "category": "New feature",
+        "title": "Plant family trees",
+        "description": "Trace how plants in a collection are related through the first lineage tracker.",
+        "commits": [
+          "a32d43a0a64d1c800ce6a9f0e58e25ae348989c9"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "AxilDB gets its name",
+        "description": "The app adopted the AxilDB name across the interface.",
+        "commits": [
+          "1a544636d7ba529667967e31853c4bda6de5b561"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Delete confirmations",
+        "description": "A confirmation window gives you a chance to cancel a deletion. A follow-up fixed an error that interrupted this step.",
+        "commits": [
+          "a5a3034d0593fb82e342826725226089f97ccf3b",
+          "8144f60808fe77dfbbe55f973462d2a289f9ac9e"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Governing bodies",
+        "description": "Keep records for the organizations that oversee plant names.",
+        "commits": [
+          "3df22a455ebf5394c8facc90b7117431fc0f2fbb"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Account access",
+        "description": "Local accounts received roles so access can depend on a person’s responsibilities.",
+        "commits": [
+          "0e9602e49e027c194f7496640121e4ca3552c914"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Audit history",
+        "description": "Administrators can look back at recorded account actions.",
+        "commits": [
+          "0e9602e49e027c194f7496640121e4ca3552c914"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Small screens",
+        "description": "Page layouts adjust to narrower phones so controls stay within reach.",
+        "commits": [
+          "4a952645e53b1889188a7e912a58c5049aa45328"
+        ]
+      },
+      {
+        "category": "Security hardening",
+        "title": "Encrypted connections",
+        "description": "The public site gained automatic HTTPS through its web server.",
+        "commits": [
+          "4457a433e9a1775c770e28ed1a925739f63315c9",
+          "68c5e76742145bfdc5750442b8e04184f69894d4"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "PostgreSQL setup",
+        "description": "Database configuration examples and installation instructions now match the PostgreSQL database used by the app.",
+        "commits": [
+          "c05f9bf2a357eaa401af4a1c3eddf0fd4d75ad10",
+          "68eb842701c6d6d12a45f0ea4a448dfd95f1df66",
+          "53d292bb78c2b2319f7fd95a1ff439588b1f1d9d",
+          "5c465847ffba6fe4ef3524adf7ee22bb2537cae4"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Smaller server installation",
+        "description": "The application runs in a self-contained container. Builds leave out local files and work even without a public folder.",
+        "commits": [
+          "cf84f44930f874bafdad9bd89b131431c083e134",
+          "9dc0ec3f4eeaa94148f5d3c5313dab2f475cd630",
+          "b2d3beba6bffbc27f0f710521f536fe6fd6aebfc",
+          "8a27a86269bb9ac173dd618615ba83e6d08a82c3",
+          "32a492dbe805f604c5da348e84235e7fedc1dbd1",
+          "29e4ea1d5e21e92e0fd3e407ca7caa6abb65c0e1",
+          "ad5c3dc0ad6383c140f231a00e32dd09cae48475"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "First startup",
+        "description": "A setup script prepares a new database when the services start together.",
+        "commits": [
+          "afc2ee1c70ec7a529ae9b33aa004016070691745",
+          "089c0bf42692600c24f8646a81f3e32d1b87ba28",
+          "72e3219502d53280c29605a5b3583861c2a7fa15"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Interface icons",
+        "description": "Corrected the icon library version so installations could resolve the dependency.",
+        "commits": [
+          "bc28c4f71fe11ab957f85c37d49340b17f3795e5"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "First administrator",
+        "description": "The starting account and setup instructions use the same contact address.",
+        "commits": [
+          "eee2f210da0d9b13f94ef84dc2a365e4a8c706fd",
+          "f64aa6ff1754ae1353b41c09d026f35cbd277474",
+          "6e0b11397a2873a0f01231272d5879ed52c74a33"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Mobile navigation",
+        "description": "The menu closes after you choose a destination so it no longer covers the next page.",
+        "commits": [
+          "060d81c77010e498f1131c80dfdbd093a3fb6089",
+          "2130f550ca9ec46a3cfbedf0a9d1c5d5a6fd4b2a"
+        ]
+      },
+      {
+        "category": "Feature upgrade",
+        "title": "Dashboard shortcut",
+        "description": "Select the AxilDB logo to return to the dashboard.",
+        "commits": [
+          "4da0eb33f2e5a8ab19d9bc84d2ae3a85ac1e29e0"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Name confidence",
+        "description": "Keep alternative names and indicate how certain you are about a plant’s identification.",
+        "commits": [
+          "5a121ff96580ee64b2f02699bd892c9782876afa"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Welcome page",
+        "description": "Visitors can learn about AxilDB, see botanical artwork and find WetLabs support before signing in.",
+        "commits": [
+          "9941f05dcda6e26dbb3d4c7a8035685bccc0a9b6",
+          "7eb7d8104139d3a57c67af7702bb64a1a55a469b",
+          "7fa1a02243ada946d737f612d025e151a23330d3",
+          "a38bed432473b3228c375cb1ff377cb51c02da7e",
+          "b76bb1463ec4e558d2a7b3d468dbf5469951c54e"
+        ]
+      },
+      {
+        "category": "Documentation",
+        "title": "Open-source terms",
+        "description": "The repository includes the AGPL license so contributors can check how the code may be shared.",
+        "commits": [
+          "b76bb1463ec4e558d2a7b3d468dbf5469951c54e"
+        ]
+      },
+      {
+        "category": "Bug fix",
+        "title": "Public pages",
+        "description": "Fixed redirects to the public address and included missing site assets in the installation.",
+        "commits": [
+          "64dc85929d7143d956000ded31628b88326dd5d0",
+          "5318c49ea6bcb8c54ff72b1bf3b6df1c41b9e3bb"
+        ]
+      },
+      {
+        "category": "New feature",
+        "title": "Plant references",
+        "description": "Save links to information about a plant alongside its record.",
+        "commits": [
+          "2387a232acbdbdae70cc83835071a15baa61b9ef"
+        ]
+      },
+      {
+        "category": "Administration",
+        "title": "Demonstration data",
+        "description": "A setup tool creates example records for exploring the application.",
+        "commits": [
+          "2387a232acbdbdae70cc83835071a15baa61b9ef"
+        ]
+      }
     ]
   }
 ]

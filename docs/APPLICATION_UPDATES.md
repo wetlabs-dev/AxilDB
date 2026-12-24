@@ -1,5 +1,9 @@
 # Application updates
 
+## Preparing a release
+
+Follow the [release notes checklist](CHANGE_LOG.md) before submitting a change. Confirm that the latest edition appears on the dashboard and in Help.
+
 ## Using the dashboard
 
 1. Open **Server Management → Application Updates** with a verified server administrator account. Check the current revision, channel and health, then choose **Check for Updates**. **Installation details** shows the full revision of the page load separately from the latest agent report.
@@ -291,3 +295,9 @@ To reverse the controller exchange with owner approval, verify the same archive 
 The one-time host change is separate from the web release and grants no direct Docker access to the app. Start from the verified storage controller at `b025544`. Package the reviewed commit with `python3 -IB scripts/deployment-agent/workflow_maintenance.py package-legacy /tmp/legacy-controller.pyz`. After transfer to `/root/legacy-controller.pyz` as root with mode 600, verify the independent SHA-256 and run `sudo python3 -IB /root/legacy-controller.pyz review`. Stop on drift or unfinished work.
 
 With a fresh verified protected recovery point and explicit owner approval, run `sudo python3 -IB /root/legacy-controller.pyz install` and then `sudo python3 -IB /root/legacy-controller.pyz verify`. Only the updater pauses. Verify all six storage reviews, both updater units and public readiness before using the web interface. No storage cleanup is started. If verification fails, stop and inspect the failure. To restore the prior controller with owner approval, recheck the archive checksum and run `sudo python3 -IB /root/legacy-controller.pyz rollback`. This exchanges the preserved tree in `/opt/axildb-web-legacy-exchange`. Recheck service, socket and application readiness. Leave earlier recovery directories in place.
+
+## Offline Help renderer
+
+The signed host operation for screenshots requires the screenshot controller generation. The previous controller cannot build the renderer. Before offering this release, rehearse the trusted exchange with `python3 -B scripts/check-watch-controller.py --manual --image <backup-image-id>`. Build the owner package from the reviewed commit with `python3 -B scripts/deployment-agent/workflow_maintenance.py package-manual controller.pyz`. Verify its SHA-256 independently before staging as root. Use the existing owner maintenance procedure with this package only. Require a fresh verified recovery drill, an idle 167-table Watch installation, the exact previous controller and explicit approval. Run review, install and verify separately. For controller rollback restore the prior application through recovery first, then use the saved controller exchange. Never install controller code from the web app.
+
+After the exchange, Application Updates builds the renderer automatically alongside the release images, scans it and exercises capture before cutover. The running application has no Docker socket. Only a signed administrator request for the installed revision may run the fixed image. No background rebuild or automatic publication occurs. See [Manual Screenshots](integrations/coverage/manual-screenshots.md) for review and recovery.

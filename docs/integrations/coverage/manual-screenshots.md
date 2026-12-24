@@ -1,8 +1,12 @@
 # Refresh Help screenshots
 
-Use **Server Management → Manual Screenshots**. A server administrator pairs a browser worker once, queues a rebuild, reviews every image and publishes the complete set. Closing the tab does not stop a rebuild. Signed-in readers see the published set in Help. Bundled assets remain the fallback. This does not rewrite repository files or export the Markdown manual.
+Use **Server Management → Manual Screenshots**. On a managed server, choose **Rebuild screenshots**. The built-in worker uses a fresh sample collection. Review every image before publishing the complete set. Closing the tab does not stop a rebuild. Signed-in readers see the published set in Help. Bundled assets remain the fallback. This does not rewrite repository files or export the Markdown manual.
 
-## Prepare the worker
+## Built-in worker
+
+Application Updates builds and scans a browser image for the installed revision. Its first use requires the [reviewed controller generation](../../APPLICATION_UPDATES.md#offline-help-renderer). The web application sends one authenticated request to the host. A temporary, unprivileged container runs Chromium, a sample site and PostgreSQL offline without live files or credentials. A rebuild can take several minutes. Discard a failed or expired attempt before trying again. If you discard during capture the server ignores late results. The previous published set remains available. An older paired worker cannot submit to a managed installation.
+
+## Standalone development only
 
 Use a dedicated clean checkout of the exact deployed revision on a trusted test host such as axildb-dev. Use a dedicated account with Docker access on that isolated host only. Docker access is powerful. Keep production data, credentials, environment files and uploads off this machine. Use the Node version in `.nvmrc`, Docker, Git and Chromium’s Linux system dependencies. The worker needs outbound HTTPS to the application and loopback ports for its sample site and disposable PostgreSQL instance. It needs no inbound tunnel or production shell.
 
@@ -27,7 +31,7 @@ The app uses an atomic state file and private image directories under `.manual-s
 
 ## Integration assessment
 
-Based on `5400ac5`. The private worker endpoint accepts a paired bearer key for claims and bounded image uploads only. Browser sessions cannot act as workers. The worker cannot publish. Drafts require server administrator access. The reader route checks sign-in and the published batch. No REST or MCP permission grants these administrative actions.
+On an unmanaged installation only, the private worker endpoint accepts a paired bearer key for claims and bounded image uploads only. Browser sessions cannot act as workers. The worker cannot publish. Drafts require server administrator access. The reader route checks sign-in and the published batch. No REST or MCP permission grants these administrative actions.
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -37,6 +41,4 @@ Based on `5400ac5`. The private worker endpoint accepts a paired bearer key for 
 
 Open **Help → Change log** or follow the dashboard link. Search by topic, date or the first 7–12 characters of a revision. A selection has its own shareable address. Dismissal is a private account preference for a single edition. Reading a note does not dismiss it. REST and MCP cannot read or change that preference.
 
-For each new announcement, prepend a plain-English entry in `lib/change-log.ts` with a unique, stable URL-safe ID, editorial date, short summary and practical notes. Retain older IDs. Never change an ID just to fix a typo. Deploying an unchanged list leaves dismissals intact. The date describes the note, not when any server installed it.
-
-The initial archive summarizes highlights by author date for all 655 first-parent revisions on main through `5400ac5`. The deployment agent’s administrative history does not establish installation dates for the entire project. Verify the archive with `git log --first-parent --format='%as %H' 5400ac5`. Only shortened identifiers and reviewed summaries go to the browser.
+Follow the [release notes checklist](../../CHANGE_LOG.md) when publishing an update. The dashboard shows the latest edition’s individual changes. Help supports category filters, text search and direct links to the public commits behind each entry. Opening this page does not contact GitHub.
