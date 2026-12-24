@@ -52,7 +52,7 @@ export const step = z.strictObject({
     .max(11)
     .optional()
     .describe(
-      'Earlier health.condition.preview CREATE step for an existing plant, counted from one. For health.quarantine.preview START omit plantInstanceId. For treatments.enroll.preview omit targets, campaignId, exclude and singlePlan.conditionId. Put quarantine before enrollment. Never combine with from.'
+      'Earlier health.condition.preview CREATE step for an existing or newly purchased plant, counted from one. A purchase reference belongs on the condition. For health.quarantine.preview START omit plantInstanceId. For treatments.enroll.preview omit targets, campaignId, exclude and singlePlan.conditionId. Put quarantine before enrollment. Never combine with from.'
     ),
   input: z
     .record(z.string(), z.unknown())

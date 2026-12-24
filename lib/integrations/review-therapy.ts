@@ -15,7 +15,8 @@ import { recordBatchTreatmentApplicationsService } from '../catalog-service'
 import { checkBatchMeasurements } from '../protocols/volumes'
 import { checkPreparation } from '../protocols/concentration'
 import { voidRegimenApplication } from '../protocols/void-application'
-import { activate, previewEnrollment, resolve, reviewAfterIsolation, selectionSchema } from '../protocols/enrollment'
+import type { IncomingPlant } from '../protocols/context'
+import { activate, previewEnrollment, resolve, reviewAfterIsolation, reviewIncomingTreatment, selectionSchema } from '../protocols/enrollment'
 import { evaluationEvidence, decide, resumePreview } from '../protocols/engine'
 import { validateDefinition } from '../protocols/definition'
 import { simulate } from '../protocols/simulate'
@@ -305,7 +306,7 @@ async function applicationChange(db: DB, ctx: Context, op: string, input: unknow
     },
   }
 }
-export async function assessEnrollment(db: DB, ctx: Context, input: unknown, afterIsolation = false) {
+export async function assessEnrollment(db: DB, ctx: Context, input: unknown, afterIsolation = false, incoming?: IncomingPlant) {
   const { collectionId, values, revisionId, title, campaignId, singlePlan, targets, exclude } =
     s.enroll.parse(input)
   if (new Set(values.map((v) => v.key)).size !== values.length) return fail(400, 'duplicate_parameter')
@@ -320,13 +321,20 @@ export async function assessEnrollment(db: DB, ctx: Context, input: unknown, aft
   })
   const now = new Date()
   const resolvePlan = afterIsolation ? reviewAfterIsolation : resolve
-  const plan = await resolvePlan(db, { collectionId, userId: ctx.user.id }, selection, now).catch(() =>
+  const actor = { collectionId, userId: ctx.user.id }
+  const plan = await (incoming
+    ? reviewIncomingTreatment(db, actor, selection, now, incoming, afterIsolation)
+    : resolvePlan(db, actor, selection, now)).catch(() =>
     fail(409, 'review_regimen_selection')
   )
   if (!plan.regimen) return fail(400, 'treatment_revision_required')
   const recipe = await recipeDetail(db, collectionId, plan.regimen.recipe.id)
   const project = simulate(plan.def, plan.values, now, plan.timezone, recipe.minimumIntervalDays)
   const date = (v: string) => dateInputValue(new Date(v), plan.timezone)
+  const dates = project.stages.flatMap((stage) => [
+    stage.title + ' · earliest entry ' + date(stage.entry),
+    ...stage.milestones.map((m) => m.title + ' · ' + m.dates.map(date).join(', ')),
+  ])
   const summary = [
     plan.def.name + ' · revision ' + plan.revision + ' · ' + plan.timezone,
     JSON.stringify(plan.regimen.recipe),
@@ -334,21 +342,18 @@ export async function assessEnrollment(db: DB, ctx: Context, input: unknown, aft
       (m) =>
         m.plantId +
         ' · ' +
-        m.id +
+        (incoming ? 'New accession' : m.id) +
         ' · ' +
         (m.excluded ?? 'Enroll') +
         ' · ' +
         m.overlaps.length +
         ' overlapping settings'
     ),
-    ...project.stages.flatMap((stage) => [
-      stage.title + ' · earliest entry ' + date(stage.entry),
-      ...stage.milestones.map((m) => m.title + ' · ' + m.dates.map(date).join(', ')),
-    ]),
+    ...dates,
     ...plan.def.stages.map((stage) => JSON.stringify(stage)),
   ]
   return {
-    collectionId, selection, now, plan, recipe, summary,
+    collectionId, selection, now, plan, recipe, summary, dates,
     warnings: [
       'Projected dates depend on actual completion. No applications are recorded.',
       ...plan.regimen.reviews.flatMap((r) => r.warnings.map((w) => r.plantId + ' · ' + w.message)),

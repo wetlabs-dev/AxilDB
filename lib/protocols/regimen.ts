@@ -3,6 +3,7 @@ import { documentedInterval } from './treatment-timing'
 import { reviewedDose } from './concentration'
 import { treatmentSafetyWarnings, treatmentSnapshot } from '../treatments'
 import { quantityOf, type Definition, type Values } from './definition'
+import type { IncomingPlant } from './context'
 import { type DB } from './store'
 
 // If a schedule parameter has no default, reject only an impossible range.
@@ -22,7 +23,7 @@ export async function validateRegimenDefaults(db:DB,collectionId:string,def:Defi
   return (await regimenReview(db,collectionId,def,values,[],new Date()))?.recipe
 }
 
-export async function regimenReview(db:DB,collectionId:string,def:Definition,values:Values,plantIds:string[],now:Date,pendingIsolation?:string) {
+export async function regimenReview(db:DB,collectionId:string,def:Definition,values:Values,plantIds:string[],now:Date,pendingIsolation?:string,incoming?:IncomingPlant) {
   if(def.kind!=='TREATMENT') return null
   const actions=def.stages.flatMap(s=>s.actions.filter(a=>a.kind==='TREAT'))
   if(actions.length!==1) throw Error('Use one recurring application series per regimen.')
@@ -41,14 +42,23 @@ export async function regimenReview(db:DB,collectionId:string,def:Definition,val
   if(count>1&&action.repeat&&(action.repeat.interval.unit!=='DAY'||!documentedInterval(recipe.minimumIntervalDays)||
     quantityOf(action.repeat.interval.amount,values)<recipe.minimumIntervalDays))
     throw Error('Check the documented minimum application interval.')
-  const plants=await db.plantInstance.findMany({where:{collectionId,id:{in:plantIds},status:'ACTIVE'},orderBy:{id:'asc'},
+  // Proposed plants have no application, bloom or quarantine history. Use
+  // the real definition's caution tags. Re-resolve all history at activation.
+  if(incoming&&(plantIds.length!==1||plantIds[0]!==incoming.id)) throw Error('Invalid proposed treatment target.')
+  const plants=incoming?[{
+    id:incoming.id,plantId:incoming.plantId,
+    plantDefinition:await db.plantDefinition.findFirstOrThrow({
+      where:{collectionId,id:incoming.plantDefinitionId},select:{tags:{select:{plantTagId:true}}}
+    }),
+    blooms:[],quarantines:[],treatmentApplications:[],_count:{treatmentApplications:0}
+  }]:await db.plantInstance.findMany({where:{collectionId,id:{in:plantIds},status:'ACTIVE'},orderBy:{id:'asc'},
     select:{id:true,plantId:true,plantDefinition:{select:{tags:{select:{plantTagId:true}}}},
       blooms:{where:{bloomEndDate:null},select:{id:true},take:1},
       quarantines:{where:{status:'ACTIVE'},select:{id:true},take:1},
       treatmentApplications:{where:{collectionId,treatmentDefinitionId,voidedAt:null},orderBy:{appliedAt:'desc'},take:1,select:{appliedAt:true}},
       _count:{select:{treatmentApplications:{where:{collectionId,treatmentDefinitionId,voidedAt:null}}}}}})
   if(plants.length!==plantIds.length) throw Error('Review existing treatment plans.')
-  if(await hasTreatmentConflict(db,collectionId,plantIds,treatmentDefinitionId,recipe.products.map(p=>p.treatmentProductId)))
+  if(!incoming&&await hasTreatmentConflict(db,collectionId,plantIds,treatmentDefinitionId,recipe.products.map(p=>p.treatmentProductId)))
     throw Error(treatmentConflict)
   const reviews=plants.map(p=>{
     if(recipe.maximumApplications!==null&&p._count.treatmentApplications+count>recipe.maximumApplications)

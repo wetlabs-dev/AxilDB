@@ -1,5 +1,7 @@
 # AxilDB integration coverage
 
+[Phase VIII-D](phase-viii-d.md) connects an exact purchase position to a new condition report, quarantine and a treatment plan in one review. Refresh tools for updated guidance. No new permissions are required.
+
 [Phase VIII-C](phase-viii-c.md) builds on `f29a4c1`. A condition reported on an existing plant can lead to quarantine and a treatment plan in one review.
 
 [Phase VIII-B](phase-viii-b.md) builds on `19622d0`. A purchase can now feed notes and botanical enrollment in the same approved plan. Existing permission pairs remain required.

@@ -1,6 +1,8 @@
 import { fail } from './contracts'
 import { requestHash } from './mutations'
 import type { DB, Context } from './record-contracts'
+import { resolveAccession } from './plan-acquisition'
+import type { incomingSelection } from './plan-onboarding'
 import { prepareRecord } from './records'
 import { condition, quarantine } from './review-health-contracts'
 import { enroll } from './review-therapy-contracts'
@@ -10,6 +12,14 @@ import { treatmentSafetyWarnings } from '../treatments'
 export const treatmentStep = 'treatments.enroll.preview'
 export const isolationStep = 'health.quarantine.preview'
 type Fields = Record<string, unknown>
+type PurchaseRef = { step: number; accession: number }
+type Incoming = Awaited<ReturnType<typeof incomingSelection>> & { from: PurchaseRef }
+
+export function conditionSource(input: Fields, from?: PurchaseRef): Fields {
+  if (!from) return input
+  if ('plantInstanceId' in input) return fail(400, 'invalid_order_target')
+  return { ...input, plantInstanceId: 'order-position-' + from.accession }
+}
 const linkedEnrollment = enroll
   .omit({ targets: true, exclude: true, campaignId: true, singlePlan: true })
   .extend({
@@ -21,11 +31,11 @@ const linkedEnrollment = enroll
 export function healthTarget(
   operation: string,
   input: Fields,
-  source?: { operation: string; input: Fields; from?: unknown }
+  source?: { operation: string; input: Fields; from?: PurchaseRef }
 ) {
-  if (!source || source.operation !== 'health.condition.preview' || source.from)
+  if (!source || source.operation !== 'health.condition.preview')
     return fail(400, 'invalid_condition_reference')
-  const reported = condition.safeParse(source.input)
+  const reported = condition.safeParse(conditionSource(source.input, source.from))
   if (
     !reported.success ||
     reported.data.record.action !== 'CREATE' ||
@@ -37,7 +47,7 @@ export function healthTarget(
     const parsed = quarantine.omit({ plantInstanceId: true }).safeParse(input)
     if (!parsed.success || parsed.data.record.action !== 'START')
       return fail(400, 'invalid_condition_isolation')
-    return { ...parsed.data, plantInstanceId }
+    return source.from ? parsed.data : { ...parsed.data, plantInstanceId }
   }
   const parsed = linkedEnrollment.safeParse(input)
   if (operation !== treatmentStep || !parsed.success) return fail(400, 'invalid_condition_enrollment')
@@ -55,24 +65,47 @@ export async function planTreatment(
   input: Fields,
   source: Fields,
   step: number,
-  afterIsolation: boolean
+  afterIsolation: boolean,
+  purchase?: Incoming
 ) {
-  const { collectionId, plantInstanceId, record } = condition.parse(source)
+  const {
+    collectionId,
+    plantInstanceId: reviewedId,
+    record,
+  } = condition.parse(conditionSource(source, purchase?.from))
   if (record.action !== 'CREATE') return fail(400, 'invalid_condition_reference')
   const fields = enroll.parse(input)
-  const assessment = await assessEnrollment(db, ctx, fields, afterIsolation)
+  const assessment = await assessEnrollment(db, ctx, fields, afterIsolation, purchase?.incoming[0])
   const { plan, recipe, summary, warnings } = assessment
-  if (
-    plan.count !== 1 ||
-    plan.members.length !== 1 ||
-    plan.members[0].id !== plantInstanceId ||
-    plan.condition
-  )
+  if (plan.count !== 1 || plan.members.length !== 1 || plan.members[0].id !== reviewedId || plan.condition)
     return fail(409, 'invalid_condition_target')
   // Compare every part of the resolved plan before binding the new condition ID.
   // Include the projected dates as a midnight change requires fresh review.
-  const fingerprint = (review: typeof assessment) =>
-    requestHash([review.plan, review.recipe, review.summary, review.warnings])
+  const fingerprint = (review: typeof assessment) => {
+    if (!purchase) return requestHash([review.plan, review.recipe, review.summary, review.warnings])
+    const { members, input, ...rest } = review.plan
+    const member = members[0]
+    if (
+      members.length !== 1 ||
+      member.excluded ||
+      member.protocolEnrollments.length ||
+      input.targets.by !== 'ACCESSION' ||
+      input.targets.ids.length !== 1 ||
+      input.targets.ids[0] !== member.id
+    )
+      return fail(409, 'invalid_condition_target')
+    // Only the generated primary key changes. Keep the accession code, routine
+    // settings, projected calendar, recipe, safety review and all parameters.
+    return requestHash([
+      purchase.from,
+      rest,
+      { ...member, id: reviewedId },
+      { ...input, targets: { by: 'ACCESSION', ids: [reviewedId] } },
+      review.recipe,
+      review.dates,
+      review.warnings,
+    ])
+  }
   const hash = fingerprint(assessment)
   const conditionWarnings = treatmentSafetyWarnings({
     treatment: { id: recipe.id, name: recipe.name, category: recipe.category },
@@ -82,6 +115,16 @@ export async function planTreatment(
   return {
     state: { hash, step, afterIsolation },
     summary: [
+      ...(purchase
+        ? [
+            'Purchase step ' +
+              purchase.from.step +
+              ' · New accession ' +
+              purchase.from.accession +
+              ' · ' +
+              purchase.selected[0].plantId,
+          ]
+        : []),
       'Condition step ' + step + ' · ' + record.category + ' · ' + record.severity + ' · ' + record.status,
       fields.title,
       'Reason · ' + fields.reason,
@@ -98,10 +141,15 @@ export async function planTreatment(
       id: string,
       parent: { operation: string; id: string } | undefined,
       _approvedAt: Date,
-      planPreviewId: string
+      planPreviewId: string,
+      orderResult?: unknown
     ) => {
       if (parent?.operation !== 'health.condition.preview') return fail(409, 'invalid_condition_result')
       const conditionId = parent.id
+      const plantInstanceId = purchase
+        ? await resolveAccession(db, collectionId, purchase.selected[0], orderResult, purchase.from.accession)
+        : reviewedId
+      const resolved = purchase ? { ...fields, targets: { by: 'ACCESSION', ids: [plantInstanceId] } } : fields
       const conditionRow = await db.plantCondition.findFirst({
         where: {
           collectionId,
@@ -123,10 +171,10 @@ export async function planTreatment(
           })))
       )
         return fail(409, 'condition_target_changed')
-      const current = await assessEnrollment(db, ctx, fields)
+      const current = await assessEnrollment(db, ctx, resolved)
       if (fingerprint(current) !== hash) return fail(409, 'treatment_review_changed')
       const actual = await prepareRecord(db, ctx, treatmentStep, {
-        ...fields,
+        ...resolved,
         singlePlan: { ...fields.singlePlan, conditionId },
       })
       const saved = await actual.save(id, planPreviewId)

@@ -37,6 +37,13 @@ export function reviewIncoming(db:DB,actor:Actor,input:Selection,now:Date,incomi
      incoming.length>50||digest(input.targets.ids)!==digest(incoming.map(p=>p.id))) throw Error('Invalid purchase selection.')
   return resolveSelection(db,actor,input,now,incoming)
 }
+// A purchase projection is never accepted by previewEnrollment or activate.
+// Only the read-only, single-condition review may use the proposed accession.
+export function reviewIncomingTreatment(db:DB,actor:Actor,input:Selection,now:Date,plant:IncomingPlant,isolated:boolean) {
+  if(!input.singlePlan||input.singlePlan.conditionId||input.targets.by!=='ACCESSION'||input.targets.ids.length!==1||
+     input.targets.ids[0]!==plant.id||input.campaignId||input.exclude.length) throw Error('Invalid incoming treatment selection.')
+  return resolveSelection(db,actor,input,now,[plant],isolated?plant.id:undefined)
+}
 // Only a read-only projection may include a preceding quarantine start.
 // Both previewEnrollment and activate require the actual stored quarantine.
 export function reviewAfterIsolation(db:DB,actor:Actor,input:Selection,now:Date) {
@@ -51,7 +58,7 @@ async function resolveSelection(db:DB,actor:Actor,input:Selection,now:Date,incom
     include:{protocol:{select:{published:true}}}})
   if(!campaignId && revision.protocol.published!==revision.number) throw Error('Review the current published revision.')
   const def=validateDefinition(revision.definition)
-  if(incoming&&def.kind!=='BOTANICAL') throw Error('Only botanical onboarding is supported.')
+  if(incoming&&def.kind!==(input.singlePlan?'TREATMENT':'BOTANICAL')) throw Error('Invalid incoming protocol kind.')
   if(input.singlePlan&&(def.kind!=='TREATMENT'||campaignId||targets.by!=='ACCESSION'||targets.ids.length!==1||input.exclude.length))
     throw Error('Choose one accession and a current treatment protocol.')
   const condition=input.singlePlan?.conditionId&&targets.by==='ACCESSION'?await db.plantCondition.findFirstOrThrow({
@@ -104,7 +111,7 @@ async function resolveSelection(db:DB,actor:Actor,input:Selection,now:Date,incom
   })
   const count=members.filter(m=>!m.excluded).length
   if(!count) throw Error('No eligible accessions selected.')
-  const regimen=await regimenReview(db,collectionId,def,values,members.filter(m=>!m.excluded).map(m=>m.id),now,pendingIsolation)
+  const regimen=await regimenReview(db,collectionId,def,values,members.filter(m=>!m.excluded).map(m=>m.id),now,pendingIsolation,input.singlePlan?incoming?.[0]:undefined)
   return {condition,regimen,input,values,timezone,references,members,count,assignee,protocolId:revision.protocolId,revision:revision.number,def}
 }
 

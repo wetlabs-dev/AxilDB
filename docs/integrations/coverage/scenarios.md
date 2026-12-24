@@ -58,6 +58,8 @@ Use `care.notifications.attention.read` to review delivery. Use `care.notificati
 
 ## H · Health issue
 
+[Review a new arrival](phase-viii-d.md) with the purchase and plant health permissions. Reference the exact position on the condition, then its step on quarantine and treatment. Check the receipt against the purchased accession and verify that no application was recorded.
+
 [Coordinate a new report](phase-viii-c.md) with `operations.plan.preview`, `health.condition.*`, optional `health.quarantine.*` and `treatments.enroll.*`. After approval use `operations.plan.commit` and check `operations.plan.receipt`. Verify the linked plan with `treatments.plans.read`.
 
 **Release 4.** Use `health.observations.read`, `health.conditions.read` and `health.quarantines.read`. Record `health.condition.*` or `health.quarantine.*` explicitly. A quarantine does not move the plant.

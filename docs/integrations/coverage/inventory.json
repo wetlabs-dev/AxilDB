@@ -1358,7 +1358,7 @@
       "id": "operations.plan.preview",
       "permission": "operations.plan.preview",
       "displayName": "Review a coordinated plan",
-      "description": "Propose 2–12 supported steps in one collection. Link a purchase to notes, quarantine, conditions, schedules, botanical enrollment or labels by order position. Use conditionStep for a reported condition on an existing plant followed by quarantine or treatment enrollment. Review each step with its own grants in AxilDB. Physical events require separate confirmation.",
+      "description": "Propose 2–12 supported steps in one collection. Link a purchase to notes, quarantine, conditions, schedules, botanical enrollment or labels by order position. Use conditionStep for quarantine or treatment enrollment after a new condition report on an existing or purchased plant. Review each step with its own grants in AxilDB. Physical events require separate confirmation.",
       "category": "Core Access",
       "method": "POST",
       "path": "/api/v1/operations/plan/preview",
@@ -1457,7 +1457,7 @@
                   ]
                 },
                 "conditionStep": {
-                  "description": "Earlier health.condition.preview CREATE step for an existing plant, counted from one. For health.quarantine.preview START omit plantInstanceId. For treatments.enroll.preview omit targets, campaignId, exclude and singlePlan.conditionId. Put quarantine before enrollment. Never combine with from.",
+                  "description": "Earlier health.condition.preview CREATE step for an existing or newly purchased plant, counted from one. A purchase reference belongs on the condition. For health.quarantine.preview START omit plantInstanceId. For treatments.enroll.preview omit targets, campaignId, exclude and singlePlan.conditionId. Put quarantine before enrollment. Never combine with from.",
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 11

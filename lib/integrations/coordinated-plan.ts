@@ -6,7 +6,7 @@ import { publicBaseUrl } from './config'
 import { fail, IntegrationError } from './contracts'
 import { requestHash, requireCollectionScope, withReceipt } from './mutations'
 import { healthTarget, isolationStep, planTreatment, treatmentStep } from './plan-health'
-import { planOnboarding } from './plan-onboarding'
+import { incomingSelection, planOnboarding } from './plan-onboarding'
 import { planAcquisition } from './plan-acquisition'
 import { labelAccess, planLabels } from './plan-labels'
 import * as s from './plan-contracts'
@@ -34,9 +34,16 @@ async function access(db: DB, ctx: Context, plan: Plan) {
   if (steps.filter((s1) => s1.operation === s.purchase).length > 1) return fail(400, 'one_order_per_plan')
   const seen = new Set<string>()
   const enrolled = new Set<number>()
-  const prepared = []
+  const prepared: Array<{
+    operation: Plan['steps'][number]['operation']
+    from?: Plan['steps'][number]['from']
+    conditionStep?: number
+    input: Record<string, unknown>
+    op: Operation
+  }> = []
   for (const [index, step] of steps.entries()) {
-    const { operation, from, input, conditionStep } = step
+    const { operation, input, conditionStep } = step
+    let { from } = step
     if ('collectionId' in input || 'idempotencyKey' in input || 'recommendationId' in input)
       return fail(400, 'invalid_plan_fields')
     const key = requestHash([operation, from ?? null, conditionStep ?? null, { ...input, reason: null }])
@@ -64,7 +71,7 @@ async function access(db: DB, ctx: Context, plan: Plan) {
       } else if (from.additionalAccessions) return fail(400, 'invalid_plan_reference')
       if (operation === 'care.schedule.preview' && enrolled.has(from.accession))
         return fail(400, 'schedule_before_enrollment')
-      if (operation !== 'health.condition.preview') {
+      if (operation !== 'health.condition.preview' && operation !== isolationStep) {
         const target = requestHash([
           operation,
           from,
@@ -84,13 +91,26 @@ async function access(db: DB, ctx: Context, plan: Plan) {
       if (from || conditionStep > index) return fail(400, 'invalid_condition_reference')
       const source = prepared[conditionStep - 1]
       params = healthTarget(operation, params, source)
-      const target = requestHash(['condition', operation, String(source.input.plantInstanceId).trim()])
+      // The only permitted second hop is through an already checked CREATE.
+      // Its purchase position is inherited and cannot be supplied by the caller.
+      from = source.from
+    }
+    if (from && (operation === isolationStep || operation === treatmentStep)) {
+      const target = requestHash([operation, from.step, from.accession])
       if (seen.has(target)) return fail(400, 'duplicate_plan_target')
       seen.add(target)
-      if (
-        operation === isolationStep &&
-        seen.has(requestHash(['condition', treatmentStep, String(source.input.plantInstanceId).trim()]))
-      )
+      if (operation === isolationStep && seen.has(requestHash([treatmentStep, from.step, from.accession])))
+        return fail(400, 'quarantine_before_enrollment')
+      if (operation === treatmentStep) {
+        if (enrolled.has(from.accession)) return fail(400, 'duplicate_plan_target')
+        enrolled.add(from.accession)
+      }
+    } else if (conditionStep !== undefined) {
+      const plant = String(params.plantInstanceId ?? prepared[conditionStep - 1].input.plantInstanceId).trim()
+      const target = requestHash(['condition', operation, plant])
+      if (seen.has(target)) return fail(400, 'duplicate_plan_target')
+      seen.add(target)
+      if (operation === isolationStep && seen.has(requestHash(['condition', treatmentStep, plant])))
         return fail(400, 'quarantine_before_enrollment')
     }
     if (operation === s.labels) await labelAccess(db, ctx, collectionId)
@@ -115,14 +135,27 @@ type Action = {
     id: string,
     parent: Result | undefined,
     approvedAt: Date,
-    planPreviewId: string
+    planPreviewId: string,
+    orderResult?: Result
   ) => Promise<{ id: string }>
 }
 async function prepare(db: DB, ctx: Context, steps: Checked, i: number): Promise<Action> {
   const step = steps[i]
   const { operation, op, input, from } = step
+  const order = from ? steps[from.step - 1].input : undefined
   if (step.conditionStep && operation === treatmentStep) {
     const source = steps[step.conditionStep - 1].input
+    if (from && order) {
+      const prior = steps.slice(from.step, i)
+      const selection = await incomingSelection(db, ctx, order, from, prior)
+      const isolated = prior.some(
+        (other) =>
+          other.operation === isolationStep &&
+          other.from?.step === from.step &&
+          other.from.accession === from.accession
+      )
+      return planTreatment(db, ctx, input, source, step.conditionStep, isolated, { ...selection, from })
+    }
     const isolation = steps
       .slice(0, i)
       .some(
@@ -134,11 +167,14 @@ async function prepare(db: DB, ctx: Context, steps: Checked, i: number): Promise
       )
     return planTreatment(db, ctx, input, source, step.conditionStep, isolation)
   }
-  const order = from ? steps[from.step - 1].input : undefined
   if (operation === s.labels) return planLabels(db, ctx, order, step)
   if (from && order && (operation === s.enrollment || operation === s.incomingNote))
     return planOnboarding(db, ctx, order, { operation, input, from }, steps.slice(from.step, i))
-  if (from && order) return planAcquisition(db, ctx, order, { operation, input, from })
+  if (from && order) {
+    const action = await planAcquisition(db, ctx, order, { operation, input, from })
+    if (step.conditionStep) action.summary.unshift('Same plant as condition step ' + step.conditionStep)
+    return action
+  }
   const current = await inspect(db, ctx, op, input)
   const { p, hash, summary, warnings } = current
   const attestation =
@@ -282,8 +318,12 @@ async function execute(db: DB, ctx: Context, id: string, collectionId: string) {
         return fail(409, 'plan_step_conflict')
     }
     const stepId = id + '-' + (i + 1)
-    const parent = from?.step ?? step.conditionStep
-    const saved = await action.save(stepId, parent ? results[parent - 1] : undefined, row.approvedAt, id)
+    const orderResult = from ? results[from.step - 1] : undefined
+    const parent =
+      step.conditionStep && operation === treatmentStep
+        ? results[step.conditionStep - 1]
+        : orderResult ?? (step.conditionStep ? results[step.conditionStep - 1] : undefined)
+    const saved = await action.save(stepId, parent, row.approvedAt, id, orderResult)
     const result = s.outcome.parse({
       id: saved.id,
       operation,

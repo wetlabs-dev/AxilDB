@@ -19,6 +19,37 @@ const onboarding = enroll.extend({
   enrollProtocol: enroll.shape.enrollProtocol.omit({ plantInstanceIds: true }),
 })
 
+export async function incomingSelection(
+  db: DB,
+  ctx: Context,
+  orderInput: Record<string, unknown>,
+  from: Reference,
+  prior: Step[]
+) {
+  const purchase = order.parse(orderInput)
+  const positions = [from.accession, ...(from.additionalAccessions ?? [])]
+  const proposal = await register(db, ctx, purchase)
+  const lines = purchase.lines.flatMap((line) => Array.from({ length: line.quantity }, () => line.substrate))
+  const selected = positions.map(
+    (n) => proposal.plannedAccessions[n - 1] ?? fail(400, 'invalid_order_accession')
+  )
+  const incoming: IncomingPlant[] = selected.map((plant, i) => {
+    const n = positions[i]
+    const schedules = prior.filter(
+      (s) => s.operation === 'care.schedule.preview' && s.from?.step === from.step && s.from.accession === n
+    )
+    return {
+      ...plant,
+      id: 'order-position-' + n,
+      substrate: lines[n - 1],
+      overrides: schedules.map((s) =>
+        override(scheduleChange.parse({ ...s.input, targetId: 'new-accession' }))
+      ),
+    }
+  })
+  return { selected, incoming }
+}
+
 // The database chooses IDs and sorts by ID. Compare the full resolution in
 // purchase order after substituting ONLY those IDs with their reviewed ordinals.
 function snapshot(review: Awaited<ReturnType<typeof inspectEnrollment>>, ids: string[], positions: number[]) {
@@ -83,25 +114,7 @@ export async function planOnboarding(
   if (!parsed.success) return fail(400, 'invalid_order_enrollment')
   const positions = [from.accession, ...(from.additionalAccessions ?? [])]
   const actor = { collectionId, userId: ctx.user.id }
-  const proposal = await register(db, ctx, purchase)
-  const lines = purchase.lines.flatMap((line) => Array.from({ length: line.quantity }, () => line.substrate))
-  const selected = positions.map(
-    (n) => proposal.plannedAccessions[n - 1] ?? fail(400, 'invalid_order_accession')
-  )
-  const incoming: IncomingPlant[] = selected.map((plant, i) => {
-    const n = positions[i]
-    const schedules = prior.filter(
-      (s) => s.operation === 'care.schedule.preview' && s.from?.step === from.step && s.from.accession === n
-    )
-    return {
-      ...plant,
-      id: 'order-position-' + n,
-      substrate: lines[n - 1],
-      overrides: schedules.map((s) =>
-        override(scheduleChange.parse({ ...s.input, targetId: 'new-accession' }))
-      ),
-    }
-  })
+  const { selected, incoming } = await incomingSelection(db, ctx, orderInput, from, prior)
   const params = (ids: string[]) =>
     enroll.parse({ ...parsed.data, enrollProtocol: { ...parsed.data.enrollProtocol, plantInstanceIds: ids } })
   const placeholders = incoming.map((p) => p.id)

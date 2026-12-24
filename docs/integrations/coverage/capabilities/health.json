@@ -824,7 +824,7 @@
       "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "Explicit condition evidence and transitions. Resolution and reopening are independent of treatment completion. A coordinated plan can use the same reported condition and existing accession for quarantine start and single treatment enrollment. Applications remain separate.",
+    "detail": "Explicit condition evidence and transitions. Resolution and reopening are independent of treatment completion. A coordinated plan can use the same reported condition and its existing or newly purchased accession for quarantine start and single treatment enrollment. Applications remain separate.",
     "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval. Coordinated plans require Gardener or higher and all step grants.",
     "evidence": [
       "app/actions.ts",
@@ -833,7 +833,8 @@
       "lib/integrations/review-health.ts",
       "scripts/check-integrations-health.ts",
       "lib/integrations/plan-health.ts",
-      "scripts/check-integrations-plan-health.ts"
+      "scripts/check-integrations-plan-health.ts",
+      "scripts/check-integrations-plan-intake.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -953,7 +954,7 @@
       "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "Record isolation, risk and explicit disposition independently of movement. A target date does not release a plant. A coordinated plan can use the same reported condition and existing accession for quarantine start and single treatment enrollment. Applications remain separate.",
+    "detail": "Record isolation, risk and explicit disposition independently of movement. A target date does not release a plant. A coordinated plan can use the same reported condition and its existing or newly purchased accession for quarantine start and single treatment enrollment. Applications remain separate.",
     "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval. Coordinated plans require Gardener or higher and all step grants.",
     "evidence": [
       "app/actions.ts",
@@ -962,7 +963,8 @@
       "lib/integrations/review-health.ts",
       "scripts/check-integrations-health.ts",
       "lib/integrations/plan-health.ts",
-      "scripts/check-integrations-plan-health.ts"
+      "scripts/check-integrations-plan-health.ts",
+      "scripts/check-integrations-plan-intake.ts"
     ],
     "backlog": [
       "B-HLT-03"
@@ -1461,7 +1463,7 @@
       "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "Activate a published treatment revision for a bounded reviewed selection with explicit exclusions. A coordinated plan can use the same reported condition and existing accession for quarantine start and single treatment enrollment. Applications remain separate.",
+    "detail": "Activate a published treatment revision for a bounded reviewed selection with explicit exclusions. A coordinated plan can use the same reported condition and its existing or newly purchased accession for quarantine start and single treatment enrollment. Applications remain separate.",
     "authority": "Gardener for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval. Coordinated plans require Gardener or higher and all step grants.",
     "evidence": [
       "lib/integrations/planning.ts",
@@ -1472,7 +1474,8 @@
       "lib/integrations/review-therapy.ts",
       "scripts/check-integrations-therapy.ts",
       "lib/integrations/plan-health.ts",
-      "scripts/check-integrations-plan-health.ts"
+      "scripts/check-integrations-plan-health.ts",
+      "scripts/check-integrations-plan-intake.ts"
     ],
     "backlog": [
       "B-HLT-06"
