@@ -4,7 +4,9 @@ import os
 import secrets
 import subprocess
 import tempfile
-from phase2 import POSTGRES, ROOT, generate, provision
+from phase2 import ROOT, generate, provision
+
+POSTGRES = 'axil-security-pg:baseline'
 from host_transition import run
 
 if __name__=='__main__':

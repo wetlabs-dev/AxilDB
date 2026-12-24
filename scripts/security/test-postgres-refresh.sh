@@ -1,8 +1,9 @@
 #!/bin/sh
 # This rehearsal creates disposable Docker volumes only. No host DB connections.
 set -eu
-original=postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
-candidate=axil-security-pg:review
+original=${2:-axil-security-pg:baseline}
+candidate=${1:-axil-security-pg:review}
+test "$(docker image inspect --format '{{.Id}}' "$original")" != "$(docker image inspect --format '{{.Id}}' "$candidate")"
 cid=
 old=
 fresh=
