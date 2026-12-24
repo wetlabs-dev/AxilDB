@@ -117,9 +117,19 @@ export async function NewSightings({
               {s.enabled && problem !== 'DISABLED' ? ' · ' + monitored.length + ' monitored' : ''}
               {!offers.length ? ' · No new sightings' : ''}
             </p>
+            <p className={muted}>
+              Automatic monitoring · Last check {stamp(last, zone)}
+              {!problem && next ? ' · Next ' + (next <= new Date() ? 'due now' : stamp(next, zone)) : ''}
+            </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-4">
+          {offers.length > page.length && (
+            <WatchForm action="review" slug={slug}>
+              <input type="hidden" name="snapshot" value={reviewSnapshot(userId, id, offers)} />
+              <button className={textLink}>Mark all {offers.length} sightings reviewed</button>
+            </WatchForm>
+          )}
           {offers.length > 1 && (
             <WatchForm action="review" slug={slug}>
               {page.map((o) => (
@@ -233,23 +243,13 @@ export async function NewSightings({
           )}
         </nav>
       )}
-      <details className="border-t border-[var(--ax-border)] px-4 text-sm">
-        <summary className="cursor-pointer py-3 font-medium">
-          Monitoring · Last check {stamp(last, zone)}
-          {!problem && next ? ' · Next ' + (next <= new Date() ? 'due now' : stamp(next, zone)) : ''}
-        </summary>
-        <div className="mb-4 space-y-2">
-          <p>
-            Open a plant’s acquisition details to pause monitoring or adjust its preferences. Stock can change
-            after verification.
-          </p>
-          {offers.length > page.length && (
-            <WatchForm action="review" slug={slug}>
-              <input type="hidden" name="snapshot" value={reviewSnapshot(userId, id, offers)} />
-              <Button>Mark all {offers.length} sightings reviewed</Button>
-            </WatchForm>
-          )}
-          {manager && s.manual && !problem && manualTargets.length > 0 && (
+      {manager && s.manual && !problem && manualTargets.length > 0 && (
+        <details className="border-t border-[var(--ax-border)] px-4 text-sm">
+          <summary className="cursor-pointer py-3 font-semibold">Manual Research</summary>
+          <div className="space-y-3 pb-4">
+            <p className={muted}>
+              Queue a one-time check using your Watch budget. Automatic monitoring continues without a selection.
+            </p>
             <WatchForm action="check" slug={slug} className="space-y-2">
               <p>
                 Select up to 20 plants for metered research · {s.model} ·{' '}
@@ -266,20 +266,20 @@ export async function NewSightings({
               </div>
               <Button>Queue selected plants</Button>
             </WatchForm>
-          )}
-          {manager && s.manual && !problem && manualTargets.length > 0 && manualTargets.length <= 20 && (
-            <WatchForm action="check" slug={slug}>
-              {manualTargets.map((p) => (
-                <span key={p.id}>
-                  <input type="hidden" name="plant" value={p.id} />
-                  <input type="hidden" name={'terms-' + p.id} value={displayedTerms(p, s)} />
-                </span>
-              ))}
-              <button className={textLink}>Queue all {manualTargets.length} eligible plants</button>
-            </WatchForm>
-          )}
-        </div>
-      </details>
+            {manualTargets.length <= 20 && (
+              <WatchForm action="check" slug={slug}>
+                {manualTargets.map((p) => (
+                  <span key={p.id}>
+                    <input type="hidden" name="plant" value={p.id} />
+                    <input type="hidden" name={'terms-' + p.id} value={displayedTerms(p, s)} />
+                  </span>
+                ))}
+                <button className={textLink}>Queue all {manualTargets.length} eligible plants</button>
+              </WatchForm>
+            )}
+          </div>
+        </details>
+      )}
     </Card>
   )
 }

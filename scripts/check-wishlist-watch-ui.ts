@@ -96,6 +96,30 @@ async function main() {
     await visit(base + '/wishlist')
     if (!(await page.locator('#new-sightings').count()))
       throw Error((await page.locator('body').innerText()).slice(-500))
+    const watch = page.locator('#new-sightings')
+    const schedule = watch.getByText(/Automatic monitoring · Last check/)
+    const manual = watch.getByText('Manual Research', { exact: true })
+    const queue = watch.getByRole('button', { name: 'Queue selected plants' })
+    assert(await schedule.isVisible())
+    if (process.env.TEST_MODEL_CATALOG === 'fixture') {
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 1050 })
+        assert(await manual.isVisible())
+        assert(await queue.isHidden())
+        await watch.screenshot({ path: out + '/manual-closed-' + width + '.png' })
+        await manual.focus()
+        await page.keyboard.press('Enter')
+        assert(await queue.isVisible())
+        assert(await schedule.isVisible())
+        assert.equal(await watch.getByRole('checkbox').count(), plants.length)
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        await watch.screenshot({ path: out + '/manual-open-' + width + '.png' })
+        await page.keyboard.press('Space')
+        assert(await queue.isHidden())
+      }
+    } else {
+      assert.equal(await manual.count(), 0)
+    }
     await shot('empty')
     for (const [i, p] of plants.entries()) {
       const offer: Offer = {
@@ -394,7 +418,7 @@ async function main() {
     )
     await visit(base + '/wishlist?sightings=2')
     assert.equal(await section.locator('article').count(), 1)
-    await section.locator('summary').filter({ hasText: 'Monitoring' }).click()
+    assert(await section.getByText(/Automatic monitoring · Last check/).isVisible())
     await section.getByRole('button', { name: 'Mark all 21 sightings reviewed' }).click()
     await section.getByText(/No new sightings/).waitFor()
     assert.equal((await opportunities(db, user.id, c.id)).length, 0)
