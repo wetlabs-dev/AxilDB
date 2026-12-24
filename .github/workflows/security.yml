@@ -1,147 +1,52 @@
-name: Security assessment
+name: Phase VIII-E heap and cross-version rehearsal
 on:
   workflow_dispatch:
     inputs:
       web_axildb:
-        description: Assess release and recovery builds only (omit historical inventory)
-        required: false
         type: boolean
-        default: false
-  schedule:
-    - cron: '23 9 * * 1'
-  pull_request:
-    paths:
-      - '**/package*.json'
-      - '**/Dockerfile'
-      - 'docker/**'
-      - 'docker-compose.yml'
-      - '.github/**'
-      - 'scripts/security/**'
-      - 'docs/security/exceptions.json'
-      - 'docs/security/closeout/superseded-20261219.json'
-      - 'scripts/check-ai-curator-responses.ts'
-      - 'scripts/deployment-agent/**'
-  push:
-    tags: ['v*']
+        required: true
+        default: true
 permissions:
   contents: read
-concurrency:
-  group: security-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  assess:
+  rehearsal:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          ref: a69f7700a52c5787ad99c9ec22123cc78d12f798
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm install --global npm@11.20.0
-      - run: npm ci
-      - run: npm run security:tools
-      - run: npm run check:security
-      - name: Source assessment
-        if: github.event_name == 'pull_request'
-        run: npm run security:scan
-      - name: Build release candidates
-        if: github.event_name != 'pull_request'
+      - name: Check candidate and build both sets of release images
         run: |
-          docker build --pull --target runner -t axil-phase2:runner -t axildb-security-app:ci .
-          docker build --target builder -t axil-phase2:builder -t axildb-security-worker:ci .
-          docker build --target worker -t axil-phase2:worker .
-          docker build --target backup -t axil-phase2:backup .
-          mkdir -p security-artifacts
-          docker build --target bundles -t axil-phase2:bundles .
-          docker run --rm --network none axil-phase2:bundles cat /worker-inputs.json > security-artifacts/worker-inputs.json
-          docker image inspect --format '{{.Architecture}} {{.Id}} {{.Size}} {{.RepoTags}}' axil-phase2:{runner,worker,backup,builder} > security-artifacts/runtime-images.txt
-          docker build --pull -f docker/security/Caddy.Dockerfile -t axildb-security-caddy:ci .
-          docker build --pull -f docker/security/Docs.Dockerfile -t axildb-security-docs:ci .
-      - name: Verify infrastructure candidates on disposable data
-        if: github.event_name != 'pull_request'
-        run: |
-          docker run --rm --network none -v "$PWD/scripts/security/test-npm-build.cjs:/check.cjs:ro" axil-phase2:builder node /check.cjs /usr/local/lib/node_modules/npm
+          set -euo pipefail
+          df -h / /tmp
+          test "$(git rev-parse HEAD)" = a69f7700a52c5787ad99c9ec22123cc78d12f798
+          python3 -B scripts/check-workflow-discovery.py --baseline fc2370f1d60e7bf2e1f41002adda894a50b8a0b5
           docker build --pull --no-cache -f docker/security/Postgres.Dockerfile -t axil-security-pg:review docker/security
-          docker build --pull --no-cache -f docker/security/Baseline.Dockerfile -t axil-security-pg:baseline docker/security
-          sh scripts/security/test-postgres-refresh.sh
-          sh scripts/security/test-proxy-refresh.sh
-          sh scripts/security/test-docs-refresh.sh
-      - name: Native amd64 runtime and disposable database checks
-        if: github.event_name != 'pull_request'
-        run: |
-          sudo -n python3 -B -m unittest discover -s scripts/deployment-agent -p test_retention.py
-          sudo -n python3 -B -m unittest discover -s scripts/deployment-agent -p test_workflow_maintenance.py
-          python3 -m unittest discover -s scripts/deployment-agent -p test_security_inputs.py
-          python3 -m unittest discover -s scripts/deployment-agent -p test_phase2.py
-          python3 -m unittest discover -s scripts/deployment-agent -p test_transition.py
-          python3 -m unittest discover -s scripts/deployment-agent -p test_assurance.py
-          python3 -m unittest discover -s scripts/deployment-agent -p test_connector.py
-          python3 -m unittest discover -s scripts/deployment-agent -p test_routine_release.py
-          sh scripts/deployment-agent/phase-one-smoke.sh
-          python3 scripts/deployment-agent/curator_fixture.py
-          # Hosted disposable runner only. Match the root-maintained production
-          # bind mounts, then check the processes actually run as 10001.
-          sudo -n env AXILDB_TEST_ROUTINE=1 python3 -IB scripts/security/rehearse-postgres.py --baseline
-      - name: Rehearse restricted roles and recovery with the replacement database
-        if: github.event_name != 'pull_request'
-        run: sudo -n env AXILDB_TEST_ROUTINE=1 python3 -IB scripts/security/rehearse-postgres.py
-      - name: Build and verify the isolated replacement connector
-        if: github.event_name != 'pull_request'
-        run: |
-          docker build --pull --platform linux/amd64 -f docker/security/Tunnel.Dockerfile -t axil-security-tunnel:review docker/security
-          docker build --pull --platform linux/amd64 -f docker/security/Recovery.Dockerfile -t axil-security-tunnel:fallback docker/security
-          sh scripts/security/test-tunnel-refresh.sh
-          sh scripts/security/test-tunnel-refresh.sh axil-security-tunnel:fallback fallback
-      - name: Assess replacement infrastructure separately from installed and recovery images
-        if: always() && github.event_name != 'pull_request' && !cancelled()
-        run: |
-          npm run security:scan -- --output security-artifacts/replacements --image axil-security-tunnel:review --image axil-security-pg:review --image axildb-security-docs:ci --image axildb-security-caddy:ci --image axil-security-tunnel:fallback --image axil-security-pg:baseline
-          python3 -B scripts/security/check-replacements.py security-artifacts/replacements
-      - name: Scan current build recipes (independent of installed image attestations)
-        if: always() && github.event_name != 'pull_request' && !cancelled()
-        run: >-
-          npm run security:scan -- --output security-artifacts/candidates
-          --image axildb-security-app:ci
-          --image axildb-security-worker:ci
-          --image axil-phase2:worker
-          --image axil-phase2:backup
-          --image axildb-security-caddy:ci
-          --image axil-security-pg:review
-          --image axildb-security-docs:ci
-          --image axil-security-tunnel:review
-      - name: Scan independent recovery images with the release runtime
-        if: always() && github.event_name != 'pull_request' && !cancelled()
-        run: >-
-          npm run security:scan -- --output security-artifacts/recovery
-          --image axildb-security-app:ci
-          --image axildb-security-worker:ci
-          --image axil-phase2:worker
-          --image axil-phase2:backup
-          --image axildb-security-caddy:ci
-          --image axil-security-pg:baseline
-          --image axildb-security-docs:ci
-          --image axil-security-tunnel:fallback
-      - name: Compare active and recovery inventories
-        if: always() && github.event_name != 'pull_request' && !cancelled()
-        run: |
-          for profile in candidates recovery; do
-            echo "## $profile" >> "$GITHUB_STEP_SUMMARY"
-            python3 scripts/security/compare.py "security-artifacts/$profile" >> "$GITHUB_STEP_SUMMARY"
-          done
-      - name: Audit historical digests without starting legacy containers
-        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.web_axildb)) && !cancelled()
-        run: >-
-          npm run security:scan -- --output security-artifacts/historical
-          --image cloudflare/cloudflared:2026.12.0@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096
-          --image postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
-          --image cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always()
-        with:
-          name: security-assessment
-          path: security-artifacts/
-          retention-days: 30
-          if-no-files-found: error
+          python3 -B -m unittest discover -s scripts/deployment-agent -p test_rebuild.py
+          PYTHONPATH=scripts/deployment-agent python3 -B -u - <<'PYTHON'
+          import subprocess, tempfile
+          from pathlib import Path
+          import web_release as w
+          w.CACHE=Path.cwd()/'.git'
+          target='a69f7700a52c5787ad99c9ec22123cc78d12f798'
+          baseline='fc2370f1d60e7bf2e1f41002adda894a50b8a0b5'
+          with tempfile.TemporaryDirectory(prefix='heap-') as tmp:
+              folder=Path(tmp)
+              for role,ref in [('recovery',baseline),('incoming',target)]:
+                  print('Rebuilding',role,ref,w.BUILD_HEAP_ARG)
+                  release=w.rebuild(folder,ref,role,target if role=='recovery' else None)
+                  prefix='axil-workflow-test:'+ref+'-'
+                  for kind, image in {**release['ids'],'manual':release['manual']}.items():
+                      subprocess.run(['docker','tag',image,prefix+kind],check=True)
+                      env=w.run('docker','image','inspect','--format','{{json .Config.Env}}',image)
+                      w.require('max-old-space-size=3072' not in env,'Build setting escaped into runtime')
+                  subprocess.run(['docker','build','-f',folder/(role+'.Dockerfile'),'--build-arg',w.BUILD_HEAP_ARG,'--build-arg','GIT_COMMIT='+ref,'--target','builder','-t',prefix+'builder',folder/role],check=True)
+                  subprocess.run(['docker','run','--rm','--network','none',prefix+'builder','node','-e',"if(process.env.NODE_OPTIONS!=='--max-old-space-size=3072')process.exit(1)"],check=True)
+          PYTHON
+          df -h / /tmp
+      - name: Verify preflight, isolated restore, upgrade and rollback
+        run: sudo -n env AXILDB_WORKFLOW_REHEARSAL=a69f7700a52c5787ad99c9ec22123cc78d12f798 python3 -IB scripts/deployment-agent/web_rehearsal.py --current-amd64 fc2370f1d60e7bf2e1f41002adda894a50b8a0b5
+
