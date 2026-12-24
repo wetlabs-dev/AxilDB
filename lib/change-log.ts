@@ -23,6 +23,12 @@ export const editions: Edition[] = [
     title: 'Smaller tools and clearer security checks',
     notes: [
       {
+        category: 'Bug fix',
+        title: 'Review storage after replacing the tunnel connector',
+        description: 'Server administrators can review retired containers and images after the approved connector update. Unexpected configuration changes still stop cleanup.',
+        commits: [],
+      },
+      {
         category: 'Security hardening',
         title: 'Use a smaller browser image for documentation tests',
         description: 'The standalone documentation tool now runs Chromium with the same Linux package family as the built-in screenshot worker.',
