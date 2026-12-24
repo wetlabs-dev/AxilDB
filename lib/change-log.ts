@@ -23,10 +23,16 @@ export const editions: Edition[] = [
     title: 'Smaller tools and clearer security checks',
     notes: [
       {
+        category: 'Security hardening',
+        title: 'Test a separate recovery tunnel',
+        description: 'Release checks now verify a second connector built with a patched toolchain. Administrators can review recovery results separately from historical image findings.',
+        commits: [],
+      },
+      {
         category: 'Bug fix',
         title: 'Review storage after replacing the tunnel connector',
         description: 'Server administrators can review retired containers and images after the approved connector update. Unexpected configuration changes still stop cleanup.',
-        commits: [],
+        commits: ['cb9270acc3a8db977db69aaeaa50f946ef7878b2'],
       },
       {
         category: 'Security hardening',

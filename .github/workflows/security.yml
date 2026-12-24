@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       web_axildb:
-        description: Skip legacy fixtures (previous connector remains blocking)
+        description: Assess release and recovery builds only (omit historical inventory)
         required: false
         type: boolean
         default: false
@@ -60,21 +60,14 @@ jobs:
           docker image inspect --format '{{.Architecture}} {{.Id}} {{.Size}} {{.RepoTags}}' axil-phase2:{runner,worker,backup,builder} > security-artifacts/runtime-images.txt
           docker build --pull -f docker/security/Caddy.Dockerfile -t axildb-security-caddy:ci .
           docker build --pull -f docker/security/Docs.Dockerfile -t axildb-security-docs:ci .
-          docker pull cloudflare/cloudflared:2026.12.0@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096
-          docker run --rm --network none cloudflare/cloudflared:2026.12.0@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096 --version | grep -F 'version 2026.12.0 '
-          docker pull postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
       - name: Verify infrastructure candidates on disposable data
         if: github.event_name != 'pull_request'
-        env:
-          TUNNEL: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
         run: |
           docker run --rm --network none -v "$PWD/scripts/security/test-npm-build.cjs:/check.cjs:ro" axil-phase2:builder node /check.cjs /usr/local/lib/node_modules/npm
           docker build --pull --no-cache -f docker/security/Postgres.Dockerfile -t axil-security-pg:review docker/security
+          docker build --pull --no-cache -f docker/security/Baseline.Dockerfile -t axil-security-pg:baseline docker/security
           sh scripts/security/test-postgres-refresh.sh
           sh scripts/security/test-proxy-refresh.sh
-          docker pull "$TUNNEL"
-          docker run --rm --network none "$TUNNEL" --version | grep -F 'version 2026.12.2 '
-          test "$(docker image inspect --format '{{.Config.User}}' "$TUNNEL")" = 65532:65532
           sh scripts/security/test-docs-refresh.sh
       - name: Native amd64 runtime and disposable database checks
         if: github.event_name != 'pull_request'
@@ -91,7 +84,7 @@ jobs:
           python3 scripts/deployment-agent/curator_fixture.py
           # Hosted disposable runner only. Match the root-maintained production
           # bind mounts, then check the processes actually run as 10001.
-          sudo -n env AXILDB_TEST_ROUTINE=1 python3 -B scripts/deployment-agent/phase2.py
+          sudo -n env AXILDB_TEST_ROUTINE=1 python3 -IB scripts/security/rehearse-postgres.py --baseline
       - name: Rehearse restricted roles and recovery with the replacement database
         if: github.event_name != 'pull_request'
         run: sudo -n env AXILDB_TEST_ROUTINE=1 python3 -IB scripts/security/rehearse-postgres.py
@@ -99,11 +92,13 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           docker build --pull --platform linux/amd64 -f docker/security/Tunnel.Dockerfile -t axil-security-tunnel:review docker/security
+          docker build --pull --platform linux/amd64 -f docker/security/Recovery.Dockerfile -t axil-security-tunnel:fallback docker/security
           sh scripts/security/test-tunnel-refresh.sh
+          sh scripts/security/test-tunnel-refresh.sh axil-security-tunnel:fallback fallback
       - name: Assess replacement infrastructure separately from installed and recovery images
         if: always() && github.event_name != 'pull_request' && !cancelled()
         run: |
-          npm run security:scan -- --output security-artifacts/replacements --image axil-security-tunnel:review --image axil-security-pg:review --image axildb-security-docs:ci --image axildb-security-caddy:ci
+          npm run security:scan -- --output security-artifacts/replacements --image axil-security-tunnel:review --image axil-security-pg:review --image axildb-security-docs:ci --image axildb-security-caddy:ci --image axil-security-tunnel:fallback --image axil-security-pg:baseline
           python3 -B scripts/security/check-replacements.py security-artifacts/replacements
       - name: Scan current build recipes (independent of installed image attestations)
         if: always() && github.event_name != 'pull_request' && !cancelled()
@@ -117,36 +112,32 @@ jobs:
           --image axil-security-pg:review
           --image axildb-security-docs:ci
           --image axil-security-tunnel:review
-      - name: Scan previous recovery connector against its own approval
+      - name: Scan independent recovery images with the release runtime
         if: always() && github.event_name != 'pull_request' && !cancelled()
-        run: npm run security:scan -- --output security-artifacts/previous --image cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
-      - name: Verify the exact tunnel decision
-        if: always() && github.event_name != 'pull_request' && !cancelled()
-        run: python3 -B scripts/deployment-agent/check_tunnel_decision.py security-artifacts/previous --single
-      - name: Assess historical rollback fixtures separately
-        if: always() && github.event_name != 'pull_request' && !inputs.web_axildb && !cancelled()
         run: >-
-          npm run security:scan --
-          --output security-artifacts/legacy
+          npm run security:scan -- --output security-artifacts/recovery
           --image axildb-security-app:ci
           --image axildb-security-worker:ci
           --image axil-phase2:worker
           --image axil-phase2:backup
           --image axildb-security-caddy:ci
-          --image postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+          --image axil-security-pg:baseline
           --image axildb-security-docs:ci
-          --image cloudflare/cloudflared:2026.12.0@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096
-      - name: Summarize changed native findings without overriding the scan
+          --image axil-security-tunnel:fallback
+      - name: Compare active and recovery inventories
         if: always() && github.event_name != 'pull_request' && !cancelled()
         run: |
-          echo '## Previous connector (recovery)' >> "$GITHUB_STEP_SUMMARY"
-          cat security-artifacts/previous/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
-          echo '## Current build recipes' >> "$GITHUB_STEP_SUMMARY"
-          python3 scripts/security/compare.py security-artifacts/candidates >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ inputs.web_axildb }}" != "true" ]; then
-            echo '## Historical rollback fixtures' >> "$GITHUB_STEP_SUMMARY"
-            python3 scripts/security/compare.py security-artifacts/legacy >> "$GITHUB_STEP_SUMMARY"
-          fi
+          for profile in candidates recovery; do
+            echo "## $profile" >> "$GITHUB_STEP_SUMMARY"
+            python3 scripts/security/compare.py "security-artifacts/$profile" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Audit historical digests without starting legacy containers
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.web_axildb)) && !cancelled()
+        run: >-
+          npm run security:scan -- --output security-artifacts/historical
+          --image cloudflare/cloudflared:2026.12.0@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096
+          --image postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+          --image cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:

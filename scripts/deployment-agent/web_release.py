@@ -162,15 +162,21 @@ def reviewed_dependencies(revision):
 
 REFRESH_BASE = 'd8af3cdd1a00caf6a99f8b6849211aaa6237cea3'
 REFRESH_BLOBS = {
-    '.github/workflows/security.yml': 'c222ecf81b45f779d64499bfafe0bff36f9abc16',
+    '.github/workflows/security.yml': '72f188947e76017d7817cc402bd908897f3020ff',
     'docker-compose.yml': 'e95cb030f576461215115057f84d8edabd444748',
+    'docker/security/Baseline.Dockerfile': 'eb29aafc922fcfd9491de5b0194c0ac2458f0f29',
     'docker/security/Docs.Dockerfile': 'a6d85c440be269af260d5f9c1876e54c5552e301',
+    'docker/security/Recovery.Dockerfile': '983d4be1f18532397c7f94babdcd0305bd6efe6d',
     'docker/security/Tunnel.Dockerfile': '5ed9e4972ba868c6ee12cbc231b0397d28084ccb',
+    'scripts/check-protocol-upgrade.sh': 'aaf85f560c00a1e4215e3c1df950328c2fb13f9c',
+    'scripts/deployment-agent/curator_fixture.py': '74ff76191db719d2dfd764b8bc42381b8e513f8b',
+    'scripts/deployment-agent/phase-one-smoke.sh': 'ae38aa1eaff79d50f08324ba7a6d5ccb316b6549',
     'scripts/generate-manual-screenshots.ts': '9e77baa977bd8d23a839e8a08c9c721fcd90ae0d',
-    'scripts/security/check-replacements.py': '3ef9c95054ea12105259529418d33a681b8c6e35',
+    'scripts/security/check-replacements.py': '84054056fd7766515bc5c2b8b82227295c32109f',
+    'scripts/security/rehearse-postgres.py': 'ec6951581dd36bd33437cba28c34039c36ca166c',
     'scripts/security/test-docs-refresh.sh': '2ebd4e8dd2438e175af9b7497340c79b2044e420',
-    'scripts/security/test-postgres-refresh.sh': '9a235941e23d1ac30ef7cb396bd3b18af71d4e54',
-    'scripts/security/test-tunnel-refresh.sh': '941091b28260233774b5c6625c4a3eb395ca59dc',
+    'scripts/security/test-postgres-refresh.sh': '99e3482851f5533e063d00012d09162670541c82',
+    'scripts/security/test-tunnel-refresh.sh': '8a4bb4de610c06fa21eadbdf4c59b54db0257b55',
 }
 
 

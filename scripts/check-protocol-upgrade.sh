@@ -7,7 +7,8 @@ chmod 700 "$temp"
 export POSTGRES_PASSWORD=$(openssl rand -hex 24)
 export DATABASE_URL=postgresql://postgres:$POSTGRES_PASSWORD@127.0.0.1:55445/axildb_integrations
 export NEXT_PUBLIC_APP_URL=http://localhost:3105
-db=$(docker run -d --rm -p 127.0.0.1:55445:5432 -e POSTGRES_PASSWORD -e POSTGRES_DB=axildb_integrations postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6)
+docker build -f docker/security/Baseline.Dockerfile -t axil-security-pg:baseline docker/security
+db=$(docker run -d --rm -p 127.0.0.1:55445:5432 -e POSTGRES_PASSWORD -e POSTGRES_DB=axildb_integrations axil-security-pg:baseline)
 cleanup_fixture() {
   if [ -n "${server:-}" ]; then kill "$server" || true; wait "$server" || true; fi
   node -e 'require("node:fs").rmSync(process.argv[1],{recursive:true})' "$temp"
