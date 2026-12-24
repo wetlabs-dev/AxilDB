@@ -17,10 +17,23 @@ const merge = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
 
 // Prepend new entries here. See docs/CHANGE_LOG.md. Keep published IDs stable.
 export const editions: Edition[] = [
+  {
+    id: 'paired-arrival-protocols',
+    date: '2026-12-24',
+    title: 'Coordinate care for new arrivals',
+    notes: [
+      {
+        category: 'Feature upgrade',
+        title: 'Start two compatible protocols in one review',
+        description: 'An integration can now include a new plant in a botanical campaign and a treatment plan for a reported condition. Refresh your tools and check the matching plant and step numbers in both enrollment summaries.',
+        commits: ['1fcd574dac4a8ad3163c86d636f9430c9b861789'],
+      },
+    ],
+  },
   {id:'dashboard-priorities',date:'2026-12-24',title:'Today in your collection',notes:[
-    {category:'Feature upgrade',title:'Plan today’s care',description:'See overdue work and tomorrow’s forecast together. Open the Care Queue for the full week and Quiet Days.',commits:[]},
-    {category:'Feature upgrade',title:'Find decisions and exceptions',description:'Open reviews leads directly to pending decisions. Needs attention replaces the daily briefing with specific issues. Compare definition edits in Validated Plant Definitions.',commits:[]},
-    {category:'Feature upgrade',title:'Resume work and browse activity',description:'Return to active work from In progress. The dashboard shows six recent activities, with filters and older records in Collection Activity.',commits:[]}
+    {category:'Feature upgrade',title:'Plan today’s care',description:'See overdue work and tomorrow’s forecast together. Open the Care Queue for the full week and Quiet Days.',commits:['9d913bacaf7e397cf097c3bed8bf3ac93958e0e3']},
+    {category:'Feature upgrade',title:'Find decisions and exceptions',description:'Open reviews leads directly to pending decisions. Needs attention replaces the daily briefing with specific issues. Compare definition edits in Validated Plant Definitions.',commits:['9d913bacaf7e397cf097c3bed8bf3ac93958e0e3']},
+    {category:'Feature upgrade',title:'Resume work and browse activity',description:'Return to active work from In progress. The dashboard shows six recent activities, with filters and older records in Collection Activity.',commits:['9d913bacaf7e397cf097c3bed8bf3ac93958e0e3']}
   ]},
   {id:'documentation-showcase',date:'2026-12-24',title:'A closer look at each Help topic',notes:[
     {category:'Administration',title:'Prepare Help images after an upgrade',description:'A successful upgrade prepares a private draft. Existing illustrations stay available until an administrator publishes a complete edition.',commits:['9a0660198d344e801ebc803dfa0a65c932a48ef4']},
