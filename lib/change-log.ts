@@ -18,6 +18,25 @@ const merge = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
 // Prepend new entries here. See docs/CHANGE_LOG.md. Keep published IDs stable.
 export const editions: Edition[] = [
   {
+    id: 'coordinated-onboarding',
+    date: '2026-12-24',
+    title: 'Start a botanical protocol when plants arrive',
+    notes: [
+      {
+        category: 'Feature upgrade',
+        title: 'Enroll new plants together',
+        description: 'An integration can now start a botanical protocol for selected plants in the same review as their purchase. Check the accession codes before approving.',
+        commits: ['50e75cb0ed6f75017b18df990a70e8a8f118236b'],
+      },
+      {
+        category: 'Feature upgrade',
+        title: 'Attach a private note to a new plant',
+        description: 'Select a plant by its position in the order to save a note with its new accession. Refresh your integration’s tools to use these options.',
+        commits: ['50e75cb0ed6f75017b18df990a70e8a8f118236b'],
+      },
+    ],
+  },
+  {
     id: 'server-garbage-collection',
     date: '2026-12-24',
     title: 'Review storage and reclaim deployment space',
@@ -26,13 +45,13 @@ export const editions: Edition[] = [
         category: 'Administration',
         title: 'Collect deployment garbage in one reviewed job',
         description: 'In Application Updates, review retired images, scanner files and build archives together. The updated host controller keeps at least three complete deployment sets and protects rollback images regardless of age.',
-        commits: [],
+        commits: ['af5c3553940bdabecfedcdb8cbd1f21832401fce', '19622d0b52f733d25f5aafbca65be98fe208728f'],
       },
       {
         category: 'Performance',
         title: 'Leave fewer files after a build',
         description: 'New builds discard temporary source copies and release scanner files after successful checks. Release manifests, security reports and backups stay available.',
-        commits: [],
+        commits: ['af5c3553940bdabecfedcdb8cbd1f21832401fce'],
       },
       {
         category: 'Bug fix',
