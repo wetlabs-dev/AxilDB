@@ -162,7 +162,7 @@ def reviewed_dependencies(revision):
 
 REFRESH_BASE = 'd8af3cdd1a00caf6a99f8b6849211aaa6237cea3'
 REFRESH_BLOBS = {
-    '.github/workflows/security.yml': 'd4019d29361b53e98a4fb4a5e48d4379339bc4e3',
+    '.github/workflows/security.yml': 'c222ecf81b45f779d64499bfafe0bff36f9abc16',
     'docker-compose.yml': 'e95cb030f576461215115057f84d8edabd444748',
     'docker/security/Docs.Dockerfile': 'a6d85c440be269af260d5f9c1876e54c5552e301',
     'docker/security/Tunnel.Dockerfile': '5ed9e4972ba868c6ee12cbc231b0397d28084ccb',

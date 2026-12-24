@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       web_axildb:
-        description: Validate the installed hardened infrastructure profile only
+        description: Skip legacy fixtures (previous connector remains blocking)
         required: false
         type: boolean
         default: false
@@ -105,7 +105,7 @@ jobs:
         run: |
           npm run security:scan -- --output security-artifacts/replacements --image axil-security-tunnel:review --image axil-security-pg:review --image axildb-security-docs:ci --image axildb-security-caddy:ci
           python3 -B scripts/security/check-replacements.py security-artifacts/replacements
-      - name: Scan hardened web-axildb profile
+      - name: Scan current build recipes (independent of installed image attestations)
         if: always() && github.event_name != 'pull_request' && !cancelled()
         run: >-
           npm run security:scan -- --output security-artifacts/candidates
@@ -116,14 +116,18 @@ jobs:
           --image axildb-security-caddy:ci
           --image axil-security-pg:review
           --image axildb-security-docs:ci
-          --image cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+          --image axil-security-tunnel:review
+      - name: Scan previous recovery connector against its own approval
+        if: always() && github.event_name != 'pull_request' && !cancelled()
+        run: npm run security:scan -- --output security-artifacts/previous --image cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
       - name: Verify the exact tunnel decision
         if: always() && github.event_name != 'pull_request' && !cancelled()
-        run: python3 -B scripts/deployment-agent/check_tunnel_decision.py security-artifacts/candidates
-      - name: Assess the legacy Compose and recovery profile
+        run: python3 -B scripts/deployment-agent/check_tunnel_decision.py security-artifacts/previous --single
+      - name: Assess historical rollback fixtures separately
         if: always() && github.event_name != 'pull_request' && !inputs.web_axildb && !cancelled()
         run: >-
           npm run security:scan --
+          --output security-artifacts/legacy
           --image axildb-security-app:ci
           --image axildb-security-worker:ci
           --image axil-phase2:worker
@@ -135,9 +139,13 @@ jobs:
       - name: Summarize changed native findings without overriding the scan
         if: always() && github.event_name != 'pull_request' && !cancelled()
         run: |
+          echo '## Previous connector (recovery)' >> "$GITHUB_STEP_SUMMARY"
+          cat security-artifacts/previous/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
+          echo '## Current build recipes' >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/security/compare.py security-artifacts/candidates >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ inputs.web_axildb }}" != "true" ]; then
-            python3 scripts/security/compare.py security-artifacts >> "$GITHUB_STEP_SUMMARY"
+            echo '## Historical rollback fixtures' >> "$GITHUB_STEP_SUMMARY"
+            python3 scripts/security/compare.py security-artifacts/legacy >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
