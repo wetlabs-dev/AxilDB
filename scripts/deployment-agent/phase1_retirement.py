@@ -60,7 +60,7 @@ def infrastructure(web, live, protected):
 
 def recovery(web, live, journal, tags, floor):
     require(live['step']=='live' and live['folder']==web.PROJECT and live['revision'] not in (web.REV,PHASE1,PREVIOUS)
-            and web.schema(web.DB)==163, 'Verify the post-Workflow Phase II installation')
+            and web.schema(web.DB)==(167 if live.get('wishlist') is True else 163), 'Verify the post-Workflow Phase II installation')
     require(web.inspect(web.DB)['Id']==journal['database'], 'Recovery database changed')
     prior = web.STATE/journal['folder']/'prior.json'
     trusted(web.STATE,prior)

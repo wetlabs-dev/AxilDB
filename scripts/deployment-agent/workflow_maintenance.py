@@ -69,6 +69,9 @@ def merge(old, new):
 STORAGE = False
 LEGACY = False
 WATCH = False
+REPAIR = False
+RETIREMENT = LIB+'phase1_retirement.py'
+RENDER_REVISION = 'e49856c20e87e29d7ca995380890f7a90ad85932'
 MANUAL = False
 MANUAL_ROLLBACK = False
 WATCH_REVISION = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
@@ -132,14 +135,22 @@ def verify_watch_payload(files):
             'Unreviewed Watch controller inputs')
 
 
-def manual_mode():
-    global MANUAL, SAVED, OLD
+MANUAL_INPUTS[RETIREMENT]='a91c23defb37b937ec358f6ce3174e10887864f78eace42d0cb386276f69b37f'
+
+
+def manual_mode(repair=False):
+    global MANUAL, SAVED, OLD, REPAIR
     watch_mode()
     MANUAL=True
     SAVED=Path('/opt/axildb-web-manual-exchange')
     OLD={RELEASE:WATCH_INPUTS[RELEASE], LIB+'manual_capture.py':None,
          LIB+'web_bridge.py':'2fbd8a33f3def80851cc34e3b202e0b6b45dfa5de98db6e52f4626a7ce4155be',
          LIB+'retention.py':'2283ec58732a2b2b1a02e86ae9c4e71aba34f2ba81754cc0982b2d165820feae'}
+    REPAIR=repair
+    if repair:
+        SAVED=Path('/opt/axildb-web-render-storage-exchange')
+        OLD=dict(MANUAL_INPUTS)
+    OLD[RETIREMENT]='2c5ef86737db9878dda12e2d6e2487336e893ed8b4ba0886e01bd457e4210746'
 
 
 def verify_manual_payload(files):
@@ -162,7 +173,6 @@ def write_package(name,committed):
     if MANUAL:
         verify_manual_payload(files)
         fixed.update({k:v for k,v in WATCH_INPUTS.items() if k not in OLD})
-        fixed[LIB+'phase1_retirement.py']=digest(committed(LIB+'phase1_retirement.py'))
     elif WATCH:
         verify_watch_payload(files)
         for module in ('web_bridge','retention','phase1_retirement'):
@@ -176,7 +186,7 @@ def write_package(name,committed):
     files['manifest.json'] = json.dumps(dict(fixed=fixed,units=units),sort_keys=True).encode()
     files['__main__.py'] = committed(LIB+'workflow_maintenance.py')
     if STORAGE:
-        files['storage-mode'] = b'4' if MANUAL else b'3' if WATCH else b'2' if LEGACY else b'1'
+        files['storage-mode'] = b'5' if REPAIR else b'4' if MANUAL else b'3' if WATCH else b'2' if LEGACY else b'1'
     with ZipFile(name,'x') as archive:
         for key,data in sorted(files.items()):
             archive.writestr(ZipInfo(key),data)
@@ -376,7 +386,7 @@ def stop_idle():
 def rollback_controller(original,upgraded):
     # Recovery can begin while the outgoing code or the socket is unavailable.
     # Identify the installed pair from disk, never from a mid-exchange flag.
-    marker = LIB+'retention.py' if LEGACY and not WATCH else RELEASE
+    marker = RETIREMENT if REPAIR else LIB+'retention.py' if LEGACY and not WATCH else RELEASE
     changed = digest((ACTIVE/marker).read_bytes()) == upgraded[marker]
     current,saved=(upgraded,original) if changed else (original,upgraded)
     check_tree(ACTIVE,current)
@@ -430,7 +440,11 @@ if 'legacy' in sys.argv[3:]:
     db = sqlite3.connect('file:/var/lib/axildb-deploy/jobs.sqlite3?mode=ro', uri=True)
     db.execute('SELECT 1 FROM jobs LIMIT 1').fetchall()
 for policy in sys.argv[3:]:
-    result=request(dict(action='storage',actor='controller-review',policy=policy,days=30))
+    try:
+        result=request(dict(action='storage',actor='controller-review',policy=policy,days=30))
+    except Exception:
+        print(policy,'review failed. Check the host update service journal.')
+        break
     if result['policy']!=policy or not result['rows'] or result['revision']!=sys.argv[2]:
         raise RuntimeError('Storage review mismatch')
     print(policy,'review OK',result['revision'][:12],result['deployments'],'workspaces',
@@ -443,6 +457,7 @@ for policy in sys.argv[3:]:
 """,str(ACTIVE/LIB),json.loads((STATE/'state.json').read_text())['revision'],
         'build','images','scanner',*(['legacy','containers','phase1'] if LEGACY else []))
     print(report)
+    require("review failed" not in report,"Storage verification incomplete")
 
 
 def maintain(action):
@@ -478,7 +493,7 @@ def maintain(action):
     after={**manifest['fixed'],**{k:digest(data) for k,data in files.items()},RELEASE:MERGED}
     rollback=action=='rollback'
     if action not in ('review','verify'):
-        phrase=action.upper()+(' SCREENSHOT CONTROLLER' if MANUAL else ' WISHLIST WATCH CONTROLLER' if WATCH else ' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
+        phrase=action.upper()+(' STORAGE REVIEW REPAIR' if REPAIR else ' SCREENSHOT CONTROLLER' if MANUAL else ' WISHLIST WATCH CONTROLLER' if WATCH else ' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
         require(input('Confirm fresh protected recovery and owner approval. Type '+phrase+' > ')==phrase,
                 'No confirmation')
     with (STATE/'lock').open('rb') as lock:
@@ -510,7 +525,10 @@ def maintain(action):
 
 
 if __name__=='__main__':
-    if len(sys.argv)==3 and sys.argv[1]=='package-manual':
+    if len(sys.argv)==3 and sys.argv[1]=='package-render-repair':
+        manual_mode(repair=True)
+        package(sys.argv[2])
+    elif len(sys.argv)==3 and sys.argv[1]=='package-manual':
         manual_mode()
         package(sys.argv[2])
     elif len(sys.argv)==3 and sys.argv[1]=='package-watch':
@@ -528,8 +546,10 @@ if __name__=='__main__':
         with ZipFile(sys.argv[0]) as archive:
             if 'storage-mode' in archive.namelist():
                 mode=archive.read('storage-mode')
-                require(mode in (b'1',b'2',b'3',b'4'),'Unexpected controller generation')
-                if mode == b'4':
+                require(mode in (b'1',b'2',b'3',b'4',b'5'),'Unexpected controller generation')
+                if mode == b'5':
+                    manual_mode(repair=True)
+                elif mode == b'4':
                     manual_mode()
                 elif mode == b'3':
                     watch_mode()

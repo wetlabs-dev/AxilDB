@@ -376,6 +376,22 @@ class Storage(unittest.TestCase):
         self.assertEqual(len(list(self.root.glob('phase1-retirement-*.json'))),2)
         self.assertFalse(self.preview('phase1')['targets'])
 
+    def test_watch_retirement_review_requires_matching_manifest_and_schema(self):
+        self.phase_one_fixture()
+        web.schema.return_value=167
+        with self.assertRaises(RuntimeError):
+            self.preview('containers')
+        with patch.dict(web.live.return_value,wishlist=True):
+            for policy in ('containers','phase1'):
+                self.assertEqual(self.preview(policy)['policy'],policy)
+            for count in (153,163,168):
+                web.schema.return_value=count
+                with self.assertRaises(RuntimeError):
+                    self.preview('containers')
+            web.schema.side_effect=RuntimeError('Migration history drift')
+            with self.assertRaisesRegex(RuntimeError,'Migration history drift'):
+                self.preview('phase1')
+
     def test_retirement_fails_closed_on_live_or_recovery_drift(self):
         self.phase_one_fixture()
         for attr,value in [('status','running'),('id','e'*64),('privileged',True),('labels',{}),('image','other')]:
