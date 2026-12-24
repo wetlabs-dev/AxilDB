@@ -18,6 +18,25 @@ const merge = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
 // Prepend new entries here. See docs/CHANGE_LOG.md. Keep published IDs stable.
 export const editions: Edition[] = [
   {
+    id: 'coordinated-plant-health',
+    date: '2026-12-24',
+    title: 'Review a condition and its treatment plan together',
+    notes: [
+      {
+        category: 'Feature upgrade',
+        title: 'Follow up on a reported condition',
+        description: 'For a plant already in your collection, an integration can link a new condition to a treatment plan and include a reported quarantine in the same review. Refresh your integration’s tools to use these options.',
+        commits: ['b777d47d78629156b4702d1af558a1d2cbe618bc'],
+      },
+      {
+        category: 'Bug fix',
+        title: 'Start treatment plans with one approval',
+        description: 'Treatment enrollment now recognizes the approval for the whole plan. Record each application separately after it happens.',
+        commits: ['b777d47d78629156b4702d1af558a1d2cbe618bc'],
+      },
+    ],
+  },
+  {
     id: 'coordinated-onboarding',
     date: '2026-12-24',
     title: 'Start a botanical protocol when plants arrive',
