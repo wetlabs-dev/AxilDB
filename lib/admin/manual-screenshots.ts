@@ -1,4 +1,5 @@
 import { callDeploymentAgent, deploymentAgentConfigured } from '../deployment-agent-transport'
+import { scenes } from '../manual-scenes'
 import { normalizeScreenshot } from './manual-png'
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
@@ -19,11 +20,32 @@ const batch = z.object({
   started: z.number(),
   updated: z.number(),
   status: z.enum(['queued', 'capturing', 'failed', 'review']),
+  descriptions: z
+    .record(
+      z.string(),
+      z.object({
+        alt: z.string(),
+        caption: z.string(),
+        width: z.number().positive(),
+        height: z.number().positive(),
+      })
+    )
+    .optional(),
+  hashes: z.record(z.string(), digest).optional(),
+  unchanged: z.array(z.string()).optional(),
+  automatic: z.boolean().optional(),
+  showcase: z.boolean().optional(),
+  selected: z.array(z.string()).optional(),
+  baseline: z.string().uuid().optional(),
+  rejected: z.array(z.string()).optional(),
+  approved: z.array(z.string()).optional(),
   native: z.boolean().optional(),
   count: z.number().int().min(0).nonnegative(),
   files: z.array(z.string()).optional(),
 })
 const schema = z.object({
+  compatible: z.string().optional(),
+  processed: z.string().optional(),
   fingerprint: digest.optional(),
   seen: z.number().optional(),
   workerRevision: z.string().optional(),
@@ -69,7 +91,69 @@ function check(ok: unknown): asserts ok {
 async function removeBatch(id?: string) {
   if (id) await rm(path.join(root(), z.string().uuid().parse(id)), { recursive: true, force: true })
 }
-export async function manageManual(action: string, value: string, actor: string) {
+export async function claimEdition(rev: string) {
+  check(deploymentAgentConfigured() && rev === revision() && /^[0-9a-f]{40}$/.test(rev))
+  return change(async (s) => {
+    if (s.job || s.processed === rev || s.published?.revision === rev) return
+    s.processed = rev
+    s.job = {
+      id: randomUUID(),
+      revision: rev,
+      native: true,
+      automatic: true,
+      showcase: true,
+      status: 'capturing',
+      count: 0,
+      started: Date.now(),
+      updated: Date.now(),
+    }
+    return s.job.id
+  })
+}
+
+function fingerprint(name: string, bytes: Buffer) {
+  const target = manualScreenshotTargets.find((t) => t.screenshot === name)!
+  return createHash('sha256')
+    .update(JSON.stringify([name, target.title, scenes[target.id]]))
+    .update(bytes)
+    .digest('hex')
+}
+
+async function recordImage(s: State, name: string, data: Buffer) {
+  const job = s.job!
+  const scene = scenes[manualScreenshotTargets.find((t) => t.screenshot === name)!.id]
+  ;(job.descriptions ??= {})[name] = {
+    alt: scene.alt,
+    caption: scene.caption,
+    width: scene.compact ? 440 : 724,
+    height: scene.height,
+  }
+  const hash = fingerprint(name, data)
+  ;(job.hashes ??= {})[name] = hash
+  const live = s.published
+  if (
+    live?.showcase &&
+    live.hashes?.[name] === hash &&
+    live.files?.includes(name) &&
+    (await readFile(path.join(root(), live.id, name)).then(
+      (bytes) => bytes.equals(data),
+      () => false
+    ))
+  ) {
+    ;(job.unchanged ??= []).push(name)
+    ;(job.approved ??= []).push(name)
+  }
+  if (++job.count === names.length) job.status = 'review'
+  job.updated = Date.now()
+}
+
+export async function manageManual(
+  action: string,
+  value: string,
+  actor: string,
+  selected: string[] = [],
+  baseline = ''
+) {
   const native = deploymentAgentConfigured()
   if (native) check(action !== 'pair' && action !== 'disconnect')
   let started: string | undefined
@@ -83,7 +167,23 @@ export async function manageManual(action: string, value: string, actor: string)
       delete s.fingerprint
       delete s.seen
       delete s.workerRevision
-    } else if (action === 'queue') {
+    } else if (action === 'queue' || action === 'select') {
+      if (action === 'select') {
+        const live = s.published
+        check(
+          native &&
+            live?.showcase &&
+            live.id === baseline &&
+            (live.revision === value || s.compatible === value + live.id) &&
+            names.every((n) => live.files?.includes(n))
+        )
+        check(
+          selected.length > 0 &&
+            selected.length <= names.length &&
+            new Set(selected).size === selected.length &&
+            selected.every((n) => names.includes(n))
+        )
+      }
       check(
         !job &&
           (native
@@ -98,13 +198,18 @@ export async function manageManual(action: string, value: string, actor: string)
       s.job = {
         id: randomUUID(),
         native,
+        showcase: true,
+        ...(action === 'select' ? { baseline, selected } : {}),
         status: native ? 'capturing' : 'queued',
         count: 0,
         revision: value,
         started: Date.now(),
         updated: Date.now(),
       }
-      if (native) started = s.job.id
+      if (native) {
+        started = s.job.id
+        s.processed = value
+      }
     } else if (action === 'restore') {
       check((s.published ?? s.previous)?.id === value && !job && value)
       const current = s.published
@@ -112,15 +217,35 @@ export async function manageManual(action: string, value: string, actor: string)
       s.previous = current
     } else {
       check(job && job.id === value)
+      if (action === 'approve' || action === 'reject') {
+        const name = selected[0]
+        check(
+          job.status === 'review' &&
+            job.revision === revision() &&
+            selected.length === 1 &&
+            names.includes(name)
+        )
+        job.approved = (job.approved || []).filter((n) => n !== name)
+        job.rejected = (job.rejected || []).filter((n) => n !== name)
+        if (action === 'approve') job.approved.push(name)
+        else job.rejected.push(name)
+        return
+      }
       delete s.job
       if (action === 'discard') return job.id
       check(
         action === 'publish' &&
+          job.showcase &&
+          !job.rejected?.length &&
+          names.every((n) => job.approved?.includes(n)) &&
           job.revision === revision() &&
           job.status === 'review' &&
           job.count === names.length
       )
-      for (const name of names) check((await stat(path.join(root(), job.id, name))).isFile())
+      for (const name of names) {
+        const file = path.join(root(), job.id, name)
+        check((await stat(file)).isFile() && job.hashes?.[name] === fingerprint(name, await readFile(file)))
+      }
       const old = s.previous?.id
       s.previous = s.published
       job.files = names
@@ -174,7 +299,7 @@ export function submitCapture(token: string, id: string, name: string, data?: Bu
       const dir = path.join(root(), job.id)
       await mkdir(dir, { recursive: true, mode: 0o700 })
       await writeFile(path.join(dir, name), data, { mode: 0o600 })
-      if (++job.count === names.length) job.status = 'review'
+      await recordImage(s, name, data)
     }
     job.updated = Date.now()
   })
@@ -210,9 +335,9 @@ export async function captureLocal(id: string, actor: string) {
     )
     for (const [index, item] of result.images.entries()) {
       check(item.name === names[index] && typeof item.png === 'string')
-      const data = await normalizeScreenshot(Buffer.from(item.png, 'base64'))
+      const data = await normalizeScreenshot(Buffer.from(item.png, 'base64'), item.name)
       check(data.length <= 5_000_000)
-      await change(async (s) => {
+      const duplicate = await change(async (s) => {
         const job = s.job
         check(
           job?.native &&
@@ -224,10 +349,25 @@ export async function captureLocal(id: string, actor: string) {
         )
         const dir = path.join(root(), id)
         await mkdir(dir, { recursive: true, mode: 0o700 })
-        await writeFile(path.join(dir, names[index]), data, { mode: 0o600, flag: 'wx' })
-        if (++job.count === names.length) job.status = 'review'
-        job.updated = Date.now()
+        let output = data
+        if (job.selected && !job.selected.includes(item.name)) {
+          check(
+            s.published &&
+              s.published.id === job.baseline &&
+              (s.published.revision === job.revision || s.compatible === job.revision + s.published.id)
+          )
+          output = await readFile(path.join(root(), s.published.id, item.name))
+          check(output.length <= 5_000_000)
+        }
+        await writeFile(path.join(dir, names[index]), output, { mode: 0o600, flag: 'wx' })
+        await recordImage(s, item.name, output)
+        if (job.automatic && job.count === names.length && job.unchanged?.length === names.length) {
+          s.compatible = job.revision + s.published!.id
+          delete s.job
+          return job.id
+        }
       })
+      await removeBatch(duplicate)
     }
   } catch {
     console.warn('Manual screenshot capture failed', id)

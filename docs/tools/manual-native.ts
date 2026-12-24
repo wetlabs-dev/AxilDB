@@ -36,6 +36,7 @@ async function main() {
       )
     const url = 'postgresql://postgres@127.0.0.1:5432/postgres'
     const images: { name: string; png: string }[] = []
+    let encodedBytes = 0
     await renderManual(
       url,
       {
@@ -52,6 +53,8 @@ async function main() {
         TOTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
       },
       async (name, png) => {
+        encodedBytes += 4 * Math.ceil(png.length / 3)
+        if (encodedBytes > 29_000_000) throw Error('Screenshot batch exceeds transport budget')
         images.push({ name, png: png.toString('base64') })
       },
       true

@@ -419,6 +419,33 @@ def verify_pair(folder,new,recovery):
     require(not blocked,'Runtime scan blocked. Package matches by image: '+', '.join(blocked))
 
 
+def stage_illustrations(folder, release, rendered):
+    # One bounded slot, replaced before the next cutover. Only the root dispatcher
+    # can read it. The deployment journal determines whether it is usable.
+    require(rendered.get('revision') == release['revision'] and rendered.get('images'),
+            'Wrong documentation capture')
+    write(STATE/'illustrations.json', dict(folder=folder.name, image=release['manual'], batch=rendered))
+
+
+def staged_illustrations(revision, image):
+    path=STATE/'illustrations.json'
+    if not path.exists() or not LOG.exists():
+        return None
+    journal=json.loads(LOG.read_text())
+    if journal.get('step')!='live' or journal['next']['revision']!=revision or journal['next'].get('manual')!=image:
+        return None
+    info=path.lstat()
+    require(path.is_file() and not path.is_symlink() and info.st_uid==os.geteuid()
+            and not info.st_mode & 0o077 and info.st_size < 32_000_000,'Invalid illustration cache')
+    data=json.loads(path.read_text())
+    if data['folder']!=journal['folder'] or data['image']!=image:
+        return None
+    batch=data['batch']
+    require(batch['revision']==revision and isinstance(batch['images'],list) and batch['images'],
+            'Invalid illustration edition')
+    return batch
+
+
 def build(folder,old,target):
     check_security_transition(old['revision'],target)
     # The journal, pinned recipes, input hashes and assessment are durable.
@@ -442,7 +469,8 @@ def build(folder,old,target):
         (assessment/name).unlink()
     if new.get('manual'):
         from manual_capture import capture
-        capture(new['manual'],target)
+        rendered = capture(new['manual'],target)
+        stage_illustrations(folder, new, rendered)
     check_images(recovery)
     check_images(new)
     return new,dict(old,**recovery)
@@ -600,6 +628,10 @@ def handle(req,progress):
         live(revision=revision)
         image=json.loads(PLAN.read_text()).get('manual')
         require(isinstance(image,str),'Screenshot renderer unavailable')
+        if req['actor']=='documentation-release':
+            batch=staged_illustrations(revision,image)
+            if batch is not None:
+                return batch
         return capture(image,revision)
     if action in ('storage','retain'):
         import retention

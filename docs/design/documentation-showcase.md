@@ -1,8 +1,26 @@
 # Documentation Showcase
 
-**Architecture proposal for owner review · 24 December 2026**
+**Fernbank release and design roadmap · 24 December 2026**
 
 A reader learning to review an acquisition should see the seller, plant size, shipping and decision controls together, at a readable scale on a phone. Keep a wider view only when it helps the reader find those controls. Every illustration should answer a specific question in the adjacent instructions.
+
+## Hybrid release workflow
+
+The managed scheduler prepares an edition only after the release passes readiness. See [deployment drafts](../APPLICATION_UPDATES.md#deployment-drafts) for the compatibility path. The sample site and its browser use the same example day. The review service compares normalized PNG bytes and a fingerprint of the title, scene, alternative text and caption. Even small rendering changes require review. There is no fuzzy threshold or automatic publication.
+
+## Implementation checkpoint · Fernbank
+
+The first implementation covers 25 Help sections. See `lib/manual-scenes.ts` for the fixed routes, focus text, framing, captions and alternatives. The worker uses an empty local database and runs the real pages with fixture-only image responses. The desktop capture includes the content area only. Narrow scenes use a 440-pixel viewport. Both capture at 1.5× resolution. Review the focus text, surrounding controls and mobile readability whenever a layout changes. Run the browser check against a fresh production build so server image validation uses the same scene dimensions as the worker.
+
+- [x] Seed two collections, 12 definitions, 18 accessions, eight linked purchases, ten propagations, four wishlist targets and seller history. Include care, recipes, quarantine, treatment, a bloom, a suspected sport and sample activity.
+- [x] Use eight original local vector illustrations in place of third-party media. The worker checks distinct artwork hashes. No provider requests, live uploads or persisted sample database are needed. The drawings illustrate navigation only.
+- [x] Require individual approval and a final sample-data confirmation. Block publication while any flag remains open. Preserve draft privacy, atomic publication, legacy fallback and restore. Allow selected replacement against the same complete managed build.
+- [x] Exercise publication and rejection with a real disposable PostgreSQL instance and Chromium. Simulate the controller over a private socket to test selection and stale baselines.
+- [ ] Review the botanical content, artwork and accessibility with the owner. Cleared photographs, richer historical and environmental scenarios, role-specific examples, multiple task views per section and additional task framing remain open.
+- [ ] Review cross-build visual differences and test failure recovery on Linux. The existing controller returns one batch, so selected replacement still renders all topics. Streaming, selective execution and per-image retries would require a separate controller review.
+- [ ] Run release security assessments, native upgrade, rollback and backup recovery before deployment.
+
+The remaining sections record the design and proposed acceptance criteria. Estimates describe the larger target library.
 
 ## What exists
 

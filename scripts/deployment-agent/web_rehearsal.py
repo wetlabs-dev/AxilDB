@@ -126,8 +126,21 @@ def main(root, current=False):
         image=web.run('docker','image','inspect','--format','{{.Id}}',PREFIX+'manual')
         web.verify_packages('manual',image)
         rendered=capture(image,REVISION)
-        require(len(rendered['images'])==21,'Incomplete screenshot rehearsal')
-        print('Verified offline renderer and 21 screenshots',flush=True)
+        require(len(rendered['images'])==25 and len({i['name'] for i in rendered['images']})==25,'Incomplete screenshot rehearsal')
+        with TemporaryDirectory() as staging:
+            state = Path(staging)
+            with patch.multiple(web, STATE=state, LOG=state/'journal.json'):
+                release = dict(revision=REVISION,manual=image)
+                web.stage_illustrations(state/'web-fixture',release,rendered)
+                (state/'illustrations.json').chmod(0o600)
+                require(web.staged_illustrations(REVISION,image) is None,'Premature edition')
+                for step in ['activating','restored','live']:
+                    write(web.LOG,dict(step=step,folder='web-fixture',next=release))
+                    expected_batch = rendered if step=='live' else None
+                    require(web.staged_illustrations(REVISION,image)==expected_batch,'Wrong edition state')
+                require(web.staged_illustrations(old['revision'],image) is None,'Stale revision')
+                require(web.staged_illustrations(REVISION,'wrong') is None,'Unrelated renderer')
+        print('Verified offline renderer, 25 screenshots and guarded edition handoff',flush=True)
     folder=root/('axilp2'+secrets.token_hex(8))
     folder.mkdir()
     generate(folder/'credentials')

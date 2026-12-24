@@ -17,6 +17,14 @@ const merge = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
 
 // Prepend new entries here. See docs/CHANGE_LOG.md. Keep published IDs stable.
 export const editions: Edition[] = [
+  {id:'documentation-showcase',date:'2026-12-24',title:'A closer look at each Help topic',notes:[
+    {category:'Administration',title:'Prepare Help images after an upgrade',description:'A successful upgrade prepares a private draft. Existing illustrations stay available until an administrator publishes a complete edition.',commits:[]},
+    {category:'Feature upgrade',title:'Focus on what changed',description:'Unchanged illustrations keep their approval. Compare new drafts with the published edition side by side.',commits:[]},
+    {category:'Administration',title:'Return to review tomorrow',description:'Administrators can postpone their dashboard reminder for a day without hiding it from other reviewers.',commits:[]},
+    {category:'Documentation',title:'Follow a fictional collection',description:'Explore Fernbank Conservatory through illustrated specimens, care tasks and linked plant histories across 25 Help topics.',commits:[]},
+    {category:'Feature upgrade',title:'Enlarge the details',description:'Open a Help illustration to inspect the controls at full size. Each new illustration includes a short caption and a text description.',commits:[]},
+    {category:'Administration',title:'Review individual illustrations',description:'Compare drafts with live images and flag problems before publishing. On the same build, the built-in worker can replace selected illustrations while keeping the rest.',commits:[]}
+  ]},
   {
     id: 'help-screenshot-instructions',
     date: '2026-12-24',
@@ -27,7 +35,7 @@ export const editions: Edition[] = [
         title: 'See how to refresh Help screenshots',
         description:
           'Manual Screenshots now explains where the built-in worker runs and when readers will see the images you review.',
-        commits: [],
+        commits: ['4fbb7fe9ff204f80c6145c6dda3f3504005585ac'],
       },
     ],
   },

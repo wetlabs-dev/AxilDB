@@ -1,3 +1,9 @@
+import { prepareEdition } from '../../lib/admin/edition-startup'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import sharp from 'sharp'
+import { captureLocal, captureImage, names } from '../../lib/admin/manual-screenshots'
+import { scenes } from '../../lib/manual-scenes'
 import { latest } from '../../lib/change-log'
 import assert from 'node:assert/strict'
 import { randomBytes, createHash } from 'node:crypto'
@@ -27,6 +33,8 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 const poll = (token: string, rev = 'local') =>
   fetch(endpoint, { method: 'POST', headers: { authorization: 'Bearer ' + token, 'x-revision': rev } })
 async function main() {
+  assert.deepEqual(Object.keys(scenes).sort(), manualScreenshotTargets.map((t) => t.id).sort())
+  assert.equal(new Set(names).size, 25)
   const db = new PrismaClient()
   const folder = await mkdtemp(join(tmpdir(), 'docs-key-'))
   const browser = await chromium.launch()
@@ -184,7 +192,24 @@ async function main() {
     assert.equal((await other.request.get(link)).status(), 404)
     assert.equal((await fetch(link)).status, 404)
     assert.equal((await ctx.request.get(link)).status(), 200)
+    await assert.rejects(manageManual('reject', j.id, user.id, ['../x']))
+    await manageManual('reject', j.id, user.id, ['dashboard.png'])
+    await assert.rejects(manageManual('publish', j.id, user.id))
+    await manageManual('approve', j.id, user.id, ['dashboard.png'])
+    await assert.rejects(manageManual('publish', j.id, user.id))
+    for (const t of manualScreenshotTargets.slice(1))
+      await manageManual('approve', j.id, user.id, [t.screenshot])
+    await page.reload({ waitUntil: 'networkidle' })
     await shot('review')
+    await page.goto(home, { waitUntil: 'networkidle' })
+    const later = page.getByRole('button', { name: 'Remind me tomorrow' })
+    await later.waitFor()
+    await shot('review-notice')
+    await later.click()
+    await later.waitFor({ state: 'hidden' })
+    await page.reload({ waitUntil: 'networkidle' })
+    assert.equal(await later.count(), 0)
+    await page.goto(path, { waitUntil: 'networkidle' })
     await page.setViewportSize({ width: 390, height: 844 })
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await shot('mobile')
@@ -196,6 +221,31 @@ async function main() {
     await page.goto(base + '/help', { waitUntil: 'networkidle' })
     assert.equal(await page.locator('img[src*="' + j.id + '"]').count(), manualScreenshotTargets.length)
     await shot('help')
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 850 })
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await page
+        .getByRole('button', { name: /Enlarge Photos/ })
+        .first()
+        .scrollIntoViewIfNeeded()
+      const photo = page
+        .getByRole('button', { name: /Enlarge Photos/ })
+        .first()
+        .locator('img')
+      await photo.evaluate(async (image) => {
+        await (image as HTMLImageElement).decode()
+        image.scrollIntoView({ block: 'center' })
+      })
+      await page.waitForLoadState('networkidle')
+      await shot('help-' + width)
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    const expand = page.getByRole('button', { name: 'Enlarge Getting Started' })
+    await expand.click()
+    await page.getByRole('button', { name: 'Actual size' }).click()
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    assert(await expand.evaluate((el) => el === document.activeElement))
     await assert.rejects(manageManual('publish', j.id, user.id))
     await manageManual('queue', 'local', user.id)
     const claims = await Promise.all([poll(key), poll(key)])
@@ -228,6 +278,96 @@ async function main() {
     await manageManual('restore', j.id, user.id)
     assert.equal((await other.request.get(link)).status(), 200)
     await manageManual('disconnect', hash(key), user.id)
+    // Exercise the managed transport without a host, service credentials or live data.
+    const fixture = await Promise.all(
+      names.map(async (name) => ({ name, png: (await captureImage(j.id, name, false))! }))
+    )
+    let rev = 'f'.repeat(40)
+    let healthy = false
+    let captures = 0
+    const server = createServer(async (req, res) => {
+      let body = ''
+      for await (const chunk of req) body += chunk
+      const input = JSON.parse(body)
+      if (input.operation === 'STATUS') {
+        res.end(
+          JSON.stringify({
+            protocol: input.protocol,
+            data: {
+              revision: rev,
+              health: { status: healthy ? 'ready' : 'unavailable' },
+              history: [{ revision: rev, status: 'COMPLETED', data: { kind: 'PHASE_TWO' } }],
+            },
+          })
+        )
+        return
+      }
+      captures++
+      if (input.operation !== 'MANUAL_CAPTURE' || input.revision !== rev) {
+        res.writeHead(400).end()
+        return
+      }
+      const images = await Promise.all(
+        fixture.map(async ({ name, png }) => ({
+          name,
+          png: (await sharp(png).negate().png().toBuffer()).toString('base64'),
+        }))
+      )
+      res.end(JSON.stringify({ protocol: input.protocol, data: { revision: rev, images } }))
+    })
+    const socket = join(process.env.AXILDB_BACKUP_ROOT!, 'test.sock')
+    server.listen(socket)
+    await once(server, 'listening')
+    const old = { ...process.env }
+    try {
+      process.env.AXILDB_DEPLOY_AGENT_SOCKET = socket
+      process.env.AXILDB_DEPLOY_AGENT_KEY_FILE = file
+      process.env.SOURCE_COMMIT = rev
+      await assert.rejects(manageManual('select', rev, user.id, [names[0]], j.id))
+      const full = (await manageManual('queue', rev, user.id))!
+      await captureLocal(full, user.id)
+      assert.equal((await readManualState()).job?.status, 'review')
+      for (const name of names) await manageManual('approve', full, user.id, [name])
+      await manageManual('publish', full, user.id)
+      await assert.rejects(manageManual('select', rev, user.id, ['../bad'], full))
+      await assert.rejects(manageManual('select', rev, user.id, [names[0]], j.id))
+      const before = await captureImage(full, names[1], false)
+      fixture[0].png = (await captureImage(full, names[0], false))!
+      fixture[1].png = before!
+      const partial = (await manageManual('select', rev, user.id, [names[0]], full))!
+      await captureLocal(partial, user.id)
+      assert.deepEqual(await captureImage(partial, names[1], true), before)
+      assert.notDeepEqual(await captureImage(partial, names[0], true), fixture[0].png)
+      assert.equal(await captureImage(partial, names[0], false), null)
+      await manageManual('discard', partial, user.id)
+      rev = 'e'.repeat(40)
+      process.env.SOURCE_COMMIT = rev
+      assert.equal(await prepareEdition(), false)
+      const initial = captures
+      healthy = true
+      await Promise.all([prepareEdition(), prepareEdition()])
+      assert.equal(captures, initial + 1)
+      const draft = (await readManualState()).job!
+      assert.equal(draft.automatic, true)
+      assert.equal(draft.status, 'review')
+      assert.equal(draft.unchanged?.length, names.length - 2)
+      assert.equal((await readManualState()).published?.id, full)
+      await assert.rejects(manageManual('publish', draft.id, user.id))
+      await manageManual('discard', draft.id, user.id)
+      await prepareEdition()
+      assert.equal(captures, initial + 1)
+      for (const item of fixture.slice(0, 2)) item.png = await sharp(item.png).negate().png().toBuffer()
+      rev = 'd'.repeat(40)
+      process.env.SOURCE_COMMIT = rev
+      await prepareEdition()
+      assert.equal((await readManualState()).job, undefined)
+      assert.equal((await readManualState()).compatible, rev + full)
+      await manageManual('restore', full, user.id)
+      console.log('Managed selection, same-build carryover and stale baseline checks passed')
+    } finally {
+      server.close()
+      process.env = old
+    }
     assert.equal((await poll(key)).status, 403)
     console.log(
       'Capture, review, publication, access checks, concurrency, cancellation and revocation passed'
