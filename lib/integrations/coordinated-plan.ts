@@ -1,0 +1,342 @@
+import type { z } from 'zod'
+import { reviewDigest, authorize } from '../protocols/store'
+import { careAttestation } from './care-review-list'
+import { permission, sessionAccess, inspect, apply } from './configuration'
+import { publicBaseUrl } from './config'
+import { fail, IntegrationError } from './contracts'
+import { requestHash, requireCollectionScope, withReceipt } from './mutations'
+import { planAcquisition } from './plan-acquisition'
+import { labelAccess, planLabels } from './plan-labels'
+import * as s from './plan-contracts'
+import type { DB, Context } from './record-contracts'
+import { operations, type Operation } from './registry'
+
+type Plan = z.infer<typeof s.preview>
+type Result = z.infer<typeof s.outcome>
+type Evidence = z.infer<typeof s.evidence>
+const commit = 'operations.plan.commit'
+const opFor = (id: string) => operations.find((op) => op.id === id) ?? fail(400, 'unsupported_plan_operation')
+const owner = (ctx: Context) => ({
+  authorizationId: ctx.authorizationId,
+  userId: ctx.user.id,
+  operation: commit,
+})
+const json = (value: unknown) => JSON.parse(JSON.stringify(value))
+
+// The plan is one authorization boundary, not a grant for any of its steps.
+// Apply both halves of every ordinary permission pair, even before a retry.
+async function access(db: DB, ctx: Context, plan: Plan) {
+  const { collectionId, steps } = plan
+  await permission(db, ctx, opFor(commit), collectionId)
+  await authorize(db, { collectionId, userId: ctx.user.id }, 'GARDENER')
+  if (steps.filter((s1) => s1.operation === s.purchase).length > 1) return fail(400, 'one_order_per_plan')
+  const seen = new Set<string>()
+  const prepared = []
+  for (const [index, step] of steps.entries()) {
+    const { operation, from, input } = step
+    if ('collectionId' in input || 'idempotencyKey' in input || 'recommendationId' in input)
+      return fail(400, 'invalid_plan_fields')
+    const key = requestHash([operation, from ?? null, { ...input, reason: null }])
+    if (seen.has(key)) return fail(400, 'duplicate_plan_step')
+    seen.add(key)
+    if (from) {
+      if (
+        from.step > index ||
+        steps[from.step - 1].operation !== s.purchase ||
+        ![
+          'health.condition.preview',
+          'health.quarantine.preview',
+          'care.schedule.preview',
+          s.labels,
+        ].includes(operation)
+      )
+        return fail(400, 'invalid_plan_reference')
+      if (operation !== 'health.condition.preview') {
+        const target = requestHash([
+          operation,
+          from,
+          operation === 'care.schedule.preview' ? input.activity : null,
+        ])
+        if (seen.has(target)) return fail(400, 'duplicate_plan_target')
+        seen.add(target)
+      }
+    }
+    const op = opFor(operation)
+    const params = {
+      ...input,
+      collectionId,
+      idempotencyKey: requestHash(['plan-step', ctx.authorizationId, plan.idempotencyKey, index]),
+    }
+    if (operation === s.labels) await labelAccess(db, ctx, collectionId)
+    else {
+      if (op.introduced !== 'v4' || !operation.endsWith('.preview') || op.confirmation !== 'axildb')
+        return fail(400, 'invalid_plan_operation')
+      await permission(db, ctx, op, collectionId)
+      if (!from && !op.inputSchema.safeParse(params).success) return fail(400, 'invalid_plan_step')
+      await sessionAccess(db, ctx, op, params)
+    }
+    prepared.push({ operation, from, input: params, op })
+  }
+  return prepared
+}
+type Checked = Awaited<ReturnType<typeof access>>
+type Action = {
+  state: unknown
+  summary: string[]
+  warnings: string[]
+  attestation?: string | null
+  save: (id: string, parent: Result | undefined, approvedAt: Date) => Promise<{ id: string }>
+}
+async function prepare(db: DB, ctx: Context, steps: Checked, i: number): Promise<Action> {
+  const step = steps[i]
+  const { operation, op, input, from } = step
+  const order = from ? steps[from.step - 1].input : undefined
+  if (operation === s.labels) return planLabels(db, ctx, order, step)
+  if (from && order) return planAcquisition(db, ctx, order, { operation, input, from })
+  const current = await inspect(db, ctx, op, input)
+  const { p, hash, summary, warnings } = current
+  const attestation =
+    operation === s.purchase
+      ? 'I confirm the reported purchase, actual acquisition and quantities.'
+      : operation === 'care.group.preview'
+      ? 'I confirm all the listed care was performed for the selected plants on the stated dates.'
+      : operation === 'collection.wishlist.research.preview' &&
+        (p as { entry?: { kind?: string } }).entry?.kind === 'OBSERVATION'
+      ? 'I confirm this observation was made on the stated date.'
+      : careAttestation(operation, p)
+  return {
+    state: hash,
+    summary,
+    warnings,
+    attestation,
+    save: async (id, _parent, approvedAt) =>
+      'save' in current ? current.save(id) : apply(db, p, ctx, id, approvedAt),
+  }
+}
+
+function evidence(step: Checked[number], action: Action): Evidence {
+  return {
+    operation: step.operation,
+    title: step.op.displayName,
+    summary: action.summary,
+    warnings: action.warnings,
+    ...(action.attestation ? { attestation: action.attestation } : {}),
+  }
+}
+
+async function evaluate(db: DB, ctx: Context, plan: Plan, steps: Checked) {
+  const actions: Action[] = []
+  for (let i = 0; i < steps.length; i++) actions.push(await prepare(db, ctx, steps, i))
+  const review = s.review.parse({
+    purpose: 'PLAN',
+    reason: plan.reason,
+    steps: actions.map((a, i) => evidence(steps[i], a)),
+  })
+  if (Buffer.byteLength(JSON.stringify(review)) > 60000) return fail(422, 'plan_review_too_large')
+  const hashes = actions.map((a) => requestHash(a.state))
+  const stateHash = await reviewDigest(db, [
+    'coordinated-v1',
+    owner(ctx),
+    ctx.clientId,
+    ctx.grants,
+    ctx.maxPermissions,
+    ctx.disabledOperations,
+    plan,
+    hashes,
+    review,
+  ])
+  return { review, stateHash, actions, hashes }
+}
+
+async function authorized(db: DB, ctx: Context, id: string, collectionId?: string) {
+  const row = await db.integrationMutationPreview.findFirst({ where: { id, ...owner(ctx), collectionId } })
+  if (!row) return fail(404, 'preview_not_found')
+  const plan = s.preview.parse(row.parameters)
+  if (plan.collectionId !== row.collectionId) return fail(409, 'preview_stale')
+  return { row, plan, steps: await access(db, ctx, plan) }
+}
+async function recheck(db: DB, ctx: Context, checked: Awaited<ReturnType<typeof authorized>>) {
+  const { row, plan, steps } = checked
+  if (row.deniedAt || row.consumedAt || row.expiresAt <= new Date()) return fail(409, 'preview_closed')
+  const current = await evaluate(db, ctx, plan, steps)
+  if (current.stateHash !== row.stateHash || requestHash(current.review) !== requestHash(row.review))
+    return fail(409, 'preview_stale')
+  return { row, steps, ...current }
+}
+export async function loadPlan(db: DB, ctx: Context, id: string) {
+  const { row, review } = await recheck(db, ctx, await authorized(db, ctx, id))
+  return { row, review }
+}
+export async function planStatus(db: DB, ctx: Context, id: string, collectionId: string) {
+  const checked = await authorized(db, ctx, id, collectionId)
+  const { row } = checked
+  let status = row.consumedAt
+    ? 'committed'
+    : row.deniedAt
+    ? 'denied'
+    : row.expiresAt <= new Date()
+    ? 'expired'
+    : row.approvedAt
+    ? 'approved'
+    : 'pending'
+  if (status === 'approved' || status === 'pending') {
+    try {
+      await recheck(db, ctx, checked)
+    } catch (e) {
+      if (!(e instanceof IntegrationError) || ![404, 409, 422].includes(e.status)) throw e
+      status = 'invalidated'
+    }
+  }
+  return { previewId: id, status, expiresAt: row.expiresAt.toISOString() }
+}
+
+async function execute(db: DB, ctx: Context, id: string, collectionId: string) {
+  await db.$queryRaw`SELECT id FROM "IntegrationMutationPreview" WHERE id=${id} AND "authorizationId"=${ctx.authorizationId} FOR UPDATE`
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collectionId + ':catalog'},0))`
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'care-calendar:' + collectionId},0))`
+  const { row, steps, review, actions, hashes } = await recheck(
+    db,
+    ctx,
+    await authorized(db, ctx, id, collectionId)
+  )
+  if (!row.approvedAt) return fail(409, 'approval_required')
+  const approval = await db.auditLog.findFirst({
+    where: {
+      userId: ctx.user.id,
+      collectionId,
+      action: 'APPROVE',
+      entityType: 'INTEGRATION_PREVIEW',
+      entityId: id,
+    },
+    select: { metadata: true },
+  })
+  const proof = {
+    stateHash: row.stateHash,
+    steps: review.steps.map(({ operation, attestation }) => ({
+      operation,
+      attestation: attestation ?? null,
+    })),
+  }
+  if (!approval?.metadata || requestHash(JSON.parse(approval.metadata)) !== requestHash(proof))
+    return fail(409, 'approval_required')
+  const results: Result[] = []
+  for (const [i, step] of steps.entries()) {
+    const { operation, from } = step
+    // A prior step may have changed the next target. Never silently rebase.
+    // Linked purchases bind the new ID to the reviewed line inside save().
+    let action = actions[i]
+    if (i && !from) {
+      action = await prepare(db, ctx, steps, i)
+      if (
+        requestHash(action.state) !== hashes[i] ||
+        requestHash(evidence(step, action)) !== requestHash(review.steps[i])
+      )
+        return fail(409, 'plan_step_conflict')
+    }
+    const stepId = id + '-' + (i + 1)
+    const saved = await action.save(stepId, from ? results[from.step - 1] : undefined, row.approvedAt)
+    const result = s.outcome.parse({
+      id: saved.id,
+      operation,
+      status: operation === s.labels ? 'queued' : 'committed',
+      ...('accessions' in saved ? { accessions: saved.accessions } : {}),
+      ...('children' in saved ? { children: saved.children } : {}),
+      ...('results' in saved ? { results: saved.results } : {}),
+      ...('version' in saved ? { version: saved.version } : {}),
+    })
+    results.push(result)
+    await db.auditLog.create({
+      data: {
+        userId: ctx.user.id,
+        userRole: ctx.user.role,
+        collectionId,
+        entityType: 'INTEGRATION_PLAN_STEP',
+        entityId: result.id,
+        action: 'EXTERNAL_OPERATION',
+        summary: step.op.displayName,
+        metadata: JSON.stringify({
+          previewId: id,
+          stepId,
+          operation,
+          position: i + 1,
+          stateHash: hashes[i],
+          resultHash: requestHash(result),
+        }),
+      },
+    })
+  }
+  const now = new Date()
+  const changed = await db.integrationMutationPreview.updateMany({
+    where: {
+      id,
+      ...owner(ctx),
+      approvedAt: row.approvedAt,
+      stateHash: row.stateHash,
+      consumedAt: null,
+      deniedAt: null,
+      expiresAt: { gt: now },
+    },
+    data: { consumedAt: now },
+  })
+  if (changed.count !== 1) return fail(409, 'preview_closed')
+  return { previewId: id, status: 'committed', steps: results }
+}
+
+export async function coordinatedPlan(
+  db: DB,
+  ctx: Context,
+  op: Operation,
+  input: Record<string, unknown>,
+  replayOnly = false
+) {
+  if (op.id === 'operations.plan.preview') {
+    const plan = s.preview.parse(input)
+    const steps = await access(db, ctx, plan)
+    return withReceipt(db, ctx, op, input, async () => {
+      const { stateHash, review } = await evaluate(db, ctx, plan, steps)
+      const row = await db.integrationMutationPreview.create({
+        data: {
+          ...owner(ctx),
+          collectionId: plan.collectionId,
+          parameters: json(plan),
+          stateHash,
+          review: json(review),
+          expiresAt: new Date(Date.now() + 900000),
+        },
+      })
+      return {
+        previewId: row.id,
+        status: 'confirmation_required',
+        approvalUrl: publicBaseUrl() + '/account/integrations/review/' + row.id,
+        expiresAt: row.expiresAt.toISOString(),
+        steps: review.steps,
+      }
+    })
+  }
+  const { previewId, collectionId } = s.lookup.parse({
+    previewId: input.previewId,
+    collectionId: input.collectionId,
+  })
+  if (op.id === 'operations.plan.receipt') {
+    await requireCollectionScope(db, ctx, op, collectionId)
+    const state = await planStatus(db, ctx, previewId, collectionId)
+    const found =
+      state.status === 'committed'
+        ? await db.integrationMutationReceipt.findFirst({
+            where: {
+              authorizationId: ctx.authorizationId,
+              operation: commit,
+              result: { path: ['previewId'], equals: previewId },
+            },
+            select: { result: true },
+          })
+        : null
+    return s.receipt.parse({ ...state, receipt: found?.result ?? null })
+  }
+  if (op.id !== commit) return fail(400, 'invalid_plan_operation')
+  await authorized(db, ctx, previewId, collectionId)
+  return withReceipt(db, ctx, op, input, async () => {
+    if (replayOnly) return fail(409, 'configuration_changed_or_unavailable')
+    return execute(db, ctx, previewId, collectionId)
+  })
+}

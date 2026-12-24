@@ -31,6 +31,26 @@ export function grantPlan(ctx: IntegrationContext, planner: Operation, input: un
     (p.fertilizer !== undefined && !op.id.startsWith('care.record.'))
   )
     return fail(400, 'check_operation_options')
+  if (p.planOperations) {
+    if (op.handler !== 'coordinatedPlan') return fail(400, 'check_operation_options')
+    for (const name of p.planOperations) {
+      const ids =
+        name === 'documents.artifacts.queue'
+          ? [
+              name,
+              'documents.report.preview',
+              'documents.report.generate',
+              'documents.artifacts.read',
+              'plants.instances.read',
+            ]
+          : [name, name.replace(/\.preview$/, '.commit')]
+      for (const id of ids) {
+        needed.add(id)
+        if (name !== 'documents.artifacts.queue')
+          for (const dep of operations.find((o) => o.id === id)?.dependencies ?? []) needed.add(dep)
+      }
+    }
+  }
   const whole = new Set<string>()
   if (p.report) {
     const { kind, labels, recreate, includeFinancial } = p.report
@@ -58,8 +78,7 @@ export function grantPlan(ctx: IntegrationContext, planner: Operation, input: un
       }
     }
   }
-  if (p.searchKinds)
-    for (const id of searchRequirements(p.searchKinds, operations)) needed.add(id)
+  if (p.searchKinds) for (const id of searchRequirements(p.searchKinds, operations)) needed.add(id)
   if (p.photo) needed.add('media.timeline.read')
   if (p.treatment) needed.add('care.plans.read')
   if (p.fertilizer) {

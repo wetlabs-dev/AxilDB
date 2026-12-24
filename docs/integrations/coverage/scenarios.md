@@ -8,6 +8,8 @@ The outcome covers the entire requested journey, including the last verification
 
 ## A · New acquisition
 
+Use `operations.plan.preview` for one reported purchase and selected follow-up steps. Check the exact accession numbers, approve and confirm each real event, then submit `operations.plan.commit`. [Example and limits](phase-viii-a.md).
+
 For a documented order use `botany.purchases.orders.read` to check duplicates, then `botany.purchases.orders.create.*` and read back the exact batch. Use `botany.purchases.orders.correct.*` to correct shared amounts, dates or suppliers. Check `botany.purchases.questions.read` and use `botany.purchases.questions.resolve.*` for an exact pending question. See [conditional permissions](phase-vii-a.md) before changing wishlist status or an outlet.
 
 **Available with review for confirmed purchases.** Find a local definition through `plants.taxonomy.read` and the seller and sources through `botany.directory.read`. A Manager can use `botany.purchases.register.*` for a batch, then `botany.purchases.read` and `plants.metadata.read` to verify. Use `botany.purchases.correct.*` to correct a line. The earlier `botany.acquisition.*` remains available for simple entries. Use `care.schedule.*` to review care and `documents.report.preview` → `documents.report.generate` for supported reports. No implicit fulfillment or physical care. See B-COL-02 and B-MED-01.
@@ -133,6 +135,8 @@ Check source permissions with `account.permissions.explain` and `searchKinds`, t
 **Intentionally restricted setup.** In the signed-in editor grant `plants.instances.search` and `plants.instances.read` for selected resources. Discover allowed MCP tools, call REST and MCP against included and excluded records. A scoped plant grant cannot authorize whole-collection analysis. Browser permissions, OAuth and database scope tests passed.
 
 ## X · Interrupted approved request
+
+Use `operations.plan.receipt` with the original preview ID for an interrupted coordinated commit. Keep the original key. A queued job still needs a separate status check.
 
 **Externally executable given the original request.** Read `mutations.preview.read`, check exact status and retry the same approved commit, for example `plants.instances.move.*`, with its original key and body. The preview ID is not a replacement key. Changed payload conflicts, expired receipts must not be replayed as fresh facts. Cross-transport retry verified in protocol and relational tests. Status includes media metadata and temporary sharing under current grants (B-CORE-06, C-RETRY).
 

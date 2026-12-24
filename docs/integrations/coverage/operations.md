@@ -6,7 +6,10 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 
 | Operation | REST | MCP | Related capabilities |
 |---|---|---|---|
-| account.permissions.explain | POST /api/v1/account/permissions/explain | account_permissions_explain | [core.access](capabilities/core.json), [core.search](capabilities/core.json) |
+| operations.plan.preview | POST /api/v1/operations/plan/preview | operations_plan_preview | [core.plan](capabilities/core.json) |
+| operations.plan.commit | POST /api/v1/operations/plan/commit | operations_plan_commit | [core.plan](capabilities/core.json) |
+| operations.plan.receipt | POST /api/v1/operations/plan/receipt | operations_plan_receipt | [core.plan](capabilities/core.json) |
+| account.permissions.explain | POST /api/v1/account/permissions/explain | account_permissions_explain | [core.access](capabilities/core.json), [core.search](capabilities/core.json), [core.plan](capabilities/core.json) |
 | plants.labels.resolve | POST /api/v1/plants/labels/resolve | plants_labels_resolve | [core.scan](capabilities/core.json) |
 | account.preferences.watch.read | POST /api/v1/account/preferences/watch/read | account_preferences_watch_read | [core.wishlist.digest](capabilities/core.json) |
 | account.preferences.watch.edit.preview | POST /api/v1/account/preferences/watch/edit/preview | account_preferences_watch_edit_preview | [core.wishlist.digest](capabilities/core.json) |
@@ -25,7 +28,7 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 | account.profile.read | GET /api/v1/me | get_current_user | [core.account](capabilities/core.json) |
 | collections.list | GET /api/v1/collections | list_collections | [core.list](capabilities/core.json) |
 | collections.read | GET /api/v1/collections/{id} | get_collection | [core.read](capabilities/core.json) |
-| mutations.preview.read | GET /api/v1/mutations/previews/{id} | mutations_preview_read | [core.status](capabilities/core.json) |
+| mutations.preview.read | GET /api/v1/mutations/previews/{id} | mutations_preview_read | [core.status](capabilities/core.json), [core.plan](capabilities/core.json) |
 
 ## Collection Management
 

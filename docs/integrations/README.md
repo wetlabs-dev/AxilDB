@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VIII-A](coverage/phase-viii-a.md) lets a client propose a sequence of related changes for one browser review and one atomic commit. All three new permissions start disabled.
+
 [Phase VII-D](coverage/phase-vii-d.md) adds combined search, bloom and definition photo handoffs and personal digest filters. All ten permissions start disabled.
 
 [Phase VII-C](coverage/phase-vii-c.md) adds reviewed definition research and recommendation evidence. All nine permissions start disabled.

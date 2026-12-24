@@ -180,6 +180,30 @@ export async function reviewHealthRecord(
   op: string,
   input: unknown
 ): Promise<Proposal> {
+  return inspectHealthRecord(db, ctx, op, input)
+}
+
+// An accession created later in a plan has a reviewed code, but no row yet.
+// Never expose a write callback for this projection. At commit the caller must
+// resolve the real accession and run reviewHealthRecord on it.
+export async function projectHealthRecord(
+  db: DB,
+  ctx: Context,
+  op: string,
+  input: unknown,
+  plantId: string
+): Promise<Omit<Proposal, 'save'>> {
+  const { state, summary, warnings } = await inspectHealthRecord(db, ctx, op, input, plantId)
+  return { state, summary, warnings }
+}
+
+async function inspectHealthRecord(
+  db: DB,
+  ctx: Context,
+  op: string,
+  input: unknown,
+  projectedCode?: string
+): Promise<Proposal> {
   if (op !== 'health.condition' && op !== 'health.quarantine')
     return fail(400, 'invalid_operation')
   if (!eventEngineEnabled()) return fail(409, 'history_disabled')
@@ -189,7 +213,9 @@ export async function reviewHealthRecord(
       : s.quarantine.parse(input)
   const { collectionId, plantInstanceId } = p
   const where = { collectionId, plantInstanceId }
-  const plant = await db.plantInstance.findFirst({
+  if (projectedCode !== undefined && !['CREATE', 'START'].includes(p.record.action))
+    return fail(400, 'invalid_projected_health_action')
+  const plant = projectedCode !== undefined ? { plantId: projectedCode } : await db.plantInstance.findFirst({
     where: { id: plantInstanceId, collectionId, status: 'ACTIVE' },
     select: { plantId: true, updatedAt: true },
   })
@@ -279,7 +305,7 @@ export async function reviewHealthRecord(
     }
   }
   const r = p.record
-  const active = await db.plantQuarantine.findMany({
+  const active = projectedCode !== undefined ? [] : await db.plantQuarantine.findMany({
     where: { ...where, status: 'ACTIVE' },
     take: 2,
   })

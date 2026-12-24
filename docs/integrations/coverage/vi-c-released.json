@@ -565,5 +565,8 @@
   "media.upload.bloom.withdraw": "media.upload.bloom.withdraw POST /api/v1/media/upload/bloom/withdraw media_upload_bloom_withdraw",
   "media.upload.definition.request": "media.upload.definition.request POST /api/v1/media/upload/definition/request media_upload_definition_request",
   "media.upload.definition.status": "media.upload.definition.status POST /api/v1/media/upload/definition/status media_upload_definition_status",
-  "media.upload.definition.withdraw": "media.upload.definition.withdraw POST /api/v1/media/upload/definition/withdraw media_upload_definition_withdraw"
+  "media.upload.definition.withdraw": "media.upload.definition.withdraw POST /api/v1/media/upload/definition/withdraw media_upload_definition_withdraw",
+  "operations.plan.preview": "operations.plan.preview POST /api/v1/operations/plan/preview operations_plan_preview",
+  "operations.plan.commit": "operations.plan.commit POST /api/v1/operations/plan/commit operations_plan_commit",
+  "operations.plan.receipt": "operations.plan.receipt POST /api/v1/operations/plan/receipt operations_plan_receipt"
 }

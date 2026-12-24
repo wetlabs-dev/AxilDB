@@ -1,6 +1,6 @@
 [
   {
-    "sha256": "dc03a56db290417b2ca42f191ec7d7d7cdc7f58c93a06c617f52f3b5157f0c5e",
+    "sha256": "820056a2efec00d2a35d1fe46778972d64652ebdd9712a9bbfe0b0a42802910a",
     "operation": "account.permissions.explain"
   },
   {
@@ -1506,6 +1506,18 @@
   {
     "sha256": "456d1937ae028e98f53c69dfc67d3eca02d7addf9ae5550840234253af677ed9",
     "operation": "mutations.preview.read"
+  },
+  {
+    "sha256": "1a0cb764c1b589c5b38df0178d58991e0ff0c69e86d8caadf483510402903289",
+    "operation": "operations.plan.commit"
+  },
+  {
+    "sha256": "babdba9a56483f5b97581633d3658c822203e57ef32b1ffb88402cf27a66db9e",
+    "operation": "operations.plan.preview"
+  },
+  {
+    "sha256": "3b27c8a9038743a844dc1de3452b177a9f51577af56e5806383e082e8a69f582",
+    "operation": "operations.plan.receipt"
   },
   {
     "sha256": "d10b208483c02d32bab289aefc116e65919ebfe3ebd9eef9e3186cb696d6e9c6",

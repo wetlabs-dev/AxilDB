@@ -1327,6 +1327,745 @@
   ],
   "operations": [
     {
+      "id": "operations.plan.preview",
+      "permission": "operations.plan.preview",
+      "displayName": "Review a coordinated plan",
+      "description": "Propose 2–12 supported steps in one collection. Each needs its own grants. Review the exact list in AxilDB. Physical events require separate confirmation.",
+      "category": "Core Access",
+      "method": "POST",
+      "path": "/api/v1/operations/plan/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "operations_plan_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "coordinatedPlan",
+      "dependencies": [
+        "collections.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "core",
+        "capability": "coordinated-plans"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "steps": {
+            "minItems": 2,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "operation": {
+                  "type": "string",
+                  "enum": [
+                    "botany.purchases.orders.create.preview",
+                    "documents.artifacts.queue",
+                    "botany.purchases.orders.correct.preview",
+                    "botany.purchases.pot.edit.preview",
+                    "collection.notes.add.preview",
+                    "collection.tags.assign.preview",
+                    "collection.wishlist.edit.preview",
+                    "collection.wishlist.fulfill.preview",
+                    "collection.wishlist.research.preview",
+                    "plants.metadata.edit.preview",
+                    "plants.identity.profile.preview",
+                    "care.schedule.preview",
+                    "care.group.preview",
+                    "care.visible.record.preview",
+                    "care.personal.create.preview",
+                    "care.notifications.follow.preview",
+                    "care.notifications.delivery.preview",
+                    "care.guidance.override.preview",
+                    "care.repot.queue.preview",
+                    "health.condition.preview",
+                    "health.quarantine.preview",
+                    "health.session.preview",
+                    "treatments.enroll.preview",
+                    "treatments.outcome.preview",
+                    "treatments.steps.complete.preview",
+                    "protocols.enroll.preview",
+                    "workflows.campaigns.enroll.preview",
+                    "workflows.campaigns.assign.preview",
+                    "workflows.context.preview",
+                    "workflows.inspections.preview",
+                    "products.inventory.edit.preview",
+                    "recipes.preferences.add.preview",
+                    "intelligence.recommendations.feedback.preview",
+                    "activity.observations.add.preview"
+                  ]
+                },
+                "input": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Exact input of the named preview, including its reason where required. Omit collectionId and idempotencyKey. For a queued document use kind labels, explicit plantInstanceIds or from, and no previewHash."
+                },
+                "from": {
+                  "description": "One-based earlier purchase step and accession across order lines. Only for quarantine START, condition CREATE, ACCESSION schedule (omit targetId, no CLEAR) or labels. Omit the plant ID when referencing a purchase.",
+                  "type": "object",
+                  "properties": {
+                    "step": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 11
+                    },
+                    "accession": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 50
+                    }
+                  },
+                  "required": [
+                    "step",
+                    "accession"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "operation",
+                "input"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Ordered changes, at most one purchase. Every step and its dependencies must be authorized independently."
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "approvalUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "operation": {
+                  "type": "string",
+                  "enum": [
+                    "botany.purchases.orders.create.preview",
+                    "documents.artifacts.queue",
+                    "botany.purchases.orders.correct.preview",
+                    "botany.purchases.pot.edit.preview",
+                    "collection.notes.add.preview",
+                    "collection.tags.assign.preview",
+                    "collection.wishlist.edit.preview",
+                    "collection.wishlist.fulfill.preview",
+                    "collection.wishlist.research.preview",
+                    "plants.metadata.edit.preview",
+                    "plants.identity.profile.preview",
+                    "care.schedule.preview",
+                    "care.group.preview",
+                    "care.visible.record.preview",
+                    "care.personal.create.preview",
+                    "care.notifications.follow.preview",
+                    "care.notifications.delivery.preview",
+                    "care.guidance.override.preview",
+                    "care.repot.queue.preview",
+                    "health.condition.preview",
+                    "health.quarantine.preview",
+                    "health.session.preview",
+                    "treatments.enroll.preview",
+                    "treatments.outcome.preview",
+                    "treatments.steps.complete.preview",
+                    "protocols.enroll.preview",
+                    "workflows.campaigns.enroll.preview",
+                    "workflows.campaigns.assign.preview",
+                    "workflows.context.preview",
+                    "workflows.inspections.preview",
+                    "products.inventory.edit.preview",
+                    "recipes.preferences.add.preview",
+                    "intelligence.recommendations.feedback.preview",
+                    "activity.observations.add.preview"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "warnings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "attestation": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "operation",
+                "title",
+                "summary",
+                "warnings"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "previewId",
+          "approvalUrl",
+          "expiresAt",
+          "steps"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "operations.plan.commit",
+      "permission": "operations.plan.commit",
+      "displayName": "Commit one approved plan",
+      "description": "Apply the reviewed database changes together. Queued labels finish separately. Retry only with identical inputs and key.",
+      "category": "Core Access",
+      "method": "POST",
+      "path": "/api/v1/operations/plan/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "operations_plan_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "coordinatedPlan",
+      "dependencies": [
+        "collections.read",
+        "operations.plan.preview"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "core",
+        "capability": "coordinated-plans"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "operation": {
+                  "type": "string",
+                  "enum": [
+                    "botany.purchases.orders.create.preview",
+                    "documents.artifacts.queue",
+                    "botany.purchases.orders.correct.preview",
+                    "botany.purchases.pot.edit.preview",
+                    "collection.notes.add.preview",
+                    "collection.tags.assign.preview",
+                    "collection.wishlist.edit.preview",
+                    "collection.wishlist.fulfill.preview",
+                    "collection.wishlist.research.preview",
+                    "plants.metadata.edit.preview",
+                    "plants.identity.profile.preview",
+                    "care.schedule.preview",
+                    "care.group.preview",
+                    "care.visible.record.preview",
+                    "care.personal.create.preview",
+                    "care.notifications.follow.preview",
+                    "care.notifications.delivery.preview",
+                    "care.guidance.override.preview",
+                    "care.repot.queue.preview",
+                    "health.condition.preview",
+                    "health.quarantine.preview",
+                    "health.session.preview",
+                    "treatments.enroll.preview",
+                    "treatments.outcome.preview",
+                    "treatments.steps.complete.preview",
+                    "protocols.enroll.preview",
+                    "workflows.campaigns.enroll.preview",
+                    "workflows.campaigns.assign.preview",
+                    "workflows.context.preview",
+                    "workflows.inspections.preview",
+                    "products.inventory.edit.preview",
+                    "recipes.preferences.add.preview",
+                    "intelligence.recommendations.feedback.preview",
+                    "activity.observations.add.preview"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "committed",
+                    "queued"
+                  ]
+                },
+                "accessions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "plantId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "plantId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "children": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "taskType": {
+                        "type": "string"
+                      },
+                      "recordIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "taskType",
+                      "recordIds"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "results": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "completed",
+                          "skipped"
+                        ]
+                      },
+                      "eventId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "status",
+                      "eventId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "operation",
+                "id",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "steps"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "operations.plan.receipt",
+      "permission": "operations.plan.receipt",
+      "displayName": "Check a coordinated plan",
+      "description": "Check the current approval state or original receipt on the same connection. Queued IDs refer to document jobs.",
+      "category": "Core Access",
+      "method": "POST",
+      "path": "/api/v1/operations/plan/receipt",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "operations_plan_receipt",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "coordinatedPlan",
+      "dependencies": [
+        "collections.read",
+        "operations.plan.preview",
+        "operations.plan.commit"
+      ],
+      "presentation": {
+        "group": "core",
+        "capability": "coordinated-plans"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "invalidated",
+              "denied",
+              "expired",
+              "committed"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "previewId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "status": {
+                    "type": "string",
+                    "const": "committed"
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "operation": {
+                          "type": "string",
+                          "enum": [
+                            "botany.purchases.orders.create.preview",
+                            "documents.artifacts.queue",
+                            "botany.purchases.orders.correct.preview",
+                            "botany.purchases.pot.edit.preview",
+                            "collection.notes.add.preview",
+                            "collection.tags.assign.preview",
+                            "collection.wishlist.edit.preview",
+                            "collection.wishlist.fulfill.preview",
+                            "collection.wishlist.research.preview",
+                            "plants.metadata.edit.preview",
+                            "plants.identity.profile.preview",
+                            "care.schedule.preview",
+                            "care.group.preview",
+                            "care.visible.record.preview",
+                            "care.personal.create.preview",
+                            "care.notifications.follow.preview",
+                            "care.notifications.delivery.preview",
+                            "care.guidance.override.preview",
+                            "care.repot.queue.preview",
+                            "health.condition.preview",
+                            "health.quarantine.preview",
+                            "health.session.preview",
+                            "treatments.enroll.preview",
+                            "treatments.outcome.preview",
+                            "treatments.steps.complete.preview",
+                            "protocols.enroll.preview",
+                            "workflows.campaigns.enroll.preview",
+                            "workflows.campaigns.assign.preview",
+                            "workflows.context.preview",
+                            "workflows.inspections.preview",
+                            "products.inventory.edit.preview",
+                            "recipes.preferences.add.preview",
+                            "intelligence.recommendations.feedback.preview",
+                            "activity.observations.add.preview"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "committed",
+                            "queued"
+                          ]
+                        },
+                        "accessions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "plantId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "plantId"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "children": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "taskType": {
+                                "type": "string"
+                              },
+                              "recordIds": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "taskType",
+                              "recordIds"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "completed",
+                                  "skipped"
+                                ]
+                              },
+                              "eventId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "status",
+                              "eventId"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "operation",
+                        "id",
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "previewId",
+                  "status",
+                  "steps"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "expiresAt",
+          "receipt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "account.permissions.explain",
       "permission": "account.permissions.explain",
       "displayName": "Check tool prerequisites",
@@ -1422,6 +2161,51 @@
               "kind"
             ],
             "additionalProperties": false
+          },
+          "planOperations": {
+            "description": "For a coordinated plan pass all step operation names to include their permission pairs. Conditional fields are checked at preview.",
+            "minItems": 2,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "botany.purchases.orders.create.preview",
+                "documents.artifacts.queue",
+                "botany.purchases.orders.correct.preview",
+                "botany.purchases.pot.edit.preview",
+                "collection.notes.add.preview",
+                "collection.tags.assign.preview",
+                "collection.wishlist.edit.preview",
+                "collection.wishlist.fulfill.preview",
+                "collection.wishlist.research.preview",
+                "plants.metadata.edit.preview",
+                "plants.identity.profile.preview",
+                "care.schedule.preview",
+                "care.group.preview",
+                "care.visible.record.preview",
+                "care.personal.create.preview",
+                "care.notifications.follow.preview",
+                "care.notifications.delivery.preview",
+                "care.guidance.override.preview",
+                "care.repot.queue.preview",
+                "health.condition.preview",
+                "health.quarantine.preview",
+                "health.session.preview",
+                "treatments.enroll.preview",
+                "treatments.outcome.preview",
+                "treatments.steps.complete.preview",
+                "protocols.enroll.preview",
+                "workflows.campaigns.enroll.preview",
+                "workflows.campaigns.assign.preview",
+                "workflows.context.preview",
+                "workflows.inspections.preview",
+                "products.inventory.edit.preview",
+                "recipes.preferences.add.preview",
+                "intelligence.recommendations.feedback.preview",
+                "activity.observations.add.preview"
+              ]
+            }
           },
           "searchKinds": {
             "description": "For collection.search, supply the same kinds as the intended query.",

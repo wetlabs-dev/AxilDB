@@ -304,7 +304,10 @@ async function linkSources(db: DB, collectionId: string, acquisitionRecordId: st
     })
 }
 type ExtendedLine = ReturnType<typeof s.order.parse>['lines'][number]
-export async function register(db: DB, ctx: Context, p: Purchase | ReturnType<typeof s.order.parse>): Promise<Proposal> {
+type Registration = Proposal & {
+  plannedAccessions: { plantId: string; plantDefinitionId: string; currentLocationId: string | null }[]
+}
+export async function register(db: DB, ctx: Context, p: Purchase | ReturnType<typeof s.order.parse>): Promise<Registration> {
   const order = 'documents' in p ? p : undefined
   const { collectionId, currency, lines } = p
   const actor = { id: ctx.user.id, role: ctx.user.role },
@@ -366,6 +369,15 @@ export async function register(db: DB, ctx: Context, p: Purchase | ReturnType<ty
     )
   }
   return {
+    // The save loop returns the same ordered accession codes. Make the selection
+    // available to the plan reviewer without reserving identifiers or writing rows.
+    plannedAccessions: plan.flatMap(({ line, codes }) =>
+      codes.map((plantId) => ({
+        plantId,
+        plantDefinitionId: line.definitionId,
+        currentLocationId: line.locationId,
+      }))
+    ),
     state,
     summary,
     save: async (previewId) => {

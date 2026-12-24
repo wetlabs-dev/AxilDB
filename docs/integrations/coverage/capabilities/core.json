@@ -92,7 +92,7 @@
       "account.permissions.explain"
     ],
     "coverage": "limited",
-    "detail": "Inspect one operation by registry ID or tool name. Check the caller’s own direct grant, paired review, declared dependencies and selected search kinds, report, photo, session or recipe options. Scope types only. Live roles and record visibility remain execution checks. The guide describes source versions and review requirements.",
+    "detail": "Inspect one operation by registry ID or tool name. Check the caller’s own direct grant, paired review, declared dependencies and coordinated plan steps, selected search kinds, report, photo, session or recipe options. Scope types only. Live roles and record visibility remain execution checks. The guide describes source versions and review requirements.",
     "authority": "Separate self grant, disabled by default. No resource lookup, dependency grants or client administration.",
     "evidence": [
       "lib/integrations/mcp.ts",
@@ -120,7 +120,7 @@
       "mutations.preview.read"
     ],
     "coverage": "limited",
-    "detail": "Read a known preview with the same user and authorization. Media metadata and temporary sharing now check current source access and validate open snapshots. Pending, approved, denied, invalidated, expired and committed states. Lost access may return an error. No enumeration or job history. REST and MCP domain errors include a safe stage, request ID and retry advice. Expired results keep their keys reserved.",
+    "detail": "Read a known preview with the same user and authorization. Media metadata and temporary sharing now check current source access and validate open snapshots. Pending, approved, denied, invalidated, expired and committed states. Lost access may return an error. No enumeration or job history. REST and MCP domain errors include a safe stage, request ID and retry advice. Expired results keep their keys reserved. Coordinated plans also have a dedicated receipt by preview ID.",
     "authority": "Self, same user and authorization with current target access.",
     "evidence": [
       "lib/integrations/relational.ts#executeRelational",
@@ -148,7 +148,7 @@
     ],
     "operations": [],
     "coverage": "limited",
-    "detail": "Repeat the same operation with the same key and parsed parameters. A retained tombstone prevents reuse after result expiry. No separate receipt lookup by request ID. This is a write transport guarantee across the registry.",
+    "detail": "Repeat the same operation with the same key and parsed parameters. A retained tombstone prevents reuse after result expiry. No general receipt lookup by request ID. A coordinated plan can retrieve its retained result by preview ID. This is a write transport guarantee across the registry.",
     "authority": "Original grant and currently required access. Replay cannot approve a pending request.",
     "evidence": [
       "lib/integrations/mutations.ts#withReceipt",
@@ -955,6 +955,36 @@
     "evidence": [
       "lib/integrations/wishlist-watch.ts",
       "scripts/check-integrations-watch.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.plan",
+    "domain": "Discovery",
+    "name": "Review and commit an ordered plan",
+    "native": [
+      "app/account/integrations/review/[id]/page.tsx"
+    ],
+    "operations": [
+      "operations.plan.preview",
+      "operations.plan.commit",
+      "operations.plan.receipt",
+      "mutations.preview.read",
+      "account.permissions.explain"
+    ],
+    "coverage": "limited",
+    "detail": "Two to twelve supported steps with exact order and bounded purchase references. One browser decision with separate attestations. Atomic database writes, per-step audit and same-key replay. Label rendering follows commit. No arbitrary orchestration or approval by the client.",
+    "authority": "Same user, authorization and collection. Gardener or higher, each step’s role and full collection grants including dependencies. Rechecked through receipt lookup.",
+    "evidence": [
+      "lib/integrations/coordinated-plan.ts",
+      "lib/integrations/plan-contracts.ts",
+      "lib/integrations/plan-labels.ts",
+      "lib/integrations/plan-acquisition.ts",
+      "app/account/integrations/review/[id]/PlanReview.tsx",
+      "scripts/check-integrations-plans.ts",
+      "scripts/check-integrations-plan-browser.ts",
+      "scripts/check-integrations-plan-labels.ts",
+      "scripts/check-integrations-plan-acquisition.ts"
     ],
     "backlog": []
   }

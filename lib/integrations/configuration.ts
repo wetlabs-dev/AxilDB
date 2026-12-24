@@ -70,7 +70,7 @@ const _contracts = [
 type Change = ReturnType<(typeof _contracts)[number]['parse']>
 const opFor = (id: string) => operations.find((o) => o.id === id)!
 // Optional evidence must remain authorized on preview, browser review, commit and retry.
-async function sessionAccess(db:DB,ctx:IntegrationContext,op:Operation,input:unknown) {
+export async function sessionAccess(db:DB,ctx:IntegrationContext,op:Operation,input:unknown) {
   // Check saved parameters too, before returning approval details or replaying a receipt.
   const change = input as { collectionId: string; target?: string }
   if (op.id.startsWith('care.watering.correction.') ||
@@ -112,7 +112,7 @@ async function sessionAccess(db:DB,ctx:IntegrationContext,op:Operation,input:unk
   if (photoId) await requireCollectionScope(db,ctx,opFor('media.timeline.read'),collectionId)
   if (treatmentId) await requireCollectionScope(db,ctx,opFor('care.plans.read'),collectionId)
 }
-async function permission(
+export async function permission(
   db: DB,
   ctx: IntegrationContext,
   op: Operation,
@@ -155,7 +155,7 @@ async function permission(
   ))
     await requireCollectionScope(db, ctx, opFor(id), c)
 }
-async function inspect(
+export async function inspect(
   db: DB,
   ctx: IntegrationContext,
   op: Operation,
@@ -521,7 +521,7 @@ export async function loadChange(
   }
   return { row, p }
 }
-async function apply(
+export async function apply(
   db: DB,
   p: Change,
   ctx: IntegrationContext,

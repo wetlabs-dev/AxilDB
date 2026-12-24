@@ -6,6 +6,7 @@ export const permissionGroups = [
     label: 'Core Access',
     description: 'Account details, collections and approval status.',
     capabilities: [
+      {id:'coordinated-plans',label:'Coordinated changes',ids:['operations.plan.preview','operations.plan.commit','operations.plan.receipt']},
       {
         id: 'account-and-connection',
         label: 'Account and connection',

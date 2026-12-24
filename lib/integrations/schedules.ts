@@ -57,12 +57,15 @@ export async function inspectSchedule(
   db: DB,
   userId: string,
   p: Input | ReturnType<typeof scheduleQuery.parse>,
-  proposedLastCompletion?: Date
+  proposedLastCompletion?: Date,
+  projected?: { plantDefinitionId: string; plantId: string; acquisitionDate: Date }
 ) {
   const { collectionId, activity, targetId } = p
   const change = 'change' in p ? p : null
   const next = change ? decision(change) : null
   const byDefinition = p.target === 'DEFINITION'
+  if (projected && (byDefinition || proposedLastCompletion || targetId !== 'new-accession'))
+    return fail(400, 'invalid_schedule_projection')
   const now = new Date(),
     timezone = timeZoneForPreference(
       await db.emailPreference.findUnique({ where: { userId } })
@@ -86,7 +89,9 @@ export async function inspectSchedule(
   const definition = await db.plantDefinition.findFirst({
     where: {
       collectionId,
-      ...(byDefinition
+      ...(projected
+        ? { id: projected.plantDefinitionId }
+        : byDefinition
         ? { id: targetId }
         : {
             instances: {
@@ -104,7 +109,7 @@ export async function inspectSchedule(
     },
   })
   if (!definition) return fail(404, 'target_unavailable')
-  const plants = await db.plantInstance.findMany({
+  const plants = projected ? [] : await db.plantInstance.findMany({
     where: {
       collectionId,
       status: 'ACTIVE',
@@ -154,7 +159,17 @@ export async function inspectSchedule(
       husbandryOverride: { include: { fertilizerRecipe: true } },
     },
   })
-  await filterAuthorizedCare(db, collectionId, plants)
+  // No new row is written during preview. Model the exact purchase defaults,
+  // then require matching schedule evidence on the saved accession at commit.
+  if (projected) {
+    plants.push({
+      id: targetId, plantId: projected.plantId,
+      acquisitionDate: projected.acquisitionDate, propagationDate: null,
+      createdAt: now, updatedAt: now,
+      inspectionProfile: null, inspectionAssignedAt: null, inspectionWatches: [],
+      protocolEnrollments: [], careCadenceOverrides: [], careAdjustments: [], husbandryOverride: null,
+    })
+  } else await filterAuthorizedCare(db, collectionId, plants)
   // Resolve ties across different visits in the same order as queueCareSettings.
   for (const plant of plants)
     plant.protocolEnrollments.sort((a, b) => {
@@ -177,7 +192,7 @@ export async function inspectSchedule(
         : a.id.localeCompare(b.id)
     })
   if (plants.length > 500) return fail(422, 'impact_too_large')
-  const history = await db.plantCareEvent.groupBy({
+  const history = projected ? [] : await db.plantCareEvent.groupBy({
     by: ['plantInstanceId'],
     where: {
       collectionId,

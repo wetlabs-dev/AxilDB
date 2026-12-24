@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Operation } from './registry'
 import { report } from './media-contracts'
+import { supported } from './plan-contracts'
 import { searchKinds, searchOperation } from './collection-search-contracts'
 
 export const planInput = z.strictObject({
@@ -21,7 +22,17 @@ export const planInput = z.strictObject({
       recreate: z.boolean().optional(),
     })
     .optional(),
-  searchKinds: searchKinds.optional().describe('For collection.search, supply the same kinds as the intended query.'),
+  planOperations: z
+    .array(supported)
+    .min(2)
+    .max(12)
+    .optional()
+    .describe(
+      'For a coordinated plan pass all step operation names to include their permission pairs. Conditional fields are checked at preview.'
+    ),
+  searchKinds: searchKinds
+    .optional()
+    .describe('For collection.search, supply the same kinds as the intended query.'),
   photo: z.boolean().optional().describe('Attach evidence to a health session.'),
   treatment: z.boolean().optional().describe('Link a treatment to a health session.'),
   fertilizer: z.boolean().optional().describe('Use a fertilizer recipe in a care record.'),
@@ -81,8 +92,7 @@ function versionGuidance(input: Fields, id: string) {
     expectedVersion: 'Copy version from ' + versionSource + ' for this exact selection.',
     expectedRevision: 'Copy revision for this versionId from recipes.mix.read.',
     calendarVersion: 'Copy calendarVersion from care.calendar.read for the same collection.',
-    version:
-      'Read the current version for each referenced record or enrollment. Never increment it locally.',
+    version: 'Read the current version for each referenced record or enrollment. Never increment it locally.',
     versionId: 'Use the exact version ID returned by the relevant version list.',
     substrateRecipeVersionId: 'Use the selected substrate version ID, never the recipe ID.',
     recipeVersionId: 'Use the selected recipe version ID from the corresponding read.',
@@ -174,6 +184,11 @@ export function contractGuide(
   const core = op.handler === 'instances'
   const query = op.handler === 'plantQuery'
   const conditional: string[] = write ? versionGuidance(input, op.id) : []
+  if (op.handler === 'coordinatedPlan')
+    conditional.push(
+      'Pass planOperations to account.permissions.explain. Each step needs its own source and write grants. Check conditional choices such as purchase fulfillment and session evidence separately.',
+      'Use exact preview inputs without collectionId or idempotencyKey. Purchase references are one-based. Never infer physical events. Check operations.plan.receipt with previewId before retrying. A queued label ID is a job, not a completed PDF.'
+    )
   if (search)
     conditional.push(
       'Use account.permissions.explain with searchKinds to check all selected sources. Accessions respect location and resource grants. Other sources require collection-wide scope.',
@@ -185,15 +200,13 @@ export function contractGuide(
       'Check possible duplicates by date and definition with botany.purchases.orders.read before acknowledging exact IDs.'
     )
   if (op.id.startsWith('botany.purchases.questions.resolve.'))
-    conditional.push('Supplier links require botany.purchases.orders.correct preview and commit. Outlet retirement also requires collection.directory.status preview and commit.')
+    conditional.push(
+      'Supplier links require botany.purchases.orders.correct preview and commit. Outlet retirement also requires collection.directory.status preview and commit.'
+    )
   if (op.id.startsWith('care.group.'))
-    conditional.push(
-      'At most 50 plant and activity pairs per atomic group. Review each group independently.'
-    )
+    conditional.push('At most 50 plant and activity pairs per atomic group. Review each group independently.')
   if (op.id.startsWith('treatments.preparation.') || op.id.startsWith('treatments.regimen.'))
-    conditional.push(
-      'Keep one physical preparation together. Never infer individual amounts from the total.'
-    )
+    conditional.push('Keep one physical preparation together. Never infer individual amounts from the total.')
   if (query)
     conditional.push(
       'Event filter covers at most 366 days, inclusive start and exclusive end. Check moreIssues after five open issues.'
@@ -204,8 +217,7 @@ export function contractGuide(
     conditional.push('photo requires media.timeline.read', 'treatment requires care.plans.read')
   if (op.id.startsWith('documents.report.') || op.id === 'documents.artifacts.queue')
     conditional.push('Supply report kind, selection and optional fields for source checks.')
-  if (op.id.startsWith('care.record.'))
-    conditional.push('fertilizer requires recipes.read and products.read')
+  if (op.id.startsWith('care.record.')) conditional.push('fertilizer requires recipes.read and products.read')
   const order = byId.has(op.id)
     ? 'id ascending'
     : sortKeys[op.id] ??
@@ -229,8 +241,7 @@ export function contractGuide(
         ? 'id ascending'
         : op.id === 'health.transitions.read'
         ? 'recordedAt then id descending'
-        : fields.sort?.enum?.join(', ') ??
-          'Operation specific. Do not assume a stable cross-request order.')
+        : fields.sort?.enum?.join(', ') ?? 'Operation specific. Do not assume a stable cross-request order.')
   const paging = search
     ? 'Send nextCursor as cursor with the same query, kind order, filters and limit. Null ends the results. Each page checks current access.'
     : history

@@ -6,6 +6,7 @@ import {grantPlan} from './grant-plan'
 import {reportAccess} from './report-access'
 import {media} from './media'
 import {uploadOperation} from './upload-request'
+import {coordinatedPlan} from './coordinated-plan'
 import {configuration} from './configuration'
 import {intelligence} from '../collection-intelligence'
 import {botanical} from './botanical'
@@ -42,7 +43,7 @@ export async function executeOperation(context: IntegrationContext, op: Operatio
     if(op.introduced!=='v4'||!op.id.endsWith('.commit')||!((error instanceof IntegrationError&&error.code==='configuration_changed_or_unavailable')||error?.code==='P2034'))throw error
     return attempt(true)
   })
-  if(op.id.startsWith('documents.artifacts.')){
+  if(op.id.startsWith('documents.artifacts.') || (op.id==='operations.plan.commit' && (output as {steps:{status:string}[]}).steps.some(s=>s.status==='queued'))){
     try{after(()=>drainDocument().catch(()=>console.error('Document dispatch interrupted')));scheduleDocuments()}catch{/* Fixture callers drain explicitly. */}
   }
   return output
@@ -52,7 +53,10 @@ async function executeWithinTransaction(context: IntegrationContext, op: Operati
   if (!parsed.success) return fail(400, 'invalid_input')
   if(op.handler==='grantPlan')return grantPlan(await liveContext(db,context),op,parsed.data)
   if(op.introduced==='v4'){
-    try{return await configuration(db,await liveContext(db,context),op,parsed.data as Record<string,unknown>,replayOnly)}
+    try{
+      const handler=op.handler==='coordinatedPlan'?coordinatedPlan:configuration
+      return await handler(db,await liveContext(db,context),op,parsed.data as Record<string,unknown>,replayOnly)
+    }
     catch(error){if(error instanceof IntegrationError)throw error;return fail(409,'configuration_changed_or_unavailable')}
   }
   if (op.handler==='visualRecords'||(op.id.startsWith('botany.') || op.id.startsWith('intelligence.')) && op.introduced==='v2') {

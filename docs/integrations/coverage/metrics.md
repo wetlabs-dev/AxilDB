@@ -6,8 +6,8 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 504 | 418 | 46 | 371 | 0 | 0 | 1 | 79 | 7 | 11.0% | 99.8% | 0.0% | 0.0% | 0.2% |
-| [Core Access](capabilities/core.json) | 49 | 17 | 1 | 16 | 0 | 0 | 0 | 29 | 3 | 5.9% | 100.0% | 0.0% | 0.0% | 0.0% |
+| All | 505 | 419 | 46 | 372 | 0 | 0 | 1 | 79 | 7 | 11.0% | 99.8% | 0.0% | 0.0% | 0.2% |
+| [Core Access](capabilities/core.json) | 50 | 18 | 1 | 17 | 0 | 0 | 0 | 29 | 3 | 5.6% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Collection Management](capabilities/collection.json) | 66 | 61 | 0 | 61 | 0 | 0 | 0 | 5 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 58 | 0 | 0 | 0 | 1 | 1 | 7.9% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 61 | 0 | 0 | 0 | 2 | 0 | 14.1% | 100.0% | 0.0% | 0.0% | 0.0% |
@@ -21,7 +21,7 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Group | REST | MCP | Read | Write |
 |---|---:|---:|---:|---:|
-| Core Access | 20 | 20 | 12 | 8 |
+| Core Access | 23 | 23 | 13 | 10 |
 | Collection Management | 135 | 135 | 32 | 103 |
 | Care & Husbandry | 85 | 85 | 18 | 67 |
 | Health & Treatments | 74 | 74 | 19 | 55 |
@@ -30,7 +30,7 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | Intelligence & Research | 44 | 44 | 24 | 20 |
 | Media & Documentation | 50 | 50 | 23 | 27 |
 | Workflows & Automation | 52 | 52 | 14 | 38 |
-| All | 567 | 567 | 170 | 397 |
+| All | 570 | 570 | 171 | 399 |
 
 ## By domain
 
@@ -39,7 +39,7 @@ Each line belongs to the group in its first column.
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Core Access · Collection settings | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Core Access · Discovery | 7 | 7 | 1 | 6 | 0 | 0 | 0 | 0 | 0 | 14.3% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Core Access · Discovery | 8 | 8 | 1 | 7 | 0 | 0 | 0 | 0 | 0 | 12.5% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Core Access · Presentation | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | — | — | — | — | — |
 | Core Access · Shared services | 6 | 4 | 0 | 4 | 0 | 0 | 0 | 2 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Core Access · Trusted boundaries | 27 | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | — | — | — | — | — |

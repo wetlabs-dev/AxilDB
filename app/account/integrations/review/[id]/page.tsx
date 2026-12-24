@@ -1,3 +1,4 @@
+import { PlanReview } from './PlanReview'
 import { hasAuthority } from '@/lib/protocols/store'
 import { protocolReviewRole } from '@/lib/integrations/protocols'
 import {reviewPhotos} from '@/lib/integrations/photo-review'
@@ -33,7 +34,7 @@ async function approve(fd: FormData) {
   const denied=fd.get('decision')==='deny'
   if(!denied&&(fd.get('completed')!=='on'||fd.get('warnings')!=='on'))throw new Error('Confirm the requested changes and review the warnings.')
   const row=await prisma.integrationMutationPreview.findFirst({where:{id,userId:user.id}})
-  if(!row||row.operation==='documents.artifacts.queue'||row.operation.startsWith('media.upload.'))notFound()
+  if(!row||row.operation==='operations.plan.commit'||row.operation==='documents.artifacts.queue'||row.operation.startsWith('media.upload.'))notFound()
   if (row.operation === 'account.preferences.edit.commit') {
     await assertCollectionTwoFactorReady(user, 'GARDENER')
   } else {
@@ -101,6 +102,7 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
     const collection=await prisma.collection.findUniqueOrThrow({where:{id:preview.collectionId}})
     await requireCollectionLogger(collection.slug)
   }
+  if (preview.operation === 'operations.plan.commit') return <PlanReview id={id} user={user} />
   // Stored previews do not remain a read channel after access or membership is revoked.
   await prisma.$transaction(async db=>{
     const authorization=await db.integrationAuthorization.findUniqueOrThrow({where:{id:preview.authorizationId}})

@@ -165,6 +165,9 @@ export async function executeRelational(db:Prisma.TransactionClient,context:Inte
         if(!(error instanceof IntegrationError) || error.status!==409)throw error
         invalid=true
       }
+    }else if(target.handler==='coordinatedPlan'){
+      const {planStatus}=await import('./coordinated-plan')
+      invalid=(await planStatus(db,context,row.id,row.collectionId)).status==='invalidated'
     }else if(target.introduced==='v4'){
       const {loadChange}=await import('./configuration')
       await loadChange(db,context,target,row.id,false)
