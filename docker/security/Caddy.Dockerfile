@@ -1,6 +1,6 @@
 # Rebuild the upstream release with patched Go and compatible module fixes.
 # Remove overrides when a scanned upstream Caddy image includes these fixes.
-FROM caddy:2.11.9-builder-alpine@sha256:eb9c50343f779a125fd9d5fc3fbafcde2bafb6d61454af0bdad174f3a4eb6ae6 AS xcaddy
+FROM caddy:2.11.9-builder-alpine@sha256:9b3b78b3c3217d80a9c3b1ed0bef225f88a08b13b6ab49d2acb9c25236ce2d8b AS xcaddy
 FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
 RUN apk upgrade --no-cache && apk add --no-cache git
 COPY --from=xcaddy /usr/bin/xcaddy /usr/bin/xcaddy
