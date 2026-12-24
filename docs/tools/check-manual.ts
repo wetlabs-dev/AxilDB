@@ -141,7 +141,7 @@ async function main() {
     const second = await session(user.id, true)
     const same = await second.newPage()
     await same.goto(home, { waitUntil: 'networkidle' })
-    await same.getByText('Collection Activity', { exact: true }).first().waitFor()
+    await same.getByRole('heading', { name: 'Recent activity', exact: true }).waitFor()
     assert.equal(await same.getByText('Read the change log').count(), 0)
     await second.close()
     assert.equal(await db.userSortPreference.count({ where: { userId: viewer.id } }), 0)
