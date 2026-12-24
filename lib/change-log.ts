@@ -18,6 +18,20 @@ const merge = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
 // Prepend new entries here. See docs/CHANGE_LOG.md. Keep published IDs stable.
 export const editions: Edition[] = [
   {
+    id: 'help-screenshot-instructions',
+    date: '2026-12-24',
+    title: 'Clearer instructions for Help screenshots',
+    notes: [
+      {
+        category: 'Documentation',
+        title: 'See how to refresh Help screenshots',
+        description:
+          'Manual Screenshots now explains where the built-in worker runs and when readers will see the images you review.',
+        commits: [],
+      },
+    ],
+  },
+  {
     id: 'new-arrival-health-plans',
     date: '2026-12-24',
     title: 'Plan care for a new arrival',

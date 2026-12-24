@@ -63,8 +63,8 @@ export default async function ManualScreenshots({
       </Link>
       <h1 className="font-serif text-3xl font-semibold">Manual Screenshots</h1>
       <p>
-        Refresh the illustrations in Help using a separate browser and sample collection. The current images
-        stay visible until you publish a complete set.
+        Rebuild Help screenshots using a sample collection. Review the new images before publishing them.
+        Readers will see the current screenshots until you publish the complete set.
       </p>
       {(await searchParams).result === 'stale' && (
         <Card>
@@ -86,8 +86,7 @@ export default async function ManualScreenshots({
         </p>
         {native && (
           <p className="mt-3">
-            The browser runs offline on this server and updates with AxilDB. Each rebuild uses a temporary
-            sample collection.
+            The built-in worker runs offline on this server and updates with AxilDB.
           </p>
         )}
         {!native && !s.fingerprint ? (
