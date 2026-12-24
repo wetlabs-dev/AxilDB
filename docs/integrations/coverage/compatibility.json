@@ -1452,8 +1452,36 @@
     "operation": "plants.identity.commit"
   },
   {
+    "sha256": "855838401bca02e17576ec0a11ed532a4c5b23cb7befe9e5d14eb84dd758e596",
+    "operation": "plants.identity.details.read"
+  },
+  {
     "sha256": "48f8684f546697ccf9c1d0999df36dc4658ada4b69baf8c54fb1e38ca9f9d3f6",
     "operation": "plants.identity.preview"
+  },
+  {
+    "sha256": "36d9deb4b95018e80fd75d09bef6ae381cae916a52800d583dbe63a61f29b8ce",
+    "operation": "plants.identity.profile.commit"
+  },
+  {
+    "sha256": "78f9000989ed54e2f4ea674e6dfe2c86be1cdc7fd1cbc84c189630bf39e872ec",
+    "operation": "plants.identity.profile.preview"
+  },
+  {
+    "sha256": "fa33f29904e6942fcb2ae3e19beb292c0417068e36e2a902b9efc14072366ffb",
+    "operation": "plants.identity.registration.commit"
+  },
+  {
+    "sha256": "667405864be29dc990efdea60f5f13b42d40cb48381e74074ef5a5967ace9e56",
+    "operation": "plants.identity.registration.preview"
+  },
+  {
+    "sha256": "ce6cc9b870dd3b23ad066fa0414f23148a27aba57aebb512db5cd78a1d6d8e51",
+    "operation": "plants.identity.reidentify.commit"
+  },
+  {
+    "sha256": "023facbb907088912c2ccc422bc849439e2c9fe80e72c2350e2fb2211f0b0320",
+    "operation": "plants.identity.reidentify.preview"
   },
   {
     "sha256": "dfc9420d77785650e9b034bfe952d5f84c61c21352e5f406d62ab1e1dbd34226",

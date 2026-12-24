@@ -119,6 +119,80 @@ export const definition = edit.extend({
     ...references,
   }),
 })
+const rankFields = { order: optional, family: optional, tribe: optional, section: optional }
+const confidence = z.enum(['CONFIRMED', 'PROBABLE', 'UNCERTAIN', 'TRADE_ASSUMED', 'DISPUTED'])
+const alias = z.strictObject({
+  name: text,
+  aliasType: z.enum([
+    'SYNONYM',
+    'TRADE_NAME',
+    'OBSOLETE_TAXONOMY',
+    'COMMON_NAME',
+    'MISAPPLIED_NAME',
+    'SHORTHAND',
+  ]),
+  source: text.nullable(),
+  confidence,
+})
+export const identityProfile = definition.extend({
+  fields: definition.shape.fields.omit({ addAliases: true }).extend({
+    confidence: confidence.optional(),
+    placement: z.strictObject(rankFields).optional(),
+    aliases: z.array(alias).min(1).max(15).optional(),
+    retireAliases: z
+      .array(z.strictObject({ id, ...version, name: text }))
+      .min(1)
+      .max(15)
+      .optional(),
+  }),
+})
+const evidence = z.strictObject({
+  registrationRequired: z.boolean().nullable(),
+  registrationStatus: z
+    .enum(['REPORTED_APPLICATION', 'REPORTED_REGISTRATION', 'REPORTED_REJECTION'])
+    .nullable(),
+  registrationDate: z.iso.date().nullable(),
+  registrationApplicationDate: z.iso.date().nullable(),
+  cultivarAccepted: z.boolean().nullable(),
+  officialCultivarName: text.nullable(),
+  registrationPublicationReference: z.string().trim().min(1).max(1000).nullable(),
+  cultivarRegistrationNumber: text.nullable(),
+})
+export const registration = patch.extend({
+  evidence: evidence.describe(
+    'Replace all local evidence. Cite the source. Null clears a field. No external filing or certification.'
+  ),
+})
+export const identityResult = z.strictObject({
+  ...stamp,
+  placement: z.strictObject({ order: str, family: str, tribe: str, section: str }),
+  aliases: z.array(
+    z.strictObject({
+      ...stamp,
+      name: z.string(),
+      aliasType: z.string(),
+      source: str,
+      confidence: z.string(),
+      hasNotes: z.boolean(),
+    })
+  ),
+  authorityId: str,
+  automaticAuthorityId: str,
+  authoritySource: z.string(),
+  confidence: z.string(),
+  timeZone: z.string(),
+  profileLocked: z.boolean(),
+  evidenceLocked: z.boolean(),
+  evidence: evidence.extend({
+    registrationStatus: str,
+    registrationDate: str,
+    registrationApplicationDate: str,
+    officialCultivarName: str,
+    registrationPublicationReference: str,
+    cultivarRegistrationNumber: str,
+  }),
+})
+
 const party = z.enum(['SOURCE', 'SELLER', 'STOREFRONT', 'DISTRIBUTOR', 'OUTLET'])
 export const directory = scope.extend({
   ...paging,

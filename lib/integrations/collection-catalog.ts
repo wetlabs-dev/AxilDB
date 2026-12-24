@@ -5,6 +5,7 @@ import { operations } from './registry'
 import { version, type Proposal } from './record-review'
 import type { Context, DB } from './record-contracts'
 import { emitDomainEvent } from '../events/emit'
+import {locked} from './identity-review'
 import { evaluatePlantDefinitionCompleteness } from '../plant-definition-completeness'
 import { findMatchingValidatedDefinition } from '../validated-definitions'
 import {
@@ -316,7 +317,7 @@ export async function changeCatalog(db: DB, ctx: Context, op: string, input: unk
     } = s.match.parse(input)
     const def = await db.plantDefinition.findFirstOrThrow({ where: { id, collectionId, isValidated: false } })
     version(def, expectedUpdatedAt)
-    if (def.registrationStatus || def.validatedPlantDefinitionId || def.validatedSourceDefinitionId)
+    if (def.registrationStatus || await locked(db,def))
       return fail(409, 'review_sealed_evidence')
     const rows = await authorities(db, collectionId)
     if (selection.mode === 'MANUAL' && !rows.some((r) => r.id === selection.authorityId))

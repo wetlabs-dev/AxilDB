@@ -58155,6 +58155,1364 @@
       }
     },
     {
+      "id": "plants.identity.details.read",
+      "permission": "plants.identity.details.read",
+      "displayName": "Inspect local aliases, rank placement and registration evidence",
+      "description": "Manager access. Read one local definition by ID. Reported evidence does not certify registration.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/plants/identity/details/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "plants_identity_details_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordRead",
+      "dependencies": [
+        "plants.definitions.read",
+        "plants.taxonomy.read",
+        "collection.authorities.read",
+        "botany.definitions.registration"
+      ],
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "placement": {
+            "type": "object",
+            "properties": {
+              "order": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "family": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tribe": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "section": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "order",
+              "family",
+              "tribe",
+              "section"
+            ],
+            "additionalProperties": false
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "aliasType": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "confidence": {
+                  "type": "string"
+                },
+                "hasNotes": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "updatedAt",
+                "name",
+                "aliasType",
+                "source",
+                "confidence",
+                "hasNotes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "authorityId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "automaticAuthorityId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authoritySource": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "profileLocked": {
+            "type": "boolean"
+          },
+          "evidenceLocked": {
+            "type": "boolean"
+          },
+          "evidence": {
+            "type": "object",
+            "properties": {
+              "registrationRequired": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "registrationStatus": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "registrationDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "registrationApplicationDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "cultivarAccepted": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "officialCultivarName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "registrationPublicationReference": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "cultivarRegistrationNumber": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "registrationRequired",
+              "registrationStatus",
+              "registrationDate",
+              "registrationApplicationDate",
+              "cultivarAccepted",
+              "officialCultivarName",
+              "registrationPublicationReference",
+              "cultivarRegistrationNumber"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "updatedAt",
+          "placement",
+          "aliases",
+          "authorityId",
+          "automaticAuthorityId",
+          "authoritySource",
+          "confidence",
+          "timeZone",
+          "profileLocked",
+          "evidenceLocked",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.identity.profile.preview",
+      "permission": "plants.identity.profile.preview",
+      "displayName": "Preview changes to local botanical names, aliases and placement",
+      "description": "Only for an explicit request. Review exact changes in AxilDB. Never infer registration or identity.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/plants/identity/profile/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "plants_identity_profile_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.definitions.read",
+        "plants.taxonomy.read",
+        "collection.authorities.read",
+        "botany.definitions.registration",
+        "plants.identity.details.read",
+        "plants.instances.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expectedUpdatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "id",
+              "expectedUpdatedAt"
+            ],
+            "additionalProperties": false
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "genus": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "species": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cultivarName": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hybridNotation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "authority": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "provisionalTaxon": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "wikipediaUrl": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https?:\\/\\/"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "inaturalistUrl": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https?:\\/\\/"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "powoUrl": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https?:\\/\\/"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gbifUrl": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https?:\\/\\/"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "CONFIRMED",
+                  "PROBABLE",
+                  "UNCERTAIN",
+                  "TRADE_ASSUMED",
+                  "DISPUTED"
+                ]
+              },
+              "placement": {
+                "type": "object",
+                "properties": {
+                  "order": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "family": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tribe": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "section": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "aliases": {
+                "minItems": 1,
+                "maxItems": 15,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "aliasType": {
+                      "type": "string",
+                      "enum": [
+                        "SYNONYM",
+                        "TRADE_NAME",
+                        "OBSOLETE_TAXONOMY",
+                        "COMMON_NAME",
+                        "MISAPPLIED_NAME",
+                        "SHORTHAND"
+                      ]
+                    },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "confidence": {
+                      "type": "string",
+                      "enum": [
+                        "CONFIRMED",
+                        "PROBABLE",
+                        "UNCERTAIN",
+                        "TRADE_ASSUMED",
+                        "DISPUTED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "aliasType",
+                    "source",
+                    "confidence"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "retireAliases": {
+                "minItems": 1,
+                "maxItems": 15,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "expectedUpdatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "expectedUpdatedAt",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "fields"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.identity.profile.commit",
+      "permission": "plants.identity.profile.commit",
+      "displayName": "Apply approved changes to local botanical names, aliases and placement",
+      "description": "Only for an explicit request. Review exact changes in AxilDB. Never infer registration or identity.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/plants/identity/profile/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "plants_identity_profile_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.definitions.read",
+        "plants.taxonomy.read",
+        "collection.authorities.read",
+        "botany.definitions.registration",
+        "plants.identity.details.read",
+        "plants.instances.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.identity.registration.preview",
+      "permission": "plants.identity.registration.preview",
+      "displayName": "Preview changes to reported cultivar evidence",
+      "description": "Only for an explicit request. Review exact changes in AxilDB. Never infer registration or identity.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/plants/identity/registration/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "plants_identity_registration_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.definitions.read",
+        "plants.taxonomy.read",
+        "collection.authorities.read",
+        "botany.definitions.registration",
+        "plants.identity.details.read",
+        "plants.instances.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "evidence": {
+            "type": "object",
+            "properties": {
+              "registrationRequired": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "registrationStatus": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "REPORTED_APPLICATION",
+                      "REPORTED_REGISTRATION",
+                      "REPORTED_REJECTION"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "registrationDate": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "registrationApplicationDate": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cultivarAccepted": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "officialCultivarName": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "registrationPublicationReference": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cultivarRegistrationNumber": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "registrationRequired",
+              "registrationStatus",
+              "registrationDate",
+              "registrationApplicationDate",
+              "cultivarAccepted",
+              "officialCultivarName",
+              "registrationPublicationReference",
+              "cultivarRegistrationNumber"
+            ],
+            "additionalProperties": false,
+            "description": "Replace all local evidence. Cite the source. Null clears a field. No external filing or certification."
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "id",
+          "expectedUpdatedAt",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.identity.registration.commit",
+      "permission": "plants.identity.registration.commit",
+      "displayName": "Apply approved changes to reported cultivar evidence",
+      "description": "Only for an explicit request. Review exact changes in AxilDB. Never infer registration or identity.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/plants/identity/registration/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "plants_identity_registration_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.definitions.read",
+        "plants.taxonomy.read",
+        "collection.authorities.read",
+        "botany.definitions.registration",
+        "plants.identity.details.read",
+        "plants.instances.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.identity.reidentify.preview",
+      "permission": "plants.identity.reidentify.preview",
+      "displayName": "Preview changes to a linked accession identification",
+      "description": "Only for an explicit request. Review exact changes in AxilDB. Never infer registration or identity.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/plants/identity/reidentify/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "plants_identity_reidentify_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.definitions.read",
+        "plants.taxonomy.read",
+        "collection.authorities.read",
+        "botany.definitions.registration",
+        "plants.identity.details.read",
+        "plants.instances.read",
+        "care.schedule.read",
+        "substrates.history.read",
+        "botany.provenance.read",
+        "botany.lineage.read",
+        "recipes.read",
+        "products.read",
+        "substrates.list",
+        "media.timeline.read",
+        "care.history.read",
+        "protocols.progress.read",
+        "care.plans.read",
+        "botany.purchases.read",
+        "plants.metadata.read",
+        "collection.notes.read",
+        "treatments.history.read",
+        "locations.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "definitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previousDefinitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "id",
+          "expectedUpdatedAt",
+          "definitionId",
+          "previousDefinitionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "plants.identity.reidentify.commit",
+      "permission": "plants.identity.reidentify.commit",
+      "displayName": "Apply approved changes to a linked accession identification",
+      "description": "Only for an explicit request. Review exact changes in AxilDB. Never infer registration or identity.",
+      "category": "Collection administration",
+      "method": "POST",
+      "path": "/api/v1/plants/identity/reidentify/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "plants_identity_reidentify_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.definitions.read",
+        "plants.taxonomy.read",
+        "collection.authorities.read",
+        "botany.definitions.registration",
+        "plants.identity.details.read",
+        "plants.instances.read",
+        "care.schedule.read",
+        "substrates.history.read",
+        "botany.provenance.read",
+        "botany.lineage.read",
+        "recipes.read",
+        "products.read",
+        "substrates.list",
+        "media.timeline.read",
+        "care.history.read",
+        "protocols.progress.read",
+        "care.plans.read",
+        "botany.purchases.read",
+        "plants.metadata.read",
+        "collection.notes.read",
+        "treatments.history.read",
+        "locations.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "collection",
+        "capability": "plant-records"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "plants.identity.preview",
       "permission": "plants.identity.preview",
       "displayName": "Preview a request to change a plant’s local identification",

@@ -14,6 +14,8 @@ For a documented order use `botany.purchases.orders.read` to check duplicates, t
 
 ## B · Correct identification
 
+Read `plants.identity.details.read` alongside the local definition. For shared corrections use `plants.identity.profile.preview` and `plants.identity.profile.commit`. For reported evidence use `plants.identity.registration.preview` and `plants.identity.registration.commit`. Reidentify a linked accession through `plants.identity.reidentify.preview` and `plants.identity.reidentify.commit`. [Limits and examples](phase-vii-b.md).
+
 **Available with review for eligible local plants.** `plants.metadata.read` → `plants.taxonomy.read` → `plants.identity.*`. Compare inherited defaults before approval. Use `plants.code.*` separately only if a new code is wanted. Review eligible duplicate definitions through `collection.definitions.merge.*`. Only use `collection.accessions.merge.*` for a confirmed physical combination. Resolve conflicting lineage, defaults or workflows first. See B-COL-03.
 
 ## C · Organize locations

@@ -169,17 +169,23 @@
     ],
     "operations": [
       "plants.identity.preview",
-      "plants.identity.commit"
+      "plants.identity.commit",
+      "plants.identity.details.read",
+      "plants.identity.reidentify.preview",
+      "plants.identity.reidentify.commit"
     ],
-    "coverage": "partial",
-    "detail": "Both local IDs and the expected timestamp are required. Review care defaults and retain the original purchase, code, events and old and new IDs in audit. Lineage, merged and enrolled plants require separate intervention.",
-    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
+    "coverage": "limited",
+    "detail": "Review both local identities, inherited care and a bounded linked graph. Historical constituents, cycles, transfers in progress and hidden dependencies block changes. Retain prior codes, purchases and history.",
+    "authority": "New identity operations require an active Manager with MFA, all collection-wide dependencies and signed-in approval for changes.",
     "evidence": [
       "lib/plant-identity.ts",
       "lib/lineage.ts",
       "lib/integrations/botanical.ts",
       "lib/integrations/records.ts",
-      "scripts/check-integrations-records.ts"
+      "scripts/check-integrations-records.ts",
+      "lib/integrations/identity-review.ts",
+      "scripts/check-integrations-identity.ts",
+      "lib/integrations/identity-links.ts"
     ],
     "backlog": [
       "B-COL-03"
@@ -801,18 +807,23 @@
     ],
     "operations": [
       "plants.taxonomy.edit.preview",
-      "plants.taxonomy.edit.commit"
+      "plants.taxonomy.edit.commit",
+      "plants.identity.details.read",
+      "plants.identity.profile.preview",
+      "plants.identity.profile.commit"
     ],
-    "coverage": "partial",
-    "detail": "Create or revise normalized local identities and references, add aliases, review automatic matches and up to 100 affected accessions. No validated or disputed identity administration, placement editor or alias deletion.",
-    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
+    "coverage": "limited",
+    "detail": "Create and revise normalized local names, provisional identities, references, four placement ranks and confidence. Inspect exact authority matches and affected accessions. Only versioned, unannotated aliases may be retired with audit history. Protected identities remain locked.",
+    "authority": "New identity operations require an active Manager with MFA, all collection-wide dependencies and signed-in approval for changes.",
     "evidence": [
       "lib/plant-identity.ts",
       "lib/integrations/service.ts",
       "lib/integrations/contracts.ts",
       "scripts/check-plant-identity.ts",
       "lib/integrations/records.ts",
-      "scripts/check-integrations-records.ts"
+      "scripts/check-integrations-records.ts",
+      "lib/integrations/identity-review.ts",
+      "scripts/check-integrations-identity.ts"
     ],
     "backlog": [
       "B-COL-07"
@@ -828,18 +839,23 @@
     ],
     "operations": [
       "plants.taxonomy.edit.preview",
-      "plants.taxonomy.edit.commit"
+      "plants.taxonomy.edit.commit",
+      "plants.identity.details.read",
+      "plants.identity.profile.preview",
+      "plants.identity.profile.commit"
     ],
-    "coverage": "partial",
-    "detail": "Create or revise normalized local identities and references, add aliases, review automatic matches and up to 100 affected accessions. No validated or disputed identity administration, placement editor or alias deletion.",
-    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
+    "coverage": "limited",
+    "detail": "Create and revise normalized local names, provisional identities, references, four placement ranks and confidence. Inspect exact authority matches and affected accessions. Only versioned, unannotated aliases may be retired with audit history. Protected identities remain locked.",
+    "authority": "New identity operations require an active Manager with MFA, all collection-wide dependencies and signed-in approval for changes.",
     "evidence": [
       "lib/plant-identity.ts",
       "lib/integrations/service.ts",
       "lib/integrations/contracts.ts",
       "scripts/check-plant-identity.ts",
       "lib/integrations/records.ts",
-      "scripts/check-integrations-records.ts"
+      "scripts/check-integrations-records.ts",
+      "lib/integrations/identity-review.ts",
+      "scripts/check-integrations-identity.ts"
     ],
     "backlog": [
       "B-COL-07"
@@ -854,18 +870,23 @@
     ],
     "operations": [
       "plants.taxonomy.edit.preview",
-      "plants.taxonomy.edit.commit"
+      "plants.taxonomy.edit.commit",
+      "plants.identity.details.read",
+      "plants.identity.profile.preview",
+      "plants.identity.profile.commit"
     ],
-    "coverage": "partial",
-    "detail": "Create or revise normalized local identities and references, add aliases, review automatic matches and up to 100 affected accessions. No validated or disputed identity administration, placement editor or alias deletion.",
-    "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review.",
+    "coverage": "limited",
+    "detail": "Create and revise normalized local names, provisional identities, references, four placement ranks and confidence. Inspect exact authority matches and affected accessions. Only versioned, unannotated aliases may be retired with audit history. Protected identities remain locked.",
+    "authority": "New identity operations require an active Manager with MFA, all collection-wide dependencies and signed-in approval for changes.",
     "evidence": [
       "lib/plant-identity.ts",
       "lib/integrations/service.ts",
       "lib/integrations/contracts.ts",
       "scripts/check-plant-identity.ts",
       "lib/integrations/records.ts",
-      "scripts/check-integrations-records.ts"
+      "scripts/check-integrations-records.ts",
+      "lib/integrations/identity-review.ts",
+      "scripts/check-integrations-identity.ts"
     ],
     "backlog": [
       "B-COL-07"
@@ -970,16 +991,21 @@
     ],
     "operations": [
       "collection.authorities.match.preview",
-      "collection.authorities.match.commit"
+      "collection.authorities.match.commit",
+      "plants.identity.details.read",
+      "plants.identity.registration.preview",
+      "plants.identity.registration.commit"
     ],
-    "coverage": "partial",
-    "detail": "Review local registration number, citation and manual or automatic matching. Sealed evidence, registration status and date decisions stay native.",
-    "authority": "Gardener for the administration operations. Active membership, MFA and collection scope for the operation and its dependencies. Changes require both grants and signed-in approval.",
+    "coverage": "limited",
+    "detail": "Review and replace reported local cultivar evidence and dates with a citation. Clear explicitly. Sealed and validated records, filing and adjudication stay outside the operation.",
+    "authority": "New identity operations require an active Manager with MFA, all collection-wide dependencies and signed-in approval for changes. Existing authority matching remains available to Gardeners.",
     "evidence": [
       "lib/taxonomic-authorities.ts",
       "lib/cultivar-service.ts",
       "lib/integrations/collection-catalog.ts",
-      "scripts/check-integrations-administration.ts"
+      "scripts/check-integrations-administration.ts",
+      "lib/integrations/identity-review.ts",
+      "scripts/check-integrations-identity.ts"
     ],
     "backlog": [
       "B-COL-08"

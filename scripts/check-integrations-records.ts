@@ -413,7 +413,8 @@ async function assess() {
     assert.equal(change.reason, reason)
     assert.deepEqual(
       operations.filter((o) => o.handler.startsWith('record') && !o.id.startsWith('collection.') && !reviewSpec(o.id) &&
-        // The paired Watch and order fixtures assert their full operation sets separately.
+        // Dedicated fixtures assert every operation for linked identity, Watch and orders.
+        !/^plants\.identity\.(details|profile|registration|reidentify)\./.test(o.id) &&
         !o.id.startsWith('account.preferences.watch.') &&
         !/^botany\.purchases\.(orders|questions)\./.test(o.id) && !exercised.has(o.id)).map((o) => o.id),
       []

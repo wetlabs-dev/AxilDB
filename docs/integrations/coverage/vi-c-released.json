@@ -539,5 +539,12 @@
   "botany.purchases.orders.correct.commit": "botany.purchases.orders.correct.commit POST /api/v1/botany/purchases/orders/correct/commit botany_purchases_orders_correct_commit",
   "botany.purchases.questions.read": "botany.purchases.questions.read POST /api/v1/botany/purchases/questions/read botany_purchases_questions_read",
   "botany.purchases.questions.resolve.preview": "botany.purchases.questions.resolve.preview POST /api/v1/botany/purchases/questions/resolve/preview botany_purchases_questions_resolve_preview",
-  "botany.purchases.questions.resolve.commit": "botany.purchases.questions.resolve.commit POST /api/v1/botany/purchases/questions/resolve/commit botany_purchases_questions_resolve_commit"
+  "botany.purchases.questions.resolve.commit": "botany.purchases.questions.resolve.commit POST /api/v1/botany/purchases/questions/resolve/commit botany_purchases_questions_resolve_commit",
+  "plants.identity.details.read": "plants.identity.details.read POST /api/v1/plants/identity/details/read plants_identity_details_read",
+  "plants.identity.profile.preview": "plants.identity.profile.preview POST /api/v1/plants/identity/profile/preview plants_identity_profile_preview",
+  "plants.identity.profile.commit": "plants.identity.profile.commit POST /api/v1/plants/identity/profile/commit plants_identity_profile_commit",
+  "plants.identity.registration.preview": "plants.identity.registration.preview POST /api/v1/plants/identity/registration/preview plants_identity_registration_preview",
+  "plants.identity.registration.commit": "plants.identity.registration.commit POST /api/v1/plants/identity/registration/commit plants_identity_registration_commit",
+  "plants.identity.reidentify.preview": "plants.identity.reidentify.preview POST /api/v1/plants/identity/reidentify/preview plants_identity_reidentify_preview",
+  "plants.identity.reidentify.commit": "plants.identity.reidentify.commit POST /api/v1/plants/identity/reidentify/commit plants_identity_reidentify_commit"
 }

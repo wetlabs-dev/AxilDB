@@ -1,5 +1,7 @@
 import type { Context, DB } from './record-contracts'
 import * as s from './record-contracts'
+import {details,profileExtras,registrationReview,locked,type Extras} from './identity-review'
+import {identityLinks} from './identity-links'
 import { fail } from './contracts'
 import { reviewDigest } from '../protocols/store'
 import { dateInputValue } from '../time'
@@ -56,6 +58,7 @@ import * as activity from './review-activity'
 const careServices={activity,formulation,gallery,handoffs,reports:reportsReview,research:researchReview,feedback:feedbackReview,monitoring:monitoringReview,lifecycle:lifecycleReview,designer:designerReview,obligations:obligationsReview,campaigns:campaignsReview,calendar:calendarReview,health:healthReview,therapy:therapyReview,husbandry:husbandryReview}
 import {readAdministration,reviewAdministration} from './collection-admin'
 export async function readRecords(db: DB, ctx: Context, op: string, input: Record<string, unknown>) {
+  if(op==='plants.identity.details.read')return details(db,ctx,input)
   const spec=reviewSpec(op)
   if(spec)return careServices[spec.domain].read(db,ctx,spec.id,input)
   if(op.startsWith('collection.'))return readAdministration(db,ctx,op,input)
@@ -146,7 +149,8 @@ export async function readRecords(db: DB, ctx: Context, op: string, input: Recor
 async function definitionChange(
   db: DB,
   ctx: Context,
-  p: ReturnType<typeof s.definition.parse>
+  p: ReturnType<typeof s.definition.parse>,
+  extras?: Extras
 ): Promise<Proposal> {
   const {
     collectionId,
@@ -159,7 +163,23 @@ async function definitionChange(
       })
     : null
   if (prior && target) version(prior, target.expectedUpdatedAt)
-  if (!Object.keys(fields).length && !addAliases.length) return fail(400, 'empty_change')
+  const profile = extras ? await profileExtras(db, collectionId, prior, extras) : null
+  if (!profile && prior && ((await locked(db, prior)) || prior.registrationStatus))
+    return fail(409, 'review_protected_definition')
+  for (const [key, value] of Object.entries(fields)) {
+    if (key.endsWith('Url') && typeof value === 'string') {
+      const url = new URL(value)
+      if (url.username || url.password) return fail(400, 'invalid_reference')
+    }
+  }
+  if (
+    !Object.keys(fields).length &&
+    !addAliases.length &&
+    !profile?.retired.length &&
+    !profile?.additions.length &&
+    !Object.keys(profile?.data ?? {}).length
+  )
+    return fail(400, 'empty_change')
   const identity = normalizePlantDefinitionIdentity({ ...prior, ...fields })
   const changesName =
     !!prior &&
@@ -168,10 +188,25 @@ async function definitionChange(
     )
   if (
     changesName &&
-    (prior?.validatedPlantDefinitionId || prior?.registrationStatus || prior?.validatedSourceDefinitionId)
+    (prior?.validatedPlantDefinitionId ||
+      prior?.registrationStatus ||
+      prior?.validatedSourceDefinitionId ||
+      prior?.cultivarRegistrationNumber ||
+      prior?.registrationPublicationReference)
   )
     return fail(409, 'review_validated_identity')
-  const data = { ...fields, ...identity, ...(changesName ? { confidence: 'UNCERTAIN' } : {}) }
+  if (
+    (changesName || identity.identificationStatus === 'PROVISIONAL') &&
+    extras?.confidence &&
+    extras.confidence !== 'UNCERTAIN'
+  )
+    return fail(400, 'review_confidence')
+  const data = {
+    ...fields,
+    ...profile?.data,
+    ...identity,
+    ...(changesName ? { confidence: 'UNCERTAIN' } : {}),
+  }
   const next = { ...prior, ...data }
   const match = localDefinitionIdentityWhere(collectionId, next)!
   if (
@@ -189,9 +224,16 @@ async function definitionChange(
     })
   )
     return fail(409, 'duplicate_definition')
+  const names = [...addAliases, ...(profile?.additions.map((a) => a.name) ?? [])]
   if (
-    new Set(addAliases.map((a) => a.toLowerCase())).size !== addAliases.length ||
-    (await db.plantAlias.count({ where: { collectionId, name: { in: addAliases, mode: 'insensitive' } } }))
+    new Set(names.map((a) => a.toLowerCase())).size !== names.length ||
+    (await db.plantAlias.count({
+      where: {
+        collectionId,
+        id: { notIn: profile?.retired.map((a) => a.id) ?? [] },
+        name: { in: names, mode: 'insensitive' },
+      },
+    }))
   )
     return fail(409, 'duplicate_alias')
   const affected = target
@@ -211,11 +253,33 @@ async function definitionChange(
     where: taxonomicAuthorityWhere(collectionId),
     include: { scopeRules: true },
   })
-  const candidates = matchTaxonomicAuthorityScopes(
-    { ...next, taxonomicPlacementJson: prior?.taxonomicPlacementJson ?? null },
-    authorities
-  )
+  const candidates = matchTaxonomicAuthorityScopes(next, authorities)
   const automatic = candidates[0]?.authority
+  const manual =
+    prior?.taxonomicAuthoritySource === 'MANUAL'
+      ? authorities.find((a) => a.id === prior.taxonomicAuthorityId)
+      : null
+  if (prior?.taxonomicAuthoritySource === 'MANUAL' && !manual) return fail(409, 'review_authority_scope')
+  const beforeMatches = prior
+    ? await db.plantDefinitionAuthorityMatch.findMany({
+        where: { plantDefinitionId: prior.id },
+        orderBy: { id: 'asc' },
+        take: 101,
+      })
+    : []
+  if (
+    beforeMatches.length > 100 ||
+    candidates.length > 100 ||
+    beforeMatches.some(
+      (m) =>
+        !authorities.some(
+          (a) =>
+            a.id === m.taxonomicAuthorityId &&
+            (!m.scopeRuleId || a.scopeRules.some((r) => r.id === m.scopeRuleId))
+        )
+    )
+  )
+    return fail(409, 'review_authority_scope')
   const summary = [
     ...(changesName
       ? ['The shared name changes for every linked accession. Confidence resets to uncertain.']
@@ -223,20 +287,71 @@ async function definitionChange(
     prior ? 'Update ' + plantName(prior) : 'Create a local definition',
     plantName(next),
     'Automatic authority match · ' + (automatic?.name ?? 'None') + ' · Manual choices are preserved.',
+    ...(profile
+      ? [
+          ...(prior
+            ? [
+                'Current confidence · ' + prior.confidence,
+                'Current placement · ' + JSON.stringify(prior.taxonomicPlacementJson),
+                'Current authority · ' +
+                  (authorities.find((a) => a.id === prior.taxonomicAuthorityId)?.name ?? 'None'),
+              ]
+            : []),
+          'Authority selection · ' + (manual?.name ?? prior?.taxonomicAuthoritySource ?? 'AUTO'),
+          'Matching scopes · ' +
+            (candidates
+              .map((c) => c.authority.name + ' · ' + c.rule.rank + ' ' + c.rule.taxonName)
+              .join(', ') || 'None'),
+          'Retired aliases · ' +
+            (profile.retired
+              .map((a) => a.name + ' · ' + a.aliasType + ' · ' + (a.source ?? 'No source'))
+              .join(', ') || 'None'),
+          'Local evidence only. No global validation or registration.',
+        ]
+      : []),
     'Affected accessions · ' + (affected.map((a) => a.plantId).join(', ') || 'None'),
   ]
   return {
-    state: [prior, affected, candidates.map((c) => [c.authority.id, c.rule.id, c.priority])],
+    state: [prior, affected, candidates, profile, manual, beforeMatches],
     summary,
-    save: async () => {
+    save: async (previewId) => {
       const row = target
         ? await db.plantDefinition.update({
-            where: { id: target.id, collectionId, isValidated: false },
+            where: { id: target.id, collectionId, isValidated: false, updatedAt: prior!.updatedAt },
             data,
           })
         : await db.plantDefinition.create({ data: { collectionId, ...data } })
       for (const name of addAliases)
         await db.plantAlias.create({ data: { collectionId, plantDefinitionId: row.id, name } })
+      if (profile) {
+        for (const a of profile.retired)
+          await db.plantAlias.delete({
+            where: { id: a.id, updatedAt: a.updatedAt, collectionId, plantDefinitionId: row.id, notes: null },
+          })
+        for (const a of profile.additions)
+          await db.plantAlias.create({ data: { ...a, collectionId, plantDefinitionId: row.id } })
+        const before = prior
+          ? Object.fromEntries(Object.keys(data).map((k) => [k, prior[k as keyof typeof prior]]))
+          : null
+        await db.auditLog.create({
+          data: {
+            collectionId,
+            userId: ctx.user.id,
+            entityType: 'PLANT_DEFINITION',
+            entityId: row.id,
+            action: prior ? 'UPDATE' : 'CREATE',
+            summary: 'Local identity review',
+            metadata: JSON.stringify({
+              previewId,
+              reason: p.reason,
+              before,
+              after: data,
+              retired: profile.retired,
+              added: profile.additions,
+            }),
+          },
+        })
+      }
       await reconcileTaxonomicAuthorityMatches(db, row.id, collectionId)
       await emitDomainEvent(db, {
         collectionId,
@@ -261,10 +376,11 @@ async function definitionChange(
 }
 
 async function accessionChange(db: DB, ctx: Context, op: string, input: unknown): Promise<Proposal> {
+  const linked = op === 'plants.identity.reidentify'
   const p =
     op === 'plants.metadata.edit'
       ? s.accession.parse(input)
-      : op === 'plants.identity'
+      : op === 'plants.identity' || linked
       ? s.identify.parse(input)
       : s.code.parse(input)
   const { collectionId, id } = p
@@ -277,8 +393,9 @@ async function accessionChange(db: DB, ctx: Context, op: string, input: unknown)
   if (await db.plantInstanceMergeConstituent.count({ where: { plantInstanceId: id } }))
     return fail(409, 'merged_accession')
   const summary = [current.plantId + ' · ' + plantName(current.plantDefinition)]
+  let identification: { previous: string; replacement: string } | undefined
   let data: import('@prisma/client').Prisma.PlantInstanceUncheckedUpdateInput
-  if (op === 'plants.identity') {
+  if (op === 'plants.identity' || linked) {
     const p = s.identify.parse(input)
     if (p.previousDefinitionId !== current.plantDefinitionId || p.definitionId === p.previousDefinitionId)
       return fail(409, 'review_identification')
@@ -342,7 +459,11 @@ async function accessionChange(db: DB, ctx: Context, op: string, input: unknown)
       )
       return record
     }
-    if (
+    if (linked) {
+      const impact = await identityLinks(db, collectionId, id)
+      state.push(impact.state)
+      summary.push(...impact.summary)
+    } else if (
       await db.plantInstance.findFirst({
         where: {
           id,
@@ -358,12 +479,13 @@ async function accessionChange(db: DB, ctx: Context, op: string, input: unknown)
     await inherited(current.plantDefinitionId)
     const destination = await inherited(p.definitionId)
     const dependencies = await db.protocolEnrollment.count({ where: { collectionId, plantInstanceId: id } })
-    if (dependencies) return fail(409, 'review_workflow_dependencies')
+    if (dependencies && !linked) return fail(409, 'review_workflow_dependencies')
 
     summary.push(
       'New identification · ' + plantName(destination),
       'Inherited care and substrate recommendations may change. Existing history, location, accession code and explicit overrides remain unchanged.'
     )
+    identification = { previous: plantName(current.plantDefinition), replacement: plantName(destination) }
     data = { plantDefinitionId: destination.id }
   } else if (op === 'plants.metadata.edit') {
     const p = s.accession.parse(input)
@@ -431,6 +553,7 @@ async function accessionChange(db: DB, ctx: Context, op: string, input: unknown)
           metadata: JSON.stringify({
             previewId,
             reason: p.reason,
+            identification,
             before: snapshot(current),
             after: snapshot(updated),
           }),
@@ -464,16 +587,35 @@ async function accessionChange(db: DB, ctx: Context, op: string, input: unknown)
 
 // The saved snapshot is checked under the same serializable transaction as the write.
 // The callback is never run by a preview, a status lookup or the browser approval.
+
 export async function prepareRecord(db: DB, ctx: Context, operation: string, input: Record<string, unknown>) {
   const op = operation.replace(/\.(preview|commit)$/, '')
-  const spec=reviewSpec(operation)
-  const review: Proposal = spec?await careServices[spec.domain].review(db,ctx,spec.id,input):op.startsWith('collection.') ? await reviewAdministration(db,ctx,op,input,definitionChange) : /^botany\.purchases\.(orders|questions)\./.test(op) ? await reviewOrder(db,ctx,op,input) : op.startsWith('botany.')
-    ? await reviewCommerce(db, ctx, op, input)
-    : op.startsWith('products.') || op.startsWith('recipes.')
-    ? await reviewProduct(db, ctx, op, input)
-    : op === 'plants.taxonomy.edit'
-    ? await definitionChange(db, ctx, s.definition.parse(input))
-    : await accessionChange(db, ctx, op, input)
+  const spec = reviewSpec(operation)
+  async function profileChange() {
+    const {
+      fields: { placement, confidence, aliases, retireAliases, ...fields },
+      ...rest
+    } = s.identityProfile.parse(input)
+    return definitionChange(db, ctx, { ...rest, fields }, { placement, confidence, aliases, retireAliases })
+  }
+  const review: Proposal =
+    op === 'plants.identity.profile'
+      ? await profileChange()
+      : op === 'plants.identity.registration'
+      ? await registrationReview(db, ctx, input)
+      : spec
+      ? await careServices[spec.domain].review(db, ctx, spec.id, input)
+      : op.startsWith('collection.')
+      ? await reviewAdministration(db, ctx, op, input, definitionChange)
+      : /^botany\.purchases\.(orders|questions)\./.test(op)
+      ? await reviewOrder(db, ctx, op, input)
+      : op.startsWith('botany.')
+      ? await reviewCommerce(db, ctx, op, input)
+      : op.startsWith('products.') || op.startsWith('recipes.')
+      ? await reviewProduct(db, ctx, op, input)
+      : op === 'plants.taxonomy.edit'
+      ? await definitionChange(db, ctx, s.definition.parse(input))
+      : await accessionChange(db, ctx, op, input)
   const { collectionId, idempotencyKey: _key, ...fields } = input
   const summary = [
     ...review.summary,
