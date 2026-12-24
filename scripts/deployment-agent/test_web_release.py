@@ -186,6 +186,9 @@ class WebTests(unittest.TestCase):
         def git(*args):
             if args[0]=='ls-tree' and args[-1] in web.DEPENDENCY_BLOBS:
                 return f'100644 blob {web.DEPENDENCY_BLOBS[args[-1]]}\t{args[-1]}'
+            # This fixture represents a release before the optional image refresh.
+            if args[0]=='ls-tree':
+                return ''
             if args[:2]==('rev-parse','FETCH_HEAD'):
                 return web.BASE
             if args[0]=='diff':
