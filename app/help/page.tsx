@@ -1,3 +1,4 @@
+import { readManualState } from '@/lib/admin/manual-screenshots'
 import fs from 'node:fs'
 import path from 'node:path'
 import Link from 'next/link'
@@ -23,6 +24,7 @@ function screenshotExists(file?: string) {
 export default async function HelpPage() {
   const context = await getCollectionContext()
   const slug = context.collection.slug
+  const published = context.user ? await readManualState().then(s => s.published).catch(() => undefined) : undefined
 
   return (
     <div className="space-y-6">
@@ -34,9 +36,12 @@ export default async function HelpPage() {
             management, and everyday recordkeeping.
           </p>
         </div>
-        <LinkButton href="/manual/USER_MANUAL.md" className="bg-[#3a7350]">
-          Markdown manual
-        </LinkButton>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link className="font-semibold text-[var(--ax-primary)] underline underline-offset-4" href="/help/changes">Change log</Link>
+          <LinkButton href="/manual/USER_MANUAL.md" className="bg-[#3a7350]">
+            Markdown manual
+          </LinkButton>
+        </div>
       </div>
 
       <Card className="bg-[#f4f8ed]/80">
@@ -56,7 +61,8 @@ export default async function HelpPage() {
 
       <div className="space-y-5">
         {manualSections.map((section) => {
-          const hasScreenshot = screenshotExists(section.screenshot)
+          const live = published && section.screenshot && section.route && published.files?.includes(section.screenshot) ? published : undefined
+          const hasScreenshot = live || screenshotExists(section.screenshot)
           return (
             <Card key={section.id} id={section.id} className="scroll-mt-24">
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,28rem)]">
@@ -120,14 +126,13 @@ export default async function HelpPage() {
                 <div className="min-w-0">
                   {hasScreenshot ? (
                     <img
-                      src={`/manual/screenshots/${section.screenshot}`}
+                      src={live ? `/help/screenshots/${live.id}/${section.screenshot}` : `/manual/screenshots/${section.screenshot}`}
                       alt={`${section.title} screenshot`}
                       className="w-full rounded-lg border border-stone-200 bg-white object-cover shadow-sm"
                     />
                   ) : (
                     <div className="flex min-h-52 items-center justify-center rounded-lg border border-dashed border-stone-300 bg-white/50 p-5 text-center text-sm text-stone-600">
-                      Screenshot pending. Run <code className="mx-1 rounded bg-stone-100 px-1">npm run docs:screenshots</code>{' '}
-                      against a running app to populate this image.
+                      No screenshot available yet. Server administrators can refresh images in Server Management → Manual Screenshots.
                     </div>
                   )}
                 </div>

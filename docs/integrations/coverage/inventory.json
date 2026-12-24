@@ -702,7 +702,21 @@
       "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
     },
     {
+      "path": "app/help/changes/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
+    },
+    {
       "path": "app/help/page.tsx",
+      "prefix": "",
+      "domain": "Other application surfaces",
+      "status": "see-capabilities",
+      "reason": "Use the reviewed capability records and surface crosswalk. No parity is inferred from routing."
+    },
+    {
+      "path": "app/help/screenshots/[batch]/[name]/route.ts",
       "prefix": "",
       "domain": "Other application surfaces",
       "status": "see-capabilities",
@@ -1018,6 +1032,20 @@
     },
     {
       "path": "app/server/incidents/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/manual-screenshots/page.tsx",
+      "prefix": "server/",
+      "domain": "Server administration",
+      "status": "excluded",
+      "reason": "Administrative configuration, maintenance, backups, migrations and user management are deliberately outside external scope."
+    },
+    {
+      "path": "app/server/manual-screenshots/worker/route.ts",
       "prefix": "server/",
       "domain": "Server administration",
       "status": "excluded",

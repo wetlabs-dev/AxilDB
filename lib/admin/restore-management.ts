@@ -66,7 +66,7 @@ export function backupRootAbsolutePath() {
 }
 
 function safeName(name: string) {
-  return path.basename(name) === name && !name.includes('..') && name !== '.migration' && !name.startsWith('.gc-') && name.length > 0
+  return path.basename(name) === name && !name.includes('..') && name !== '.manual-screens' && name !== '.migration' && !name.startsWith('.gc-') && name.length > 0
 }
 
 export function resolveBackupFolder(nameOrPath: string) {

@@ -957,5 +957,43 @@
       "scripts/check-integrations-watch.ts"
     ],
     "backlog": []
+  },
+  {
+    "id": "core.manual.screenshots",
+    "domain": "Trusted boundaries",
+    "name": "Rebuild and publish manual screenshots",
+    "native": [
+      "app/server/manual-screenshots/page.tsx",
+      "app/server/manual-screenshots/worker/route.ts",
+      "app/help/screenshots/[batch]/[name]/route.ts"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "MFA-verified administrators queue, review and publish. A paired capture worker may claim and upload only. REST and MCP cannot trigger a browser, upload, publish or access draft images. Published images require a signed-in reader.",
+    "authority": "Server administrator browser approval. No physical care event.",
+    "evidence": [
+      "lib/admin/manual-screenshots.ts",
+      "docs/tools/manual-worker.ts"
+    ],
+    "backlog": []
+  },
+  {
+    "id": "core.change.log",
+    "domain": "Presentation",
+    "name": "Read the change log and dismiss dashboard updates",
+    "native": [
+      "app/help/changes/page.tsx",
+      "app/page.tsx",
+      "components/UpdateBanner.tsx"
+    ],
+    "operations": [],
+    "coverage": "excluded",
+    "detail": "Browser-only editorial history and dashboard preference. No external operation reads or dismisses announcements. The server derives the account from the session and accepts only the current edition.",
+    "authority": "Only the signed-in user can dismiss an update for their account. No care record or shared collection changes.",
+    "evidence": [
+      "lib/change-log.ts",
+      "docs/tools/check-manual.ts"
+    ],
+    "backlog": []
   }
 ]

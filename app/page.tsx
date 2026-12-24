@@ -1,3 +1,4 @@
+import { UpdateBanner } from '@/components/UpdateBanner'
 import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { formatTypography } from '@/lib/typography'
 import { PlantImage, type PlantImageFrame } from '@/components/PlantImage'
@@ -651,6 +652,8 @@ export default async function Dashboard({
         <p className="mt-1 text-sm text-stone-600">Welcome back. Here’s what’s growing on.</p></div>
         <Link className="rounded-md border border-stone-300 bg-white/70 px-3 py-2 text-sm font-semibold" href={collectionPath(collection.slug, '/activity')}>Collection Activity</Link>
       </div>
+
+      {context.user && <UpdateBanner userId={context.user.id} />}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {stats.map(([label, value, Icon, href]) => (
