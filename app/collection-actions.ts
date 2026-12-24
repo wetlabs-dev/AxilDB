@@ -100,7 +100,6 @@ export async function saveCollectionSettings(fd: FormData) {
       slug: requestedSlug,
       visibility: val(fd, 'visibility') === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE',
       description: val(fd, 'description'),
-      aiBriefingEnabled: collection.aiFeaturesEnabled && val(fd, 'aiBriefingEnabled') === 'on',
       acquisitionVisibility: ['PRIVATE', 'MEMBERS', 'PUBLIC'].includes(val(fd, 'acquisitionVisibility') || '') ? val(fd, 'acquisitionVisibility')! : 'PRIVATE',
       wishlistIntro: val(fd, 'wishlistIntro') || null,
       wishlistPublicSettingsJson: Object.fromEntries(wishlistPublicSettingLabels.map(([key]) => [key, fd.get(key) === 'on'])) || defaultWishlistPublicSettings,

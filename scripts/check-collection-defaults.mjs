@@ -40,6 +40,10 @@ for (const root of roots) {
 
     for (const pattern of patterns) {
       for (let match = pattern.regex.exec(source); match; match = pattern.regex.exec(source)) {
+        // Integration approval policy values are not collection selectors.
+        if (pattern.label === 'literal axildb slug' &&
+            (file.startsWith('lib/integrations/') || file === 'scripts/check-integrations-plans.ts') &&
+            /(?:\bconfirmation\??:|\bop\.confirmation (?:===|!==)|assert\.equal\(op\.confirmation,)\s*$/.test(source.slice(0, match.index))) continue
         findings.push({
           file,
           line: lineNumber(source, match.index),

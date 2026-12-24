@@ -6,9 +6,10 @@ import cadenceReview from '../lib/cadence-review.ts'
 const { actionableCadenceWhere } = cadenceReview
 import cadenceResearch from '../lib/cadence-research.ts'
 const { eligibleCadenceProposals, approveCadenceProposal } = cadenceResearch
-assert.match(process.env.DATABASE_URL || '', /localhost:55439\/axildb(?:\?|$)/)
+const database = new URL(process.env.DATABASE_URL || '')
+assert(['localhost:55439/axildb', '127.0.0.1:55448/axildb_dashboard'].includes(database.host + database.pathname))
 const base = process.env.AXILDB_REVIEW_TEST_URL || 'http://localhost:3107'
-assert.match(base, /^http:\/\/localhost:/)
+assert.match(base, /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/)
 const db = new PrismaClient(),
   browser = await chromium.launch({ channel: 'chrome' })
 let collection, other, user, viewer, renamed
@@ -190,6 +191,10 @@ try {
   page.on('pageerror', (error) => errors.push(error.message))
   const dashboard = `${base}/c/${collection.slug}`,
     panel = page.locator('#open-review-items')
+  const expandReviews = async () => {
+    const summary = panel.locator('details:not([open]) > summary')
+    if (await summary.count()) await summary.click()
+  }
   const review = `${base}/server/care-cadence-research?tab=review&collection=${collection.slug}`
   const before = {
     jobs: await db.aiCuratorJob.count(),
@@ -202,6 +207,8 @@ try {
   await page.goto(dashboard)
   await expect(panel).toContainText('6 items waiting for a decision.')
   await expect(panel).toContainText('2 queues')
+  await expect(panel.locator('details')).not.toHaveAttribute('open', '')
+  await expandReviews()
   await expect(panel.locator('a').first()).toContainText(
     'Care cadence suggestions'
   )
@@ -215,7 +222,7 @@ try {
     before.proposals,
     'dashboard loading has no proposal side effects'
   )
-  for (const width of [1440, 900, 390])
+  for (const width of [1440, 900, 390, 360])
     for (const theme of ['light', 'dark']) {
       await page.setViewportSize({ width, height: 1000 })
       await page.evaluate((theme) => {
@@ -224,9 +231,7 @@ try {
       const cards = await panel.locator('a').all(),
         a = await cards[0].boundingBox(),
         b = await cards[1].boundingBox()
-      if (width >= 900)
-        assert(Math.abs(a.y - b.y) < 4, 'two desktop/tablet columns')
-      else assert(b.y > a.y + 40, 'mobile cards stack')
+      assert(b.y >= a.y + a.height, 'compact review links stack')
       assert(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1
@@ -247,24 +252,26 @@ try {
   await page.keyboard.press('Enter')
   await page.waitForURL(review)
   await expect(
-    page.getByText('4 recommendations', { exact: true })
+    page.getByText('6 recommendations', { exact: true })
   ).toBeVisible()
   await expect(
     page.locator(`input[name=id][value="${otherProposal.id}"]`)
   ).toHaveCount(0)
-  await expect(
-    page.locator(`input[name=id][value="${fertilizer.id}"]`)
-  ).toHaveCount(0)
+  // Review also includes the blocked fertilizer and insufficient pruning findings.
+  await expect(page.locator('button[name=decision][value=approve]')).toHaveCount(4)
   const form = (id) =>
     page
       .locator('form')
       .filter({ has: page.locator(`input[name=id][value="${id}"]`) })
+  await expect(form(fertilizer.id)).toBeVisible()
+  await expect(form(fertilizer.id).getByRole('button', { name: 'Approve' })).toHaveCount(0)
   await form(water.id)
     .getByRole('button', { name: 'Approve', exact: true })
     .click()
   await expect.poll(count).toBe(3)
   await page.goBack()
   await expect(panel).toContainText('5 items waiting for a decision.')
+  await expandReviews()
   await panel.getByRole('link', { name: /Care cadence suggestions/ }).click()
   await form(pest.id)
     .getByRole('button', { name: 'Reject', exact: true })
@@ -279,6 +286,7 @@ try {
       `ALTER TABLE "${table}" RENAME TO "${table}_review_test_unavailable"`
     )
     await page.reload()
+    await expandReviews()
     await expect(panel).toContainText(
       'Some review counts are temporarily unavailable.'
     )
@@ -320,6 +328,7 @@ try {
   assert.equal(concurrent.filter((result) => result === 'APPROVED').length, 1)
   assert.equal(await count(), 2)
   await page.reload()
+  await expandReviews()
   await panel.getByRole('link', { name: /Care cadence suggestions/ }).click()
   await page
     .getByRole('button', { name: 'Approve All Eligible', exact: true })
@@ -343,7 +352,7 @@ try {
   )
   await page.goBack()
   await expect(panel).toContainText('2 items waiting for a decision.')
-  await expect(panel).toContainText('1 queue')
+  await expect(panel.locator('details')).toHaveCount(0)
   await expect(
     panel.getByRole('link', { name: /Care cadence suggestions/ })
   ).toHaveCount(0)
@@ -391,7 +400,7 @@ try {
   ).toHaveCount(0)
   assert.deepEqual(errors, [])
   console.log(
-    'Dashboard real-DB/browser checks passed: individual actionable counts, status/job/recipe exclusions, scope, keyboard navigation, actual approval/rejection/bulk/concurrency, back-navigation invalidation, real partial failures/retry, empty/singular states, 3 widths and light/dark modes; no page errors.'
+    'Dashboard real-DB/browser checks passed: actionable counts, scope, keyboard navigation, mutations, partial failures, empty/singular states, four widths and light/dark modes.'
   )
 } finally {
   if (renamed)

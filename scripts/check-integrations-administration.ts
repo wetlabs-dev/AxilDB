@@ -223,7 +223,7 @@ async function assess() {
     } else await approve(previewId)
     await commit(merge, previewId)
     assert.equal(
-      (await prisma.plantInstance.findUniqueOrThrow({ where: { id: other.id } })).status,
+      (await prisma.plantInstance.findUniqueOrThrow({ where: { collectionId, id: other.id } })).status,
       'HISTORICAL_CONSTITUENT'
     )
     const source = await makeDef('minor'),
@@ -256,7 +256,7 @@ async function assess() {
       destination.id
     )
     assert.equal(
-      (await prisma.plantInstance.findUniqueOrThrow({ where: { id: linked.id } })).plantDefinitionId,
+      (await prisma.plantInstance.findUniqueOrThrow({ where: { collectionId, id: linked.id } })).plantDefinitionId,
       destination.id
     )
     const type = await reviewed('collection.locations.types', { name: 'Area', abbreviation: 'AR' })
@@ -577,7 +577,7 @@ async function assess() {
       await draft(respond, { ...next, decision: 'ACCEPT' }, true)
       assert.equal(await prisma.plantInstance.count({ where: { collectionId: partner.id } }), 1)
       assert.equal(
-        (await prisma.plantInstance.findUniqueOrThrow({ where: { id: packet.id } })).status,
+        (await prisma.plantInstance.findUniqueOrThrow({ where: { collectionId: coll.id, id: packet.id } })).status,
         'ARCHIVED'
       )
     } finally {

@@ -17,13 +17,18 @@ const merge = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
 
 // Prepend new entries here. See docs/CHANGE_LOG.md. Keep published IDs stable.
 export const editions: Edition[] = [
+  {id:'dashboard-priorities',date:'2026-12-24',title:'Today in your collection',notes:[
+    {category:'Feature upgrade',title:'Plan today’s care',description:'See overdue work and tomorrow’s forecast together. Open the Care Queue for the full week and Quiet Days.',commits:[]},
+    {category:'Feature upgrade',title:'Find decisions and exceptions',description:'Open reviews leads directly to pending decisions. Needs attention replaces the daily briefing with specific issues. Compare definition edits in Validated Plant Definitions.',commits:[]},
+    {category:'Feature upgrade',title:'Resume work and browse activity',description:'Return to active work from In progress. The dashboard shows six recent activities, with filters and older records in Collection Activity.',commits:[]}
+  ]},
   {id:'documentation-showcase',date:'2026-12-24',title:'A closer look at each Help topic',notes:[
-    {category:'Administration',title:'Prepare Help images after an upgrade',description:'A successful upgrade prepares a private draft. Existing illustrations stay available until an administrator publishes a complete edition.',commits:[]},
-    {category:'Feature upgrade',title:'Focus on what changed',description:'Unchanged illustrations keep their approval. Compare new drafts with the published edition side by side.',commits:[]},
-    {category:'Administration',title:'Return to review tomorrow',description:'Administrators can postpone their dashboard reminder for a day without hiding it from other reviewers.',commits:[]},
-    {category:'Documentation',title:'Follow a fictional collection',description:'Explore Fernbank Conservatory through illustrated specimens, care tasks and linked plant histories across 25 Help topics.',commits:[]},
-    {category:'Feature upgrade',title:'Enlarge the details',description:'Open a Help illustration to inspect the controls at full size. Each new illustration includes a short caption and a text description.',commits:[]},
-    {category:'Administration',title:'Review individual illustrations',description:'Compare drafts with live images and flag problems before publishing. On the same build, the built-in worker can replace selected illustrations while keeping the rest.',commits:[]}
+    {category:'Administration',title:'Prepare Help images after an upgrade',description:'A successful upgrade prepares a private draft. Existing illustrations stay available until an administrator publishes a complete edition.',commits:['9a0660198d344e801ebc803dfa0a65c932a48ef4']},
+    {category:'Feature upgrade',title:'Focus on what changed',description:'Unchanged illustrations keep their approval. Compare new drafts with the published edition side by side.',commits:['9a0660198d344e801ebc803dfa0a65c932a48ef4']},
+    {category:'Administration',title:'Return to review tomorrow',description:'Administrators can postpone their dashboard reminder for a day without hiding it from other reviewers.',commits:['9a0660198d344e801ebc803dfa0a65c932a48ef4']},
+    {category:'Documentation',title:'Follow a fictional collection',description:'Explore Fernbank Conservatory through illustrated specimens, care tasks and linked plant histories across 25 Help topics.',commits:['9a0660198d344e801ebc803dfa0a65c932a48ef4']},
+    {category:'Feature upgrade',title:'Enlarge the details',description:'Open a Help illustration to inspect the controls at full size. Each new illustration includes a short caption and a text description.',commits:['9a0660198d344e801ebc803dfa0a65c932a48ef4']},
+    {category:'Administration',title:'Review individual illustrations',description:'Compare drafts with live images and flag problems before publishing. On the same build, the built-in worker can replace selected illustrations while keeping the rest.',commits:['9a0660198d344e801ebc803dfa0a65c932a48ef4']}
   ]},
   {
     id: 'help-screenshot-instructions',

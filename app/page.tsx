@@ -3,17 +3,14 @@ import { UpdateBanner } from '@/components/UpdateBanner'
 import { visiblePlans } from '@/lib/protocols/plan-scope'
 import { formatTypography } from '@/lib/typography'
 import { PlantImage, type PlantImageFrame } from '@/components/PlantImage'
-import { regenerateCollectionBriefing } from '@/app/collection-actions'
-import { ConfirmDeleteButton } from '@/components/ConfirmDeleteButton'
-import { PlantIdPreviewLink } from '@/components/PlantIdPreviewLink'
-import { Button, Card, Select } from '@/components/ui'
-import { researchReviewQueues, summarizeReviewQueues, type OpenReviewItem } from '@/lib/dashboard-reviews'
+import { Card } from '@/components/ui'
+import { researchReviewQueues, type OpenReviewItem } from '@/lib/dashboard-reviews'
 import { OpenReviewItems } from '@/components/OpenReviewItems'
 import { hasAuthority } from '@/lib/protocols/store'
-import { getOrCreateTodaysCollectionBriefing } from '@/lib/briefing'
-import { CareForecast } from '@/components/CareForecast'
 import { careQueueSummary, getCareQueue } from '@/lib/care-queue'
 import { canCreateInCollection, canEditInCollection, canManageCollection, collectionPath, requireCollectionViewer } from '@/lib/collections'
+import { loadCareForecast } from '@/lib/care-forecast-service'
+import { addCalendarDays, formatDate, parseDateLocal, startOfDayInTimeZone } from '@/lib/time'
 import { recentCollectionUpdates } from '@/lib/collection-updates'
 import { prisma } from '@/lib/prisma'
 import { isServerAdminRole } from '@/lib/roles'
@@ -21,12 +18,10 @@ import { allowedEventVisibilities } from '@/lib/events/visibility'
 import { resolveSunshineTarget, sunshineCountLabel, sunshineCounts, sunshineKey } from '@/lib/sunshine'
 import { cn, fmtDate, plantName } from '@/lib/utils'
 import { plantInstanceTypeLabel, transitionalPlantInstanceTypes } from '@/lib/plant-instance-types'
-import { Archive, ClipboardCheck, ClipboardList, Flower2, GalleryHorizontal, GitBranch, Leaf, ListChecks, MapPin, ShieldCheck, Sparkles, Sprout, Sun } from 'lucide-react'
+import { Archive, ClipboardList, Flower2, GalleryHorizontal, GitBranch, Leaf, MapPin, Plus, Search, ShieldCheck, Sparkles, Sprout, Sun } from 'lucide-react'
 import Link from 'next/link'
-import type { ReactNode } from 'react'
 
 type PhotoLookup = Record<string, PlantImageFrame | undefined>
-type BriefingPlantLink = { plantId: string; href: string; aliases: string[] }
 type DashboardStat = [label: string, value: number, Icon: typeof Leaf, href: string]
 type ActivityKind = 'propagation' | 'bloom' | 'sport' | 'acquired' | 'archive' | 'sunshine' | 'location' | 'condition' | 'exhibit'
 type ActivityItem = {
@@ -88,7 +83,7 @@ const activityStyles: Record<ActivityKind, { label: string; className: string; i
 const activityKinds = Object.keys(activityStyles) as ActivityKind[]
 
 function activityHref(slug: string, activityTake: number, includedKinds?: ActivityKind[]) {
-  const params = new URLSearchParams()
+  const params = new URLSearchParams({ history: '1' })
   const normalizedKinds = includedKinds
     ? activityKinds.filter((kind) => includedKinds.includes(kind))
     : activityKinds
@@ -153,202 +148,40 @@ function ActivityCard({
   )
 }
 
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function sequencePrefix(plantId: string) {
-  return plantId.slice(0, plantId.lastIndexOf('-'))
-}
-
-function renderBriefingPlantLink(collectionSlug: string, link: BriefingPlantLink, children: ReactNode, key: string) {
-  return (
-    <PlantIdPreviewLink key={key} collectionSlug={collectionSlug} plantId={link.plantId} href={link.href}>
-      {children}
-    </PlantIdPreviewLink>
-  )
-}
-
-function renderLinkedText(text: string, plantLinks: BriefingPlantLink[], keyPrefix: string, collectionSlug: string, literal = false): ReactNode[] {
-  const display = (value: string) => literal ? value : formatTypography(value)
-  if (!plantLinks.length || !text) return [display(text)]
-
-  const tokens = plantLinks.flatMap((link) => [link.plantId, ...link.aliases].map((value) => ({ value, link })))
-    .filter((item) => item.value)
-    .sort((a, b) => b.value.length - a.value.length)
-  if (!tokens.length) return [display(text)]
-
-  const plantById = new Map(plantLinks.map((link) => [link.plantId, link]))
-  const pattern = new RegExp(`(${tokens.map((item) => escapeRegExp(item.value)).join('|')})`, 'g')
-  const nodes: ReactNode[] = []
-  let lastIndex = 0
-
-  for (const match of text.matchAll(pattern)) {
-    const value = match[0]
-    const index = match.index ?? 0
-    if (index > lastIndex) nodes.push(display(text.slice(lastIndex, index)))
-
-    const link = tokens.find((item) => item.value === value)?.link
-    nodes.push(
-      link ? renderBriefingPlantLink(collectionSlug, link, link.plantId, `${keyPrefix}-plant-${index}`) : value,
-    )
-    lastIndex = index + value.length
-
-    if (link) {
-      const prefix = sequencePrefix(link.plantId)
-      let shorthand = text.slice(lastIndex).match(/^(\s*\/\s*)(-\d{3})/)
-      while (shorthand) {
-        const candidate = plantById.get(`${prefix}${shorthand[2]}`)
-        if (!candidate) break
-        nodes.push(shorthand[1])
-        nodes.push(renderBriefingPlantLink(collectionSlug, candidate, shorthand[2], `${keyPrefix}-plant-shorthand-${lastIndex}`))
-        lastIndex += shorthand[0].length
-        shorthand = text.slice(lastIndex).match(/^(\s*\/\s*)(-\d{3})/)
-      }
-    }
-  }
-
-  if (lastIndex < text.length) nodes.push(display(text.slice(lastIndex)))
-  return nodes
-}
-
-function renderInlineBriefingMarkdown(text: string, plantLinks: BriefingPlantLink[], keyPrefix: string, collectionSlug: string): ReactNode[] {
-  const tokenPattern = /(\*\*[^*]+?\*\*|`[^`]+?`|\*[^*\n]+?\*)/g
-  const nodes: ReactNode[] = []
-  let lastIndex = 0
-
-  for (const match of text.matchAll(tokenPattern)) {
-    const token = match[0]
-    const index = match.index ?? 0
-    if (index > lastIndex) nodes.push(...renderLinkedText(text.slice(lastIndex, index), plantLinks, `${keyPrefix}-text-${index}`, collectionSlug))
-
-    if (token.startsWith('**')) {
-      nodes.push(
-        <strong key={`${keyPrefix}-bold-${index}`} className="font-semibold text-[var(--ax-heading)]">
-          {renderLinkedText(token.slice(2, -2), plantLinks, `${keyPrefix}-bold-${index}`, collectionSlug)}
-        </strong>,
-      )
-    } else if (token.startsWith('`')) {
-      const codeText = token.slice(1, -1)
-      const linkedCode = renderLinkedText(codeText, plantLinks, `${keyPrefix}-code-${index}`, collectionSlug, true)
-      if (linkedCode.some((node) => typeof node !== 'string')) {
-        nodes.push(...linkedCode)
-        lastIndex = index + token.length
-        continue
-      }
-      nodes.push(
-        <span
-          key={`${keyPrefix}-code-${index}`}
-          className="rounded border border-[color:var(--ax-border)] bg-[var(--ax-primary-wash)] px-1 py-0.5 font-mono text-[0.92em] text-[var(--ax-text)]"
-        >
-          {linkedCode}
-        </span>,
-      )
-    } else {
-      nodes.push(
-        <em key={`${keyPrefix}-italic-${index}`} className="italic text-[var(--ax-muted-strong)]">
-          {renderLinkedText(token.slice(1, -1), plantLinks, `${keyPrefix}-italic-${index}`, collectionSlug)}
-        </em>,
-      )
-    }
-
-    lastIndex = index + token.length
-  }
-
-  if (lastIndex < text.length) nodes.push(...renderLinkedText(text.slice(lastIndex), plantLinks, `${keyPrefix}-text-end`, collectionSlug))
-  return nodes
-}
-
-function renderBriefingMarkdown(markdown: string, links: BriefingPlantLink[], collectionSlug: string) {
-  const plantLinks = links
-    .filter((link) => [link.plantId, ...link.aliases].some((value) => markdown.includes(value)))
-    .sort((a, b) => Math.max(b.plantId.length, ...b.aliases.map((value) => value.length)) - Math.max(a.plantId.length, ...a.aliases.map((value) => value.length)))
-
-  let fence: string | null = null
-  return markdown.split('\n').map((line, index) => {
-    const trimmed = line.trim()
-    const marker = trimmed.match(/^(`{3,}|~{3,})/)?.[1]
-    if (marker && (!fence || marker[0] === fence[0] && marker.length >= fence.length)) { fence = fence ? null : marker; return null }
-    if (fence) return <pre key={index} className="overflow-x-auto whitespace-pre-wrap font-mono text-sm"><code>{line}</code></pre>
-    if (!trimmed) return <div key={index} className="h-2" />
-
-    const heading = trimmed.match(/^(#{1,4})\s+(.+)$/)
-    if (heading) {
-      const level = heading[1].length
-      return (
-        <h4
-          key={index}
-          className={cn(
-            'font-semibold text-[var(--ax-heading)]',
-            level <= 2 ? 'mt-5 font-serif text-xl leading-tight first:mt-0' : 'mt-4 text-base',
-          )}
-        >
-          {renderInlineBriefingMarkdown(heading[2], plantLinks, `briefing-${index}-heading`, collectionSlug)}
-        </h4>
-      )
-    }
-
-    const bullet = trimmed.match(/^[-*]\s+(.+)$/)
-    if (bullet) {
-      const indent = Math.min(Math.floor(line.search(/\S/) / 2), 3)
-      return (
-        <div key={index} className="flex gap-2 text-sm leading-6 text-[var(--ax-text)]" style={{ paddingLeft: `${indent * 1.25}rem` }}>
-          <span className="mt-[0.42rem] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ax-primary)]" aria-hidden="true" />
-          <span>{renderInlineBriefingMarkdown(bullet[1], plantLinks, `briefing-${index}-bullet`, collectionSlug)}</span>
-        </div>
-      )
-    }
-
-    return (
-      <p key={index} className="text-sm leading-6 text-[var(--ax-text)]">
-        {renderInlineBriefingMarkdown(trimmed, plantLinks, `briefing-${index}-paragraph`, collectionSlug)}
-      </p>
-    )
-  })
-}
-
 export default async function Dashboard({
   searchParams,
 }: {
-  searchParams: Promise<{ activity?: string; type?: string }>
+  searchParams: Promise<{ activity?: string; type?: string; history?: string }>
 }) {
   const sp = await searchParams
   const context = await requireCollectionViewer()
   const { collection } = context
   const collectionWhere = { collectionId: collection.id }
-  const activityTake = Math.min(Math.max(Number(sp.activity || 12) || 12, 12), 48)
-  const includedActivityKinds = parseActivityKinds(sp.type)
+  const showHistory = sp.history === '1' || Boolean(sp.type || sp.activity)
+  const activityTake = showHistory ? Math.min(Math.max(Number(sp.activity || 12) || 12, 12), 48) : 6
+  const includedActivityKinds = parseActivityKinds(showHistory ? sp.type : undefined)
   const includesActivityKind = (kind: ActivityKind) => includedActivityKinds.includes(kind)
   const queryTake = includedActivityKinds.length === activityKinds.length ? activityTake : Math.max(activityTake * 4, 48)
   const preferences = context.user
     ? await prisma.emailPreference.findUnique({ where: { userId: context.user.id } })
     : null
-  const canGenerateBriefing = Boolean(
-    collection.aiFeaturesEnabled
-      && collection.aiBriefingEnabled
-      && context.user
-      && context.membership?.status === 'ACTIVE',
-  )
-  const canRegenerateBriefing = Boolean(
-    collection.aiFeaturesEnabled
-      && collection.aiBriefingEnabled
-      && context.user
-      && isServerAdminRole(context.user.role),
-  )
   const canViewCollectionUpdates = canEditInCollection(context.user, context)
   const planScope = visiblePlans(context.user?.id, !!context.user?.twoFactorVerifiedAt)
   const canViewTreatmentRecords = Boolean(context.user && (context.membership?.status === 'ACTIVE' || isServerAdminRole(context.user.role)))
   const canReviewCollectionWork = canEditInCollection(context.user, context)
   const canManageReviews = canManageCollection(context.user, context)
   const canReviewServerWork = Boolean(context.user && isServerAdminRole(context.user.role))
-  const briefing = canGenerateBriefing
-    ? await getOrCreateTodaysCollectionBriefing(prisma, {
-        collectionId: collection.id,
-        collectionSlug: collection.slug,
-        userId: context.user!.id,
-        timezone: preferences?.timezone,
-      })
-    : null
+  const now = new Date()
+  const todayStart = startOfDayInTimeZone(now, preferences?.timezone)
+  const tomorrowStart = addCalendarDays(todayStart, 1, preferences?.timezone)
+  const careScope = { workflowSessionVerified: !!context.user?.twoFactorVerifiedAt, collectionId: collection.id, collectionSlug: collection.slug, userId: context.user?.id, timezone: preferences?.timezone ?? undefined, now }
+  const careHref = collectionPath(collection.slug, '/care')
+  const forecastHref = `${careHref}#care-forecast`
+  const activityPageHref = collectionPath(collection.slug, '/activity')
+  const treatmentHref = collectionPath(collection.slug, '/treatments/reports')
+  const canResumeWorkflow = !showHistory && context.user?.twoFactorVerifiedAt
+    ? await hasAuthority(prisma, { collectionId: collection.id, userId: context.user.id }, 'GARDENER')
+    : false
   const [
     active,
     propagationEvents,
@@ -402,7 +235,7 @@ export default async function Dashboard({
       orderBy: { archiveDate: 'desc' },
       include: { plantDefinition: true },
     }),
-    getCareQueue(prisma, { workflowSessionVerified:!!context.user?.twoFactorVerifiedAt, internalWorkflows: true, collectionId: collection.id, collectionSlug: collection.slug, userId: context.user?.id, timezone: preferences?.timezone }),
+    getCareQueue(prisma, { ...careScope, internalWorkflows: true }),
     prisma.sunshine.findMany({
       where: { ...collectionWhere, targetType: 'PLANT_INSTANCE' },
       orderBy: { createdAt: 'desc' },
@@ -420,12 +253,45 @@ export default async function Dashboard({
       take: queryTake,
     }),
   ])
-  const care = careQueueSummary(careItems, new Date(), preferences?.timezone)
-  const [activeTreatmentPlans, overdueTreatmentSteps, adverseTreatmentApplications] = await Promise.all([
-    canViewTreatmentRecords ? prisma.treatmentPlan.count({ where: { ...planScope, collectionId: collection.id, status: 'ACTIVE' } }) : Promise.resolve(0),
-    canViewTreatmentRecords ? prisma.treatmentPlanStep.count({ where: { collectionId: collection.id, status: 'PENDING', scheduledAt: { lt: new Date() }, plan: { ...planScope, status: 'ACTIVE' } } }) : Promise.resolve(0),
-    canViewTreatmentRecords ? prisma.treatmentApplication.count({ where: { voidedAt: null, collectionId: collection.id, adverseReaction: true, appliedAt: { gte: new Date(Date.now() - 30 * 86_400_000) } } }) : Promise.resolve(0),
+  const [forecast, activeTreatment, adverseTreatmentApplications, activeWorkflow, collectionUpdates] = await Promise.all([
+    showHistory ? null : loadCareForecast(prisma, careScope, careItems).catch((error: unknown) => {
+      console.error('Dashboard forecast unavailable', error)
+      return null
+    }),
+    !showHistory && canViewTreatmentRecords ? prisma.treatmentPlan.findFirst({
+      where: { ...planScope, collectionId: collection.id, status: 'ACTIVE' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+      select: { id: true, title: true },
+    }) : null,
+    !showHistory && canViewTreatmentRecords ? prisma.treatmentApplication.count({
+      where: { OR: [{ treatmentPlanId: null }, { plan: planScope }], collectionId: collection.id, voidedAt: null, adverseReaction: true, appliedAt: { gte: addCalendarDays(todayStart, -29, preferences?.timezone), lt: tomorrowStart } },
+    }) : 0,
+    canResumeWorkflow ? prisma.protocolEnrollment.findFirst({
+      where: { collectionId: collection.id, status: 'ACTIVE', endedAt: null, assigneeId: context.user!.id },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+      select: { id: true, plant: { select: { plantId: true } } },
+    }) : null,
+    !showHistory && canViewCollectionUpdates ? recentCollectionUpdates(prisma, collection.id, collection.slug, 5) : [],
   ])
+  const care = careQueueSummary(careItems.filter(item => !item.schedulingConflict), now, preferences?.timezone)
+  const projectedDays = forecast?.days.slice(1) ?? []
+  const peak = projectedDays.slice(1).reduce<typeof projectedDays[number] | undefined>(
+    (highest, day) => !highest || day.total > highest.total ? day : highest, undefined,
+  )
+  const conflicts = new Set(forecast?.days.flatMap(day => day.conflicts.map(conflict => conflict.key))).size
+  const overdueQuarantines = careItems.filter(item => item.taskType === 'QUARANTINE_REVIEW' && !item.completedAt && item.dueAt < todayStart)
+  const overdueTreatment = careItems.filter(item => item.taskType === 'TREATMENT' && !item.completedAt && item.dueAt < todayStart)
+  const affectedUpdate = collectionUpdates.find(update =>
+    update.changedAt >= addCalendarDays(todayStart, -6, preferences?.timezone) &&
+    update.rows.some(row => ['Genus', 'Species', 'Cultivar name', 'Hybrid notation'].includes(row.field) || row.field.startsWith('Husbandry: ')),
+  )
+  const exceptions = [
+    adverseTreatmentApplications ? { title: `${adverseTreatmentApplications} reported adverse treatment reaction${adverseTreatmentApplications === 1 ? '' : 's'}`, detail: 'Reported in the last 30 days', href: treatmentHref } : null,
+    conflicts ? { title: `${conflicts} care scheduling conflict${conflicts === 1 ? '' : 's'}`, detail: 'Review the Quiet Day forecast', href: forecastHref } : null,
+    overdueTreatment.length ? { title: `${overdueTreatment.length} overdue treatment follow-up${overdueTreatment.length === 1 ? '' : 's'}`, detail: 'Review the next overdue step', href: overdueTreatment[0].href } : null,
+    overdueQuarantines.length ? { title: `${overdueQuarantines.length} overdue quarantine review${overdueQuarantines.length === 1 ? '' : 's'}`, detail: 'Check the next plant awaiting review', href: `${overdueQuarantines[0].href}#quarantine` } : null,
+    affectedUpdate ? { title: `Validated definition updated · ${affectedUpdate.affectedCount} linked plant${affectedUpdate.affectedCount === 1 ? '' : 's'}`, detail: 'Compare the recorded changes', href: `${affectedUpdate.definitionUrl}-changes` } : null,
+  ].filter(item => item !== null).slice(0, 3)
   const [
     pendingMembers,
     pendingConnections,
@@ -443,11 +309,10 @@ export default async function Dashboard({
     context.user ? prisma.imageModerationReview.count({ where: { uploaderUserId: context.user.id, reviewType: { in: ['NO_PLANT_DETECTED', 'UNCERTAIN_PLANT_CONTENT'] }, status: 'PENDING' } }) : Promise.resolve(0),
     canReviewServerWork ? prisma.imageModerationReview.count({ where: { collectionId: collection.id, reviewType: 'NSFW', status: 'PENDING' } }) : Promise.resolve(0),
     researchReviewQueues(prisma, collection.id, collection.slug, canReviewServerWork),
-    context.user?.twoFactorVerifiedAt
-      ? hasAuthority(prisma, { collectionId: collection.id, userId: context.user.id }, 'GARDENER')
-        .then(allowed => allowed ? prisma.protocolEnrollment.count({
+    canResumeWorkflow
+      ? prisma.protocolEnrollment.count({
           where: { collectionId: collection.id, status: 'BLOCKED', endedAt: null },
-        }) : 0)
+        })
       : 0,
   ])
   const pendingTransfers = pendingConnections + pendingPlantTransfers + pendingDefinitionShares
@@ -464,10 +329,6 @@ export default async function Dashboard({
     context.user ? { label: 'Image checks', count: accountImageReviews, href: '/account', description: 'Your uploads needing plant-content confirmation.' } : null,
     canReviewServerWork ? { label: 'Hidden image moderation', count: serverImageReviews, href: '/server/image-moderation', description: 'Hidden images awaiting server review.' } : null,
   ].filter((item): item is OpenReviewItem => Boolean(item))
-  const reviewSummary = summarizeReviewQueues(reviewItems)
-  const openReviewCount = reviewSummary.count
-  const openReviewHref = `${collectionPath(collection.slug, '/')}#open-review-items`
-
   const domainActivityPlantIds = domainActivityEvents.map((event) => {
     const payload = event.payloadJson && typeof event.payloadJson === 'object' && !Array.isArray(event.payloadJson) ? event.payloadJson as Record<string, unknown> : {}
     return typeof payload.plantInstanceId === 'string' ? payload.plantInstanceId : null
@@ -488,7 +349,7 @@ export default async function Dashboard({
 
   const [coverPhotos, bloomPhotos] = await Promise.all([
     prisma.photo.findMany({
-      where: { ...collectionWhere, entityType: 'PLANT_INSTANCE', entityId: { in: instanceIds } },
+      where: { ...collectionWhere, entityType: 'PLANT_INSTANCE', entityId: { in: showHistory ? instanceIds : [] } },
       orderBy: [{ isCover: 'desc' }, { createdAt: 'desc' }],
     }),
     prisma.photo.findMany({
@@ -496,18 +357,6 @@ export default async function Dashboard({
       orderBy: { createdAt: 'desc' },
     }),
   ])
-  const briefingPlantLinks: BriefingPlantLink[] = briefing
-    ? (await prisma.plantInstance.findMany({
-        where: collectionWhere,
-        select: { id: true, plantId: true },
-        orderBy: { plantId: 'asc' },
-      })).map((instance) => ({
-        plantId: instance.plantId,
-        aliases: [instance.id],
-        href: collectionPath(collection.slug, `/instances/${instance.id}`),
-      }))
-    : []
-
   const coverPhotosByInstance = coverPhotos.reduce<PhotoLookup>((acc, photo) => {
     if (!acc[photo.entityId]) acc[photo.entityId] = photo
     return acc
@@ -547,11 +396,14 @@ export default async function Dashboard({
                 : event.eventType === 'plant.archived' ? 'archive' : 'acquired'
     const href = plantInstanceId ? collectionPath(collection.slug, `/instances/${plantInstanceId}`)
         : kind === 'exhibit' ? collectionPath(collection.slug, `/exhibits/${event.aggregateId}`) : collectionPath(collection.slug)
+    const destination = payload.toLocation
+    const destinationName = destination && typeof destination === 'object' && 'name' in destination && typeof destination.name === 'string'
+      ? destination.name : null
     return {
       id: event.id, kind, href, date: event.occurredAt,
       title: String(payload.plantId || summary.displayName || summary.title || event.eventType),
       subtitle: String(summary.title || event.eventType.replaceAll('.', ' · ').replaceAll('_', ' ')),
-      detail: [String(summary.summary || payload.summary || ''), event.reconstructed ? 'Reconstructed' : ''].filter(Boolean).join(' · '),
+      detail: [kind === 'location' && destinationName ? `Moved to ${destinationName}` : String(summary.summary || payload.summary || ''), event.reconstructed ? 'Reconstructed' : ''].filter(Boolean).join(' · '),
       image: coverFor(coverPhotosByInstance, plantInstanceId),
     }
   })
@@ -634,153 +486,83 @@ export default async function Dashboard({
     .slice(0, activityTake)
   const wishlistCount = await prisma.plantDefinition.count({ where: { ...collectionWhere, acquisitionStatus: { in: ['RESEARCHING', 'WISHLIST', 'ACTIVELY_SEEKING', 'ON_HOLD'] } } })
   const stats: DashboardStat[] = [
-    ['Care today', care.today, ClipboardCheck, collectionPath(collection.slug, '/care')],
     ['Active plants', active, Leaf, collectionPath(collection.slug, '/instances')],
     ['Propagations', propagationEvents + acquiredPropagations, GitBranch, activityHref(collection.slug, activityTake, ['propagation'])],
-    ['Recent blooms', bloomCount, Flower2, collectionPath(collection.slug, '/blooms')],
+    ['Recorded blooms', bloomCount, Flower2, collectionPath(collection.slug, '/blooms')],
     ['Sport candidates', sportCandidates, Sprout, collectionPath(collection.slug, '/sports')],
-    [reviewSummary.unavailable ? 'Open reviews (partial)' : 'Open reviews', openReviewCount, ListChecks, openReviewHref],
     ['Wishlist', wishlistCount, ClipboardList, collectionPath(collection.slug, '/wishlist')],
   ]
-  const collectionUpdates = canViewCollectionUpdates
-    ? await recentCollectionUpdates(prisma, collection.id, collection.slug, 5)
-    : []
-
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="text-3xl font-bold">Dashboard</h2>
-        <p className="mt-1 text-sm text-stone-600">Welcome back. Here’s what’s growing on.</p></div>
-        <Link className="rounded-md border border-stone-300 bg-white/70 px-3 py-2 text-sm font-semibold" href={collectionPath(collection.slug, '/activity')}>Collection Activity</Link>
-      </div>
-
-      {context.user?.twoFactorVerifiedAt && isServerAdminRole(context.user.role) && <IllustrationNotice userId={context.user.id} />}
-      {context.user && <UpdateBanner userId={context.user.id} />}
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {stats.map(([label, value, Icon, href]) => (
-          <Link key={label} href={href} className="group block">
-            <Card className="transition group-hover:-translate-y-0.5 group-hover:shadow-[0_14px_36px_rgba(47,38,24,0.10)]">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-sm text-stone-600">{label}</div>
-                <div className="mt-2 font-serif text-4xl font-semibold">{value}</div>
-              </div>
-              <div className="rounded-md bg-[#d6dfc9]/70 p-2 text-[#2f6b45]">
-                <Icon className="h-6 w-6" />
-              </div>
-            </div>
-            </Card>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-3xl font-bold">{showHistory ? 'Collection activity archive' : 'Dashboard'}</h2>
+        {showHistory && <Link className="underline" href={collectionPath(collection.slug)}>Dashboard</Link>}
+        {!showHistory && <div className="flex flex-wrap gap-x-4">
+          <Link className="inline-flex min-h-11 items-center gap-2 text-sm underline" href={collectionPath(collection.slug, '/search')}>
+            <Search aria-hidden="true" className="h-4 w-4" /> Search
           </Link>
-        ))}
+          {canCreateInCollection(context.user, context) && <Link className="inline-flex min-h-11 items-center gap-2 text-sm underline" href={collectionPath(collection.slug, '/instances?add=1#add-plant-instance')}>
+            <Plus aria-hidden="true" className="h-4 w-4" /> Add specimen
+          </Link>}
+        </div>}
       </div>
 
-      {(activeTreatmentPlans > 0 || overdueTreatmentSteps > 0 || adverseTreatmentApplications > 0) && <Card><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-serif text-xl font-semibold">Treatment attention</h3><p className="mt-1 text-sm text-stone-600">{activeTreatmentPlans} active plans · {overdueTreatmentSteps} overdue steps · {adverseTreatmentApplications} adverse reactions in the last 30 days</p></div><Link className="rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-semibold" href={collectionPath(collection.slug, '/treatments/reports')}>Open treatment reports</Link></div></Card>}
-
-      <CareForecast collectionSlug={collection.slug} />
-      <OpenReviewItems items={reviewItems} />
-
-      {briefing && (
-        <Card>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3 className="font-serif text-2xl font-semibold">{formatTypography(briefing.title)}</h3>
-              <p className="mt-1 text-sm text-stone-600">
-                {briefing.status === 'READY' ? 'AI generated' : ['GENERATING', 'QUEUED'].includes(briefing.status) ? 'Local summary · daily note pending' : briefing.status === 'FAILED' ? 'Fallback after AI failure' : 'Fallback summary'} ·{' '}
-                {fmtDate(briefing.generatedAt, briefing.timezone)} · {briefing.localDate} ({briefing.timezone})
-              </p>
+      {!showHistory && <>
+        {context.user?.twoFactorVerifiedAt && isServerAdminRole(context.user.role) && <IllustrationNotice userId={context.user.id} />}
+        {context.user && <UpdateBanner userId={context.user.id} />}
+        <div className="grid items-start gap-3 lg:grid-cols-2">
+          <Card>
+            <h3 className="font-serif text-xl font-semibold">Care today</h3>
+            <p className="mt-1 text-sm"><strong className="text-lg tabular-nums">{care.today}</strong> due today or overdue
+              {care.overdue > 0 && <> · <Link href={`${careHref}?filter=overdue`} className="underline">{care.overdue} overdue</Link></>}
+            </p>
+            {projectedDays[0] ? <p className="mt-2 text-sm text-[var(--ax-muted)]">
+              Projected · Tomorrow {projectedDays[0].total}
+              {peak && peak.total > projectedDays[0].total && <> · Later peak {formatDate(parseDateLocal(peak.date, forecast?.timezone), forecast?.timezone, { weekday: 'short', month: 'short', day: 'numeric' })} ({peak.total})</>}
+            </p> : <p className="mt-2 text-sm text-[var(--ax-muted)]">Forecast unavailable here</p>}
+            <div className="mt-2 flex flex-wrap gap-x-4">
+              <Link href={careHref} className="inline-flex min-h-11 items-center font-semibold underline">Open Care Queue</Link>
+              <Link href={forecastHref} className="inline-flex min-h-11 items-center text-sm underline">View forecast</Link>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-stone-200 bg-white/60 px-3 py-1 text-xs font-semibold text-stone-700">
-                Refresh available tomorrow
-              </span>
-              {canRegenerateBriefing && (
-                <form action={regenerateCollectionBriefing}>
-                  <input type="hidden" name="collectionSlug" value={collection.slug} />
-                  <ConfirmDeleteButton
-                    title="Regenerate today’s briefing?"
-                    message="This replaces today’s cached briefing for the collection. It may use one AI briefing request if AI briefing generation is enabled and available."
-                    confirmLabel="Regenerate"
-                    pendingLabel="Regenerating..."
-                    pendingMessage="Regenerating today’s Collection Briefing. The AI request can take a few moments."
-                    className="px-3 py-1.5 text-xs"
-                  >
-                    Regenerate today
-                  </ConfirmDeleteButton>
-                </form>
-              )}
-            </div>
-          </div>
-          <details open className="group mt-4">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-[color:var(--ax-border)] bg-[var(--ax-surface-muted)] px-4 py-3 text-sm font-semibold text-[var(--ax-heading)] transition hover:bg-[var(--ax-primary-wash)] [&::-webkit-details-marker]:hidden">
-              <span>Briefing summary</span>
-              <span className="text-xs text-[var(--ax-muted)]">
-                <span className="group-open:hidden">Show</span>
-                <span className="hidden group-open:inline">Hide</span>
-              </span>
-            </summary>
-            <div className="mt-3 rounded-lg border border-[color:var(--ax-border)] bg-[var(--ax-surface-muted)] p-4">
-              {renderBriefingMarkdown(briefing.summaryMarkdown, briefingPlantLinks, collection.slug)}
-            </div>
-          </details>
-        </Card>
-      )}
+          </Card>
+          <OpenReviewItems items={reviewItems} />
+        </div>
 
+        {exceptions.length > 0 && <section aria-labelledby="dashboard-attention" className="space-y-1">
+          <h3 id="dashboard-attention" className="font-serif text-xl font-semibold">Needs attention</h3>
+          <ul className="divide-y divide-[var(--ax-border)]">
+            {exceptions.map(item => <li key={item.title}>
+              <Link href={item.href} className="flex min-h-11 flex-wrap items-center gap-x-3 py-2 text-sm">
+                <span className="font-semibold underline">{item.title}</span>
+                <span className="text-[var(--ax-muted)]">{item.detail}</span>
+              </Link>
+            </li>)}
+          </ul>
+        </section>}
 
-      {canViewCollectionUpdates && (
-        <Card>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h3 className="font-bold">Recent Collection Updates</h3>
-              <p className="mt-1 text-sm text-stone-600">Validated definition changes affecting plants in this collection.</p>
-            </div>
-            <Link className="rounded-full border border-stone-300 bg-white/70 px-3 py-1 text-xs font-semibold text-stone-700" href={collectionPath(collection.slug, '/validated-definitions')}>
-              View validated definitions
-            </Link>
-          </div>
-          <div className="mt-4 overflow-x-auto">
-            {collectionUpdates.length === 0 ? (
-              <p className="text-sm text-stone-600">No recent validated definition updates affect this collection.</p>
-            ) : (
-              <table className="w-full min-w-[44rem] border-collapse text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase tracking-[0.12em] text-stone-500">
-                    <th className="border-b border-stone-200 px-3 py-2">Definition</th>
-                    <th className="border-b border-stone-200 px-3 py-2">Field / Section</th>
-                    <th className="border-b border-stone-200 px-3 py-2">Previous</th>
-                    <th className="border-b border-stone-200 px-3 py-2">Updated</th>
-                    <th className="border-b border-stone-200 px-3 py-2 text-right">Plants</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {collectionUpdates.flatMap((update) => update.rows.map((row, index) => (
-                    <tr key={`${update.id}-${row.field}-${index}`} className="align-top">
-                      <td className="border-b border-stone-200 px-3 py-2">
-                        <Link href={update.definitionUrl} className="font-semibold text-[var(--ax-primary)] underline underline-offset-2">
-                          {update.definitionName}
-                        </Link>
-                        <p className="text-xs text-stone-500">{fmtDate(update.changedAt, preferences?.timezone)}</p>
-                      </td>
-                      <td className="border-b border-stone-200 px-3 py-2">{row.field}</td>
-                      <td className="border-b border-stone-200 px-3 py-2 text-stone-600">{row.previous}</td>
-                      <td className="border-b border-stone-200 px-3 py-2">{row.updated}</td>
-                      <td className="border-b border-stone-200 px-3 py-2 text-right">{update.affectedCount}</td>
-                    </tr>
-                  )))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </Card>
-      )}
+        {(activeWorkflow || activeTreatment) && <section aria-labelledby="dashboard-in-progress">
+          <h3 id="dashboard-in-progress" className="font-serif text-xl font-semibold">In progress</h3>
+          <ul className="flex flex-wrap gap-x-6">
+            {activeWorkflow && <li className="min-w-0"><Link className="inline-flex min-h-11 items-center break-words text-sm underline" href={collectionPath(collection.slug, `/workflows/accessions/${activeWorkflow.id}`)}>Resume workflow · {activeWorkflow.plant.plantId}</Link></li>}
+            {activeTreatment && <li className="min-w-0"><Link className="inline-flex min-h-11 items-center break-words text-sm underline" href={collectionPath(collection.slug, `/treatments/plans/${activeTreatment.id}`)}>Open treatment plan · {formatTypography(activeTreatment.title)}</Link></li>}
+          </ul>
+        </section>}
+
+        <nav aria-label="Collection overview" className="flex flex-wrap gap-x-5 border-y border-[var(--ax-border)]">
+          {stats.map(([label, value, Icon, href]) => <Link key={label} href={href} className="inline-flex min-h-11 items-center gap-2 py-2 text-sm hover:underline">
+            <Icon aria-hidden="true" className="h-4 w-4" />
+            {label} <strong className="tabular-nums">{value}</strong>
+          </Link>)}
+        </nav>
+      </>}
 
       <Card>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h3 className="font-bold">Recent activity</h3>
-            <p className="mt-1 text-sm text-stone-600">The event stream for acquisitions, propagation, blooms, moves, resolved conditions, exhibits, sunshine, and archives.</p>
           </div>
-          <div className="flex flex-wrap gap-2 text-xs">
+          <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline" href={activityPageHref}>View collection activity</Link>
+          {showHistory && <div className="flex flex-wrap gap-2 text-xs">
             {includedActivityKinds.length !== activityKinds.length && (
               <Link
                 href={activityHref(collection.slug, activityTake)}
@@ -803,15 +585,21 @@ export default async function Dashboard({
                 {style.label}
               </Link>
             ))}
-          </div>
+          </div>}
         </div>
-        <div className="mt-4 grid gap-3 xl:grid-cols-2 2xl:grid-cols-3">
+        <div className={showHistory ? "mt-4 grid gap-3 xl:grid-cols-2 2xl:grid-cols-3" : "divide-y divide-[var(--ax-border)]"}>
           {activity.map((item) => (
-            <ActivityCard key={`${item.kind}-${item.id}`} item={item} timezone={preferences?.timezone} />
+            showHistory ? <ActivityCard key={`${item.kind}-${item.id}`} item={item} timezone={preferences?.timezone} />
+              : <Link key={`${item.kind}-${item.id}`} href={item.href} className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+                {item.kind === 'bloom' && item.image && <div className="h-10 w-10 shrink-0 overflow-hidden rounded"><PlantImage src={item.image} alt="" /></div>}
+                <span className="min-w-0 break-words font-semibold underline">{formatTypography(item.title)}</span>
+                <span className="min-w-0 break-words text-[var(--ax-muted)]">{item.kind === 'location' ? item.detail || activityStyles[item.kind].label : activityStyles[item.kind].label}</span>
+                <span className="text-xs text-[var(--ax-muted)]">{fmtDate(item.date, preferences?.timezone)}</span>
+              </Link>
           ))}
           {activity.length === 0 && <p className="text-sm text-stone-600">No recent activity yet.</p>}
         </div>
-        {activity.length >= activityTake && activityTake < 48 && (
+        {showHistory && activity.length >= activityTake && activityTake < 48 && (
           <div className="mt-5 flex justify-center">
             <Link className="rounded-md border border-stone-300 bg-white/60 px-4 py-2 text-sm font-medium text-stone-800 transition hover:bg-white" href={activityHref(collection.slug, activityTake + 12, includedActivityKinds)}>
               Load 12 more

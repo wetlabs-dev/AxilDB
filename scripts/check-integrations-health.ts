@@ -464,7 +464,7 @@ runFixture(
       action: 'CANCEL',
       endedOn: '2024-01-30',
     })
-    assert.equal(await prisma.plantLocationMove.count({ where }), 0)
+    assert.equal(await prisma.plantLocationMove.count({ where: { collectionId, plantInstanceId } }), 0)
     await prisma.collectionMembership.updateMany({
       where: { collectionId, userId: user.id },
       data: { role: 'LOGGER' },

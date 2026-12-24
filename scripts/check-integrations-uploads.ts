@@ -156,7 +156,7 @@ runFixture(async ({ user, coll, call, plant, def, prisma, auth, grants, request 
       const p = photos[0]
       try {
         assert.equal(p.isType, false)
-        assert((await prisma.photo.findUniqueOrThrow({ where: { id: incumbent.id } })).isType)
+        assert((await prisma.photo.findUniqueOrThrow({ where: { collectionId, id: incumbent.id } })).isType)
         await assert.rejects(open(id))
         await withdraw(id, true)
         assert.deepEqual(await status(id), { status: 'processing', photoId: null })

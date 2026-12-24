@@ -3,7 +3,9 @@ import { formatTypography } from '@/lib/typography'
 import { plantDisplayName } from '@/lib/utils'
 import { createLocalCopyFromValidatedDefinition, disputeValidatedPlantDefinition } from '@/app/actions'
 import { Button, Card, TextArea } from '@/components/ui'
-import { canManageCollection, requireCollectionViewer } from '@/lib/collections'
+import { canEditInCollection, canManageCollection, requireCollectionViewer } from '@/lib/collections'
+import { recentCollectionUpdates } from '@/lib/collection-updates'
+import { fmtDate } from '@/lib/utils'
 import { prisma } from '@/lib/prisma'
 
 import { PlantDefinitionCompletenessBar } from '@/components/PlantDefinitionCompleteness'
@@ -21,7 +23,7 @@ export default async function ValidatedDefinitions() {
   const context = await requireCollectionViewer()
   const { collection, user } = context
   const canManage = canManageCollection(user, context)
-  const [definitions, linkedInstances, pendingDisputes, completenessByDefinition] = await Promise.all([
+  const [definitions, linkedInstances, pendingDisputes, completenessByDefinition, updates] = await Promise.all([
     prisma.plantDefinition.findMany({
       where: { collectionId: null, isValidated: true },
       include: {
@@ -41,6 +43,7 @@ export default async function ValidatedDefinitions() {
       select: { validatedPlantDefinitionId: true },
     }),
     evaluatePlantDefinitionCompletenessBatch(prisma, { collectionId: null }),
+    canEditInCollection(user, context) ? recentCollectionUpdates(prisma, collection.id, collection.slug) : [],
   ])
   const linkedByDefinition = new Map<string, typeof linkedInstances>()
   for (const instance of linkedInstances) {
@@ -60,6 +63,7 @@ export default async function ValidatedDefinitions() {
         {definitions.length === 0 && <Card><p className="text-sm text-stone-600">No validated definitions have been approved yet.</p></Card>}
         {definitions.map((definition) => {
           const linked = linkedByDefinition.get(definition.id) || []
+          const changes = updates.filter(update => update.definitionId === definition.id)
           return (
               <Card key={definition.id} id={`definition-${definition.id}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -76,6 +80,19 @@ export default async function ValidatedDefinitions() {
                 <p className="mt-2 text-sm text-stone-600">Aliases: {definition.aliases.slice(0, 6).map((alias) => alias.name).join(', ')}</p>
               )}
               <PlantDefinitionCompletenessBar result={completenessByDefinition.get(definition.id)!} className="mt-3" />
+              {changes.length > 0 && <details id={`definition-${definition.id}-changes`} className="mt-3 border-t border-[var(--ax-border)] pt-2">
+                <summary className="cursor-pointer text-sm font-semibold">Recent changes</summary>
+                {changes.map(change => <div key={change.id} className="mt-3 text-sm">
+                  <p className="font-medium">{fmtDate(change.changedAt)} · {change.affectedCount} linked plants</p>
+                  <dl className="mt-1 space-y-2">
+                    {change.rows.map(row => <div key={row.field} className="break-words">
+                      <dt className="font-semibold">{row.field}</dt>
+                      <dd className="text-[var(--ax-muted)]">Previous: {formatTypography(row.previous)}</dd>
+                      <dd>Updated: {formatTypography(row.updated)}</dd>
+                    </div>)}
+                  </dl>
+                </div>)}
+              </details>}
               {canManage && (
                 <div className="mt-4 grid gap-4">
                   {linked.length > 0 && (

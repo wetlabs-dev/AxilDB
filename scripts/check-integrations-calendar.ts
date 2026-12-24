@@ -126,7 +126,7 @@ runFixture(
     await reviewed(snooze, { ...entry(initial, 'REMINDER'), days: 2 })
     assert.equal(
       (
-        await prisma.reminder.findUniqueOrThrow({ where: { id: reminder.id } })
+        await prisma.reminder.findUniqueOrThrow({ where: { collectionId, id: reminder.id } })
       ).dueAt.toISOString(),
       at(2).toISOString()
     )

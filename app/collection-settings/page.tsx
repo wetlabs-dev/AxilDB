@@ -76,7 +76,7 @@ export default async function CollectionSettingsPage({
           <div>
             <h3 className="font-serif text-xl font-semibold">AI features</h3>
             <p className="mt-1 text-sm text-stone-600">
-              AI draft, Magic Fill, Green Thumb, and Collection Briefing tools are controlled by the server admin because they use metered API calls.
+              AI draft, Magic Fill, and Green Thumb tools are controlled by the server admin because they use metered API calls.
             </p>
           </div>
           <span className={collection.aiFeaturesEnabled ? 'rounded-full border border-green-200 bg-green-50 px-3 py-1 text-sm font-semibold text-green-900' : 'rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-sm font-semibold text-stone-700'}>
@@ -105,22 +105,6 @@ export default async function CollectionSettingsPage({
           <p className="mb-3 text-sm font-medium text-stone-800">
             AI Curator is {collection.aiCuratorEnabled ? 'enabled' : 'disabled'} for this collection.
           </p>
-          <label className={`flex items-start gap-2 text-sm ${collection.aiFeaturesEnabled ? 'text-stone-800' : 'text-stone-500'}`}>
-            <input
-              type="checkbox"
-              name="aiBriefingEnabled"
-              form="collection-settings-form"
-              defaultChecked={collection.aiFeaturesEnabled && collection.aiBriefingEnabled}
-              disabled={!collection.aiFeaturesEnabled}
-              className="mt-1"
-            />
-            <span>
-              <span className="font-medium">Enable daily Collection Briefing</span>
-              <span className="block text-stone-600">
-                Show one cached AI-generated or fallback collection briefing per local day on the dashboard. This option is available only while server-level AI features are enabled.
-              </span>
-            </span>
-          </label>
         </div>
       </Card>
 

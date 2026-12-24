@@ -22,7 +22,7 @@ runFixture(async ({ prisma, user, plant, collectionId, draft, commit, target }) 
   const reason = 'Check the <em>reported</em> findings'
   const note = 'New bench inspection'
   const plan = async () => {
-    const current = await prisma.plantInstance.findUniqueOrThrow({ where: { id: plant.id } })
+    const current = await prisma.plantInstance.findUniqueOrThrow({ where: { collectionId, id: plant.id } })
     const { previewId } = await draft(op, {
       reason,
       steps: [

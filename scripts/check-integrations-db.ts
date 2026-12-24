@@ -229,7 +229,7 @@ async function main() {
     assert.equal((await rest('me')).status, 403)
     assert.ok(!(await clientSdk.listTools()).tools.some(t => t.name === me))
     assert.ok((await clientSdk.callTool({ name: me, arguments: {} })).isError)
-    const history = await prisma.auditLog.findMany({ where: { entityId: authorization.id, action: 'PERMISSIONS' } })
+    const history = await prisma.auditLog.findMany({ where: { collectionId: null, entityId: authorization.id, action: 'PERMISSIONS' } })
     assert.ok(history.some(h => { const m = JSON.parse(h.metadata!); return m.before['account.profile.read'] && !m.after['account.profile.read'] }))
     await manage(user, await edit())
     assert.equal((await rest('me')).status, 200)

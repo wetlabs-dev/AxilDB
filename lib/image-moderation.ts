@@ -511,7 +511,7 @@ export async function processPendingImageModeration(prisma: PrismaClient, limit 
     // Provider calls run outside transactions. Only the pending upload we
     // inspected may receive a normal result. A conflicting safety flag on
     // the exact approved upload must withhold it and put linked work on hold.
-    const pending = pendingPhoto(photo)
+    const pendingCollectionWhere = pendingPhoto(photo)
     try {
       const dataUrl = await imageDataUrl(photo.path)
       const digest = createHash('sha256').update(dataUrl).digest('hex')
@@ -545,7 +545,7 @@ export async function processPendingImageModeration(prisma: PrismaClient, limit 
       }
       if (moderation.flagged) {
         const committed = await transaction(prisma, async (tx) => {
-          const target = { ...pending, moderationStatus: { in: ['PENDING', 'APPROVED'] } }
+          const target = { ...pendingCollectionWhere, moderationStatus: { in: ['PENDING', 'APPROVED'] } }
           const prior = await tx.photo.findFirst({ where: target, select: { moderationStatus: true } })
           const saved = await tx.photo.updateMany({
             where: target,
@@ -612,7 +612,7 @@ export async function processPendingImageModeration(prisma: PrismaClient, limit 
       }
 
       const currentCaption = await prisma.photo.findFirst({
-        where: pending,
+        where: pendingCollectionWhere,
         select: { caption: true },
       })
       if (!currentCaption) continue
@@ -624,7 +624,7 @@ export async function processPendingImageModeration(prisma: PrismaClient, limit 
           where: { feature: 'AI_IMAGE_PLANT_CHECK', activeKey: { not: null } },
         })) < 10
       const marked = await prisma.photo.updateMany({
-        where: { ...pending, OR: [{ moderationReason: null }, { moderationReason: { not: pendingPlant } }] },
+        where: { ...pendingCollectionWhere, OR: [{ moderationReason: null }, { moderationReason: { not: pendingPlant } }] },
         data: {
           moderationCheckedAt: moderation.checkedAt,
           moderationModel: moderation.model,
@@ -657,7 +657,7 @@ export async function processPendingImageModeration(prisma: PrismaClient, limit 
             (await modelFor(tx, 'image')) !== model ||
             !(await canAnalyze(tx, photo)) ||
             !(await tx.photo.count({
-              where: { ...pending, moderationReason: pendingPlant, nsfwFlagged: false },
+              where: { ...pendingCollectionWhere, moderationReason: pendingPlant, nsfwFlagged: false },
             }))
           )
             throw new DeferredBlocked()
@@ -666,7 +666,7 @@ export async function processPendingImageModeration(prisma: PrismaClient, limit 
       if (await finishPlant(prisma, delivery)) processed++
     } catch (error) {
       if (error instanceof CreditPaused) {
-        await prisma.photo.updateMany({ where: { ...pending, moderationReason: pendingPlant },
+        await prisma.photo.updateMany({ where: { ...pendingCollectionWhere, moderationReason: pendingPlant },
           data: { moderationReason: pausedPlant } })
         break
       }
@@ -674,7 +674,7 @@ export async function processPendingImageModeration(prisma: PrismaClient, limit 
       const message = 'Image screening or deferred plant analysis failed.'
       const nextFailureCount = photo.moderationFailureCount + 1
       await prisma.photo.updateMany({
-        where: { ...pending, moderationFailureCount: photo.moderationFailureCount },
+        where: { ...pendingCollectionWhere, moderationFailureCount: photo.moderationFailureCount },
         data: {
           moderationStatus: nextFailureCount >= MAX_MODERATION_FAILURES ? 'MODERATION_FAILED' : 'PENDING',
           moderationFailureCount: { increment: 1 },

@@ -56,7 +56,7 @@ runFixture(
     const created = await reviewed(make, base)
     const id = created.accessions[0].id
     assert.equal(created.accessions.length, 1)
-    const event = await prisma.propagationEvent.findUniqueOrThrow({ where: { id: created.id } })
+    const event = await prisma.propagationEvent.findUniqueOrThrow({ where: { collectionId, id: created.id } })
     assert.equal(event.notes, base.notes)
     const edit = { ...access, ...target(event), reportedByUser }
     await draft(correct, { ...edit, method: 'SEED' }, true)
@@ -92,7 +92,7 @@ runFixture(
       },
       true
     )
-    const child = await prisma.plantInstance.findUniqueOrThrow({ where: { id } })
+    const child = await prisma.plantInstance.findUniqueOrThrow({ where: { collectionId, id } })
     assert.equal(child.instanceType, 'PROPAGATION')
     await prisma.plantCareAdjustment.create({
       data: { collectionId, plantInstanceId: id, taskType: 'PROPAGATION_CHECK', snoozedUntil: new Date() },
@@ -130,7 +130,7 @@ runFixture(
     assert.equal(revisions.items[0].before.germinatedAt, activeSeed.germinatedAt!.toISOString())
     assert.equal(revisions.items[0].after.germinatedAt, corrected)
     assert.equal(revisions.items[0].reason, 'Reviewed fixture record')
-    const established = await prisma.plantInstance.findUniqueOrThrow({ where: { id } })
+    const established = await prisma.plantInstance.findUniqueOrThrow({ where: { collectionId, id } })
     await draft(
       dates,
       { ...target(established), reportedByUser, fields: { propagationEstablishedAt: corrected } },
@@ -168,7 +168,7 @@ runFixture(
       generationNumber: 3,
       notes: 'Recorded',
     })
-    const latest = await prisma.propagationEvent.findUniqueOrThrow({ where: { id: event.id } })
+    const latest = await prisma.propagationEvent.findUniqueOrThrow({ where: { collectionId, id: event.id } })
     await draft(correct, { ...access, ...target(latest), reportedByUser, successStatus: 'FAILED' }, true)
     assert.equal((await call('lifecycle.sports.read', access)).items[0].notes, 'Recorded')
     const input = {
@@ -191,7 +191,7 @@ runFixture(
     await commit(promote, proposed.previewId, true)
     await prisma.parentageLink.update({ where: { id: parent.id }, data: { parentPlantInstanceId: plant.id } })
     const promoted = await reviewed(promote, { ...input, taxonomicAuthorityId: local.id })
-    const cultivar = await prisma.plantDefinition.findUniqueOrThrow({ where: { id: promoted.id } })
+    const cultivar = await prisma.plantDefinition.findUniqueOrThrow({ where: { collectionId, id: promoted.id } })
     assert.equal(cultivar.taxonomicAuthorityId, local.id)
     assert.equal(cultivar.cultivarRegistrationNumber, 'Local')
     assert.notEqual(cultivar.registrationStatus, 'REGISTERED')

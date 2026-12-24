@@ -41,7 +41,7 @@ const instanceSortOptions: SortOption[] = [
 export default async function Instances({
   searchParams,
 }: {
-  searchParams: Promise<{ definition?: string; genus?: string; species?: string; location?: string; includeNested?: string; tag?: string; type?: string; substrateMode?: string; substrateVersion?: string; substrateComponent?: string }>
+  searchParams: Promise<{ add?: string; definition?: string; genus?: string; species?: string; location?: string; includeNested?: string; tag?: string; type?: string; substrateMode?: string; substrateVersion?: string; substrateComponent?: string }>
 }) {
   const user = await getCurrentUser()
   const sp = await searchParams
@@ -257,7 +257,7 @@ export default async function Instances({
       </Card>
 
       {canCreateInCollection(user, context) && (
-        <AddPanel label="Add plant instance">
+        <AddPanel id="add-plant-instance" label="Add plant instance" defaultOpen={sp.add === '1'}>
           <SuggestionDatalist id="instance-stock-number-suggestions" suggestions={stockNumberSuggestions} />
           <SuggestionDatalist id="instance-acquisition-label-suggestions" suggestions={acquisitionLabelSuggestions} />
           <form action={createPlantInstance} className="grid max-w-5xl gap-x-3 gap-y-2 lg:grid-cols-4">

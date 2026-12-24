@@ -367,7 +367,7 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
       const field = channel === 'email' ? 'careDigestEmailClaimedAt' : 'careDigestPushClaimedAt'
       try {
         const pending = warnings.map(w=>({...w,id:scheduleDigest(['care-warning',user.id,channel,w.collectionId,w.kind,w.event])}))
-        const seen = pending.length ? new Set((await prisma.auditLog.findMany({where:{id:{in:pending.map(w=>w.id)}},select:{id:true}})).map(row=>row.id)) : new Set<string>()
+        const seen = pending.length ? new Set((await prisma.auditLog.findMany({where:{userId:user.id,collectionId:{in:pending.map(w=>w.collectionId)},id:{in:pending.map(w=>w.id)}},select:{id:true}})).map(row=>row.id)) : new Set<string>()
         const fresh = pending.filter(w=>!seen.has(w.id))
         if (!digest.totalDue && !fresh.length) continue
         const message = fresh.length ? {...digest,criticalWarnings:fresh.filter(w=>w.kind==='critical').length,conflictWarnings:fresh.filter(w=>w.kind==='conflict').length} : digest

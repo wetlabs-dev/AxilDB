@@ -43,7 +43,8 @@ async function main() {
           `${total} item${total === 1 ? '' : 's'} waiting for a decision.`
         )
       )
-      assert(html.includes(`${queues} queue${queues === 1 ? '' : 's'}`))
+      assert.equal(html.includes('<details>'), queues > 1, 'single queues link directly')
+      if (queues > 1) assert(html.includes(`${queues} queues`))
       assert.equal(html.includes('Care cadence suggestions'), cadences > 0)
       assert.equal(html.includes('AI Curator suggestions'), curator > 0)
       assert(html.includes('focus-visible:ring-2'))
@@ -67,7 +68,8 @@ async function main() {
     const html = renderToStaticMarkup(
       React.createElement(OpenReviewItems, { items })
     )
-    assert(html.includes('known items waiting'))
+    assert(html.includes('known items waiting') || html.includes('Count unavailable'))
+    assert(html.includes('Open reviews (partial)'))
     assert(html.includes('temporarily unavailable'))
     assert(html.includes('Unavailable'))
     assert(!html.includes('All caught up'))

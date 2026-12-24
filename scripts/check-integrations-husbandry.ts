@@ -22,13 +22,13 @@ runFixture(
     const currentDefinition = async () =>
       target(
         await prisma.plantDefinition.findUniqueOrThrow({
-          where: { id: definitionId },
+          where: { collectionId, id: definitionId },
         })
       )
     const currentPlant = async () =>
       target(
         await prisma.plantInstance.findUniqueOrThrow({
-          where: { id: plantInstanceId },
+          where: { collectionId, id: plantInstanceId },
         })
       )
     const guidance = () => call('care.guidance.read', { plantInstanceId, definitionId })
@@ -174,7 +174,7 @@ runFixture(
       [id]
     )
     assert.equal((await call('care.personal.history', { id })).items.length, 0)
-    const own = () => prisma.reminder.findUniqueOrThrow({ where: { id } })
+    const own = () => prisma.reminder.findUniqueOrThrow({ where: { collectionId, id } })
     const control = async (action: string) =>
       reviewed('care.personal.control', { ...target(await own()), action })
     await control('PAUSE')
@@ -192,10 +192,10 @@ runFixture(
       dueAt,
     })
     await reviewed('care.personal.control', {
-      ...target(await prisma.reminder.findUniqueOrThrow({ where: { id: once.id } })),
+      ...target(await prisma.reminder.findUniqueOrThrow({ where: { collectionId, id: once.id } })),
       action: 'COMPLETE',
     })
-    assert((await prisma.reminder.findUniqueOrThrow({ where: { id: once.id } })).completedAt)
+    assert((await prisma.reminder.findUniqueOrThrow({ where: { collectionId, id: once.id } })).completedAt)
     await draft('care.notifications.edit', { settings: { quietHoursStart: '22:15' } }, true)
     await reviewed('care.notifications.edit', {
       settings: {

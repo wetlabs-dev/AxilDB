@@ -226,7 +226,7 @@ async function run() {
     assert(!grants['documents.share.commit'])
     assert.equal(
       await prisma.auditLog.count({
-        where: { entityId: auth.id, action: 'PERMISSIONS' },
+        where: { collectionId: null, entityId: auth.id, action: 'PERMISSIONS' },
       }),
       1
     )

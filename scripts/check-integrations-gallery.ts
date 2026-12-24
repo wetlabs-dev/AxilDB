@@ -207,7 +207,7 @@ runFixture(
       await commit(type, old.previewId, true)
       await reviewed(type, choice)
       assert.equal((await get()).isType, true)
-      const siblingPhoto = await prisma.photo.findUniqueOrThrow({ where: { id: previous.id } })
+      const siblingPhoto = await prisma.photo.findUniqueOrThrow({ where: { collectionId, id: previous.id } })
       assert.equal(siblingPhoto.isType, false)
       assert.equal(siblingPhoto.isCover, true)
       await call(
