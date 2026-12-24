@@ -18,6 +18,19 @@ const merge = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
 // Prepend new entries here. See docs/CHANGE_LOG.md. Keep published IDs stable.
 export const editions: Edition[] = [
   {
+    id: 'new-arrival-health-plans',
+    date: '2026-12-24',
+    title: 'Plan care for a new arrival',
+    notes: [
+      {
+        category: 'Feature upgrade',
+        title: 'Review a purchase and a treatment plan together',
+        description: 'An integration can now link a condition report, quarantine and treatment plan to one plant in a new order. Refresh your integration’s tools, confirm each reported event in the review and record actual treatment applications separately.',
+        commits: ['b77dfa5224eda3b621171a7346990a9ca795b1e8'],
+      },
+    ],
+  },
+  {
     id: 'coordinated-plant-health',
     date: '2026-12-24',
     title: 'Review a condition and its treatment plan together',
