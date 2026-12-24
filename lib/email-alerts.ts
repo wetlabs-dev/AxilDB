@@ -1,6 +1,6 @@
 import { collectionRoleAtLeast } from './roles'
 import { scheduleDigest } from './care-calendar-store'
-import { scheduledCareAllowed } from './care-queue-view'
+import { channelScope, digestEntity, digestFilters, dueForDigest } from './care-digest-topics'
 import { availableMemory } from '@/lib/process-memory'
 import type { PrismaClient } from '@prisma/client'
 import { appUrl, sendEmail } from '@/lib/email'
@@ -8,7 +8,7 @@ import { renderBrandedEmail } from '@/lib/email-templates'
 import { getCareQueue, type CareQueueItem, type CareTaskType } from '@/lib/care-queue'
 import { assertMigrationOutboundReleased } from '@/lib/migration-hold'
 import { isInQuietHours, sendPushNotification } from '@/lib/push'
-import { calendarDayIndexInTimeZone, endOfDayInTimeZone, timeZoneForPreference } from '@/lib/time'
+import { calendarDayIndexInTimeZone, timeZoneForPreference } from '@/lib/time'
 
 type ServerMetricSnapshot = {
   id: string
@@ -149,10 +149,6 @@ function careDigestCategory(type: CareTaskType): CareDigestCategory {
   return 'manual reminder'
 }
 
-function isDue(item: CareQueueItem, now: Date, timezone?: string) {
-  return scheduledCareAllowed(item) && item.dueAt <= endOfDayInTimeZone(now, timezone)
-}
-
 function isDueToday(item: CareQueueItem, now: Date, timezone?: string) {
   return calendarDayIndexInTimeZone(item.dueAt, timezone) === calendarDayIndexInTimeZone(now, timezone) && item.overdueDays === 0
 }
@@ -269,6 +265,10 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
     },
     include: {
       emailPreference: true,
+      follows: {
+        where: {entityType:digestEntity},
+        select: {id:true,collectionId:true,scope:true,entityId:true},
+      },
       memberships: {
         where: { status: 'ACTIVE', collection: { status: 'ACTIVE' } },
         include: { collection: { select: { id: true, name: true, slug: true } } },
@@ -289,14 +289,15 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
       shouldSendCareQueueDigest(preference, preference.careDigestPushClaimedAt, now)
     if (!emailEnabled && !pushEnabled) continue
 
-    const digest: CareQueueDigest = {
+    const emptyDigest = (): CareQueueDigest => ({
       totalDue: 0,
       overdue: 0,
       dueToday: 0,
       categories: blankCareCategories(),
       collections: [],
       careQueueUrl: appUrl('/care'),
-    }
+    })
+    const digests = { email:emptyDigest(), push:emptyDigest() }
 
     const warnings: {collectionId:string; kind:'critical'|'conflict'; event:string}[] = []
     for (const membership of user.memberships) {
@@ -308,7 +309,7 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
         now,
         timezone,
       })
-      const dueItems = items.filter((item) => isDue(item, now, timezone))
+      const due = items.filter((item) => dueForDigest(item, now, timezone))
       const initial = warnings.length
       // The issue tracker and legacy conditions use different severity vocabularies.
       // Project only the fields allowed to the reminder worker.
@@ -327,36 +328,42 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
           warnings.push({collectionId:collection.id,kind:'conflict',event:scheduleDigest([item.key,item.dueAt,item.locationId])})
         }
       }
-      if (!dueItems.length && initial === warnings.length) continue
+      for (const channel of ['email','push'] as const) {
+        if (!(channel === 'email' ? emailEnabled : pushEnabled)) continue
+        const digest = digests[channel]
+        const filters = digestFilters(user.follows,collection.id,channel)
+        const dueItems = due.filter(filters.includes)
+        if (!dueItems.length && initial === warnings.length) continue
 
-      const collectionDigest: CollectionDigest = {
-        id: collection.id,
-        name: collection.name,
-        slug: collection.slug,
-        totalDue: dueItems.length,
-        overdue: dueItems.filter((item) => item.overdueDays > 0).length,
-        dueToday: dueItems.filter((item) => isDueToday(item, now, timezone)).length,
-        categories: blankCareCategories(),
+        const collectionDigest: CollectionDigest = {
+          id: collection.id,
+          name: collection.name,
+          slug: collection.slug,
+          totalDue: dueItems.length,
+          overdue: dueItems.filter((item) => item.overdueDays > 0).length,
+          dueToday: dueItems.filter((item) => isDueToday(item, now, timezone)).length,
+          categories: blankCareCategories(),
+        }
+
+        for (const item of dueItems) {
+          const category = item.source === 'protocol' ? 'workflow' : careDigestCategory(item.taskType)
+          digest.categories[category] += 1
+          collectionDigest.categories[category] += 1
+        }
+
+        digest.totalDue += collectionDigest.totalDue
+        digest.overdue += collectionDigest.overdue
+        digest.dueToday += collectionDigest.dueToday
+        digest.collections.push(collectionDigest)
       }
-
-      for (const item of dueItems) {
-        const category = item.source === 'protocol' ? 'workflow' : careDigestCategory(item.taskType)
-        digest.categories[category] += 1
-        collectionDigest.categories[category] += 1
-      }
-
-      digest.totalDue += collectionDigest.totalDue
-      digest.overdue += collectionDigest.overdue
-      digest.dueToday += collectionDigest.dueToday
-      digest.collections.push(collectionDigest)
     }
-
-    if (!digest.totalDue && !warnings.length) continue
 
     // Compare and reserve before external I/O. An interrupted send is ambiguous,
     // so only a confirmed pre-delivery skip can release a reservation.
     for (const channel of ['email', 'push'] as const) {
       if (!(channel === 'email' ? emailEnabled : pushEnabled)) continue
+      const digest = digests[channel]
+      if (!digest.totalDue && !warnings.length) continue
       const field = channel === 'email' ? 'careDigestEmailClaimedAt' : 'careDigestPushClaimedAt'
       try {
         const pending = warnings.map(w=>({...w,id:scheduleDigest(['care-warning',user.id,channel,w.collectionId,w.kind,w.event])}))
@@ -375,6 +382,12 @@ export async function sendCareQueueDigestAlerts(prisma: PrismaClient, now = new 
             }),
             user: {
               disabledAt: null,
+              // If a new exclusion appeared during calculation, rebuild on the next tick.
+              follows:{ none:{
+                entityType:digestEntity, scope:channelScope[channel],
+                collectionId:{in:digest.collections.map(c=>c.id)},
+                id:{notIn:user.follows.map(f=>f.id)},
+              } },
               ...(channel === 'email' ? {email:user.email, emailVerifiedAt:user.emailVerifiedAt} : {}),
               AND: digest.collections.map(c => ({memberships:{some:{
                 collectionId:c.id, status:'ACTIVE', role:user.memberships.find(m=>m.collectionId===c.id)?.role, collection:{status:'ACTIVE'},

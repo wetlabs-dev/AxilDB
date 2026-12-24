@@ -3,6 +3,7 @@ import { type Proposal, zone, version, page, paging } from './record-review'
 import { fail } from './contracts'
 import * as s from './review-husbandry-contracts'
 import { lookup, page as pages } from './care-review-spec'
+import { readAttention, reviewDelivery } from './digest-attention'
 import { reminderDeliveryState } from '../reminder-state'
 import { nextOccurrence, reminderCategories } from '../reminders'
 import { dateInputValue } from '../time'
@@ -31,6 +32,7 @@ const followKey = (collectionId: string, userId: string, entityId: string) => ({
   entityType: 'PLANT_INSTANCE',
 })
 export async function personalRead(db: DB, { user: { id: userId } }: Context, op: string, input: unknown) {
+  if (op === 'care.notifications.attention.read') return readAttention(db, userId, input)
   if (op === 'care.notifications.read') {
     const { collectionId, plantInstanceId } = s.notificationQuery.parse(input)
     if (plantInstanceId) await plant(db, collectionId, plantInstanceId)
@@ -113,6 +115,7 @@ export async function personalReview(
   op: string,
   input: unknown
 ): Promise<Proposal> {
+  if (op === 'care.notifications.delivery') return reviewDelivery(db, userId, input)
   if (op === 'care.notifications.edit') {
     const { settings } = s.prefChange.parse(input)
     const old = await db.emailPreference.findUnique({ where: { userId } })

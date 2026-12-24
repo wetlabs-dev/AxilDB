@@ -200,7 +200,11 @@ export const metadata = target.extend({
     .max(12),
 })
 
+export const uploadBloomTarget = target.extend({ bloomEventId: id })
+export const uploadDefinitionTarget = scope.extend({ plantDefinitionId: id })
 export const uploadRequest = target.extend({ ...writeIdentity })
+export const uploadBloom = uploadBloomTarget.extend({ ...writeIdentity })
+export const uploadDefinition = uploadDefinitionTarget.extend({ ...writeIdentity })
 export const uploadQuery = scope.extend({ requestId: id })
 export const uploadCancel = uploadQuery.extend({ ...writeIdentity })
 export const uploadLink = z.strictObject({ requestId: id, uploadUrl: z.string(), expiresAt: z.iso.datetime() })

@@ -227,7 +227,7 @@ async function collectionUsages() {
             notes: true,
             photos: true,
             reminders: true,
-            follows: true,
+            follows: { where: { entityType: { not: 'CARE_DIGEST_EXCLUSION' } } },
             taxonomicAuthorities: true,
           },
         },

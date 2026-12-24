@@ -117,6 +117,43 @@ export const preferences = z.strictObject({
   quietHoursEnd: time.nullable(),
 })
 export const prefChange = change.extend({ settings: preferences.partial() })
+const topic = z.enum(['ROUTINE', 'TREATMENT', 'MONITORING', 'WORKFLOW'])
+const occurrenceId = z.string().regex(/^[a-f0-9]{64}$/)
+const channels = z.strictObject({ email: bool, push: bool })
+export const attentionQuery = scope.extend({ ...page, topic: topic.optional() })
+export const deliveryChange = change.extend({
+  topic,
+  channel: z.enum(['email', 'push']),
+  enabled: bool,
+  occurrenceId: occurrenceId
+    .optional()
+    .describe('One exact queue occurrence from attention.read. Omit only for a collection topic.'),
+})
+const attentionResult = z.strictObject({
+  timezone: str,
+  digest: channels.extend({ sendTime: time.nullable(), quietHours: bool }),
+  topics: z.array(channels.extend({ topic, pending: num, due: num })),
+  total: num,
+  hasMore: bool,
+  items: z
+    .array(
+      z.strictObject({
+        occurrenceId,
+        topic,
+        key: str,
+        type: str,
+        plantInstanceId: id.nullable(),
+        dueAt: z.iso.datetime(),
+        overdue: bool,
+        status: z.enum(['CONFLICT', 'QUIET', 'DUE', 'UPCOMING']),
+        occurrence: channels,
+        included: channels.describe(
+          'Passes schedule and digest filters. Delivery still requires a verified channel and an unclaimed send window.'
+        ),
+      })
+    )
+    .max(100),
+})
 export const notificationQuery = scope.extend({ plantInstanceId: id.optional() })
 const settings = z.strictObject({ settings: preferences.nullable(), following: bool.nullable() })
 export const follow = change.extend({ plantInstanceId: id, following: bool })
@@ -179,7 +216,46 @@ function spec(
 ): Spec {
   return { group, role, id, label, dependencies, input, output, confirm }
 }
+const attentionGrants = [
+  'care.notifications.read',
+  'care.tasks.read',
+  'care.queue.read',
+  'care.schedule.read',
+  'care.reminders.list',
+  'care.history.read',
+  'care.plans.read',
+  'treatments.history.read',
+  'botany.blooms.read',
+  'health.quarantines.read',
+  'recipes.read',
+  'products.read',
+  'protocols.progress.read',
+  'protocols.templates.read',
+  'protocols.insights.read',
+  'care.inspections.read',
+  'care.issues.read',
+  'plants.instances.read',
+  'plants.definitions.read',
+  'locations.read',
+]
 export const specs: Spec[] = [
+  spec(
+    rem,
+    g,
+    'care.notifications.attention.read',
+    'Review pending care, treatment, monitoring and Workflow items and your personal digest filters',
+    attentionGrants,
+    attentionQuery,
+    attentionResult
+  ),
+  spec(
+    rem,
+    g,
+    'care.notifications.delivery',
+    'your digest inclusion for a topic or one exact occurrence in this collection',
+    [...attentionGrants, 'care.notifications.attention.read'],
+    deliveryChange
+  ),
   spec(
     care,
     g,

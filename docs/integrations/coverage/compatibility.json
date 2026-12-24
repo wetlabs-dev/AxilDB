@@ -1,6 +1,6 @@
 [
   {
-    "sha256": "e9d2a0252d99fcf5008d00a077fcd7c592022e89f850568a93a5716fff3d716c",
+    "sha256": "dc03a56db290417b2ca42f191ec7d7d7cdc7f58c93a06c617f52f3b5157f0c5e",
     "operation": "account.permissions.explain"
   },
   {
@@ -420,6 +420,18 @@
     "operation": "care.issues.read"
   },
   {
+    "sha256": "de0b1d54b7b9689730b736be1d75fbdac5d15a62f896e93418e20a375b5df9c7",
+    "operation": "care.notifications.attention.read"
+  },
+  {
+    "sha256": "39cfa2f6ba8f0a106821ad7ffc3beca9ac39dde5edc7dd7635100ab38ea892fc",
+    "operation": "care.notifications.delivery.commit"
+  },
+  {
+    "sha256": "eefd45588ad2316a7795479a2b8ff444833e38944a38a0f230517b82f50c8990",
+    "operation": "care.notifications.delivery.preview"
+  },
+  {
     "sha256": "c6a68439e75245fc2b453f6f11f86912f4a6b9610f509199e2c07af58d380718",
     "operation": "care.notifications.edit.commit"
   },
@@ -770,6 +782,10 @@
   {
     "sha256": "4ae2d761e91334229f998fedfc3ef875fd52090885f203549d5b857c7b1f4016",
     "operation": "collection.profile.read"
+  },
+  {
+    "sha256": "4dcebbd83d1c74d33d2208421dfa68e6a73a13f6e5815149c1f679f5da55aac0",
+    "operation": "collection.search"
   },
   {
     "sha256": "4d28cbbacfd65fab863f82bb648e631bdc3b855beb9084da06c3a0e7db651464",
@@ -1450,6 +1466,30 @@
   {
     "sha256": "3f62387cccfde8b01a0be11d7951969e4ae85a101e3653e16c9d2840cdef8c9f",
     "operation": "media.timeline.read"
+  },
+  {
+    "sha256": "5947f814bed0c2abc1d30bca26866e475ea7320df709d0756c548325de372cea",
+    "operation": "media.upload.bloom.request"
+  },
+  {
+    "sha256": "0ab1bf2c0c2ecf8fce1cc2fe26473ddd160210930d905a4dd03a0b563b3a1841",
+    "operation": "media.upload.bloom.status"
+  },
+  {
+    "sha256": "e1ed0ea4dc74b20b2fe439a9767aacf86a5214b7397e0639ca8659d19eb01b4b",
+    "operation": "media.upload.bloom.withdraw"
+  },
+  {
+    "sha256": "7a42749775c9a45ab7636063e7bc34b86e9e0c4a0d6ba1b11181a6c338b19a53",
+    "operation": "media.upload.definition.request"
+  },
+  {
+    "sha256": "ff40319806435d02a3da0ad3697e18311ea7ff2df113b2fa099d6f118c2045c3",
+    "operation": "media.upload.definition.status"
+  },
+  {
+    "sha256": "5d0392ce8cc1ff77f1b6d5151cc25c67dc7a6bb1abd2a69fb9b1371b364a3d3a",
+    "operation": "media.upload.definition.withdraw"
   },
   {
     "sha256": "6f302248b0ce8992e8917fb82bacac51a37efef8a271f15b5811acf2a0d20ca6",

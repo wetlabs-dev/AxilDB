@@ -1359,17 +1359,23 @@
       "protocols.insights.read",
       "care.notifications.read",
       "care.notifications.edit.preview",
-      "care.notifications.edit.commit"
+      "care.notifications.edit.commit",
+      "care.notifications.attention.read",
+      "care.notifications.delivery.preview",
+      "care.notifications.delivery.commit"
     ],
-    "coverage": "partial",
-    "detail": "Care digests and category channels are available. No independent alert channel for each treatment, monitoring or Workflow item.",
-    "authority": "Logger for the added operations. Active membership, MFA, collection grants and independent dependencies. Changes require signed-in approval.",
+    "coverage": "limited",
+    "detail": "Review pending care and include or exclude a topic or exact dated item in your collection’s email or push digest. Account opt-ins, timing, warning rules and direct reminders remain independent. Up to 5,000 active accessions. No separate per-item send schedule.",
+    "authority": "Gardener or Manager for attention and delivery, with MFA, active membership and all source grants for this collection. Personal preferences only. Signed-in approval required.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/email-alerts.ts",
       "lib/care-queue.ts",
       "lib/integrations/review-personal.ts",
-      "scripts/check-integrations-husbandry.ts"
+      "scripts/check-integrations-husbandry.ts",
+      "lib/care-digest-topics.ts",
+      "lib/integrations/digest-attention.ts",
+      "scripts/check-integrations-attention.ts"
     ],
     "backlog": [
       "B-CAR-09"

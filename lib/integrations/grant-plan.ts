@@ -1,5 +1,6 @@
 import { permissionScopes, type IntegrationContext } from './authorization'
 import { fail, IntegrationError } from './contracts'
+import { accessionPermission, searchOperation, searchRequirements } from './collection-search-contracts'
 import { operations, operationMetadata, type Operation } from './registry'
 import { reportRequirements, exportKinds } from './report-access'
 import { contractGuide, planInput, planOutput } from './guide'
@@ -25,6 +26,7 @@ export function grantPlan(ctx: IntegrationContext, planner: Operation, input: un
   const report = op.id.startsWith('documents.report.') || op.id === 'documents.artifacts.queue'
   if (
     report !== !!p.report ||
+    (op.id === searchOperation) !== !!p.searchKinds ||
     ((p.photo !== undefined || p.treatment !== undefined) && !op.id.startsWith('health.session.')) ||
     (p.fertilizer !== undefined && !op.id.startsWith('care.record.'))
   )
@@ -56,6 +58,8 @@ export function grantPlan(ctx: IntegrationContext, planner: Operation, input: un
       }
     }
   }
+  if (p.searchKinds)
+    for (const id of searchRequirements(p.searchKinds, operations)) needed.add(id)
   if (p.photo) needed.add('media.timeline.read')
   if (p.treatment) needed.add('care.plans.read')
   if (p.fertilizer) {
@@ -63,6 +67,7 @@ export function grantPlan(ctx: IntegrationContext, planner: Operation, input: un
     needed.add('products.read')
   }
   if (op.introduced === 'v4' && op.handler !== 'resolveLabel') for (const id of needed) whole.add(id)
+  if (p.searchKinds) whole.delete(accessionPermission)
   const requirements = Array.from(needed, (permission) => {
     const current = operations.find((o) => o.id === permission)
     if (!current) return fail(500, 'operation_unavailable')

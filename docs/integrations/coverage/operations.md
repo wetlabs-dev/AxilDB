@@ -14,6 +14,7 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 | account.preferences.read | POST /api/v1/account/preferences/read | account_preferences_read | [core.preferences](capabilities/core.json) |
 | account.preferences.edit.preview | POST /api/v1/account/preferences/edit/preview | account_preferences_edit_preview | [core.preference-edit](capabilities/core.json) |
 | account.preferences.edit.commit | POST /api/v1/account/preferences/edit/commit | account_preferences_edit_commit | [core.preference-edit](capabilities/core.json) |
+| collection.search | POST /api/v1/collection/search | collection_search | [core.search](capabilities/core.json) |
 | activity.calibration.read | POST /api/v1/activity/calibration/read | activity_calibration_read | [core.calibration](capabilities/core.json) |
 | activity.events.read | POST /api/v1/activity/events/read | activity_events_read | [core.activity](capabilities/core.json) |
 | activity.observations.add.preview | POST /api/v1/activity/observations/add/preview | activity_observations_add_preview | [core.events.add](capabilities/core.json) |
@@ -184,6 +185,9 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 | care.visible.record.preview | POST /api/v1/care/visible/record/preview | care_visible_record_preview | [care.queue.skip](capabilities/care.json), [care.record.fertilize](capabilities/care.json), [care.record.bulk](capabilities/care.json), [care.record.visible](capabilities/care.json) |
 | care.visible.record.commit | POST /api/v1/care/visible/record/commit | care_visible_record_commit | [care.queue.skip](capabilities/care.json), [care.record.fertilize](capabilities/care.json), [care.record.bulk](capabilities/care.json), [care.record.visible](capabilities/care.json) |
 | care.events.read | POST /api/v1/care/events/read | care_events_read | [care.history.read](capabilities/care.json), [care.history.watering](capabilities/care.json) |
+| care.notifications.attention.read | POST /api/v1/care/notifications/attention/read | care_notifications_attention_read | [care.notification.attention](capabilities/care.json) |
+| care.notifications.delivery.preview | POST /api/v1/care/notifications/delivery/preview | care_notifications_delivery_preview | [care.notification.attention](capabilities/care.json) |
+| care.notifications.delivery.commit | POST /api/v1/care/notifications/delivery/commit | care_notifications_delivery_commit | [care.notification.attention](capabilities/care.json) |
 | care.cadence.impact | POST /api/v1/care/cadence/impact | care_cadence_impact | [care.cadence.read](capabilities/care.json), [care.cadence.definition](capabilities/care.json), [care.cadence.remove](capabilities/care.json), [care.cadence.override](capabilities/care.json), [care.cadence.clear](capabilities/care.json), [care.cadence.disable](capabilities/care.json), [care.cadence.inapplicable](capabilities/care.json), [care.cadence.monitor](capabilities/care.json), [health.profiles.effective](capabilities/health.json) |
 | care.guidance.read | POST /api/v1/care/guidance/read | care_guidance_read | [care.guide.read](capabilities/care.json), [care.recipe.read](capabilities/care.json) |
 | care.guidance.edit.preview | POST /api/v1/care/guidance/edit/preview | care_guidance_edit_preview | [care.guide.edit](capabilities/care.json) |
@@ -545,6 +549,12 @@ Generated inverse index for [inventory.json](inventory.json). Join by exact ID f
 | media.upload.request | POST /api/v1/media/upload/request | media_upload_request | [media.gallery.upload](capabilities/media.json), [media.moderation.status](capabilities/media.json) |
 | media.upload.status | POST /api/v1/media/upload/status | media_upload_status | [media.gallery.upload](capabilities/media.json), [media.moderation.status](capabilities/media.json) |
 | media.upload.withdraw | POST /api/v1/media/upload/withdraw | media_upload_withdraw | [media.gallery.upload](capabilities/media.json) |
+| media.upload.bloom.request | POST /api/v1/media/upload/bloom/request | media_upload_bloom_request | [media.gallery.upload](capabilities/media.json), [media.moderation.status](capabilities/media.json) |
+| media.upload.bloom.status | POST /api/v1/media/upload/bloom/status | media_upload_bloom_status | [media.gallery.upload](capabilities/media.json), [media.moderation.status](capabilities/media.json) |
+| media.upload.bloom.withdraw | POST /api/v1/media/upload/bloom/withdraw | media_upload_bloom_withdraw | [media.gallery.upload](capabilities/media.json) |
+| media.upload.definition.request | POST /api/v1/media/upload/definition/request | media_upload_definition_request | [media.gallery.upload](capabilities/media.json), [media.moderation.status](capabilities/media.json) |
+| media.upload.definition.status | POST /api/v1/media/upload/definition/status | media_upload_definition_status | [media.gallery.upload](capabilities/media.json), [media.moderation.status](capabilities/media.json) |
+| media.upload.definition.withdraw | POST /api/v1/media/upload/definition/withdraw | media_upload_definition_withdraw | [media.gallery.upload](capabilities/media.json) |
 | media.search | POST /api/v1/media/search | media_search | [media.gallery.search](capabilities/media.json) |
 
 ## Workflows & Automation

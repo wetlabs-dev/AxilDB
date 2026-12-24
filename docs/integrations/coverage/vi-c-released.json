@@ -555,5 +555,15 @@
   "intelligence.research.consolidation.preview": "intelligence.research.consolidation.preview POST /api/v1/intelligence/research/consolidation/preview intelligence_research_consolidation_preview",
   "intelligence.research.consolidation.commit": "intelligence.research.consolidation.commit POST /api/v1/intelligence/research/consolidation/commit intelligence_research_consolidation_commit",
   "intelligence.recommendations.evidence.preview": "intelligence.recommendations.evidence.preview POST /api/v1/intelligence/recommendations/evidence/preview intelligence_recommendations_evidence_preview",
-  "intelligence.recommendations.evidence.commit": "intelligence.recommendations.evidence.commit POST /api/v1/intelligence/recommendations/evidence/commit intelligence_recommendations_evidence_commit"
+  "intelligence.recommendations.evidence.commit": "intelligence.recommendations.evidence.commit POST /api/v1/intelligence/recommendations/evidence/commit intelligence_recommendations_evidence_commit",
+  "collection.search": "collection.search POST /api/v1/collection/search collection_search",
+  "care.notifications.attention.read": "care.notifications.attention.read POST /api/v1/care/notifications/attention/read care_notifications_attention_read",
+  "care.notifications.delivery.preview": "care.notifications.delivery.preview POST /api/v1/care/notifications/delivery/preview care_notifications_delivery_preview",
+  "care.notifications.delivery.commit": "care.notifications.delivery.commit POST /api/v1/care/notifications/delivery/commit care_notifications_delivery_commit",
+  "media.upload.bloom.request": "media.upload.bloom.request POST /api/v1/media/upload/bloom/request media_upload_bloom_request",
+  "media.upload.bloom.status": "media.upload.bloom.status POST /api/v1/media/upload/bloom/status media_upload_bloom_status",
+  "media.upload.bloom.withdraw": "media.upload.bloom.withdraw POST /api/v1/media/upload/bloom/withdraw media_upload_bloom_withdraw",
+  "media.upload.definition.request": "media.upload.definition.request POST /api/v1/media/upload/definition/request media_upload_definition_request",
+  "media.upload.definition.status": "media.upload.definition.status POST /api/v1/media/upload/definition/status media_upload_definition_status",
+  "media.upload.definition.withdraw": "media.upload.definition.withdraw POST /api/v1/media/upload/definition/withdraw media_upload_definition_withdraw"
 }

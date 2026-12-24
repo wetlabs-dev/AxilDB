@@ -1,3 +1,7 @@
+import { BotanicalName } from '@/components/BotanicalName'
+import { formatDate } from '@/lib/time'
+import { formatTypography } from '@/lib/typography'
+import { assertCollectionTwoFactorReady } from '@/lib/collections'
 import { requireUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { openUpload } from '@/lib/integrations/upload-request'
@@ -12,21 +16,36 @@ export default async function Upload({
   searchParams: Promise<{ uploadError?: string }>
 }) {
   const user = await requireUser()
+  await assertCollectionTwoFactorReady(user, 'GARDENER')
   const { id } = await params
   const request = await prisma.$transaction((tx) => openUpload(tx, user, id)).catch(() => null)
   if (!request) notFound()
-  const { plant, collection } = request
+  const { selection, collection } = request
+  const preferences = selection.entityType === 'BLOOM_EVENT'
+    ? await prisma.emailPreference.findUnique({ where: { userId: user.id }, select: { timezone: true } })
+    : null
   const { uploadError } = await searchParams
   return (
     <main className="mx-auto max-w-xl space-y-4 p-5">
       <h1 className="text-3xl font-bold">Add a photo</h1>
-      <p>
-        {collection.name} · <code>{plant.plantId}</code>
+      <p className="break-words">
+        {formatTypography(collection.name)} · {selection.entityType === 'PLANT_DEFINITION' ? (
+          <>Plant definition · <BotanicalName value={selection.definition} includeAuthority /> · <code>{selection.entityId}</code></>
+        ) : (
+          <>Accession <code>{selection.plant.plantId}</code>
+            {selection.entityType === 'BLOOM_EVENT' && (
+              <> · Bloom started {formatDate(selection.bloom.bloomStartDate, preferences?.timezone)} · <code>{selection.entityId}</code></>
+            )}
+          </>
+        )}
       </p>
+      {selection.entityType === 'PLANT_DEFINITION' && (
+        <p>Uploading here leaves the selected type image unchanged.</p>
+      )}
       <p>
-        Check the accession before uploading. This link accepts one photo within 15 minutes of the
-        request. The integration can check its status for seven days and receive the photo ID after
-        approval.
+        Check the destination before uploading. This link accepts one photo within 15 minutes of the
+        request. With permission, the integration can check its status for seven days and receive the
+        photo ID after moderation approval.
       </p>
       {uploadError && (
         <p role="alert">
@@ -43,11 +62,11 @@ export default async function Upload({
       >
         <input type="hidden" name="integrationRequestId" value={id} />
         <input type="hidden" name="collectionSlug" value={collection.slug} />
-        <input type="hidden" name="entityType" value="PLANT_INSTANCE" />
-        <input type="hidden" name="entityId" value={plant.id} />
+        <input type="hidden" name="entityType" value={selection.entityType} />
+        <input type="hidden" name="entityId" value={selection.entityId} />
         <input type="hidden" name="back" value={'/account/integrations/upload/' + id} />
         <label className="block">
-          Photo up to 25 MB
+          Photo up to 25 MB
           <input
             type="file"
             name="photo"

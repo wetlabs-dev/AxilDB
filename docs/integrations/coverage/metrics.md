@@ -6,31 +6,31 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 504 | 418 | 46 | 368 | 3 | 0 | 1 | 79 | 7 | 11.0% | 99.0% | 0.7% | 0.0% | 0.2% |
-| [Core Access](capabilities/core.json) | 49 | 17 | 1 | 15 | 1 | 0 | 0 | 29 | 3 | 5.9% | 94.1% | 5.9% | 0.0% | 0.0% |
+| All | 504 | 418 | 46 | 371 | 0 | 0 | 1 | 79 | 7 | 11.0% | 99.8% | 0.0% | 0.0% | 0.2% |
+| [Core Access](capabilities/core.json) | 49 | 17 | 1 | 16 | 0 | 0 | 0 | 29 | 3 | 5.9% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Collection Management](capabilities/collection.json) | 66 | 61 | 0 | 61 | 0 | 0 | 0 | 5 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 57 | 1 | 0 | 0 | 1 | 1 | 7.9% | 98.4% | 1.6% | 0.0% | 0.0% |
+| [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 58 | 0 | 0 | 0 | 1 | 1 | 7.9% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 61 | 0 | 0 | 0 | 2 | 0 | 14.1% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Botanical Lifecycle](capabilities/lifecycle.json) | 27 | 24 | 3 | 21 | 0 | 0 | 0 | 2 | 1 | 12.5% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Products & Recipes](capabilities/recipes.json) | 44 | 43 | 2 | 41 | 0 | 0 | 0 | 1 | 0 | 4.7% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Intelligence & Research](capabilities/intelligence.json) | 47 | 28 | 4 | 24 | 0 | 0 | 0 | 19 | 0 | 14.3% | 100.0% | 0.0% | 0.0% | 0.0% |
-| [Media & Documentation](capabilities/media.json) | 75 | 60 | 13 | 45 | 1 | 0 | 1 | 13 | 2 | 21.7% | 96.7% | 1.7% | 0.0% | 1.7% |
+| [Media & Documentation](capabilities/media.json) | 75 | 60 | 13 | 46 | 0 | 0 | 1 | 13 | 2 | 21.7% | 98.3% | 0.0% | 0.0% | 1.7% |
 | [Workflows & Automation](capabilities/workflows.json) | 58 | 51 | 8 | 43 | 0 | 0 | 0 | 7 | 0 | 15.7% | 100.0% | 0.0% | 0.0% | 0.0% |
 
 ## Registered operations
 
 | Group | REST | MCP | Read | Write |
 |---|---:|---:|---:|---:|
-| Core Access | 19 | 19 | 11 | 8 |
+| Core Access | 20 | 20 | 12 | 8 |
 | Collection Management | 135 | 135 | 32 | 103 |
-| Care & Husbandry | 82 | 82 | 17 | 65 |
+| Care & Husbandry | 85 | 85 | 18 | 67 |
 | Health & Treatments | 74 | 74 | 19 | 55 |
 | Botanical Lifecycle | 34 | 34 | 10 | 24 |
 | Products & Recipes | 73 | 73 | 18 | 55 |
 | Intelligence & Research | 44 | 44 | 24 | 20 |
-| Media & Documentation | 44 | 44 | 21 | 23 |
+| Media & Documentation | 50 | 50 | 23 | 27 |
 | Workflows & Automation | 52 | 52 | 14 | 38 |
-| All | 557 | 557 | 166 | 391 |
+| All | 567 | 567 | 170 | 397 |
 
 ## By domain
 
@@ -38,7 +38,7 @@ Each line belongs to the group in its first column.
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Core Access · Collection settings | 5 | 5 | 0 | 4 | 1 | 0 | 0 | 0 | 0 | 0.0% | 80.0% | 20.0% | 0.0% | 0.0% |
+| Core Access · Collection settings | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Core Access · Discovery | 7 | 7 | 1 | 6 | 0 | 0 | 0 | 0 | 0 | 14.3% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Core Access · Presentation | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | — | — | — | — | — |
 | Core Access · Shared services | 6 | 4 | 0 | 4 | 0 | 0 | 0 | 2 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
@@ -55,7 +55,7 @@ Each line belongs to the group in its first column.
 | Care & Husbandry · Care queue | 8 | 7 | 1 | 6 | 0 | 0 | 0 | 0 | 1 | 14.3% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Care & Husbandry · Effective care | 14 | 14 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Care & Husbandry · Fertilizer defaults | 5 | 5 | 2 | 3 | 0 | 0 | 0 | 0 | 0 | 40.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Care & Husbandry · Personal reminders | 12 | 11 | 0 | 10 | 1 | 0 | 0 | 1 | 0 | 0.0% | 90.9% | 9.1% | 0.0% | 0.0% |
+| Care & Husbandry · Personal reminders | 12 | 11 | 0 | 11 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Care & Husbandry · Recording care | 11 | 11 | 2 | 9 | 0 | 0 | 0 | 0 | 0 | 18.2% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Care & Husbandry · Repotting | 10 | 10 | 0 | 10 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Health & Treatments · Area pests | 2 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 50.0% | 100.0% | 0.0% | 0.0% | 0.0% |
@@ -95,7 +95,7 @@ Each line belongs to the group in its first column.
 | Media & Documentation · Reviewed documentation | 10 | 9 | 1 | 8 | 0 | 0 | 0 | 1 | 0 | 11.1% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Media & Documentation · Saved documents | 9 | 8 | 3 | 5 | 0 | 0 | 0 | 0 | 1 | 37.5% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Media & Documentation · Temporary sharing | 4 | 3 | 3 | 0 | 0 | 0 | 0 | 1 | 0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Media & Documentation · Visual records | 16 | 13 | 2 | 9 | 1 | 0 | 1 | 3 | 0 | 15.4% | 84.6% | 7.7% | 0.0% | 7.7% |
+| Media & Documentation · Visual records | 16 | 13 | 2 | 10 | 0 | 0 | 1 | 3 | 0 | 15.4% | 92.3% | 0.0% | 0.0% | 7.7% |
 | Workflows & Automation · Enrollment | 5 | 5 | 1 | 4 | 0 | 0 | 0 | 0 | 0 | 20.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Workflows & Automation · Progress | 15 | 14 | 4 | 10 | 0 | 0 | 0 | 1 | 0 | 28.6% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Workflows & Automation · Protocol editor | 10 | 10 | 0 | 10 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |

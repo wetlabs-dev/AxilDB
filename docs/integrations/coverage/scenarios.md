@@ -36,6 +36,8 @@ Read `plants.identity.details.read` alongside the local definition. For shared c
 
 ## F · Routine care session
 
+Use `care.notifications.attention.read` to review delivery. Use `care.notifications.delivery.preview` and, after approval, `care.notifications.delivery.commit` to filter one digest channel. Care remains due.
+
 **Release 4.** Select current occurrences from `care.forecast.read` for `care.visible.record.*`, including explicit skips. `care.forecast.sync.*` changes dates only. Managers review `care.calendar.read`, `care.calendar.change.*` and `care.calendar.resolve.*` separately.
 
 **Earlier assessment.** **Documented limitations.** `care.tasks.read` → `care.queue.read` → `care.record.*` per reported type → `care.history.read` and refresh the queue. For fertilizer also authorize `recipes.read` and `products.read` where required. Logger, exact eligible plants, 1–50 per preview. The proactive composite cannot carry fertilizer. Separate measured dose and water volumes require native recording. Workflow and protocol tests, B-CAR-02–03.
@@ -104,7 +106,7 @@ Read `plants.identity.details.read` alongside the local definition. For shared c
 
 ## R · Visual evidence
 
-**Documented limitations.** `media.search` → `media.timeline.read` → `media.image.read` → `media.compare.read` → `media.suggestions.create` → `media.suggestions.read`. Confirm in the native review where required. Use `media.metadata.*` only for supported existing associations. Hosted rendering, upload and observation-specific evidence are distinct. Local media fixture, B-MED-03–06. Use `media.upload.request` and sign in to select one file. Poll `media.upload.status`. Use `gallery.search` and `gallery.evidence.read` to distinguish current event links from suggestions. Use `gallery.history.read` for integration edits.
+**Documented limitations.** `media.search` → `media.timeline.read` → `media.image.read` → `media.compare.read` → `media.suggestions.create` → `media.suggestions.read`. Confirm in the native review where required. Use `media.metadata.*` only for supported existing associations. Hosted rendering, upload and observation-specific evidence are distinct. Local media fixture, B-MED-03–06. Use `media.upload.request` and sign in to select one file. Poll `media.upload.status`. For a bloom or definition, use the corresponding `media.upload.bloom.request`, `media.upload.bloom.status` and `media.upload.bloom.withdraw` or `media.upload.definition.request`, `media.upload.definition.status` and `media.upload.definition.withdraw`. Use `gallery.search` and `gallery.evidence.read` to distinguish current event links from suggestions. Use `gallery.history.read` for integration edits.
 
 ## S · Private dossier
 
@@ -121,6 +123,8 @@ Read `plants.identity.details.read` alongside the local definition. For shared c
 **Earlier assessment.** **Partially executable.** `care.history.read` → `care.watering.correction.*` → `care.schedule.read` and `protocols.history.read`. Manager, exact watering ID, reason and date. Verify recalculation. No general historical editor, no automatic reversal of dependent evidence. Intelligence fixture verified original and corrected watering dates. B-CAR-03, B-WFL-03.
 
 ## V · Query the collection
+
+Check source permissions with `account.permissions.explain` and `searchKinds`, then page through `collection.search` with the same kinds. Use kind and ID to open a result.
 
 **Documented limitations.** `locations.list` → `care.accessions.query` with exact location, genus and optional issue and history predicates → `care.schedule.read` and `care.issues.read` per result → `intelligence.workload.read`. The final aggregate covers the collection, not the selected subset. Preserve pagination and avoid claiming this is an arbitrary query engine. Intelligence fixture, B-INT-02.
 

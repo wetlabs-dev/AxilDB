@@ -41,7 +41,7 @@ export default async function ServerCollections() {
           bloomEvents: true,
           photos: true,
           reminders: true,
-          follows: true,
+          follows: { where: { entityType: { not: 'CARE_DIGEST_EXCLUSION' } } },
           aiUsageEvents: true,
         },
       },

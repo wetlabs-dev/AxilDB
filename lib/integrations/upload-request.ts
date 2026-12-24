@@ -3,23 +3,63 @@ import type { AuthUser } from '../auth'
 import type { IntegrationContext } from './authorization'
 import { publicBaseUrl } from './config'
 import { fail } from './contracts'
-import { target } from './media-contracts'
+import { target, uploadBloomTarget, uploadDefinitionTarget } from './media-contracts'
 import { collectionContext, liveContext, requestHash, requireCollectionScope } from './mutations'
 import { operations } from './registry'
 import { photoDetails } from './photo-details'
 import { migrationOutboundHeld } from '../migration-hold'
 
 type DB = Prisma.TransactionClient
-const operation = 'media.upload.request'
+const accessionRequest = 'media.upload.request'
+const bloomRequest = 'media.upload.bloom.request'
+const definitionRequest = 'media.upload.definition.request'
+const requestOperations = [accessionRequest, bloomRequest, definitionRequest]
 const unavailable = () => fail(404, 'upload_unavailable')
 
-async function activeTarget(db: DB, collectionId: string, id: string) {
-  return (
-    (await db.plantInstance.findFirst({
-      where: { collectionId, id, status: 'ACTIVE' },
-      select: { id: true, plantId: true, plantDefinitionId: true, collectionId: true },
-    })) ?? unavailable()
-  )
+// Bind the request to the same identity that the signed-in user sees. Retain
+// the original accession hash so outstanding links survive an upgrade.
+async function resolveTarget(db: DB, operation: string, input: unknown, lock = false) {
+  if (operation === definitionRequest) {
+    const parameters = uploadDefinitionTarget.parse(input)
+    const { collectionId, plantDefinitionId: entityId } = parameters
+    if (lock) await db.$queryRaw`SELECT id FROM "PlantDefinition" WHERE id=${entityId} FOR SHARE`
+    const definition = await db.plantDefinition.findFirst({
+      where: { collectionId, id: entityId },
+      select: {
+        id: true, collectionId: true, genus: true, species: true, hybridNotation: true,
+        cultivarName: true, authority: true, provisionalTaxon: true, identificationStatus: true,
+      },
+    })
+    return definition && {
+      parameters, entityType: 'PLANT_DEFINITION' as const, entityId, definition,
+      stateHash: requestHash({ operation, definition }),
+    }
+  }
+  const bloomParameters = operation === bloomRequest ? uploadBloomTarget.parse(input) : null
+  const parameters = bloomParameters ?? target.parse(input)
+  const { collectionId, plantInstanceId } = parameters
+  if (lock) await db.$queryRaw`SELECT id FROM "PlantInstance" WHERE id=${plantInstanceId} FOR SHARE`
+  const plant = await db.plantInstance.findFirst({
+    where: { collectionId, id: plantInstanceId, status: 'ACTIVE' },
+    select: { id: true, plantId: true, plantDefinitionId: true, collectionId: true },
+  })
+  if (!plant) return null
+  if (bloomParameters) {
+    const entityId = bloomParameters.bloomEventId
+    if (lock) await db.$queryRaw`SELECT id FROM "BloomEvent" WHERE id=${entityId} FOR SHARE`
+    const bloom = await db.bloomEvent.findFirst({
+      where: { collectionId, id: entityId, plantInstanceId },
+      select: { id: true, bloomStartDate: true, plantInstanceId: true },
+    })
+    return bloom && {
+      parameters: bloomParameters, entityType: 'BLOOM_EVENT' as const, entityId, plant, bloom,
+      stateHash: requestHash({ operation, plant, bloom }),
+    }
+  }
+  return {
+    parameters, entityType: 'PLANT_INSTANCE' as const, entityId: plant.id, plant,
+    stateHash: requestHash(plant),
+  }
 }
 
 export async function uploadOperation(
@@ -28,6 +68,8 @@ export async function uploadOperation(
   op: string,
   input: Record<string, unknown>
 ) {
+  const operation = op.replace(/\.(status|withdraw)$/, '.request')
+  if (!requestOperations.includes(operation)) return unavailable()
   const collectionId = String(input.collectionId)
   const owner = {
     operation,
@@ -37,15 +79,17 @@ export async function uploadOperation(
   }
   const requests = db.integrationMutationPreview
   if (op === operation) {
-    const plantInstanceId = String(input.plantInstanceId)
-    const plant = await activeTarget(db, collectionId, plantInstanceId)
+    const parameters = { ...input }
+    delete parameters.idempotencyKey
+    const selection = await resolveTarget(db, operation, parameters)
+    if (!selection) return unavailable()
     await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${
       'upload:' + ctx.user.id
     },0))`
     if (
       (await requests.count({
         where: {
-          operation,
+          operation: { in: requestOperations },
           userId: ctx.user.id,
           consumedAt: null,
           deniedAt: null,
@@ -57,9 +101,9 @@ export async function uploadOperation(
     const { id, expiresAt } = await requests.create({
       data: {
         ...owner,
-        parameters: { collectionId, plantInstanceId },
+        parameters: selection.parameters,
         review: { status: 'waiting' },
-        stateHash: requestHash(plant),
+        stateHash: selection.stateHash,
         expiresAt: new Date(Date.now() + 900000),
       },
     })
@@ -70,7 +114,7 @@ export async function uploadOperation(
     }
   }
   const where = { ...owner, id: String(input.requestId) }
-  if (op === 'media.upload.withdraw') {
+  if (op.endsWith('.withdraw')) {
     const result = await requests.updateMany({
       where: { ...where, deniedAt: null, consumedAt: null, expiresAt: { gt: new Date() } },
       data: { deniedAt: new Date() },
@@ -82,8 +126,8 @@ export async function uploadOperation(
   const empty = (status: string) => ({ status, photoId: null })
   if (row.deniedAt) return empty('withdrawn')
   if (row.expiresAt <= new Date()) return empty('expired')
-  const { plantInstanceId } = target.parse(row.parameters)
-  if (requestHash(await activeTarget(db, collectionId, plantInstanceId)) !== row.stateHash)
+  const selection = await resolveTarget(db, operation, row.parameters)
+  if (!selection || selection.parameters.collectionId !== collectionId || selection.stateHash !== row.stateHash)
     return empty('unavailable')
   if (!row.consumedAt) return empty('waiting')
   const { photoId } = row.review as { photoId?: string }
@@ -91,8 +135,8 @@ export async function uploadOperation(
   const photo = await db.photo.findFirst({
     where: {
       collectionId,
-      entityType: 'PLANT_INSTANCE',
-      entityId: plantInstanceId,
+      entityType: selection.entityType,
+      entityId: selection.entityId,
       id: photoId,
       uploadedByUserId: ctx.user.id,
     },
@@ -114,44 +158,42 @@ export async function openUpload(
   db: DB,
   user: AuthUser,
   id: string,
-  submission?: { collectionId: string; entityId: string; photoId: string }
+  submission?: { collectionId: string; entityType: string; entityId: string; photoId: string }
 ) {
-  if (process.env.AXILDB_EXTERNAL_API_ENABLED === 'false' || (await migrationOutboundHeld()))
+  if (!user.twoFactorVerifiedAt || process.env.AXILDB_EXTERNAL_API_ENABLED === 'false' || (await migrationOutboundHeld()))
     return unavailable()
-  const where = { operation, id, userId: user.id, deniedAt: null, consumedAt: null }
-  const row = await db.integrationMutationPreview.findFirst({ where })
+  const where = { id, userId: user.id, deniedAt: null, consumedAt: null }
+  const row = await db.integrationMutationPreview.findFirst({
+    where: { ...where, operation: { in: requestOperations } },
+  })
   if (!row || row.expiresAt <= new Date()) return unavailable()
-  const { collectionId, plantInstanceId } = target.parse(row.parameters)
-  if (
-    collectionId !== row.collectionId ||
-    (submission &&
-      (submission.collectionId !== collectionId || submission.entityId !== plantInstanceId))
-  )
-    return unavailable()
+  const { operation, collectionId, authorizationId } = row
   const auth = await db.integrationAuthorization.findFirst({
-    where: { id: row.authorizationId, userId: user.id },
+    where: { id: authorizationId, userId: user.id },
     select: { clientId: true },
   })
   if (!auth) return unavailable()
   const ctx = await liveContext(db, {
     user,
-    authorizationId: row.authorizationId,
+    authorizationId,
     clientId: auth.clientId,
     grants: {},
     maxPermissions: [],
     disabledOperations: [],
   })
-  for (const key of [operation, 'plants.instances.read'])
+  const request = operations.find((o) => o.id === operation)!
+  for (const key of [operation, ...(request.dependencies ?? [])])
     await requireCollectionScope(db, ctx, operations.find((o) => o.id === key)!, collectionId)
   const { collection } = await collectionContext(db, ctx, collectionId, 'GARDENER')
-  if (submission)
-    await db.$queryRaw`SELECT id FROM "PlantInstance" WHERE id=${plantInstanceId} FOR SHARE`
-  const plant = await activeTarget(db, collectionId, plantInstanceId)
-  if (row.stateHash !== requestHash(plant)) return unavailable()
+  const selection = await resolveTarget(db, operation, row.parameters, !!submission)
+  if (!selection || selection.parameters.collectionId !== collectionId || selection.stateHash !== row.stateHash)
+    return unavailable()
   if (submission) {
+    if (submission.collectionId !== collectionId || submission.entityType !== selection.entityType ||
+        submission.entityId !== selection.entityId) return unavailable()
     const now = new Date()
     const used = await db.integrationMutationPreview.updateMany({
-      where: { ...where, expiresAt: { gt: now }, stateHash: row.stateHash },
+      where: { ...where, operation, collectionId, authorizationId, expiresAt: { gt: now }, stateHash: row.stateHash },
       data: {
         consumedAt: now,
         review: { photoId: submission.photoId },
@@ -160,5 +202,5 @@ export async function openUpload(
     })
     if (!used.count) return unavailable()
   }
-  return { collection, plant }
+  return { collection, selection }
 }

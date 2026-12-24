@@ -93,9 +93,13 @@ async function handlePost(req: Request) {
   const requestedId = String(form.get('clientUploadId') || '')
   const uploadId = String(form.get('integrationRequestId') || '')
   if (form.has('integrationRequestId')) {
-    if (!uploadId || requestedId || entityType !== 'PLANT_INSTANCE' || target || form.has('setRepresentative') || source || sourceUrl) return redirectBack(req, back, 'upload_failed')
+    const allowed = new Set(['integrationRequestId', 'collectionSlug', 'entityType', 'entityId', 'back', 'photo', 'caption'])
+    for (const [key, value] of form) {
+      if (!allowed.delete(key) || (key !== 'photo' && typeof value !== 'string')) return redirectBack(req, back, 'upload_failed')
+    }
+    if (!uploadId) return redirectBack(req, back, 'upload_failed')
     const opened = await prisma.$transaction(tx => openUpload(tx, user, uploadId)).catch(() => null)
-    if (opened?.collection.id !== collection.id || opened.plant.id !== entityId) return redirectBack(req, back, 'upload_failed')
+    if (opened?.collection.id !== collection.id || opened.selection.entityType !== entityType || opened.selection.entityId !== entityId) return redirectBack(req, back, 'upload_failed')
   }
   if (requestedId && !/^[0-9a-f-]{36}$/i.test(requestedId)) return redirectBack(req, back, 'upload_failed')
   const photoId = requestedId || randomUUID()
@@ -143,7 +147,7 @@ async function handlePost(req: Request) {
       caption,
       source,
       sourceUrl,
-      isType: entityType === 'PLANT_DEFINITION',
+      isType: entityType === 'PLANT_DEFINITION' && !uploadId,
       ...framingFromForm(form),
     }
     const plantSnapshot = entityType === 'PLANT_INSTANCE'
@@ -158,7 +162,7 @@ async function handlePost(req: Request) {
     const plant = plantSnapshot && 'plantInstance' in plantSnapshot ? plantSnapshot.plantInstance : plantSnapshot
     const photo = await prisma.$transaction(async (tx) => {
       await lockPhotoTarget(tx, collection.id, entityType, entityId)
-      if (uploadId) await openUpload(tx, user, uploadId, { collectionId: collection.id, entityId, photoId })
+      if (uploadId) await openUpload(tx, user, uploadId, { collectionId: collection.id, entityType, entityId, photoId })
       const duplicate = await tx.photo.findUnique({ where: { id: photoId } })
       if (duplicate) {
         if (duplicate.collectionId !== collection.id || duplicate.entityId !== entityId || duplicate.entityType !== entityType || duplicate.uploadedByUserId !== user.id) throw new Error('Upload identity conflict')
@@ -171,7 +175,7 @@ async function handlePost(req: Request) {
         else if (existing && !existing.isCover) await tx.photo.update({ where: { id: existing.id }, data: { isCover: true } })
         Object.assign(data, { isCover: setRepresentative || !existing })
       }
-      if (entityType === 'PLANT_DEFINITION') await tx.photo.updateMany({ where: { collectionId: collection.id, entityType: 'PLANT_DEFINITION', entityId }, data: { isType: false } })
+      if (data.isType) await tx.photo.updateMany({ where: { collectionId: collection.id, entityType: 'PLANT_DEFINITION', entityId }, data: { isType: false } })
       const created = await tx.photo.create({ data })
       if (plant) await emitDomainEvent(tx, {
         eventType: entityType === 'BLOOM_EVENT' ? 'bloom.photo_added' : 'plant.photo_added',
@@ -218,14 +222,21 @@ async function handlePost(req: Request) {
         collectionId: collection.id,
         actorUserId: user.id,
         eventType: 'PHOTO',
-        subject: 'New plant type image',
-        body: caption || 'A plant definition type image was added.',
+        subject: uploadId ? 'New plant definition photo' : 'New plant type image',
+        body: caption || (uploadId ? 'A plant definition photo was added.' : 'A plant definition type image was added.'),
         recordPath: collectionPath(collection.slug, `/plants/${entityId}/edit`),
         plantDefinitionIds: [entityId],
       })
     }
 
-    if (uploadId) return redirectBack(req, collectionPath(collection.slug, '/instances/' + entityId))
+    if (uploadId) {
+      const destination = entityType === 'PLANT_DEFINITION'
+        ? `/plants/${entityId}/edit`
+        : entityType === 'BLOOM_EVENT'
+          ? `/instances/${plant!.id}#bloom-${entityId}`
+          : '/instances/' + entityId
+      return redirectBack(req, collectionPath(collection.slug, destination))
+    }
     return photoResult(req, back, collection.id, entityType, entityId, photo.id)
   } catch (error) {
     if (writtenPath && !persisted) await unlink(writtenPath).catch(() => undefined)

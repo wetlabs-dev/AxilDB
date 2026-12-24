@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VII-D](coverage/phase-vii-d.md) adds combined search, bloom and definition photo handoffs and personal digest filters. All ten permissions start disabled.
+
 [Phase VII-C](coverage/phase-vii-c.md) adds reviewed definition research and recommendation evidence. All nine permissions start disabled.
 
 [Phase VII-B](coverage/phase-vii-b.md) adds local identity profiles, reported registration evidence and linked accession review. All seven permissions start disabled.

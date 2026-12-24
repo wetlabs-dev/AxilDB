@@ -24,7 +24,7 @@ export default async function FollowingPage({
   const { collection } = await requireCollectionViewer()
   const sp = await searchParams
   const follows = await prisma.follow.findMany({
-    where: { userId: user.id, collectionId: collection.id },
+    where: { userId: user.id, collectionId: collection.id, entityType: { not: 'CARE_DIGEST_EXCLUSION' } },
     include: {
       notifications: {
         orderBy: { createdAt: 'desc' },

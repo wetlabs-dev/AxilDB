@@ -55,7 +55,8 @@ import * as gallery from './review-gallery'
 import * as handoffs from './review-handoffs'
 import * as formulation from './review-formulation'
 import * as activity from './review-activity'
-const careServices={activity,formulation,gallery,handoffs,reports:reportsReview,research:researchReview,feedback:feedbackReview,monitoring:monitoringReview,lifecycle:lifecycleReview,designer:designerReview,obligations:obligationsReview,campaigns:campaignsReview,calendar:calendarReview,health:healthReview,therapy:therapyReview,husbandry:husbandryReview}
+import * as search from './collection-search'
+const careServices={search,activity,formulation,gallery,handoffs,reports:reportsReview,research:researchReview,feedback:feedbackReview,monitoring:monitoringReview,lifecycle:lifecycleReview,designer:designerReview,obligations:obligationsReview,campaigns:campaignsReview,calendar:calendarReview,health:healthReview,therapy:therapyReview,husbandry:husbandryReview}
 import {readAdministration,reviewAdministration} from './collection-admin'
 export async function readRecords(db: DB, ctx: Context, op: string, input: Record<string, unknown>) {
   if(op==='plants.identity.details.read')return details(db,ctx,input)

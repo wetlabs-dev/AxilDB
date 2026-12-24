@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Operation } from './registry'
 import { report } from './media-contracts'
+import { searchKinds, searchOperation } from './collection-search-contracts'
 
 export const planInput = z.strictObject({
   operation: z.string().min(1).max(120).describe('Exact registry ID or MCP tool name.'),
@@ -20,6 +21,7 @@ export const planInput = z.strictObject({
       recreate: z.boolean().optional(),
     })
     .optional(),
+  searchKinds: searchKinds.optional().describe('For collection.search, supply the same kinds as the intended query.'),
   photo: z.boolean().optional().describe('Attach evidence to a health session.'),
   treatment: z.boolean().optional().describe('Link a treatment to a health session.'),
   fertilizer: z.boolean().optional().describe('Use a fertilizer recipe in a care record.'),
@@ -125,6 +127,7 @@ const byId = new Set([
   'intelligence.sources.read',
 ])
 const sortKeys: Record<string, string> = {
+  [searchOperation]: 'Requested kind order, then id ascending within each kind.',
   'intelligence.recommendations.trace': 'createdAt then id descending',
   'workflows.drafts.list': 'name then id ascending',
   'workflows.evidence.read': 'recordedAt then id descending',
@@ -139,6 +142,7 @@ const sortKeys: Record<string, string> = {
   'collection.transfer.history': 'requestedAt descending then id ascending',
   'protocols.templates.read': 'publishedAt descending then id ascending',
   'protocols.history.read': 'createdAt then id descending. Use beforeId within one enrollment.',
+  'care.notifications.attention.read': 'dueAt then task key ascending. Recheck after schedule changes.',
   'care.tasks.read': 'dueAt then task key ascending',
   'substrates.history.read': 'changedAt then id descending',
   'substrates.list': 'name then id ascending',
@@ -163,12 +167,18 @@ export function contractGuide(
     output = outputSchema as Fields
   const fields = { ...input.properties }
   for (const branch of input.anyOf ?? input.oneOf ?? []) Object.assign(fields, branch.properties)
+  const search = op.id === searchOperation
   const history = op.handler === 'careHistory' || op.handler === 'treatmentHistory'
   const write = op.accessType === 'write'
   const preview = op.id.endsWith('.preview')
   const core = op.handler === 'instances'
   const query = op.handler === 'plantQuery'
   const conditional: string[] = write ? versionGuidance(input, op.id) : []
+  if (search)
+    conditional.push(
+      'Use account.permissions.explain with searchKinds to check all selected sources. Accessions respect location and resource grants. Other sources require collection-wide scope.',
+      'Status and instance type filter accessions only. Include DEFINITION to match local names and aliases on accessions.'
+    )
   if (op.id.startsWith('botany.purchases.orders.create.'))
     conditional.push(
       'Confirm acquisition separately. FULFILLED requires collection.wishlist.fulfill preview and commit. REPEAT_PURCHASE requires collection.wishlist.edit preview and commit.',
@@ -221,7 +231,9 @@ export function contractGuide(
         ? 'recordedAt then id descending'
         : fields.sort?.enum?.join(', ') ??
           'Operation specific. Do not assume a stable cross-request order.')
-  const paging = history
+  const paging = search
+    ? 'Send nextCursor as cursor with the same query, kind order, filters and limit. Null ends the results. Each page checks current access.'
+    : history
     ? 'Offset or cursor. Send start, then continuation.nextCursor with the same filters and limit. Null ends the history.'
     : fields.offset
     ? (fields.limit
@@ -253,7 +265,9 @@ export function contractGuide(
         : write
         ? 'Require an explicit request and check the documented prerequisites.'
         : 'No change approval.',
-    selection: core
+    selection: search
+      ? 'Choose record kinds and a literal substring. Search only local collection records. Display labels are for reading. Use kind and id for lookups.'
+      : core
       ? 'Search codes with q, status, definition or location within granted scope. Related fields can be redacted.'
       : query
       ? 'Active plants only. Requires a location and genus. Add issue or care history filters with collection-wide source access.'

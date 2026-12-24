@@ -316,6 +316,7 @@ export async function followEntity(fd: FormData) {
   const entityType = val(fd, 'entityType')!
   const entityId = val(fd, 'entityId')!
   const destination = back(fd)
+  if (entityType === 'CARE_DIGEST_EXCLUSION') throw new Error('Manage digest topics through a reviewed request.')
   const label = val(fd, 'label') || await followLabel(context.collection.id, entityType, entityId)
   if (context.membership?.status !== 'ACTIVE') {
     redirect(`/collection-access?slug=${encodeURIComponent(context.collection.slug)}`)
@@ -342,6 +343,7 @@ export async function unfollowEntity(fd: FormData) {
     include: { collection: { select: { slug: true } } },
   })
 
+  if (follow.entityType === 'CARE_DIGEST_EXCLUSION') throw new Error('Manage digest topics through a reviewed request.')
   if (follow.userId !== user.id) {
     if (!follow.collection?.slug) throw new Error('You do not have permission to remove this follow.')
     await requireCollectionAdmin(follow.collection.slug)

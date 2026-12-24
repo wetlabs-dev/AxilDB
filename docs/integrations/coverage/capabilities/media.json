@@ -132,11 +132,17 @@
     "operations": [
       "media.upload.request",
       "media.upload.withdraw",
-      "media.upload.status"
+      "media.upload.status",
+      "media.upload.bloom.request",
+      "media.upload.bloom.withdraw",
+      "media.upload.bloom.status",
+      "media.upload.definition.request",
+      "media.upload.definition.withdraw",
+      "media.upload.definition.status"
     ],
-    "coverage": "partial",
-    "detail": "One active accession and one signed-in file selection per request. No direct binary transfer or remote fetch. Bloom and definition uploads use the native page.",
-    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
+    "coverage": "limited",
+    "detail": "A signed-in user chooses one file for an active accession, its exact bloom or a local definition. Links last 15 minutes with ten pending across all targets. Idempotent requests and withdrawals retain receipts. Submission rechecks current grants and the target, consumes the request atomically and leaves selected type images intact. Direct file transfer and remote fetch are deliberately excluded.",
+    "authority": "Gardener with MFA and separate collection-wide grants for each operation and its target reads. Bloom requires accession and bloom reads. Definition requires local definition read. Status and withdrawal also require the corresponding request grant.",
     "evidence": [
       "lib/integrations/media.ts",
       "lib/integrations/media-contracts.ts",
@@ -176,11 +182,15 @@
     ],
     "operations": [
       "media.upload.request",
-      "media.upload.status"
+      "media.upload.status",
+      "media.upload.bloom.request",
+      "media.upload.bloom.status",
+      "media.upload.definition.request",
+      "media.upload.definition.status"
     ],
     "coverage": "limited",
-    "detail": "Only the requesting connection sees coarse state for seven days after submission. Only approved evidence returns an ID. No rejection details.",
-    "authority": "Gardener with MFA, the operation grant and all relevant source permissions.",
+    "detail": "Only the requesting connection can check each target’s coarse status for seven days after submission. Only an approved, unflagged, unarchived photo still linked to the same uploader and destination returns an ID. No rejection details or file access.",
+    "authority": "Gardener with MFA and separate collection-wide grants for each operation and its target reads. Bloom requires accession and bloom reads. Definition requires local definition read. Status and withdrawal also require the corresponding request grant.",
     "evidence": [
       "lib/integrations/media.ts",
       "lib/integrations/media-contracts.ts",

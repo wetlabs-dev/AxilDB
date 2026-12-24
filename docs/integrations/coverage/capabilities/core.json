@@ -92,7 +92,7 @@
       "account.permissions.explain"
     ],
     "coverage": "limited",
-    "detail": "Inspect one operation by registry ID or tool name. Check the caller’s own direct grant, paired review, declared dependencies and selected report, photo, session or recipe options. Scope types only. Live roles and record visibility remain execution checks. The guide describes source versions and review requirements.",
+    "detail": "Inspect one operation by registry ID or tool name. Check the caller’s own direct grant, paired review, declared dependencies and selected search kinds, report, photo, session or recipe options. Scope types only. Live roles and record visibility remain execution checks. The guide describes source versions and review requirements.",
     "authority": "Separate self grant, disabled by default. No resource lookup, dependency grants or client administration.",
     "evidence": [
       "lib/integrations/mcp.ts",
@@ -102,6 +102,7 @@
       "lib/integrations/report-access.ts",
       "lib/integrations/guide.ts",
       "scripts/check-integrations-contracts.ts",
+      "scripts/check-integrations-search.ts",
       "scripts/check-integrations-compatibility.ts"
     ],
     "backlog": [
@@ -265,6 +266,7 @@
       "app/search/page.tsx"
     ],
     "operations": [
+      "collection.search",
       "plants.instances.search",
       "plants.definitions.search",
       "products.search",
@@ -272,13 +274,16 @@
       "care.accessions.query",
       "account.permissions.explain"
     ],
-    "coverage": "partial",
-    "detail": "Separate bounded searches. The guide explains code search, active care filters, units, ordering and page limits. No combined search. Cursor support is limited to care and treatment histories.",
-    "authority": "Each result type requires its own grant and scope.",
+    "coverage": "limited",
+    "detail": "Search one collection for accession codes, local botanical names and aliases, treatment and fertilizer recipes and products, substrate families with versions and substrate components. Choose kinds in order, then page by ID with a query-bound cursor. Default 25, maximum 50. Status and type filter accessions only. No searches over global references, private notes, purchases, application history, tags or location hierarchies. Pages reflect current access and records. Existing searches keep their separate contracts.",
+    "authority": "Active Gardener or Manager with MFA, collection.search, collections.read and the source permissions for every selected kind. Accessions respect location and resource grants. Other sources need collection-wide scope. Accession matches by botanical identity require DEFINITION and its grants.",
     "evidence": [
       "app/search/page.tsx",
-      "lib/integrations/service.ts",
+      "lib/integrations/collection-search-contracts.ts",
+      "lib/integrations/collection-search.ts",
+      "lib/integrations/grant-plan.ts",
       "lib/integrations/guide.ts",
+      "scripts/check-integrations-search.ts",
       "scripts/check-integrations-contracts.ts"
     ],
     "backlog": [
