@@ -287,6 +287,9 @@ def review(old,target,actor,applied):
 KINDS = ('runner','worker','backup')
 
 
+# The pinned builder uses this argument for Next.js type checking. The
+# runtime stages start from base and never inherit the builder's NODE_OPTIONS.
+BUILD_HEAP_ARG = 'NODE_BUILD_MEMORY_MB=3072'
 RUNTIME_DOCKERFILE=BUILD_INPUTS['Dockerfile']
 PATCH = """ARG AXIL_REFRESH
 RUN test -n "$AXIL_REFRESH" && apk update && apk upgrade --no-cache && apk add --no-cache --upgrade 'busybox>=1.37.0-r34' 'busybox-binsh>=1.37.0-r34' 'ssl_client>=1.37.0-r34' && rm -f /var/cache/apk/APKINDEX.*
@@ -341,7 +344,7 @@ def rebuild(folder,revision,role,dependency_revision=None, *, scratch=None):
         for kind in KINDS + (('manual',) if (source/'docs/tools/manual-native.ts').is_file() else ()):
             tag='axildb-phase2-'+kind+':'+role+'-'+folder.name
             run('docker','build','--pull','--no-cache-filter','base,runtime,backup' if kind=='backup' else 'base,runtime',
-                '-f',recipe,'--build-arg','AXIL_REFRESH='+refresh,'--target',kind,'--build-arg','GIT_COMMIT='+revision,'-t',tag,source,
+                '-f',recipe,'--build-arg',BUILD_HEAP_ARG,'--build-arg','AXIL_REFRESH='+refresh,'--target',kind,'--build-arg','GIT_COMMIT='+revision,'-t',tag,source,
                 env=dict(os.environ,BUILDX_CONFIG=tmp),timeout=2400)
             version['tags'][kind]=tag
             version['ids'][kind]=run('docker','image','inspect','--format','{{.Id}}',tag)

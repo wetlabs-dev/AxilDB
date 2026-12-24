@@ -72,6 +72,9 @@ WATCH = False
 REPAIR = False
 RETIREMENT = LIB+'phase1_retirement.py'
 RENDER_REVISION = 'e49856c20e87e29d7ca995380890f7a90ad85932'
+HEAP = False
+HEAP_BASE = '0d9f82c701405157f4104726fff4108da31306b9'
+HEAP_INPUTS = {RELEASE: '5883654b784999193cae40e469b297576ee678eb7636688db7c2c4ad1617769f'}
 GC = False
 GC_BASE = '8ed69a628c870e34af082419e339fd035041ecb7'
 GC_INPUTS = {
@@ -172,8 +175,16 @@ def gc_mode():
     SAVED = Path('/opt/axildb-web-gc-exchange')
 
 
+def heap_mode():
+    global HEAP, OLD, SAVED
+    gc_mode()
+    HEAP = True
+    OLD = {RELEASE: GC_INPUTS[RELEASE]}
+    SAVED = Path('/opt/axildb-web-heap-exchange')
+
+
 def verify_manual_payload(files):
-    require({k:digest(v) for k,v in files.items()}==(GC_INPUTS if GC else MANUAL_INPUTS),'Unexpected controller payload')
+    require({k:digest(v) for k,v in files.items()}==(HEAP_INPUTS if HEAP else GC_INPUTS if GC else MANUAL_INPUTS),'Unexpected controller payload')
 
 
 def package(name):
@@ -181,7 +192,7 @@ def package(name):
     def committed(key):
         revision=(LEGACY_REVISION if LEGACY else STORAGE_REVISION) if STORAGE else '37cf493dc049ce3a4f2888a68276d922fb1329e8'
         if WATCH:
-            revision='HEAD' if GC else GC_BASE if MANUAL else WATCH_REVISION
+            revision='HEAD' if HEAP else HEAP_BASE if GC else GC_BASE if MANUAL else WATCH_REVISION
         return subprocess.check_output(['git','show',revision+':'+key],cwd=root)
     write_package(name,committed)
 
@@ -191,6 +202,8 @@ def write_package(name,committed):
     fixed = {key:digest(committed(key)) for key in COMMON if key not in OLD}
     if MANUAL:
         verify_manual_payload(files)
+        if HEAP:
+            fixed.update({k:v for k,v in GC_INPUTS.items() if k not in OLD})
         fixed.update({k:v for k,v in WATCH_INPUTS.items() if k not in OLD})
     elif WATCH:
         verify_watch_payload(files)
@@ -205,7 +218,7 @@ def write_package(name,committed):
     files['manifest.json'] = json.dumps(dict(fixed=fixed,units=units),sort_keys=True).encode()
     files['__main__.py'] = committed(LIB+'workflow_maintenance.py')
     if STORAGE:
-        files['storage-mode'] = b'6' if GC else b'5' if REPAIR else b'4' if MANUAL else b'3' if WATCH else b'2' if LEGACY else b'1'
+        files['storage-mode'] = b'7' if HEAP else b'6' if GC else b'5' if REPAIR else b'4' if MANUAL else b'3' if WATCH else b'2' if LEGACY else b'1'
     with ZipFile(name,'x') as archive:
         for key,data in sorted(files.items()):
             archive.writestr(ZipInfo(key),data)
@@ -515,7 +528,7 @@ def maintain(action):
     after={**manifest['fixed'],**{k:digest(data) for k,data in files.items()},RELEASE:MERGED}
     rollback=action=='rollback'
     if action not in ('review','verify'):
-        phrase=action.upper()+(' GARBAGE COLLECTION CONTROLLER' if GC else ' STORAGE REVIEW REPAIR' if REPAIR else ' SCREENSHOT CONTROLLER' if MANUAL else ' WISHLIST WATCH CONTROLLER' if WATCH else ' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
+        phrase=action.upper()+(' BUILD HEAP CONTROLLER' if HEAP else ' GARBAGE COLLECTION CONTROLLER' if GC else ' STORAGE REVIEW REPAIR' if REPAIR else ' SCREENSHOT CONTROLLER' if MANUAL else ' WISHLIST WATCH CONTROLLER' if WATCH else ' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
         require(input('Confirm fresh protected recovery and owner approval. Type '+phrase+' > ')==phrase,
                 'No confirmation')
     with (STATE/'lock').open('rb') as lock:
@@ -547,7 +560,10 @@ def maintain(action):
 
 
 if __name__=='__main__':
-    if len(sys.argv)==3 and sys.argv[1]=='package-gc':
+    if len(sys.argv)==3 and sys.argv[1]=='package-heap':
+        heap_mode()
+        package(sys.argv[2])
+    elif len(sys.argv)==3 and sys.argv[1]=='package-gc':
         gc_mode()
         package(sys.argv[2])
     elif len(sys.argv)==3 and sys.argv[1]=='package-render-repair':
@@ -571,8 +587,10 @@ if __name__=='__main__':
         with ZipFile(sys.argv[0]) as archive:
             if 'storage-mode' in archive.namelist():
                 mode=archive.read('storage-mode')
-                require(mode in (b'1',b'2',b'3',b'4',b'5',b'6'),'Unexpected controller generation')
-                if mode == b'6':
+                require(mode in (b'1',b'2',b'3',b'4',b'5',b'6',b'7'),'Unexpected controller generation')
+                if mode == b'7':
+                    heap_mode()
+                elif mode == b'6':
                     gc_mode()
                 elif mode == b'5':
                     manual_mode(repair=True)

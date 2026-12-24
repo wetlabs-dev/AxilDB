@@ -43,7 +43,23 @@ class PairTests(TestCase):
                 self.assertEqual(len(set(tokens)),2)
                 self.assertEqual(sum(call.args[:2]==('docker','run') and '--read-only' in call.args for call in w.run.call_args_list),6)
                 for args in calls:
+                    self.assertEqual([args[i+1] for i, arg in enumerate(args)
+                                      if arg=='--build-arg' and args[i+1].startswith('NODE_BUILD_MEMORY_MB=')],
+                                     ['NODE_BUILD_MEMORY_MB=3072'])
+                    self.assertIn('--pull',args)
                     self.assertIn('base',args[args.index('--no-cache-filter')+1].split(','))
+
+    def test_builder_heap_is_scoped_to_the_pinned_builder_stage(self):
+        root = Path(__file__).resolve().parents[2]
+        with TemporaryDirectory() as temp:
+            recipe = Path(temp)/'web.Dockerfile'
+            w.runtime_file(root, recipe)
+            builder, rest = recipe.read_text().split('FROM base AS builder', 1)[1].split('\nFROM ', 1)
+            self.assertIn('ARG NODE_BUILD_MEMORY_MB=2048', builder)
+            self.assertIn('ENV NODE_OPTIONS="--max-old-space-size=${NODE_BUILD_MEMORY_MB}"', builder)
+            self.assertIn('RUN npm run build', builder)
+            self.assertNotIn('NODE_BUILD_MEMORY_MB', rest)
+            self.assertIn('FROM base AS runtime', rest)
 
     def test_build_scratch_lifetime(self):
         from host_evidence import ARCHIVE
