@@ -53,4 +53,4 @@ A queued label ID identifies a private document job. Check `documents.artifacts.
 
 [Transaction tests](../../../scripts/check-integrations-plans.ts), [browser decisions](../../../scripts/check-integrations-plan-browser.ts) and [queued labels](../../../scripts/check-integrations-plan-labels.ts) use disposable data. Hosted ChatGPT testing remains pending. The release uses existing tables, database roles and document processing. No new host service or migration is required.
 
-| All | 505 | 419 | 46 | 372 | 0 | 0 | 1 | 79 | 7 | 11.0% | 99.8% | 0.0% | 0.0% | 0.2% |
+| All | 507 | 419 | 46 | 372 | 0 | 0 | 1 | 81 | 7 | 11.0% | 99.8% | 0.0% | 0.0% | 0.2% |

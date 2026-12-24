@@ -6,8 +6,8 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 505 | 419 | 46 | 372 | 0 | 0 | 1 | 79 | 7 | 11.0% | 99.8% | 0.0% | 0.0% | 0.2% |
-| [Core Access](capabilities/core.json) | 50 | 18 | 1 | 17 | 0 | 0 | 0 | 29 | 3 | 5.6% | 100.0% | 0.0% | 0.0% | 0.0% |
+| All | 507 | 419 | 46 | 372 | 0 | 0 | 1 | 81 | 7 | 11.0% | 99.8% | 0.0% | 0.0% | 0.2% |
+| [Core Access](capabilities/core.json) | 52 | 18 | 1 | 17 | 0 | 0 | 0 | 31 | 3 | 5.6% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Collection Management](capabilities/collection.json) | 66 | 61 | 0 | 61 | 0 | 0 | 0 | 5 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 58 | 0 | 0 | 0 | 1 | 1 | 7.9% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 61 | 0 | 0 | 0 | 2 | 0 | 14.1% | 100.0% | 0.0% | 0.0% | 0.0% |
@@ -40,9 +40,9 @@ Each line belongs to the group in its first column.
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Core Access · Collection settings | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Core Access · Discovery | 8 | 8 | 1 | 7 | 0 | 0 | 0 | 0 | 0 | 12.5% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Core Access · Presentation | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | — | — | — | — | — |
+| Core Access · Presentation | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 3 | — | — | — | — | — |
 | Core Access · Shared services | 6 | 4 | 0 | 4 | 0 | 0 | 0 | 2 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Core Access · Trusted boundaries | 27 | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | — | — | — | — | — |
+| Core Access · Trusted boundaries | 28 | 0 | 0 | 0 | 0 | 0 | 0 | 28 | 0 | — | — | — | — | — |
 | Core Access · Wishlist Watch | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Collection Management · Accessions | 14 | 13 | 0 | 13 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Collection Management · Acquisition provenance | 2 | 1 | 0 | 1 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
