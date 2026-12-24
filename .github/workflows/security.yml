@@ -54,10 +54,10 @@ jobs:
         run: |
           docker build --pull --build-arg NODE_BUILD_MEMORY_MB=3072 --target runner -t axil-phase2:runner -t axildb-security-app:ci .
           docker build --build-arg NODE_BUILD_MEMORY_MB=3072 --target builder -t axil-phase2:builder -t axildb-security-worker:ci .
-          docker build --target worker -t axil-phase2:worker .
-          docker build --target backup -t axil-phase2:backup .
+          docker build --build-arg NODE_BUILD_MEMORY_MB=3072 --target worker -t axil-phase2:worker .
+          docker build --build-arg NODE_BUILD_MEMORY_MB=3072 --target backup -t axil-phase2:backup .
           mkdir -p security-artifacts
-          docker build --target bundles -t axil-phase2:bundles .
+          docker build --build-arg NODE_BUILD_MEMORY_MB=3072 --target bundles -t axil-phase2:bundles .
           docker run --rm --network none axil-phase2:bundles cat /worker-inputs.json > security-artifacts/worker-inputs.json
           docker image inspect --format '{{.Architecture}} {{.Id}} {{.Size}} {{.RepoTags}}' axil-phase2:{runner,worker,backup,builder} > security-artifacts/runtime-images.txt
           docker build --pull -f docker/security/Caddy.Dockerfile -t axildb-security-caddy:ci .
