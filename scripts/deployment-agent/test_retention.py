@@ -64,7 +64,7 @@ class Storage(unittest.TestCase):
                 result = original(path)
                 if path.is_relative_to(root):
                     return Mock(st_uid=0, **{k:getattr(result,k) for k in
-                        ('st_mode','st_dev','st_ino','st_mtime_ns','st_mtime','st_nlink','st_blocks')})
+                        ('st_mode','st_dev','st_ino','st_mtime_ns','st_mtime','st_nlink','st_blocks','st_size','st_ctime_ns')})
                 return result
             ctx = patch.object(Path,'lstat',local)
             ctx.start()
@@ -197,6 +197,113 @@ class Storage(unittest.TestCase):
             return self.tags.pop(args[-1])
         r.docker.side_effect=simulate
         return store
+
+    def gc_fixture(self, count=6):
+        from garbage_collection import pair
+        from host_transition import digest
+        self.legacy(count)
+        self.tags['database'] = 'sha256:'+'f'*64
+        for i, db in enumerate(self.dbs):
+            folder = db.parents[3]
+            result = folder/'result.json'
+            record = json.loads(result.read_text())
+            for key, role in [('next','incoming'),('previous','recovery')]:
+                release = record[key]
+                release['revision'] = format(i+int(key=='next'), '040x')
+                tag = f'axildb-phase2-manual:{role}-{folder.name}'
+                self.tags[tag] = release['manual'] = 'sha256:'+format(500+2*i+int(key=='next'), '064x')
+            def manifest(key):
+                services = dict(db=dict(image='database'))
+                for name in r.APPS:
+                    kind = 'runner' if name=='app' else 'backup' if name=='backups' else 'worker'
+                    services[name] = dict(image=record[key]['tags'][kind])
+                return json.dumps(dict(services=services))
+            prior = folder/'prior.json'
+            prior.write_text(manifest('previous'))
+            record.update(database='db', manifest=digest(prior), completedNs=time.time_ns()+i)
+            result.write_text(json.dumps(record))
+            (folder/'assessment/inventory.json').write_text(json.dumps(
+                dict(images=dict.fromkeys(pair(record).values()), revision=record['next']['revision'])))
+            (folder/'incoming.tar').write_text('context')
+        (self.root/'log').write_text(json.dumps(record))
+        active = self.root/'compose.json'
+        active.write_text(manifest('next'))
+        web.live.return_value = dict(record['next'], source=dict(images=dict(db=self.tags['database'])))
+        web.live.return_value['revision'] = 'a'*40
+        web.PLAN.write_text(json.dumps(web.live.return_value))
+        ctx = patch.multiple(web, FILE=active, inspect=Mock(return_value=dict(Id='db')), check_app=Mock())
+        ctx.start()
+        self.addCleanup(ctx.stop)
+
+    def collect(self, review):
+        return self.apply(review, retirement=r.GC_PHRASE, recoveryVerified=True)
+
+    def test_gc_count_and_evidence(self):
+        self.gc_fixture()
+        review = self.preview('gc',0)
+        self.assertEqual((review['selectedSets'],review['retainedSets'],review['fileCount']), (3,3,6))
+        self.assertGreater(review['legacyTags'],0)
+        self.assertEqual(review['imageTags'],24+review['legacyTags'])
+        for extra in ({},dict(retirement=r.GC_PHRASE,recoveryVerified=False),
+                      dict(retirement=r.RETIRE['phase1'],recoveryVerified=True)):
+            with self.assertRaises(RuntimeError):
+                self.apply(review, **extra)
+        self.assertEqual(self.collect(review)['removed'],len(review['targets']))
+        self.assertEqual([p.exists() for p in self.dbs], [False]*3+[True]*3)
+        for db in self.dbs:
+            for name in ('result.json','assessment/inventory.json','prior.json'):
+                self.assertTrue((db.parents[3]/name).exists())
+        self.assertEqual(self.preview('gc',0)['eligible'],0)
+        self.assertTrue(list(self.root.glob('gc-*.json')))
+        with self.assertRaises(RuntimeError):
+            self.collect(review)
+
+    def test_gc_pins_whole_groups(self):
+        self.gc_fixture()
+        for i in (0,1,4):
+            tag = 'axildb-phase2-manual:incoming-'+self.dbs[i].parents[3].name
+            if i==0:
+                self.tags['unknown:alias'] = self.tags[tag]
+            elif i==1:
+                self.used.add(self.tags[tag])
+            else:
+                del self.tags[tag]
+        review = self.preview('gc',0)
+        self.assertEqual(review['completeSets'],5)
+        self.assertEqual(review['selectedSets'],0)
+        r.retention_floor.return_value = 6
+        self.assertTrue(self.preview('gc',0)['insufficient'])
+        self.assertEqual(self.preview('gc',0)['targets'],[])
+
+    def test_gc_drift_and_unsafe_paths(self):
+        self.gc_fixture()
+        review = self.preview('gc',0)
+        self.tags['unexpected:alias'] = next(iter(review['legacyIds'].values()))
+        with self.assertRaisesRegex(RuntimeError,'changed'):
+            self.collect(review)
+        del self.tags['unexpected:alias']
+        review = self.preview('gc',0)
+        self.dbs[0].write_bytes(b'other')
+        with self.assertRaisesRegex(RuntimeError,'changed'):
+            self.collect(review)
+        os.link(self.dbs[0],self.root/'linked')
+        with self.assertRaisesRegex(RuntimeError,'Unsafe'):
+            self.preview('gc',0)
+        self.assertTrue(all(db.exists() for db in self.dbs))
+
+    def test_gc_interruption(self):
+        self.gc_fixture()
+        review = self.preview('gc',0)
+        def hold(stage, message):
+            if ' removed ' in message:
+                (self.root/'hold/freeze').touch()
+        self.progress.side_effect = hold
+        with self.assertRaisesRegex(RuntimeError,'changed'):
+            self.collect(review)
+        self.assertEqual(sum(db.exists() for db in self.dbs),5)
+        web.check_app.assert_called_once()
+        with self.assertRaises(RuntimeError):
+            self.collect(review)
 
     def test_legacy_complete_groups_and_floor(self):
         self.legacy(16)

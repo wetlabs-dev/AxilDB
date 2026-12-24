@@ -1,6 +1,7 @@
 import type { DeploymentJob, StorageReview } from '@/lib/deployment-agent'
 
 export const policies = {
+  gc: 'Garbage collection',
   build: 'All unused Docker build cache',
   scanner: 'Old scanner database copies',
   images: 'Phase II · retired deployment image tags',
@@ -17,6 +18,18 @@ export function storageAmount(bytes: number) {
 }
 
 export function cleanupPreview(review: StorageReview) {
+  const count = review.targets.length
+  if (review.policy === 'gc') {
+    return {
+      empty: !count,
+      amount: count ? storageAmount(review.selectedBytes ?? 0) + ' in files · ' + review.imageTags + ' image tags' : 'Nothing selected',
+      detail: review.insufficient
+        ? 'Too few complete recovery sets. Check deployment history and images before retrying.'
+        : count
+        ? 'File allocation excludes image layers. Shared layers can remain after removal. Check the measured change when the job finishes.'
+        : 'No verified disposable deployment artifacts remain outside the protected sets.',
+    }
+  }
   if (review.policy === 'build') {
     // Build pruning is evaluated at execution. Its targets array is always empty.
     const cache = review.rows.find((row) => row.Type === 'Build Cache')
@@ -33,7 +46,6 @@ export function cleanupPreview(review: StorageReview) {
         : 'Docker removes only build cache unused at execution time, including recent entries. Images stay in place. The actual gain may be smaller.',
     }
   }
-  const count = review.targets.length
   if (review.policy === 'containers') {
     return {
       empty: count === 0,
@@ -86,6 +98,7 @@ type Measurement = NonNullable<DeploymentJob['data']['cacheCleanup']>
 export function cleanupResult(result: Measurement) {
   const { policy, availableDeltaBytes: delta } = result
   const label =
+    policy === 'gc' ||
     policy === 'phase1' ||
     policy === 'containers' ||
     policy === 'legacy' ||
@@ -96,7 +109,7 @@ export function cleanupResult(result: Measurement) {
       : policy || 'Build-cache cleanup'
   return {
     label,
-    filesystem: policy === 'scanner' ? 'Deployment' : 'Docker',
+    filesystem: policy === 'scanner' || policy === 'gc' ? 'Deployment' : 'Docker',
     change:
       delta === 0
         ? 'No net change in free space (0 B)'

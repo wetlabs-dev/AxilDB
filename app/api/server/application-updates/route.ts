@@ -8,6 +8,7 @@ import {
   type DeploymentEvent,
   type DeploymentJob,
   type DeploymentStatus,
+  type StorageReview,
   type DeploymentOperation,
 } from '@/lib/deployment-agent'
 export const dynamic = 'force-dynamic'
@@ -237,14 +238,14 @@ export async function POST(req: NextRequest) {
     )
       return json({ error: 'Invalid migration approval.' }, 400)
     if (input.operation === 'STORAGE_REVIEW' &&
-      (!['build', 'scanner', 'images', 'legacy', 'phase1', 'containers'].includes(input.policy) || ![7, 30, 90].includes(input.days)))
+      (input.policy === 'gc' ? input.days !== 0 : !['build', 'scanner', 'images', 'legacy', 'phase1', 'containers'].includes(input.policy) || ![7, 30, 90].includes(input.days)))
       return json({ error: 'Invalid retention policy.' }, 400)
     if (input.operation === 'STORAGE_APPLY' &&
       (typeof input.requestId !== 'string' || typeof input.approval !== 'string' || !/^[a-f0-9]{64}$/.test(input.approval)))
       return json({ error: 'Review storage before cleanup.' }, 400)
     if (input.operation === 'STORAGE_APPLY' &&
       ('retirement' in input || 'recoveryVerified' in input) &&
-      (input.recoveryVerified !== true || !['RETIRE PHASE I CONTAINERS', 'RETIRE PHASE I IMAGES'].includes(input.retirement)))
+      (input.recoveryVerified !== true || !['COLLECT GARBAGE', 'RETIRE PHASE I CONTAINERS', 'RETIRE PHASE I IMAGES'].includes(input.retirement)))
       return json({ error: 'Confirm the retirement scope and a verified recovery copy.' }, 400)
     const { operation, ...fields } = input
     if (operation === 'START_UPGRADE') delete fields.confirmed
@@ -269,6 +270,26 @@ export async function POST(req: NextRequest) {
       user.id,
       fields
     )
+    if (operation === 'STORAGE_REVIEW' && fields.policy === 'gc') {
+      // Only aggregate counts cross this boundary. File and backup removal
+      // remain with their respective owners and explicit review contracts.
+      const { scanBackupStorage } = await import('@/lib/admin/backup-storage')
+      const { scanOrphanedImages } = await import('@/lib/admin/orphanedImages')
+      const [backups, uploads] = await Promise.all([
+        scanBackupStorage(prisma).then(scan => {
+          if (!scan.filesystem || scan.entries.some(e => e.status === 'Storage unavailable')) return null
+          return {
+            count: scan.entries.length,
+            bytes: scan.entries.reduce((sum, e) => sum + (e.allocatedBytes ?? 0), 0),
+            pending: scan.entries.filter(e => ['Pending cleanup', 'Deletion failed', 'Metadata reconciliation'].includes(e.status)).length,
+          }
+        }).catch(() => null),
+        scanOrphanedImages(prisma).then(scan => scan.missingUploadDir ? null : {
+          count: scan.orphanedFiles.length, bytes: scan.orphanedBytes,
+        }).catch(() => null),
+      ])
+      return json({ ...(result as StorageReview), application: { backups, uploads } })
+    }
     return json(result)
   } catch (error) {
     return failure(error)

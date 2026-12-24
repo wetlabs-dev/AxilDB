@@ -22,7 +22,7 @@ def request(payload, report=None):
         conn.sendall(json.dumps(payload).encode()+b'\n')
         with conn.makefile('rb') as stream:
             while True:
-                line = stream.readline(32000000 if manual else 65536)
+                line = stream.readline(32000000 if manual else 524288 if payload.get('action') == 'storage' else 65536)
                 if not line:
                     raise RuntimeError('Host update service interrupted. Check the host journal.')
                 reply = json.loads(line)
@@ -44,7 +44,7 @@ class WebAgent(Agent):
     def status(self):
         self.guard()
         result = super().status()
-        result.update(capabilities=['migration-sql-review-v1','phase-two-web-v1','build-cache-cleanup-v1','storage-retention-v1','storage-legacy-v1','phase1-retirement-v1'],
+        result.update(capabilities=['migration-sql-review-v1','phase-two-web-v1','build-cache-cleanup-v1','storage-retention-v1','storage-legacy-v1','phase1-retirement-v1','garbage-collection-v1'],
                       checked=self.store.meta('phase2.checked'))
         return result
 
@@ -87,7 +87,7 @@ class WebAgent(Agent):
                 raise ValueError('Review storage first')
             if 'retirement' in req or 'recoveryVerified' in req:
                 import retention
-                if req.get('retirement') not in retention.RETIRE.values() or req.get('recoveryVerified') is not True:
+                if req.get('retirement') not in (*retention.RETIRE.values(), retention.GC_PHRASE) or req.get('recoveryVerified') is not True:
                     raise ValueError('Confirm retirement and verified recovery first')
                 approval=dict(approval=approval,retirement=req['retirement'],recoveryVerified=True)
             key=req.get('requestId')

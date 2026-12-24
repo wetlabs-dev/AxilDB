@@ -1,5 +1,7 @@
 # AxilDB integration coverage
 
+[Garbage collection](../../APPLICATION_UPDATES.md#garbage-collection-on-phase-ii) stays in the verified server administrator interface. REST and MCP cannot inventory host files, approve removal or submit cleanup jobs.
+
 Fertilizer approval combines catalog creation, assignment and paid research scheduling. Only the authenticated server administrator review action can perform it. No existing REST or MCP recipe, cadence or review permission authorizes this compound action. Catalog access repair is also internal. The optional photograph checklist uses the existing definition surface.
 
 Provider credit verification, server-wide AI resumption and recovery of credit-blocked jobs remain exclusive to the server administrator interface. These actions can restart spending across collections. REST and MCP grants do not authorize them.

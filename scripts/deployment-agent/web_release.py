@@ -324,12 +324,13 @@ def verify_packages(kind,image):
     print(kind,result,flush=True)
 
 
-def rebuild(folder,revision,role,dependency_revision=None):
+def rebuild(folder,revision,role,dependency_revision=None, *, scratch=None):
     require(SHA.fullmatch(revision) and role in ('incoming','recovery'),'Invalid build')
     version=dict(revision=revision,tags={},ids={})
-    source=folder/role
+    scratch = scratch or folder
+    source=scratch/role
     source.mkdir()
-    archive=folder/(role+'.tar')
+    archive=scratch/(role+'.tar')
     git('archive','--format=tar','--output',archive,revision)
     run('tar','--no-same-owner','-xf',archive,'-C',source,umask=0o022)
     recipe=folder/(role+'.Dockerfile')
@@ -379,12 +380,25 @@ def verify_pair(folder,new,recovery):
 
 def build(folder,old,target):
     check_security_transition(old['revision'],target)
-    recovery=rebuild(folder,old['revision'],'recovery',target)
-    new=rebuild(folder,target,'incoming')
-    for name in BUILD_INPUTS:
-        require(digest(folder/'incoming'/name)==digest(folder/'recovery'/name)==BUILD_INPUTS[name],
-                'Runtime build inputs differ')
+    # The journal, pinned recipes, input hashes and assessment are durable.
+    # Only the disposable git archives and extracted contexts live here.
+    with TemporaryDirectory(prefix='build-', dir=folder) as staging:
+        scratch = Path(staging)
+        recovery=rebuild(folder,old['revision'],'recovery',target,scratch=scratch)
+        new=rebuild(folder,target,'incoming',scratch=scratch)
+        for name in BUILD_INPUTS:
+            require(digest(scratch/'incoming'/name)==digest(scratch/'recovery'/name)==BUILD_INPUTS[name],
+                    'Runtime build inputs differ')
+        write(folder/'build-inputs.json', dict(incoming=target, recovery=old['revision'], inputs=BUILD_INPUTS))
     verify_pair(folder,new,recovery)
+    # An assessment is complete only when both inventories pass. Preserve
+    # findings, SBOMs, advisory metadata and input digests, even on failure.
+    from host_evidence import ARCHIVE
+    assessment = folder/'assessment'
+    inputs = ('cache/db/trivy.db', ARCHIVE, 'trivy')
+    write(assessment/'scanner-inputs.json', {k:digest(assessment/k) for k in inputs})
+    for name in inputs:
+        (assessment/name).unlink()
     if new.get('manual'):
         from manual_capture import capture
         capture(new['manual'],target)
@@ -466,6 +480,7 @@ def deploy(old,target,applied,req,progress):
         write(PLAN,dict(old,**new))
         live(revision=target)
         record['step']='live'
+        record['completedNs']=time.time_ns()
         write(LOG,record)
         write(folder/'result.json',record)
         return dict(previous=old['revision'],revision=target)

@@ -27,15 +27,15 @@ def fixture():
     if base != Path('/tmp/watch-test') or not sys.flags.isolated or not sys.dont_write_bytecode:
         raise RuntimeError('Expected isolated fixture')
     c = controller
-    c.manual_mode(repair=REPAIR) if MANUAL else c.watch_mode()
+    c.gc_mode() if GC else c.manual_mode(repair=REPAIR) if MANUAL else c.watch_mode()
     active, saved = base/'active', base/'saved'
     with ZipFile(base/'fixture.pyz') as archive:
-        c.require(archive.read('storage-mode') == (b'5' if REPAIR else b'4' if MANUAL else b'3'), 'Wrong controller generation')
+        c.require(archive.read('storage-mode') == (b'6' if GC else b'5' if REPAIR else b'4' if MANUAL else b'3'), 'Wrong controller generation')
         files = {key: archive.read(key) for key in c.OLD}
         fixed = json.loads(archive.read('manifest.json'))['fixed']
     (c.verify_manual_payload if MANUAL else c.verify_watch_payload)(files)
     c.require(set(fixed).isdisjoint(c.OLD), 'Original hashes cannot override new inputs')
-    before, after = {**fixed, **c.OLD}, {**fixed, **(c.MANUAL_INPUTS if MANUAL else c.WATCH_INPUTS)}
+    before, after = {**fixed, **c.OLD}, {**fixed, **(c.GC_INPUTS if GC else c.MANUAL_INPUTS if MANUAL else c.WATCH_INPUTS)}
     for key in files:
         try:
             (c.verify_manual_payload if MANUAL else c.verify_watch_payload)({**files, key: files[key] + b' '})
@@ -71,13 +71,13 @@ def run(image):
     if not re.fullmatch('sha256:[0-9a-f]{64}', image):
         raise ValueError('Supply a full local image ID')
     c = controller
-    c.manual_mode(repair=REPAIR) if MANUAL else c.watch_mode()
+    c.gc_mode() if GC else c.manual_mode(repair=REPAIR) if MANUAL else c.watch_mode()
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         def source(key):
-            if MANUAL:
+            if GC:
                 return (ROOT/key).read_bytes()
-            return subprocess.check_output(['git','show',c.WATCH_REVISION+':'+key],cwd=ROOT)
+            return subprocess.check_output(['git','show',(c.GC_BASE if MANUAL else c.WATCH_REVISION)+':'+key],cwd=ROOT)
         # Test-only archive generated in a temporary directory. The trusted
         # distribution command accepts committed inputs exclusively.
         c.write_package(root/'fixture.pyz', source)
@@ -89,7 +89,7 @@ def run(image):
         for key, expected in {**fixed, **c.OLD}.items():
             if expected is None:
                 continue
-            data = subprocess.check_output(['git', 'show', (c.RENDER_REVISION if REPAIR else c.WATCH_REVISION if MANUAL else c.LEGACY_REVISION)+':'+key], cwd=ROOT)
+            data = subprocess.check_output(['git', 'show', (c.GC_BASE if GC else c.RENDER_REVISION if REPAIR else c.WATCH_REVISION if MANUAL else c.LEGACY_REVISION)+':'+key], cwd=ROOT)
             c.require(c.digest(data) == expected, 'Unexpected baseline input '+key)
             dest = root/'active'/key
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -108,7 +108,7 @@ def run(image):
             mkdir /tmp/watch-test
             cd /tmp/watch-test
             tar -xof -
-            python3 -IB scripts/check-watch-controller.py --fixture ''' + ('--repair' if REPAIR else '--manual' if MANUAL else '') + '''
+            python3 -IB scripts/check-watch-controller.py --fixture ''' + ('--gc' if GC else '--repair' if REPAIR else '--manual' if MANUAL else '') + '''
             python3 -IB -m unittest discover -s scripts/deployment-agent -p test_workflow_maintenance.py
         '''], input=stream.getvalue(), check=True, timeout=120)
 
@@ -118,11 +118,13 @@ if __name__ == '__main__':
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--image')
     group.add_argument('--fixture', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--gc', action='store_true')
     parser.add_argument('--manual', action='store_true')
     parser.add_argument('--repair', action='store_true')
     args = parser.parse_args()
     REPAIR=args.repair
-    MANUAL=args.manual or REPAIR
+    GC=args.gc
+    MANUAL=args.manual or REPAIR or GC
     if args.fixture:
         fixture()
     else:

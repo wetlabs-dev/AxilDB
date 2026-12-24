@@ -44,3 +44,35 @@ class PairTests(TestCase):
                 self.assertEqual(sum(call.args[:2]==('docker','run') and '--read-only' in call.args for call in w.run.call_args_list),6)
                 for args in calls:
                     self.assertIn('base',args[args.index('--no-cache-filter')+1].split(','))
+
+    def test_build_scratch_lifetime(self):
+        from host_evidence import ARCHIVE
+        for failure in (False, True):
+            with self.subTest(failure=failure), TemporaryDirectory() as temp:
+                folder = Path(temp)
+                def build(root, revision, role, dependency=None, *, scratch):
+                    self.assertEqual(scratch.parent, root)
+                    (scratch/role).mkdir()
+                    (scratch/(role+'.tar')).write_bytes(b'archive')
+                    return dict(revision=revision, ids={}, tags={})
+
+                def verify(root, new, old):
+                    self.assertFalse(list(root.glob('build-*/incoming.tar')))
+                    assessment = root/'assessment'
+                    (assessment/'cache/db').mkdir(parents=True)
+                    for name in ('cache/db/trivy.db',ARCHIVE,'trivy','inventory.json','runner.cdx.json'):
+                        (assessment/name).write_bytes(b'fixture')
+                    if failure:
+                        raise RuntimeError('blocked')
+
+                with patch.multiple(w, BUILD_INPUTS={}, rebuild=build, verify_pair=verify,
+                                    check_security_transition=Mock(), check_images=Mock()):
+                    if failure:
+                        with self.assertRaisesRegex(RuntimeError, 'blocked'):
+                            w.build(folder,dict(revision='a'*40),'b'*40)
+                    else:
+                        w.build(folder,dict(revision='a'*40),'b'*40)
+                for name in ('cache/db/trivy.db',ARCHIVE,'trivy'):
+                    self.assertEqual((folder/'assessment'/name).exists(),failure)
+                for name in ('build-inputs.json','assessment/inventory.json','assessment/runner.cdx.json'):
+                    self.assertTrue((folder/name).is_file())

@@ -205,7 +205,19 @@ node scripts/oauth/provision.mjs'''])
             expected = web.run('docker','image','inspect','--format','{{.Id}}',reference)
             database_image = recovery_database(dict(source=dict(images=dict(db=expected))), db)
             print('Verified recovery database', database_image)
-        drill(isolated,folder/'media/backups/web-test',old['tags'],revision,before.splitlines()[0],
+        archive = folder/'media/backups/web-test'
+        if os.getuid() != 0:
+            # The disposable backup belongs to 10001. Read only fixture members
+            # through that same service, keeping the private archive mode intact.
+            archive = root/'drill-input'
+            archive.mkdir(mode=0o700)
+            import subprocess
+            for member in ('axildb.dump','uploads.tar.gz','labels.tar.gz'):
+                data = subprocess.check_output(['docker','compose','--env-file','/dev/null',
+                    '-p',folder.name,'-f',str(folder/'compose.json'),'run','--rm','--no-deps',
+                    '--pull','never','-T','backups','cat','backups/web-test/'+member],timeout=120)
+                (archive/member).write_bytes(data)
+        drill(isolated,archive,old['tags'],revision,before.splitlines()[0],
               expected_tables=count,
               exercise=rehearsal,database_image=database_image)
         require(schema(db)==count and query(db,OAUTH)==before,'Rehearsal changed source')
@@ -215,7 +227,13 @@ node scripts/oauth/provision.mjs'''])
         require(query(db,OAUTH)==before,'Migration changed OAuth')
         print('Web release rehearsal passed')
     finally:
-        compose(folder,'down','--volumes')
+        try:
+            if os.getuid() != 0 and (folder/'media/backups/web-test').is_dir():
+                # Remove only the synthetic fixture through its unprivileged owner.
+                compose(folder,'run','--rm','--no-deps','--pull','never','-T','backups',
+                        'rm','-r','/app/backups/web-test')
+        finally:
+            compose(folder,'down','--volumes')
 
 
 if __name__=='__main__':

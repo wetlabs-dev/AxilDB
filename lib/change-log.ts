@@ -18,6 +18,31 @@ const merge = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
 // Prepend new entries here. See docs/CHANGE_LOG.md. Keep published IDs stable.
 export const editions: Edition[] = [
   {
+    id: 'server-garbage-collection',
+    date: '2026-12-24',
+    title: 'Review storage and reclaim deployment space',
+    notes: [
+      {
+        category: 'Administration',
+        title: 'Collect deployment garbage in one reviewed job',
+        description: 'In Application Updates, review retired images, scanner files and build archives together. The updated host controller keeps at least three complete deployment sets and protects rollback images regardless of age.',
+        commits: [],
+      },
+      {
+        category: 'Performance',
+        title: 'Leave fewer files after a build',
+        description: 'New builds discard temporary source copies and release scanner files after successful checks. Release manifests, security reports and backups stay available.',
+        commits: [],
+      },
+      {
+        category: 'Bug fix',
+        title: 'Review retired images after a Watch upgrade',
+        description: 'The host now verifies the installed Watch database before reviewing older Phase I resources.',
+        commits: ['695beb60c1db94c36d8f00aae6dd06cc84c35b34'],
+      },
+    ],
+  },
+  {
     id: 'detailed-updates',
     date: '2026-12-24',
     title: 'See what changed at a glance',
@@ -27,35 +52,35 @@ export const editions: Edition[] = [
         title: 'Refresh Help screenshots on this server',
         description:
           'Choose Rebuild screenshots in Server Management. AxilDB updates its browser worker with each release. Preview the complete set before publishing it, or keep your current illustrations.',
-        commits: [],
+        commits: ['e49856c20e87e29d7ca995380890f7a90ad85932'],
       },
       {
         category: 'Security hardening',
         title: 'Keep your collection out of Help illustrations',
         description:
           'Each rebuild runs offline with a temporary sample collection. The browser has no connection to your live database or uploaded photos.',
-        commits: [],
+        commits: ['e49856c20e87e29d7ca995380890f7a90ad85932'],
       },
       {
         category: 'Feature upgrade',
         title: 'Release notes on your dashboard',
         description:
           'Read the latest changes right here. Dismiss the box once to hide it across your devices until the next announcement.',
-        commits: [],
+        commits: ['e49856c20e87e29d7ca995380890f7a90ad85932'],
       },
       {
         category: 'New feature',
         title: 'Browse updates by category',
         description:
           'Choose a badge category in Help to find just the fixes, features or other changes you’re interested in.',
-        commits: [],
+        commits: ['e49856c20e87e29d7ca995380890f7a90ad85932'],
       },
       {
         category: 'Documentation',
         title: 'Explore the history behind a change',
         description:
           'Each change has its own explanation. Follow a revision link in the archive to see the original work on GitHub.',
-        commits: [],
+        commits: ['e49856c20e87e29d7ca995380890f7a90ad85932'],
       },
     ],
   },

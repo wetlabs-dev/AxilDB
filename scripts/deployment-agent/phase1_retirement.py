@@ -98,6 +98,11 @@ def recovery(web, live, journal, tags, floor):
         complete = True
         for role, key in (('incoming','next'),('recovery','previous')):
             release = record[key]
+            if 'manual' in release:
+                renderer = f'axildb-phase2-manual:{role}-{record["folder"]}'
+                protected.update((renderer, release['manual']))
+                if tags.get(renderer) != release['manual']:
+                    complete = False
             for kind in ('runner','worker','backup'):
                 ref = f'axildb-phase2-{kind}:{role}-{record["folder"]}'
                 image = release['ids'][kind]

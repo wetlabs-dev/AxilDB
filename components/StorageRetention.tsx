@@ -8,6 +8,7 @@ import { cleanupPreview, policies, storageAmount } from '@/lib/cleanup-amounts'
 export function StorageRetention({
   review,
   busy,
+  gcEnabled,
   legacyEnabled,
   retirementEnabled,
   operate,
@@ -15,18 +16,22 @@ export function StorageRetention({
 }: {
   review: StorageReview | null
   busy: boolean
+  gcEnabled: boolean
   legacyEnabled: boolean
   retirementEnabled: boolean
   operate: (op: string, fields: Record<string, unknown>) => Promise<void>
   clear: () => void
 }) {
-  const [policy, setPolicy] = useState<keyof typeof policies>('build')
+  const [policy, setPolicy] = useState<keyof typeof policies>(gcEnabled ? 'gc' : 'build')
   const [days, setDays] = useState(30)
   const [confirmed, setConfirmed] = useState(false)
   const preview = review && cleanupPreview(review)
+  const collecting = policy === 'gc'
   const legacy = policy === 'legacy'
   const containers = policy === 'containers'
-  const phrase = containers
+  const phrase = collecting
+    ? 'COLLECT GARBAGE'
+    : containers
     ? 'RETIRE PHASE I CONTAINERS'
     : policy === 'phase1'
     ? 'RETIRE PHASE I IMAGES'
@@ -55,10 +60,11 @@ export function StorageRetention({
   }
   return (
     <section className="space-y-3">
-      <h3>Deployment retention</h3>
+      <h3>{gcEnabled ? 'Garbage collection' : 'Deployment retention'}</h3>
       <p>
-        Review one cleanup at a time. No automatic deletion. Allow active builds and maintenance to
-        finish first.
+        {gcEnabled
+          ? 'Review storage across the server. Collect retired deployment images, scanner files and build archives in one job, or choose a narrower scope.'
+          : 'Combined garbage collection requires the updated host controller. Individual reviews are still available.'}
       </p>
       <fieldset disabled={busy} className="flex flex-wrap items-end gap-3">
         <label>
@@ -73,7 +79,7 @@ export function StorageRetention({
           >
             {Object.entries(policies)
               .filter(([key]) =>
-                key === 'legacy'
+                key === 'gc' ? gcEnabled : key === 'legacy'
                   ? legacyEnabled
                   : !['phase1', 'containers'].includes(key) || retirementEnabled
               )
@@ -107,14 +113,16 @@ export function StorageRetention({
           type="button"
           onClick={() => {
             reset()
-            void operate('STORAGE_REVIEW', { policy, days })
+            void operate('STORAGE_REVIEW', { policy, days: collecting ? 0 : days })
           }}
         >
-          Review storage
+          {collecting ? 'Review garbage collection' : 'Review storage'}
         </button>
       </fieldset>
       <p className="up-muted">
-        {policy === 'build'
+        {collecting
+          ? 'Keep the latest three complete deployment sets or the higher configured minimum, plus active and rollback references. No age cutoff. Wait for other builds to finish.'
+          : policy === 'build'
           ? 'Includes recent unused layers. The next build may take longer.'
           : containers
           ? 'Retire only stopped Phase I application and worker containers. Review images separately afterward. Phase II remains the supported recovery target.'
@@ -139,9 +147,9 @@ export function StorageRetention({
         preview &&
         !expired &&
         review.policy === policy &&
-        review.days === days &&
+        review.days === (collecting ? 0 : days) &&
         (!legacy || legacyEnabled) &&
-        (!phrase || retirementEnabled) && (
+        (collecting ? gcEnabled : !phrase || retirementEnabled) && (
           <div className="space-y-3">
             <div className="up-notice" data-tone={preview.empty ? 'neutral' : 'info'} role="status">
               <div>
@@ -204,6 +212,26 @@ export function StorageRetention({
                 )}
               </div>
             </div>
+            {collecting && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-md border p-3">
+                  <h3>Selected for removal</h3>
+                  <p>{review.selectedSets} complete deployment sets · {review.legacyTags} legacy tags</p>
+                  <p>{review.fileCount} temporary files · {storageAmount(review.selectedBytes ?? 0)}</p>
+                  <p>Keeping {review.retainedSets} of {review.completeSets} complete sets. Minimum {review.floor}.</p>
+                </div>
+                <div className="rounded-md border p-3">
+                  <h3>Separate approvals</h3>
+                  <p><a className="underline" href="/server#backup-storage">Backup storage</a> · {review.application?.backups
+                    ? storageAmount(review.application.backups.bytes) + ' · ' + review.application.backups.pending + ' pending cleanup'
+                    : 'Inventory unavailable'}</p>
+                  <p><a className="underline" href="/server/orphaned-images">Orphaned uploads</a> · {review.application?.uploads
+                    ? review.application.uploads.count + ' for review · ' + storageAmount(review.application.uploads.bytes)
+                    : 'Inventory unavailable'}</p>
+                  <p>Shared build cache and Phase I retirement require their own scope. No data files are selected here.</p>
+                </div>
+              </div>
+            )}
             <details>
               <summary>Docker inventory · all categories</summary>
               <p className="text-sm">
@@ -231,7 +259,7 @@ export function StorageRetention({
                           {row.Active} / {row.TotalCount}
                         </td>
                         <td data-label="Size">{row.Size}</td>
-                        <td data-label="Docker reclaimable">{row.Reclaimable}</td>
+                        <td data-label="Docker reclaimable">{row.Reclaimable.startsWith('-') ? 'Unavailable' : row.Reclaimable}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -242,7 +270,9 @@ export function StorageRetention({
               <h3 className="font-bold">{policies[policy]}</h3>
               {policy !== 'build' && (
                 <>
-                  {phrase ? (
+                  {collecting ? (
+                    <p>Only confirmed, superseded releases qualify. Unfinished work, unknown aliases and images used by any container stay protected. The original updater keeps its own recovery sets.</p>
+                  ) : phrase ? (
                     <p>
                       Only records verified against the original cutover qualify. Keep the active
                       Phase II deployment, its rollback images and at least {review.floor} complete
@@ -265,10 +295,10 @@ export function StorageRetention({
                     {review.targets.length} selected of {review.eligible} eligible
                     {(policy === 'images' || legacy || policy === 'phase1') &&
                       ' · Retired tags may require a rebuild to restore'}
-                    . Each review covers up to 60 items.
+                    .{collecting ? ' Whole groups only. Review again if more items remain.' : ' Each review covers up to 60 items.'}
                   </p>
                   {review.protections && Object.keys(review.protections).length > 0 && (
-                    <details open={!!phrase}>
+                    <details open={!!phrase && !collecting}>
                       <summary>Protected resources</summary>
                       {Object.entries(review.protections).map(([reason, group]) => (
                         <div key={reason} className="my-2">
@@ -290,16 +320,16 @@ export function StorageRetention({
                     </details>
                   )}
                   {review.targets.length > 0 && (
-                    <details open={!!phrase}>
+                    <details open={!!phrase && !collecting}>
                       <summary>Review exact selection</summary>
                       {containers && <p>Each name appears below its immutable container ID.</p>}
-                      {(legacy || policy === 'phase1') && (
-                        <p className="text-sm">Tags are grouped by their full Docker image ID.</p>
+                      {(collecting || legacy || policy === 'phase1') && (
+                        <p className="text-sm">Image tags include their full Docker image ID.</p>
                       )}
                       <ul className="max-h-60 overflow-auto break-all font-mono text-xs">
                         {review.targets.map((item, index) => (
                           <li key={item}>
-                            {(legacy || phrase) &&
+                            {(legacy || phrase) && review.legacyIds?.[item] &&
                               (index === 0 ||
                                 review.legacyIds?.[item] !==
                                   review.legacyIds?.[review.targets[index - 1]]) && (
@@ -333,7 +363,7 @@ export function StorageRetention({
                         volumes, credentials and host configuration.
                       </label>
                       <label className="block">
-                        Type <code>{phrase}</code> to authorize this retirement.
+                        Type <code>{phrase}</code> to authorize removal.
                         <input
                           className="mt-1 block w-full"
                           autoComplete="off"
@@ -373,7 +403,9 @@ export function StorageRetention({
                       })
                     }}
                   >
-                    {containers
+                    {collecting
+                      ? 'Run garbage collection'
+                      : containers
                       ? 'Retire reviewed containers'
                       : phrase
                       ? 'Retire reviewed images'

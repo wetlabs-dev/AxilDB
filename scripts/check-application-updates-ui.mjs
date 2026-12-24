@@ -88,7 +88,7 @@ try {
       { userId: loggerId, collectionId, role: 'LOGGER', status: 'ACTIVE' },
     ],
   })
-  browser = await chromium.launch({ channel: 'chrome' })
+  browser = await chromium.launch(process.env.AXILDB_TEST_CHROMIUM === '1' ? {} : { channel: 'chrome' })
   async function session(user, verified = false) {
     const token = randomBytes(32).toString('hex')
     await db.session.create({
@@ -184,16 +184,19 @@ try {
   )
   assert.equal((await fetch(endpoint)).status, 403)
   await page.goto(`${base}/account`)
+  await page.waitForLoadState('networkidle')
   const upgradeKeys = ['serverUpgradeCompletedEmailEnabled', 'serverUpgradeCompletedPushEnabled', 'serverUpgradeFailedEmailEnabled', 'serverUpgradeFailedPushEnabled']
   for (const key of upgradeKeys) await expect(page.locator(`input[name="${key}"]`)).not.toBeChecked()
   await page.locator('input[name="serverUpgradeCompletedEmailEnabled"]').check()
   await Promise.all([page.waitForResponse(r => r.url().includes('/account') && r.request().method() === 'POST'), page.getByRole('button', { name: 'Save notification preferences', exact: true }).click()])
   await expect(page.locator('input[name="serverUpgradeCompletedEmailEnabled"]')).toBeChecked()
+  await expect.poll(() => db.emailPreference.count({ where: { userId } }), { timeout: 15000 }).toBe(1)
   const saved = await db.emailPreference.findUniqueOrThrow({ where: { userId } })
   assert.equal(saved.serverUpgradeCompletedEmailEnabled, true)
   for (const key of upgradeKeys.slice(1)) assert.equal(saved[key], false)
   const loggerPage = await loggerContext.newPage()
   await loggerPage.goto(`${base}/account`)
+  await loggerPage.waitForLoadState('networkidle')
   assert.equal(await loggerPage.locator('input[name^="serverUpgrade"]').count(), 0)
   // Injecting hidden controls cannot opt an ordinary member into infrastructure alerts.
   await loggerPage.locator('form').filter({ has: loggerPage.getByRole('button', { name: 'Save notification preferences', exact: true }) }).evaluate(form => {
@@ -446,6 +449,10 @@ try {
   await expect(cleanup).toBeDisabled()
   await expect(page.getByText(/one-time host-agent update is required/)).toBeVisible()
   for (const payload of [
+    { operation: 'STORAGE_REVIEW', policy: 'gc', days: 7 },
+    { operation: 'STORAGE_REVIEW', policy: 'gc', days: 0, targets: ['/'] },
+    { operation: 'STORAGE_REVIEW', policy: 'gc', days: 0, floor: 1 },
+    { operation: 'STORAGE_APPLY', requestId:'a'.repeat(32), approval:'a'.repeat(64), confirmed:true, retirement:'COLLECT GARBAGE' },
     { operation: 'STORAGE_REVIEW', policy: 'scanner', days: 0 },
     { operation: 'STORAGE_REVIEW', policy: 'legacy', days: 1 },
     { operation: 'STORAGE_APPLY', requestId:'a'.repeat(32), approval:'a'.repeat(64), confirmed:true, retirement:'RETIRE PHASE I IMAGES' },
@@ -462,23 +469,42 @@ try {
   await page.route('**/api/server/application-updates*', async route => {
     if (route.request().method() === 'GET') {
       if (new URL(route.request().url()).searchParams.has('mode')) return route.continue()
-      return route.fulfill({ json: { ...cleanedState, capabilities: ['storage-retention-v1'] } })
+      return route.fulfill({ json: { ...cleanedState, capabilities: ['storage-retention-v1', 'garbage-collection-v1'] } })
     }
     const data = route.request().postDataJSON()
+    if (data.policy === 'gc') assert.equal(data.days, 0)
     if (data.operation === 'STORAGE_REVIEW') return route.fulfill({ json: {
       policy: data.policy, days: data.days, revision: cleanedState.revision, approval: 'f'.repeat(64),
       state: { total: 300 * 2 ** 30, available: 14 * 2 ** 30 }, sameDevice: true,
       rows: [], floor: 3, completed: 4, deployments: 5, scannerBytes: 2 ** 30, legacyImages: 87,
+      completeSets: 4, retainedSets: 3, selectedSets: 1, fileCount: 1, imageTags: 0, legacyTags: 0,
       targets: ['web-' + 'a'.repeat(32)], selectedBytes: 2 ** 30, eligible: 1,
     } })
     assert.equal(data.operation, 'STORAGE_APPLY')
     assert.equal(data.confirmed, true)
     assert.equal(data.approval, 'f'.repeat(64))
+    if (!applied) {
+      assert.equal(data.retirement, 'COLLECT GARBAGE')
+      assert.equal(data.recoveryVerified, true)
+      assert.equal(data.targets, undefined)
+    }
     applied++
     return route.fulfill({ json: cleanedState.history[0] })
   })
   await page.reload()
   const storage = page.locator('#storage')
+  await expect(storage.getByLabel('Cleanup scope')).toHaveValue('gc')
+  await expect(storage.getByLabel('Keep at least')).toHaveCount(0)
+  await storage.getByRole('button', { name: 'Review garbage collection' }).click()
+  await expect(storage.getByText(/Keeping 3 of 4/)).toBeVisible()
+  const collect = storage.getByRole('button', { name: 'Run garbage collection' })
+  await expect(collect).toBeDisabled()
+  await storage.getByLabel(/I verified a current/).check()
+  await storage.getByLabel(/I approve permanent/).check()
+  await expect(collect).toBeDisabled()
+  await storage.getByLabel(/Type COLLECT GARBAGE/).fill('COLLECT GARBAGE')
+  await collect.click()
+  await expect.poll(() => applied).toBe(1)
   await storage.getByLabel('Cleanup scope').selectOption('scanner')
   await storage.getByText('Review storage', { exact: true }).click()
   await expect(storage.getByText(/Low space/)).toBeVisible()
@@ -492,7 +518,7 @@ try {
   await expect(apply).toBeDisabled()
   await storage.getByRole('checkbox').check()
   await apply.click()
-  await expect.poll(() => applied).toBe(1)
+  await expect.poll(() => applied).toBe(2)
   assert.deepEqual(errors, [])
   console.log(
     'Application Updates browser checks passed: verified admin access, unauthorized/CSRF/injection rejection, real authenticated Unix transport, update review, preflight, confirmation/cancel, duplicate requests, restart reconnect, durable event replay/history, secret boundary and mobile layout. Docker operations in this browser fixture are simulated; the separate Docker test exercises actual orchestration.'

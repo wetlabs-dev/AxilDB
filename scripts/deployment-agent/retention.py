@@ -18,6 +18,7 @@ from host_transition import APPS, require, run, write
 
 DOCKER = ('docker', '--host', 'unix:///var/run/docker.sock')
 RETIRE = {'phase1':'RETIRE PHASE I IMAGES', 'containers':'RETIRE PHASE I CONTAINERS'}
+GC_PHRASE = 'COLLECT GARBAGE'
 POLICIES = ('build', 'scanner', 'images', 'legacy', *RETIRE)
 WINDOWS = (7, 30, 90)
 JOB = re.compile('web-[a-f0-9]{32}')
@@ -30,7 +31,7 @@ def docker(*args):
 
 
 def validate(policy, days):
-    require(policy in POLICIES and type(days) is int and days in WINDOWS, 'Unsupported retention policy')
+    require(type(days) is int and ((policy == 'gc' and days == 0) or (policy in POLICIES and days in WINDOWS)), 'Unsupported retention policy')
 
 
 def filesystem(path):
@@ -294,8 +295,9 @@ def candidates(root, policy, days, live, journal, tags, used, now, floor=3, acti
             for key in ('next','previous'):
                 protected.add(data[key].get('manual'))
                 protected.update(data[key]['ids'].values())
-            if all(tags.get(f'axildb-phase2-{kind}:{role}-{folder_name}')==data[key]['ids'][kind]
-                   for role,key in [('incoming','next'),('recovery','previous')] for kind in KINDS):
+            from garbage_collection import pair
+            refs = pair(data)
+            if refs and all(tags.get(t)==i for t,i in refs.items()):
                 complete += 1
             if complete >= floor:
                 break
@@ -392,7 +394,12 @@ def handle(web, req, progress, revision):
     require(journal['step'] in ('live', 'restored') and JOB.fullmatch(journal['folder']), 'Recovery unresolved')
     web.check_images(journal['previous'])
     tags, used = references()
-    items, stats = candidates(root, policy, days, live, journal, tags, used, time.time(), retention_floor(), req.get('job'))
+    if policy == 'gc':
+        import garbage_collection as gc
+        routine = json.loads(web.JOURNAL.read_text()) if web.JOURNAL.exists() else None
+        items, stats, evidence, retained = gc.plan(web, live, journal, tags, used, retention_floor(), req.get('job'))
+    else:
+        items, stats = candidates(root, policy, days, live, journal, tags, used, time.time(), retention_floor(), req.get('job'))
     if policy in RETIRE:
         from phase1_retirement import selection
         items,reasons=selection(web,live,journal,tags,used,stats['floor'],policy,req.get('job'))
@@ -400,24 +407,31 @@ def handle(web, req, progress, revision):
             {name:reason for reason,names in reasons.items() for name in names}))
     directory = Path(docker('info', '--format', '{{.DockerRootDir}}'))
     require(directory.is_absolute() and directory.is_dir(), 'Docker filesystem unavailable')
-    target = directory if policy != 'scanner' else root
+    target = root if policy in ('scanner', 'gc') else directory
     snapshot = dict(floor=stats['floor'], revision=revision, folder=journal['folder'], policy=policy, days=days,
                     items=[list(i) for i in items])
+    if policy == 'gc':
+        snapshot.update(evidence=evidence, routine=routine, devices=[root.stat().st_dev, directory.stat().st_dev])
     if not apply:
         rows = inventory()
         approval = secrets.token_hex(32)
         expires = int(time.time()) + 600
         write(ticket, dict(snapshot, approval=approval, expires=expires))
+        if policy != 'gc':
+            stats['selectedBytes'] = sum(item[3] for item in items) if policy == 'scanner' else None
         return dict(stats, approval=approval, expires=expires, revision=revision, policy=policy, days=days,
                     state=filesystem(root), docker=filesystem(directory), rows=rows,
                     sameDevice=root.stat().st_dev == directory.stat().st_dev,
                     targets=[item[0] for item in items],
-                    **({'legacyIds': dict(items)} if policy in ('legacy','phase1','containers') else {}),
-                    selectedBytes=sum(item[3] for item in items) if policy == 'scanner' else None)
+                    **({'legacyIds': dict(items)} if policy in ('legacy','phase1','containers') else {}))
     require(all(prior[k] == v for k,v in snapshot.items()) and prior['expires'] > time.time(),
             'Storage selection changed. Review again.')
     require(not any((web.ACTIVE/'hold').iterdir()), 'Migration hold present')
-    if policy in RETIRE:
+    if policy == 'gc':
+        require(items and req.get('retirement') == GC_PHRASE and req.get('recoveryVerified') is True,
+                'Confirm garbage collection and a verified recovery copy')
+        write(root/('gc-'+req['job']+'.json'), dict(snapshot, actor=actor, approvedAt=time.time(), verifiedRecovery=True))
+    elif policy in RETIRE:
         require(items and req.get('retirement')==RETIRE[policy] and req.get('recoveryVerified') is True,
                 'Confirm verified recovery and the specific retirement operation')
         # Durable record of the recovery decision, even on an interrupted batch.
@@ -429,21 +443,34 @@ def handle(web, req, progress, revision):
         require('retirement' not in req and 'recoveryVerified' not in req, 'Retirement scope changed')
     ticket.unlink()
     progress('CACHE_CLEANUP', 'Approved scope '+policy+(' (all unused)' if policy == 'build' else
-             f' ({len(items)} selected)' if policy in RETIRE else f' ({len(items)} selected, {days} days, at least {stats["floor"]} successes retained)'))
+             f' ({len(items)} selected)' if policy in RETIRE or policy == 'gc' else f' ({len(items)} selected, {days} days, at least {stats["floor"]} successes retained)'))
     def guard():
         require(not any((web.ACTIVE/'hold').iterdir()) and json.loads(web.LOG.read_text())==journal
                 and json.loads(web.PLAN.read_text())['revision']==revision,
                 'Deployment changed during cleanup')
+        if policy == 'gc':
+            current_routine = json.loads(web.JOURNAL.read_text()) if web.JOURNAL.exists() else None
+            require(retention_floor() == stats['floor'] and json.loads(web.PLAN.read_text()) == live
+                    and current_routine == routine, 'Recovery policy changed')
     before = filesystem(target)['available']
+    if policy == 'gc':
+        docker_before = filesystem(directory)['available']
     try:
-        execute(root, policy, items, progress, live.get('source'), guard)
+        if policy == 'gc':
+            gc.execute(web, items, retained, progress, guard)
+        else:
+            execute(root, policy, items, progress, live.get('source'), guard)
     finally:
         web.check_images(live)
         web.check_images(journal['previous'])
-        if policy in RETIRE:
+        if policy == 'gc':
+            gc.runtime(web, live, journal, references()[0])
+        if policy in RETIRE or policy == 'gc':
             web.live(revision=revision)
             web.check_app(web.ACTIVE)
     after = filesystem(target)['available']
+    if policy == 'gc' and directory.stat().st_dev != root.stat().st_dev:
+        progress('CACHE_CLEANUP', 'Separate Docker filesystem change in bytes: '+str(filesystem(directory)['available']-docker_before))
     return dict(beforeAvailableBytes=before, afterAvailableBytes=after, availableDeltaBytes=after-before,
                 checkedAt=datetime.now(timezone.utc).isoformat(), policy=policy,
-                removed=len(items), days=None if policy in RETIRE else days)
+                removed=len(items), days=None if policy in RETIRE or policy == 'gc' else days)

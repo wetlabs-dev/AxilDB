@@ -569,7 +569,7 @@ export default async function ServerDashboard({
         <p className="my-2 text-sm">
           {formatBytes(latest.disk.freeBytes)} available on the uploads filesystem. The remaining category can include Docker images, build cache, deployment files, backups and reserved space. Percentages show shares of used space.
         </p>
-        <LinkButton href="/server/application-updates#storage">Review server storage</LinkButton>
+        <LinkButton href="/server/application-updates#storage">Review server storage and garbage collection</LinkButton>
         <div className="mt-4 overflow-hidden rounded-full border border-stone-200 bg-white/60">
           <div className="flex h-5 w-full">
             {storageSegments.map(([label, bytes, color]) => (

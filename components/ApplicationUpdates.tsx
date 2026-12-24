@@ -944,6 +944,7 @@ export function ApplicationUpdates({
         {status?.capabilities?.includes('storage-retention-v1') ? (
           <StorageRetention
             key={status.capabilities.join(',')}
+            gcEnabled={status.capabilities.includes('garbage-collection-v1')}
             retirementEnabled={status.capabilities.includes('phase1-retirement-v1')}
             legacyEnabled={status.capabilities.includes('storage-legacy-v1')}
             busy={locked}

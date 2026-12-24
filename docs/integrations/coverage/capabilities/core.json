@@ -573,15 +573,17 @@
   {
     "id": "core.storage",
     "domain": "Trusted boundaries",
-    "name": "Clean build cache and retained images",
+    "name": "Review server garbage collection, build cache and retained images",
     "native": [
       "app/server/application-updates/page.tsx"
     ],
     "operations": [],
     "coverage": "excluded",
-    "detail": "Removal can affect recovery. No operational inventory needed.",
+    "detail": "The web controller protects complete deployment sets, reviews exact tags and disposable scanner and build files, and checks live recovery before collection. External REST and MCP clients cannot inventory host storage, approve removal or run cleanup.",
     "authority": "Trusted interface only. Any new projection requires separate security review.",
     "evidence": [
+      "components/StorageRetention.tsx",
+      "scripts/deployment-agent/garbage_collection.py",
       "lib/integrations/registry.ts",
       "AGENTS.md"
     ],

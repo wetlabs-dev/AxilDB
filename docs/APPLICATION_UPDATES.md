@@ -11,7 +11,42 @@ Follow the [release notes checklist](CHANGE_LOG.md) before submitting a change. 
 3. Read the checks and any migration SQL. Verify the recovery copy, allow for downtime, then choose **Review Upgrade**. When requested, acknowledge the database changes and type the displayed target. **Start Upgrade** submits the reviewed release. A queued job is waiting for a worker.
 4. Follow **Deployment progress**, **Deployment details** and **Recent logs** together. On narrow screens these panels stack. **View logs** opens the wider sanitized viewer. Turn off **Auto-scroll** to inspect older events. Copy and download include all retained entries. If interrupted, wait for confirmation before retrying.
 5. Expand **Deployment history** to browse batches of eight returned jobs. **View job** selects the record and updates the page link. Return to the active or latest job from the monitor. A completed historical job describes that release alone. Compare it with **Current installation**. Requesters appear by current account email. An unmatched ID displays as “Unknown account”. Open **Technical details** to inspect or copy the original account and job IDs.
-6. Use **Storage and maintenance** at the bottom for separate cleanup reviews. Review the scope, retention window, exclusions and selected items. Changing the scope or window invalidates the selection. Cleanup requires separate confirmation. Repeat preflight afterward.
+6. Use **Storage and maintenance** at the bottom for garbage collection or individual cleanup reviews. Review the scope, retention window, exclusions and selected items. Changing the scope or window invalidates the selection. Cleanup requires separate confirmation. Repeat preflight afterward.
+
+## Garbage collection on Phase II
+
+**Server Management → Application Updates → Storage and maintenance → Review garbage collection** inventories the deployment and Docker filesystems, image generations, scanner copies, backup storage and orphaned uploads. Use a verified server administrator account. Wait for other builds to finish. Verify a fresh protected off-host recovery point covering the database, volumes, media, credentials and host configuration.
+
+The default action retires verified deployment tags, job-local scanner databases and distributions, and temporary Git archives together. It keeps the newest three distinct successful, complete incoming and recovery sets by count, or a higher configured minimum. A missing renderer, image or manifest cannot satisfy the minimum. The controller orders new records by completion time and older ones by the timestamp of the atomic success record. It also protects the current installation, rollback and routine journals, incomplete work, running and stopped containers and unknown aliases. Earlier versions of the original updater have their own history and three-set floor. If too few complete Phase II sets remain, the combined action selects nothing.
+
+Open **Review exact selection** and check every proposed path, tag and image ID. Confirm recovery, enter `COLLECT GARBAGE` and approve permanent removal. The approval is valid for ten minutes for the reviewing administrator. Follow the job log and measure free space afterward. File allocation excludes image layers. Shared references and concurrent writes affect the actual change. The controller removes only reviewed items, in batches of up to 1,000 without splitting a deployment or alias group across reviews. A failure can leave a partly processed batch. Resolve any hold, review the log and create a fresh selection. Never replay an interrupted deletion. Repeat preflight before upgrading.
+
+New updates discard temporary source trees after building. Successful paired scans release the local scanner downloads and database after recording their hashes. Reports, SBOMs, advisory metadata, recipes, manifests and backup evidence stay on disk. Earlier extracted trees and workspaces without a successful result need investigation. No blanket filesystem sweep, Docker system prune or automatic expiry runs.
+
+Shared builder cache is evaluated by Docker at execution time. Retiring Phase I resources changes the recovery options. Each retains its own explicit scope. Backup cleanup and orphaned uploads require their original separate reviews. The combined job never deletes backups, user content, logs, containers, volumes, database files or credentials. The review and action are browser-only and unavailable through REST and MCP.
+
+### One-time owner prerequisite
+
+This release requires the repaired screenshot controller. The owner-approved exchange leaves the app, database, service units and configuration in place. Stop if any check fails. From a clean, trusted checkout of the reviewed release, create the offline package and compare the printed digest with the release digest before transferring it.
+
+```sh
+python3 -IB scripts/deployment-agent/workflow_maintenance.py package-gc /tmp/axildb-gc.pyz
+scp /tmp/axildb-gc.pyz web-axildb:
+```
+
+On the host, with the protected recovery copy verified and no deployment or cleanup running, set `EXPECTED` to the independently checked SHA-256 and run the following. The installation prompt requires `INSTALL GARBAGE COLLECTION CONTROLLER`.
+
+```sh
+sudo install -o root -g root -m 0600 "$HOME/axildb-gc.pyz" /root/axildb-gc.pyz &&
+printf '%s  %s\n' "$EXPECTED" /root/axildb-gc.pyz | sudo sha256sum -c - &&
+sudo python3 -IB /root/axildb-gc.pyz review &&
+sudo python3 -IB /root/axildb-gc.pyz install &&
+sudo python3 -IB /root/axildb-gc.pyz verify
+```
+
+Verify checks the installed controller, services and storage previews. It does not collect garbage. The previous controller stays in `/opt/axildb-web-gc-exchange`. For an owner-approved controller rollback while idle use `sudo python3 -IB /root/axildb-gc.pyz rollback` and enter `ROLLBACK GARBAGE COLLECTION CONTROLLER`. This restores the prior controller only. It cannot undo a collection. The application detects the older capabilities and continues to offer individual reviews.
+
+Use Application Updates to deploy the app. Leave working space above the 24 GiB preflight threshold for the builds and restore. If space is tight, first review the existing 30-day legacy selection and idle builder cache separately. No scheduled job, schema change, new grant or additional host configuration is required.
 
 ## Inspected deployment topology
 

@@ -209,7 +209,18 @@ export type StorageReview = {
   rows: Array<Record<'Type' | 'Size' | 'TotalCount' | 'Active' | 'Reclaimable', string>>
   approval: string
   revision: string
-  policy: 'build' | 'images' | 'scanner' | 'legacy' | 'phase1' | 'containers'
+  completeSets?: number
+  retainedSets?: number
+  selectedSets?: number
+  insufficient?: boolean
+  imageTags?: number
+  legacyTags?: number
+  fileCount?: number
+  application?: {
+    backups: null | { count: number; bytes: number; pending: number }
+    uploads: null | { count: number; bytes: number }
+  }
+  policy: 'gc' | 'build' | 'images' | 'scanner' | 'legacy' | 'phase1' | 'containers'
   phase1Images?: number
   phase2Images?: number
   protections?: Record<string, { count: number; examples: string[] }>

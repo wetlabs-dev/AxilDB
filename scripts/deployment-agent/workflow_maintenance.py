@@ -72,6 +72,17 @@ WATCH = False
 REPAIR = False
 RETIREMENT = LIB+'phase1_retirement.py'
 RENDER_REVISION = 'e49856c20e87e29d7ca995380890f7a90ad85932'
+GC = False
+GC_BASE = '8ed69a628c870e34af082419e339fd035041ecb7'
+GC_INPUTS = {
+    LIB+'web_release.py': '2dec99f79cc7892e5216986033c978cffdbd71b376ab6ebfcb1233b5106f7e28',
+    LIB+'web_bridge.py': '8d22cda1cfd43ca34e379fd7c8bd9b0933dd45b7defc5b2f664f93befc59bccb',
+    LIB+'retention.py': '661bd3aaa1d198d17c0ad28135ba0bbd064b2cf6a541acf45b253b57ff341abd',
+    LIB+'phase1_retirement.py': 'd2d65094fc1f4cb164d9555eb8020c3c5dc317f3ed0df891724e7d92fa18053a',
+    LIB+'manual_capture.py': 'd14c179a780e2bfa12e7640c3c8a9a25dc04b49b6b33af3b0897b58cef76e12f',
+    LIB+'garbage_collection.py': 'cce9ebc372b02c8a95815408c030c28fb5577fc3631085cc6423380e2738f021',
+}
+
 MANUAL = False
 MANUAL_ROLLBACK = False
 WATCH_REVISION = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
@@ -153,8 +164,16 @@ def manual_mode(repair=False):
     OLD[RETIREMENT]='2c5ef86737db9878dda12e2d6e2487336e893ed8b4ba0886e01bd457e4210746'
 
 
+def gc_mode():
+    global GC, OLD, SAVED
+    manual_mode()
+    GC = True
+    OLD = {**MANUAL_INPUTS, LIB+'garbage_collection.py': None}
+    SAVED = Path('/opt/axildb-web-gc-exchange')
+
+
 def verify_manual_payload(files):
-    require({k:digest(v) for k,v in files.items()}==MANUAL_INPUTS,'Unexpected renderer controller')
+    require({k:digest(v) for k,v in files.items()}==(GC_INPUTS if GC else MANUAL_INPUTS),'Unexpected controller payload')
 
 
 def package(name):
@@ -162,7 +181,7 @@ def package(name):
     def committed(key):
         revision=(LEGACY_REVISION if LEGACY else STORAGE_REVISION) if STORAGE else '37cf493dc049ce3a4f2888a68276d922fb1329e8'
         if WATCH:
-            revision='HEAD' if MANUAL else WATCH_REVISION
+            revision='HEAD' if GC else GC_BASE if MANUAL else WATCH_REVISION
         return subprocess.check_output(['git','show',revision+':'+key],cwd=root)
     write_package(name,committed)
 
@@ -186,7 +205,7 @@ def write_package(name,committed):
     files['manifest.json'] = json.dumps(dict(fixed=fixed,units=units),sort_keys=True).encode()
     files['__main__.py'] = committed(LIB+'workflow_maintenance.py')
     if STORAGE:
-        files['storage-mode'] = b'5' if REPAIR else b'4' if MANUAL else b'3' if WATCH else b'2' if LEGACY else b'1'
+        files['storage-mode'] = b'6' if GC else b'5' if REPAIR else b'4' if MANUAL else b'3' if WATCH else b'2' if LEGACY else b'1'
     with ZipFile(name,'x') as archive:
         for key,data in sorted(files.items()):
             archive.writestr(ZipInfo(key),data)
@@ -236,6 +255,9 @@ web.migration()
 web.workflow.migration()
 if sys.argv[2] == 'watch':
     web.watch.review_files()
+    if sys.argv[3] == 'gc':
+        import garbage_collection
+        garbage_collection.r.validate('gc', 0)
 if sys.argv[2] in ('storage','legacy','watch'):
     import retention
     retention.validate('images', 30)
@@ -246,7 +268,7 @@ if sys.argv[2] in ('storage','legacy','watch'):
         retention.validate('containers', 30)
 if not callable(web.cleanup) or not callable(web_bridge.WebAgent.cleanup):
     raise RuntimeError('Cache extension missing')
-""",str(root/LIB),("watch" if WATCH else "legacy" if LEGACY else "storage") if workflows and STORAGE else "original")
+""",str(root/LIB),("watch" if WATCH else "legacy" if LEGACY else "storage") if workflows and STORAGE else "original", "gc" if GC else "prior")
 
 
 def stage(root,saved,files,expected):
@@ -441,7 +463,7 @@ if 'legacy' in sys.argv[3:]:
     db.execute('SELECT 1 FROM jobs LIMIT 1').fetchall()
 for policy in sys.argv[3:]:
     try:
-        result=request(dict(action='storage',actor='controller-review',policy=policy,days=30))
+        result=request(dict(action='storage',actor='controller-review',policy=policy,days=0 if policy=='gc' else 30))
     except Exception:
         print(policy,'review failed. Check the host update service journal.')
         break
@@ -455,7 +477,7 @@ for policy in sys.argv[3:]:
         print(result['legacyImages'],'legacy images,',result['eligible'],'eligible tags at 30 days,',
               len(set(result['legacyIds'].values())),'images selected for review')
 """,str(ACTIVE/LIB),json.loads((STATE/'state.json').read_text())['revision'],
-        'build','images','scanner',*(['legacy','containers','phase1'] if LEGACY else []))
+        'build','images','scanner',*(['legacy','containers','phase1'] if LEGACY else []), *(['gc'] if GC else []))
     print(report)
     require("review failed" not in report,"Storage verification incomplete")
 
@@ -493,7 +515,7 @@ def maintain(action):
     after={**manifest['fixed'],**{k:digest(data) for k,data in files.items()},RELEASE:MERGED}
     rollback=action=='rollback'
     if action not in ('review','verify'):
-        phrase=action.upper()+(' STORAGE REVIEW REPAIR' if REPAIR else ' SCREENSHOT CONTROLLER' if MANUAL else ' WISHLIST WATCH CONTROLLER' if WATCH else ' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
+        phrase=action.upper()+(' GARBAGE COLLECTION CONTROLLER' if GC else ' STORAGE REVIEW REPAIR' if REPAIR else ' SCREENSHOT CONTROLLER' if MANUAL else ' WISHLIST WATCH CONTROLLER' if WATCH else ' LEGACY IMAGE CONTROLLER' if LEGACY else ' STORAGE CONTROLLER' if STORAGE else ' SECURITY CONTROLLER '+BASELINE[:12])
         require(input('Confirm fresh protected recovery and owner approval. Type '+phrase+' > ')==phrase,
                 'No confirmation')
     with (STATE/'lock').open('rb') as lock:
@@ -525,7 +547,10 @@ def maintain(action):
 
 
 if __name__=='__main__':
-    if len(sys.argv)==3 and sys.argv[1]=='package-render-repair':
+    if len(sys.argv)==3 and sys.argv[1]=='package-gc':
+        gc_mode()
+        package(sys.argv[2])
+    elif len(sys.argv)==3 and sys.argv[1]=='package-render-repair':
         manual_mode(repair=True)
         package(sys.argv[2])
     elif len(sys.argv)==3 and sys.argv[1]=='package-manual':
@@ -546,8 +571,10 @@ if __name__=='__main__':
         with ZipFile(sys.argv[0]) as archive:
             if 'storage-mode' in archive.namelist():
                 mode=archive.read('storage-mode')
-                require(mode in (b'1',b'2',b'3',b'4',b'5'),'Unexpected controller generation')
-                if mode == b'5':
+                require(mode in (b'1',b'2',b'3',b'4',b'5',b'6'),'Unexpected controller generation')
+                if mode == b'6':
+                    gc_mode()
+                elif mode == b'5':
                     manual_mode(repair=True)
                 elif mode == b'4':
                     manual_mode()
@@ -557,7 +584,7 @@ if __name__=='__main__':
                     legacy_mode()
                 else:
                     storage_mode()
-        MANUAL_ROLLBACK = sys.argv[1]=='rollback'
+        MANUAL_ROLLBACK = sys.argv[1]=='rollback' and not GC
         maintain(sys.argv[1])
         if STORAGE and sys.argv[1]=='verify':
             verify_storage()
