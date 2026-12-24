@@ -8,8 +8,11 @@ export const outcome = z.enum(['HELPFUL', 'INEFFECTIVE', 'UNCERTAIN'])
 export const feedback = patch.extend({ outcome })
 export const trace = lookup.extend(page)
 
+const recordKind = z.enum(['ISSUE', 'DEFINITION', 'CARE_EVENT', 'GUIDE_RECORD', 'CURATOR_JOB'])
+export const evidence = patch.extend({ recordKind, recordId: id })
 const common = { id, plantInstanceId: id }
 const target = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('EVIDENCE'), id, recordKind, recordedAt: date }),
   z.strictObject({
     kind: z.literal('GUIDE'),
     id,
@@ -52,7 +55,7 @@ const result = z.strictObject({
     reviewer: actor,
   }),
   implementation: z.strictObject({
-    execution: z.enum(['NONE', 'REFERRED', 'COMMITTED', 'QUEUED_FOR_RESEARCH']),
+    execution: z.enum(['NONE', 'REFERRED', 'COMMITTED', 'QUEUED_FOR_RESEARCH', 'EVIDENCE_LINKED']),
     approvedAt: date.nullable(),
     committedAt: date.nullable(),
     target: z.union([target, z.strictObject({ kind: z.literal('CADENCE_PROPOSAL'), id })]).nullable(),
@@ -71,6 +74,16 @@ const result = z.strictObject({
 })
 const base = ['plants.instances.read', 'plants.definitions.read', 'intelligence.recommendations.read']
 export const specs: Spec[] = [
+  {
+    id: 'intelligence.recommendations.evidence',
+    role: 'MANAGER',
+    group: 'research-and-recommendations',
+    label: 'link an existing record as evidence for accepted advice without certifying completion',
+    input: evidence,
+    dependencies: [...base, 'intelligence.recommendations.trace'],
+    confirm:
+      'I verified this record belongs to the recommendation. Linking it does not confirm completion or effectiveness.',
+  },
   {
     id: 'intelligence.recommendations.trace',
     role: 'GARDENER',

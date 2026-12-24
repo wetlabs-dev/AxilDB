@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client'
 
 type DB = Prisma.TransactionClient
 export const reviewedResearchReason = 'Research missing care cadences after integration review'
+export const reviewedDefinitionReason = 'Definition research after signed integration review'
 const terminalJobs = ['COMPLETED', 'SKIPPED', 'CANCELLED', 'EXPIRED', 'FAILED'] as const
 export const jobStatuses = [
   'QUEUED',
@@ -96,7 +97,7 @@ function jobSummary(row: Job) {
     kind: /^[A-Z][A-Z0-9_]{0,99}$/.test(row.jobType) ? row.jobType : 'UNKNOWN',
     // Legacy individual requests share a reason with browser work. Never infer the initiator.
     origin:
-      row.jobType === 'CADENCE_RESEARCH' && row.reason === reviewedResearchReason
+      (row.jobType === 'CADENCE_RESEARCH' && row.reason === reviewedResearchReason) || row.reason === reviewedDefinitionReason
         ? 'REVIEWED_INTEGRATION'
         : row.jobType === 'CADENCE_BULK_RESEARCH'
         ? 'BULK_RESEARCH'

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { cadenceActivities, cadenceUnits } from '../care-cadences'
 import { decisions, jobStatuses, proposalSources } from '../curator-research'
-import { id, scope, type Spec } from './care-review-spec'
+import { change, id, scope, type Spec } from './care-review-spec'
 
 const limit = z.number().int().min(1).max(25).default(10)
 export const jobs = scope.extend({
@@ -80,7 +80,80 @@ const proposal = review.extend({
 })
 const gardener = { role: 'GARDENER', group: 'research-and-recommendations' } as const
 const dependencies = ['plants.instances.read', 'plants.definitions.read', 'intelligence.curator.read']
+const manager = { ...gardener, role: 'MANAGER' } as const
+export const options = scope.extend({ definitionId: id })
+const fields = z.enum([
+  'taxonomy',
+  'husbandry',
+  'references',
+  'authority',
+  'fertilizer',
+  'substrate',
+  'tags',
+  'validation',
+  'aliases',
+  'review',
+])
+const paid = change.extend({
+  definitionId: id,
+  expectedUpdatedAt: z.iso.datetime(),
+  paidResearchConfirmed: z.literal(true),
+})
+export const completeness = paid.extend({ field: fields })
+export const seasonal = paid
+export const consolidation = paid
+const context = [
+  ...dependencies,
+  'collection.definitions.readiness',
+  'plants.taxonomy.read',
+  'media.timeline.read',
+  'care.schedule.read',
+  'substrates.history.read',
+  'collection.authorities.read',
+  'collection.tags.read',
+  'care.guidance.read',
+  'care.repot.windows',
+  'recipes.read',
+  'products.read',
+  'substrates.list',
+]
+const queue = [
+  ...context,
+  'intelligence.research.options.read',
+  'intelligence.research.jobs.read',
+  'intelligence.research.results.read',
+]
 export const specs: Spec[] = [
+  {
+    ...manager,
+    id: 'intelligence.research.options.read',
+    label: 'Check eligible definition research topics and availability without requesting paid work',
+    input: options,
+    output: z.strictObject({
+      definitionId: id,
+      updatedAt: date,
+      available: z.boolean(),
+      fields: z.array(fields),
+      repotting: z.boolean(),
+      consolidation: z.boolean(),
+    }),
+    dependencies: context,
+  },
+  ...(
+    [
+      ['completeness', completeness, 'one missing definition field or fact check'],
+      ['repotting', seasonal, 'seasonal repotting windows'],
+      ['consolidation', consolidation, 'husbandry consolidation suggestions'],
+    ] as const
+  ).map(([kind, input, topic]) => ({
+    ...manager,
+    id: 'intelligence.research.' + kind,
+    label: 'a paid research request for ' + topic,
+    input,
+    dependencies: queue,
+    confirm:
+      'I authorize this one paid research job and temporary provider storage. Any suggested changes require separate review.',
+  })),
   {
     ...gardener,
     id: 'intelligence.research.jobs.read',

@@ -18254,6 +18254,892 @@
       }
     },
     {
+      "id": "intelligence.research.options.read",
+      "permission": "intelligence.research.options.read",
+      "displayName": "Check eligible definition research topics and availability without requesting paid work",
+      "description": "MANAGER access and linked permissions required. Read only.",
+      "category": "Collection intelligence",
+      "method": "POST",
+      "path": "/api/v1/intelligence/research/options/read",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "read",
+      "riskLevel": "low",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "intelligence_research_options_read",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordRead",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "intelligence.curator.read",
+        "collection.definitions.readiness",
+        "plants.taxonomy.read",
+        "media.timeline.read",
+        "care.schedule.read",
+        "substrates.history.read",
+        "collection.authorities.read",
+        "collection.tags.read",
+        "care.guidance.read",
+        "care.repot.windows",
+        "recipes.read",
+        "products.read",
+        "substrates.list"
+      ],
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "definitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "definitionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "definitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "taxonomy",
+                "husbandry",
+                "references",
+                "authority",
+                "fertilizer",
+                "substrate",
+                "tags",
+                "validation",
+                "aliases",
+                "review"
+              ]
+            }
+          },
+          "repotting": {
+            "type": "boolean"
+          },
+          "consolidation": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "definitionId",
+          "updatedAt",
+          "available",
+          "fields",
+          "repotting",
+          "consolidation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "intelligence.research.completeness.preview",
+      "permission": "intelligence.research.completeness.preview",
+      "displayName": "Preview a paid research request for one missing definition field or fact check",
+      "description": "MANAGER access and linked permissions required. Request only explicit changes. Review in AxilDB before committing. Never infer physical events.",
+      "category": "Collection intelligence",
+      "method": "POST",
+      "path": "/api/v1/intelligence/research/completeness/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "intelligence_research_completeness_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "intelligence.curator.read",
+        "collection.definitions.readiness",
+        "plants.taxonomy.read",
+        "media.timeline.read",
+        "care.schedule.read",
+        "substrates.history.read",
+        "collection.authorities.read",
+        "collection.tags.read",
+        "care.guidance.read",
+        "care.repot.windows",
+        "recipes.read",
+        "products.read",
+        "substrates.list",
+        "intelligence.research.options.read",
+        "intelligence.research.jobs.read",
+        "intelligence.research.results.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "definitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "paidResearchConfirmed": {
+            "type": "boolean",
+            "const": true
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "taxonomy",
+              "husbandry",
+              "references",
+              "authority",
+              "fertilizer",
+              "substrate",
+              "tags",
+              "validation",
+              "aliases",
+              "review"
+            ]
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "definitionId",
+          "expectedUpdatedAt",
+          "paidResearchConfirmed",
+          "field"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "intelligence.research.completeness.commit",
+      "permission": "intelligence.research.completeness.commit",
+      "displayName": "Confirm a paid research request for one missing definition field or fact check",
+      "description": "MANAGER access and linked permissions required. Request only explicit changes. Review in AxilDB before committing. Never infer physical events.",
+      "category": "Collection intelligence",
+      "method": "POST",
+      "path": "/api/v1/intelligence/research/completeness/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "intelligence_research_completeness_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "intelligence.curator.read",
+        "collection.definitions.readiness",
+        "plants.taxonomy.read",
+        "media.timeline.read",
+        "care.schedule.read",
+        "substrates.history.read",
+        "collection.authorities.read",
+        "collection.tags.read",
+        "care.guidance.read",
+        "care.repot.windows",
+        "recipes.read",
+        "products.read",
+        "substrates.list",
+        "intelligence.research.options.read",
+        "intelligence.research.jobs.read",
+        "intelligence.research.results.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "intelligence.research.repotting.preview",
+      "permission": "intelligence.research.repotting.preview",
+      "displayName": "Preview a paid research request for seasonal repotting windows",
+      "description": "MANAGER access and linked permissions required. Request only explicit changes. Review in AxilDB before committing. Never infer physical events.",
+      "category": "Collection intelligence",
+      "method": "POST",
+      "path": "/api/v1/intelligence/research/repotting/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "intelligence_research_repotting_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "intelligence.curator.read",
+        "collection.definitions.readiness",
+        "plants.taxonomy.read",
+        "media.timeline.read",
+        "care.schedule.read",
+        "substrates.history.read",
+        "collection.authorities.read",
+        "collection.tags.read",
+        "care.guidance.read",
+        "care.repot.windows",
+        "recipes.read",
+        "products.read",
+        "substrates.list",
+        "intelligence.research.options.read",
+        "intelligence.research.jobs.read",
+        "intelligence.research.results.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "definitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "paidResearchConfirmed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "definitionId",
+          "expectedUpdatedAt",
+          "paidResearchConfirmed"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "intelligence.research.repotting.commit",
+      "permission": "intelligence.research.repotting.commit",
+      "displayName": "Confirm a paid research request for seasonal repotting windows",
+      "description": "MANAGER access and linked permissions required. Request only explicit changes. Review in AxilDB before committing. Never infer physical events.",
+      "category": "Collection intelligence",
+      "method": "POST",
+      "path": "/api/v1/intelligence/research/repotting/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "intelligence_research_repotting_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "intelligence.curator.read",
+        "collection.definitions.readiness",
+        "plants.taxonomy.read",
+        "media.timeline.read",
+        "care.schedule.read",
+        "substrates.history.read",
+        "collection.authorities.read",
+        "collection.tags.read",
+        "care.guidance.read",
+        "care.repot.windows",
+        "recipes.read",
+        "products.read",
+        "substrates.list",
+        "intelligence.research.options.read",
+        "intelligence.research.jobs.read",
+        "intelligence.research.results.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "intelligence.research.consolidation.preview",
+      "permission": "intelligence.research.consolidation.preview",
+      "displayName": "Preview a paid research request for husbandry consolidation suggestions",
+      "description": "MANAGER access and linked permissions required. Request only explicit changes. Review in AxilDB before committing. Never infer physical events.",
+      "category": "Collection intelligence",
+      "method": "POST",
+      "path": "/api/v1/intelligence/research/consolidation/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "intelligence_research_consolidation_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "intelligence.curator.read",
+        "collection.definitions.readiness",
+        "plants.taxonomy.read",
+        "media.timeline.read",
+        "care.schedule.read",
+        "substrates.history.read",
+        "collection.authorities.read",
+        "collection.tags.read",
+        "care.guidance.read",
+        "care.repot.windows",
+        "recipes.read",
+        "products.read",
+        "substrates.list",
+        "intelligence.research.options.read",
+        "intelligence.research.jobs.read",
+        "intelligence.research.results.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "definitionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "paidResearchConfirmed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "definitionId",
+          "expectedUpdatedAt",
+          "paidResearchConfirmed"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "intelligence.research.consolidation.commit",
+      "permission": "intelligence.research.consolidation.commit",
+      "displayName": "Confirm a paid research request for husbandry consolidation suggestions",
+      "description": "MANAGER access and linked permissions required. Request only explicit changes. Review in AxilDB before committing. Never infer physical events.",
+      "category": "Collection intelligence",
+      "method": "POST",
+      "path": "/api/v1/intelligence/research/consolidation/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "intelligence_research_consolidation_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "intelligence.curator.read",
+        "collection.definitions.readiness",
+        "plants.taxonomy.read",
+        "media.timeline.read",
+        "care.schedule.read",
+        "substrates.history.read",
+        "collection.authorities.read",
+        "collection.tags.read",
+        "care.guidance.read",
+        "care.repot.windows",
+        "recipes.read",
+        "products.read",
+        "substrates.list",
+        "intelligence.research.options.read",
+        "intelligence.research.jobs.read",
+        "intelligence.research.results.read"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "intelligence.research.jobs.read",
       "permission": "intelligence.research.jobs.read",
       "displayName": "Find a Curator job or page older jobs with safe retry details",
@@ -19020,6 +19906,239 @@
       }
     },
     {
+      "id": "intelligence.recommendations.evidence.preview",
+      "permission": "intelligence.recommendations.evidence.preview",
+      "displayName": "Preview link an existing record as evidence for accepted advice without certifying completion",
+      "description": "MANAGER access and linked permissions required. Request only explicit changes. Review in AxilDB before committing. Never infer physical events.",
+      "category": "Collection intelligence",
+      "method": "POST",
+      "path": "/api/v1/intelligence/recommendations/evidence/preview",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "intelligence_recommendations_evidence_preview",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "intelligence.recommendations.read",
+        "intelligence.recommendations.trace"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "recordKind": {
+            "type": "string",
+            "enum": [
+              "ISSUE",
+              "DEFINITION",
+              "CARE_EVENT",
+              "GUIDE_RECORD",
+              "CURATOR_JOB"
+            ]
+          },
+          "recordId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "collectionId",
+          "idempotencyKey",
+          "reason",
+          "id",
+          "expectedUpdatedAt",
+          "recordKind",
+          "recordId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "confirmation_required"
+          },
+          "approvalUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewId",
+          "status",
+          "approvalUrl",
+          "expiresAt",
+          "summary",
+          "warnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "intelligence.recommendations.evidence.commit",
+      "permission": "intelligence.recommendations.evidence.commit",
+      "displayName": "Confirm link an existing record as evidence for accepted advice without certifying completion",
+      "description": "MANAGER access and linked permissions required. Request only explicit changes. Review in AxilDB before committing. Never infer physical events.",
+      "category": "Collection intelligence",
+      "method": "POST",
+      "path": "/api/v1/intelligence/recommendations/evidence/commit",
+      "supportedScopes": [
+        "site",
+        "collection"
+      ],
+      "accessType": "write",
+      "riskLevel": "bulk",
+      "defaultGrant": false,
+      "lifecycle": "active",
+      "introduced": "v4",
+      "mcp": {
+        "enabled": true,
+        "toolName": "intelligence_recommendations_evidence_commit",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "handler": "recordChange",
+      "dependencies": [
+        "plants.instances.read",
+        "plants.definitions.read",
+        "intelligence.recommendations.read",
+        "intelligence.recommendations.trace"
+      ],
+      "confirmation": "axildb",
+      "presentation": {
+        "group": "intelligence",
+        "capability": "research-and-recommendations"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "required": [
+          "collectionId",
+          "previewId",
+          "idempotencyKey"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "previewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "const": "committed"
+          }
+        },
+        "required": [
+          "id",
+          "previewId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "intelligence.recommendations.trace",
       "permission": "intelligence.recommendations.trace",
       "displayName": "Trace one recommendation, its browser decision, separately authorized target and feedback revisions",
@@ -19168,7 +20287,8 @@
                   "NONE",
                   "REFERRED",
                   "COMMITTED",
-                  "QUEUED_FOR_RESEARCH"
+                  "QUEUED_FOR_RESEARCH",
+                  "EVIDENCE_LINKED"
                 ]
               },
               "approvedAt": {
@@ -19201,6 +20321,42 @@
                     "anyOf": [
                       {
                         "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "EVIDENCE"
+                              },
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "recordKind": {
+                                "type": "string",
+                                "enum": [
+                                  "ISSUE",
+                                  "DEFINITION",
+                                  "CARE_EVENT",
+                                  "GUIDE_RECORD",
+                                  "CURATOR_JOB"
+                                ]
+                              },
+                              "recordedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "recordKind",
+                              "recordedAt"
+                            ],
+                            "additionalProperties": false
+                          },
                           {
                             "type": "object",
                             "properties": {

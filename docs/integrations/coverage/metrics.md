@@ -6,14 +6,14 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 
 | Area | Total | Applicable | Full | Limited | Partial | Missing | Unverified | Excluded | N/A | Strict | Practical | Partial % | Missing % | Unverified % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All | 504 | 418 | 46 | 366 | 5 | 0 | 1 | 79 | 7 | 11.0% | 98.6% | 1.2% | 0.0% | 0.2% |
+| All | 504 | 418 | 46 | 368 | 3 | 0 | 1 | 79 | 7 | 11.0% | 99.0% | 0.7% | 0.0% | 0.2% |
 | [Core Access](capabilities/core.json) | 49 | 17 | 1 | 15 | 1 | 0 | 0 | 29 | 3 | 5.9% | 94.1% | 5.9% | 0.0% | 0.0% |
 | [Collection Management](capabilities/collection.json) | 66 | 61 | 0 | 61 | 0 | 0 | 0 | 5 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Care & Husbandry](capabilities/care.json) | 65 | 63 | 5 | 57 | 1 | 0 | 0 | 1 | 1 | 7.9% | 98.4% | 1.6% | 0.0% | 0.0% |
 | [Health & Treatments](capabilities/health.json) | 73 | 71 | 10 | 61 | 0 | 0 | 0 | 2 | 0 | 14.1% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Botanical Lifecycle](capabilities/lifecycle.json) | 27 | 24 | 3 | 21 | 0 | 0 | 0 | 2 | 1 | 12.5% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Products & Recipes](capabilities/recipes.json) | 44 | 43 | 2 | 41 | 0 | 0 | 0 | 1 | 0 | 4.7% | 100.0% | 0.0% | 0.0% | 0.0% |
-| [Intelligence & Research](capabilities/intelligence.json) | 47 | 28 | 4 | 22 | 2 | 0 | 0 | 19 | 0 | 14.3% | 92.9% | 7.1% | 0.0% | 0.0% |
+| [Intelligence & Research](capabilities/intelligence.json) | 47 | 28 | 4 | 24 | 0 | 0 | 0 | 19 | 0 | 14.3% | 100.0% | 0.0% | 0.0% | 0.0% |
 | [Media & Documentation](capabilities/media.json) | 75 | 60 | 13 | 45 | 1 | 0 | 1 | 13 | 2 | 21.7% | 96.7% | 1.7% | 0.0% | 1.7% |
 | [Workflows & Automation](capabilities/workflows.json) | 58 | 51 | 8 | 43 | 0 | 0 | 0 | 7 | 0 | 15.7% | 100.0% | 0.0% | 0.0% | 0.0% |
 
@@ -27,10 +27,10 @@ Generated from the [reviewed capabilities](README.md) and the [registry inventor
 | Health & Treatments | 74 | 74 | 19 | 55 |
 | Botanical Lifecycle | 34 | 34 | 10 | 24 |
 | Products & Recipes | 73 | 73 | 18 | 55 |
-| Intelligence & Research | 35 | 35 | 23 | 12 |
+| Intelligence & Research | 44 | 44 | 24 | 20 |
 | Media & Documentation | 44 | 44 | 21 | 23 |
 | Workflows & Automation | 52 | 52 | 14 | 38 |
-| All | 548 | 548 | 165 | 383 |
+| All | 557 | 557 | 166 | 391 |
 
 ## By domain
 
@@ -86,8 +86,8 @@ Each line belongs to the group in its first column.
 | Intelligence & Research · AI assistance | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | — | — | — | — | — |
 | Intelligence & Research · Collection analysis | 13 | 13 | 1 | 12 | 0 | 0 | 0 | 0 | 0 | 7.7% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Intelligence & Research · Collection watches | 5 | 5 | 1 | 4 | 0 | 0 | 0 | 0 | 0 | 20.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| Intelligence & Research · Curator research | 9 | 5 | 1 | 3 | 1 | 0 | 0 | 4 | 0 | 20.0% | 80.0% | 20.0% | 0.0% | 0.0% |
-| Intelligence & Research · Recommendation review | 9 | 4 | 1 | 2 | 1 | 0 | 0 | 5 | 0 | 25.0% | 75.0% | 25.0% | 0.0% | 0.0% |
+| Intelligence & Research · Curator research | 9 | 5 | 1 | 4 | 0 | 0 | 0 | 4 | 0 | 20.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| Intelligence & Research · Recommendation review | 9 | 4 | 1 | 3 | 0 | 0 | 0 | 5 | 0 | 25.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Intelligence & Research · Wishlist Watch | 2 | 1 | 0 | 1 | 0 | 0 | 0 | 1 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Media & Documentation · Care documents | 9 | 5 | 0 | 5 | 0 | 0 | 0 | 4 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
 | Media & Documentation · Collection exhibits | 8 | 4 | 0 | 4 | 0 | 0 | 0 | 4 | 0 | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |

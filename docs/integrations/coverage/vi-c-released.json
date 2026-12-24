@@ -546,5 +546,14 @@
   "plants.identity.registration.preview": "plants.identity.registration.preview POST /api/v1/plants/identity/registration/preview plants_identity_registration_preview",
   "plants.identity.registration.commit": "plants.identity.registration.commit POST /api/v1/plants/identity/registration/commit plants_identity_registration_commit",
   "plants.identity.reidentify.preview": "plants.identity.reidentify.preview POST /api/v1/plants/identity/reidentify/preview plants_identity_reidentify_preview",
-  "plants.identity.reidentify.commit": "plants.identity.reidentify.commit POST /api/v1/plants/identity/reidentify/commit plants_identity_reidentify_commit"
+  "plants.identity.reidentify.commit": "plants.identity.reidentify.commit POST /api/v1/plants/identity/reidentify/commit plants_identity_reidentify_commit",
+  "intelligence.research.options.read": "intelligence.research.options.read POST /api/v1/intelligence/research/options/read intelligence_research_options_read",
+  "intelligence.research.completeness.preview": "intelligence.research.completeness.preview POST /api/v1/intelligence/research/completeness/preview intelligence_research_completeness_preview",
+  "intelligence.research.completeness.commit": "intelligence.research.completeness.commit POST /api/v1/intelligence/research/completeness/commit intelligence_research_completeness_commit",
+  "intelligence.research.repotting.preview": "intelligence.research.repotting.preview POST /api/v1/intelligence/research/repotting/preview intelligence_research_repotting_preview",
+  "intelligence.research.repotting.commit": "intelligence.research.repotting.commit POST /api/v1/intelligence/research/repotting/commit intelligence_research_repotting_commit",
+  "intelligence.research.consolidation.preview": "intelligence.research.consolidation.preview POST /api/v1/intelligence/research/consolidation/preview intelligence_research_consolidation_preview",
+  "intelligence.research.consolidation.commit": "intelligence.research.consolidation.commit POST /api/v1/intelligence/research/consolidation/commit intelligence_research_consolidation_commit",
+  "intelligence.recommendations.evidence.preview": "intelligence.recommendations.evidence.preview POST /api/v1/intelligence/recommendations/evidence/preview intelligence_recommendations_evidence_preview",
+  "intelligence.recommendations.evidence.commit": "intelligence.recommendations.evidence.commit POST /api/v1/intelligence/recommendations/evidence/commit intelligence_recommendations_evidence_commit"
 }

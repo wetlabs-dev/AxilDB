@@ -1204,6 +1204,14 @@
     "operation": "intelligence.profiles.preview"
   },
   {
+    "sha256": "cfedec8e886f735b26632ecb6ced2c4e0eceeeac49f74a3558fc1358e6ba29ec",
+    "operation": "intelligence.recommendations.evidence.commit"
+  },
+  {
+    "sha256": "5974b28f97a314a2a3c15b56a7b56f0be2b6b6f2dd52418f2d24903e2d1cfdab",
+    "operation": "intelligence.recommendations.evidence.preview"
+  },
+  {
     "sha256": "b2a71e669554b9c7156fa79ee52ffe0588f1f2ba0ddef0ea915725f7dfd48d48",
     "operation": "intelligence.recommendations.feedback.commit"
   },
@@ -1220,12 +1228,40 @@
     "operation": "intelligence.recommendations.submit"
   },
   {
-    "sha256": "ef5d1a72628c4be26b03cfa32e450a7d3af608498446ff4833ffd81744f11c9f",
+    "sha256": "caab2aa9b8e3252ac7498e14b097e81cf5e8fbee56ebbdf9a6f084fc7c34be6b",
     "operation": "intelligence.recommendations.trace"
+  },
+  {
+    "sha256": "1a4afb68f2f8225139e85bf0a82b4790ebc121e325829a4c1bdf239ff6f89078",
+    "operation": "intelligence.research.completeness.commit"
+  },
+  {
+    "sha256": "c4561b7df1b23899a0bd1c783817450fa8044228f82011963dbe8b9ab8a2032b",
+    "operation": "intelligence.research.completeness.preview"
+  },
+  {
+    "sha256": "61e05e548b6a0bdf04b1dacd850960f039089aac9546b9b4e1b9a6491219eaa8",
+    "operation": "intelligence.research.consolidation.commit"
+  },
+  {
+    "sha256": "218450dd613f4ddd2b5d7d8de5b62ae91a6e4600e1225d02675fcf2508f63515",
+    "operation": "intelligence.research.consolidation.preview"
   },
   {
     "sha256": "d5466eaae826286521f7cd93e12fb98cb0db72c45eda16fd2e8bf6966863aeb7",
     "operation": "intelligence.research.jobs.read"
+  },
+  {
+    "sha256": "d02dcf6332f67e62e760901b4c3885c43f5f7f60012f3934cc0155c39fb1b682",
+    "operation": "intelligence.research.options.read"
+  },
+  {
+    "sha256": "eb4fb83cd3e8d87929f2af8847dac4d769472598c970e56f5bd8b6a0e3c52187",
+    "operation": "intelligence.research.repotting.commit"
+  },
+  {
+    "sha256": "c134ae38f8128d5bed37dd88cb56849a3345437e70f1e7f6a03a2ab5ac6e25d1",
+    "operation": "intelligence.research.repotting.preview"
   },
   {
     "sha256": "301cb4d09abc0e8d8e0b5fca57d7b6def9ffceddf3b80a118375a5271f0c02d2",

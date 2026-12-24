@@ -504,6 +504,16 @@ function references(raw: unknown) {
   const values = Array.isArray(raw) ? raw : [raw]
   return values.map((v) => schema.attribution.parse(v))
 }
+import {link as implementationLink} from './integrations/review-feedback-contracts'
+function implementationStatus(raw:unknown,definitionId:string|null){
+ const link=implementationLink.safeParse(raw)
+ if(!link.success||link.data.definitionId!==definitionId)return 'UNAVAILABLE'
+ switch(link.data.target.kind){
+  case 'EVIDENCE':return 'EVIDENCE_LINKED'
+  case 'RESEARCH_JOB':return 'QUEUED_FOR_RESEARCH'
+  default:return 'COMMITTED'
+ }
+}
 export async function inbox(db: DB, collectionId: string, offset = 0) {
   const rows = await db.aiCuratorSuggestion.findMany({
     where: {
@@ -537,7 +547,7 @@ export async function inbox(db: DB, collectionId: string, offset = 0) {
       updatedAt: r.updatedAt.toISOString(),
       implementation:
         r.targetEntityType === 'IMPLEMENTATION'
-          ? 'COMMITTED'
+          ? implementationStatus(r.currentValue,r.plantDefinitionId)
           : implementations.find((i) => i.recoveryKey === 'advice:' + r.id)
               ?.status ?? null,
       corroboration: references(r.supportingReferences)

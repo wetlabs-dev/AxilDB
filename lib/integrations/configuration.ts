@@ -5,7 +5,7 @@ import {selfAccess,selfScope,preferences,preparePreferences,resolveLabel} from '
 import {observationAccess} from './review-activity'
 import { acquiredPot } from '../acquired-pot'
 import { potChange } from './record-contracts'
-import { feedbackAccess, linkImplementation } from './review-feedback'
+import { evidenceAccess, feedbackAccess, linkImplementation } from './review-feedback'
 import { proposal } from './intelligence-contracts'
 import {cadenceActivities} from '../care-cadences'
 import {reconcileCareAdjustment} from '../care-cadence-service'
@@ -105,6 +105,7 @@ async function sessionAccess(db:DB,ctx:IntegrationContext,op:Operation,input:unk
     if (current.status !== 'RECORDED' || current.view.id !== p.id) return fail(409, 'review_purchase_links')
   }
   if(op.id.startsWith('activity.observations.'))return observationAccess(db,ctx,op.id,input)
+  if (op.id.startsWith('intelligence.recommendations.evidence.')) return evidenceAccess(db, ctx, input)
   if (op.id.startsWith('intelligence.recommendations.feedback.')) return feedbackAccess(db, ctx, input)
   if (!op.id.startsWith('health.session.')) return
   const {collectionId,photoId,treatmentId}=session.parse(input)

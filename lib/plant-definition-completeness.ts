@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { Prisma } from '@prisma/client'
 import { environmentalHusbandryFields, husbandrySections } from '@/lib/husbandry'
 
 export const PLANT_DEFINITION_COMPLETENESS_WEIGHTS = {
@@ -161,7 +161,7 @@ function noFertilizerRecommended(guide?: GuideRow) {
   return /\b(no fertilizer|do not fertili[sz]e|unfertili[sz]ed|fertilizer not recommended|not applicable)\b/.test(guidance)
 }
 
-function completenessDefinitions(prisma: PrismaClient, where: { collectionId?: string | null; ids?: string[] }) {
+function completenessDefinitions(prisma: Prisma.TransactionClient, where: { collectionId?: string | null; ids?: string[] }) {
   return prisma.plantDefinition.findMany({
     where: {
       ...(where.collectionId !== undefined ? { collectionId: where.collectionId } : {}),
@@ -182,7 +182,7 @@ function completenessDefinitions(prisma: PrismaClient, where: { collectionId?: s
   })
 }
 
-function completenessGuides(prisma: PrismaClient, collectionId: string | null | undefined, definitionIds: string[]) {
+function completenessGuides(prisma: Prisma.TransactionClient, collectionId: string | null | undefined, definitionIds: string[]) {
   return prisma.plantHusbandryGuide.findMany({
     where: collectionId === null
       ? { OR: [{ plantDefinitionId: { in: definitionIds } }, { collectionId: null }] }
@@ -192,7 +192,7 @@ function completenessGuides(prisma: PrismaClient, collectionId: string | null | 
 }
 
 export async function evaluatePlantDefinitionCompletenessBatch(
-  prisma: PrismaClient,
+  prisma: Prisma.TransactionClient,
   options: { collectionId?: string | null; definitionIds?: string[] },
 ) {
   const definitions = await completenessDefinitions(prisma, { collectionId: options.collectionId, ids: options.definitionIds })
@@ -224,7 +224,7 @@ export async function evaluatePlantDefinitionCompletenessBatch(
   return results
 }
 
-export async function evaluatePlantDefinitionCompleteness(prisma: PrismaClient, definitionId: string, collectionId?: string | null) {
+export async function evaluatePlantDefinitionCompleteness(prisma: Prisma.TransactionClient, definitionId: string, collectionId?: string | null) {
   const results = await evaluatePlantDefinitionCompletenessBatch(prisma, { definitionIds: [definitionId], collectionId })
   const result = results.get(definitionId)
   if (!result) throw new Error('Plant definition not found.')

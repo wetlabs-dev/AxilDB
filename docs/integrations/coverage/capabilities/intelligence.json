@@ -393,16 +393,26 @@
     ],
     "operations": [
       "intelligence.cadences.preview",
-      "intelligence.cadences.commit"
+      "intelligence.cadences.commit",
+      "intelligence.research.options.read",
+      "intelligence.research.completeness.preview",
+      "intelligence.research.completeness.commit",
+      "intelligence.research.repotting.preview",
+      "intelligence.research.repotting.commit",
+      "intelligence.research.consolidation.preview",
+      "intelligence.research.consolidation.commit"
     ],
-    "coverage": "partial",
-    "detail": "Only MISSING_CADENCES for one enabled local definition. Checks worker read privilege, budgets, missing activities, duplicates and rolling day limit. Native Research now also queues completeness, repotting windows and husbandry consolidation. Commit queues work only.",
+    "coverage": "limited",
+    "detail": "Request one eligible completeness topic, seasonal repotting review, husbandry consolidation review or missing cadences. Each request has its own preview. Paid definition work requires an explicit acknowledgement, provider availability, worker access, duplicate and budget checks. Suggestions need separate review. No external bulk scheduling or provider configuration.",
     "authority": "Manager with MFA, both collection permissions, dependencies and separate browser approval. Curator read required.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/ai-curator.ts",
       "lib/integrations/configuration.ts",
-      "scripts/check-integrations-intelligence.ts"
+      "scripts/check-integrations-intelligence.ts",
+      "lib/integrations/definition-research.ts",
+      "lib/integrations/review-research.ts",
+      "scripts/check-integrations-followthrough.ts"
     ],
     "backlog": [
       "B-INT-04"
@@ -688,11 +698,13 @@
       "intelligence.cadences.preview",
       "intelligence.cadences.commit",
       "intelligence.recommendations.read",
-      "intelligence.recommendations.trace"
+      "intelligence.recommendations.trace",
+      "intelligence.recommendations.evidence.preview",
+      "intelligence.recommendations.evidence.commit"
     ],
-    "coverage": "partial",
-    "detail": "New reviewed changes retain the exact target for matching guide bounds, cadence override, watch end or missing-cadence job. Legacy targets may be unavailable. Other remedies remain manual.",
-    "authority": "Separate domain and implementation approvals remain required. Managers approve guide and paid research work. Tracing requires Gardener, MFA and all applicable source grants.",
+    "coverage": "limited",
+    "detail": "Trace reviewed guide, cadence override, watch end and missing-cadence job changes. Managers can separately link post-acceptance issue, definition, care event, local guide or reviewed Curator job evidence to matching advice. Links are evidence only. No automatic remedies, certification of effectiveness or inferred legacy links.",
+    "authority": "Separate domain and implementation approvals remain required. Managers approve guide and paid research work. Tracing requires Gardener, MFA and all applicable source grants. A manager with explicit browser approval and the relevant source grant links evidence.",
     "evidence": [
       "lib/collection-intelligence.ts",
       "lib/integrations/intelligence-contracts.ts",
@@ -701,7 +713,8 @@
       "lib/integrations/registry.ts",
       "app/account/integrations/review/[id]/page.tsx",
       "lib/integrations/review-feedback.ts",
-      "scripts/check-integrations-feedback.ts"
+      "scripts/check-integrations-feedback.ts",
+      "scripts/check-integrations-followthrough.ts"
     ],
     "backlog": [
       "B-INT-05"

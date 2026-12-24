@@ -1,5 +1,7 @@
 # AxilDB external integrations
 
+[Phase VII-C](coverage/phase-vii-c.md) adds reviewed definition research and recommendation evidence. All nine permissions start disabled.
+
 [Phase VII-B](coverage/phase-vii-b.md) adds local identity profiles, reported registration evidence and linked accession review. All seven permissions start disabled.
 
 [Phase VII-A](coverage/phase-vii-a.md) adds reviewed purchases, order corrections and provenance decisions. All eight permissions start disabled.

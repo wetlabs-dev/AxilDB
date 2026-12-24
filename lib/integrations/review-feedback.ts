@@ -3,6 +3,7 @@ import { version, type Proposal } from './record-review'
 import { fail } from './contracts'
 import { requireCollectionScope } from './mutations'
 import { operations } from './registry'
+import { researchResults, reviewedDefinitionReason } from '../curator-research'
 import { decide } from '../collection-intelligence'
 import { proposal } from './intelligence-contracts'
 import { attribution } from './health-records'
@@ -81,6 +82,7 @@ async function recommendation(
       currentValue: true,
       suggestedValue: true,
       targetField: true,
+      reviewedAt: true,
       reviewNote: true,
       expiresAt: true,
     },
@@ -114,6 +116,9 @@ async function recommendation(
   if (referral) sources.add('intelligence.curator.read')
   if (link) {
     switch (link.target.kind) {
+      case 'EVIDENCE':
+        sources.add(evidenceTypes[link.target.recordKind].permission)
+        break
       case 'GUIDE':
         sources.add('intelligence.environment.read')
         break
@@ -124,13 +129,150 @@ async function recommendation(
         sources.add('care.inspections.read')
     }
   }
+  await authorizeSources(db, ctx, collectionId, sources)
+  return { row, definitionId, advice, referral, link }
+}
+
+async function authorizeSources(db: DB, ctx: Context, collectionId: string, sources: Set<string>) {
   for (const name of sources) {
     const op = operations.find((o) => o.id === name)
     if (!op) return fail(403, 'operation_denied')
     await requireCollectionScope(db, ctx, op, collectionId)
     for (const dep of op.dependencies ?? []) sources.add(dep)
   }
-  return { row, definitionId, advice, referral, link }
+}
+
+const evidenceTypes = {
+  ISSUE: { topic: 'HEALTH', permission: 'care.issues.read' },
+  DEFINITION: { topic: 'BOTANY', permission: 'plants.taxonomy.read' },
+  CARE_EVENT: { topic: 'CARE', permission: 'care.history.read' },
+  GUIDE_RECORD: { topic: 'ENVIRONMENT', permission: 'care.guidance.read' },
+  CURATOR_JOB: { topic: 'RESEARCH', permission: 'intelligence.research.results.read' },
+} as const
+type Kind = keyof typeof evidenceTypes
+export async function evidenceAccess(db: DB, ctx: Context, input: unknown) {
+  const p = s.evidence.parse(input)
+  await authorizeSources(db, ctx, p.collectionId, new Set([evidenceTypes[p.recordKind].permission]))
+}
+
+async function sourceRecord(db: DB, collectionId: string, definitionId: string, kind: Kind, id: string) {
+  const plant = { collectionId, plantDefinitionId: definitionId, status: 'ACTIVE' }
+  switch (kind) {
+    case 'ISSUE':
+      return db.plantIssue.findFirst({
+        where: { id, plant },
+        select: { ...fields, plantInstanceId: true, version: true },
+      })
+    case 'DEFINITION':
+      return id === definitionId
+        ? db.plantDefinition.findFirst({ where: { id, collectionId }, select: { id: true, updatedAt: true } })
+        : null
+    case 'GUIDE_RECORD':
+      return db.plantHusbandryGuide.findFirst({
+        where: { id, collectionId, plantDefinitionId: definitionId, sourcePlantDefinitionId: null },
+        select: { id: true, updatedAt: true },
+      })
+    case 'CARE_EVENT': {
+      const event = await db.plantCareEvent.findFirst({
+        where: { id, collectionId, plantInstance: plant },
+        select: { id: true, plantInstanceId: true, performedAt: true, eventType: true },
+      })
+      return event && { ...event, updatedAt: event.performedAt }
+    }
+    case 'CURATOR_JOB': {
+      const job = await db.aiCuratorJob.findFirst({
+        where: {
+          id,
+          collectionId,
+          plantDefinitionId: definitionId,
+          targetEntityType: 'PLANT_DEFINITION',
+          targetEntityId: definitionId,
+          reason: reviewedDefinitionReason,
+          phase: { in: ['ENRICHMENT', 'REVIEW'] },
+        },
+        select: { ...fields, createdAt: true, jobType: true, targetField: true },
+      })
+      if (!job) return null
+      const results = await researchResults(db, { collectionId, jobId: id, limit: 1 })
+      return { ...job, suggestion: results?.suggestion ?? null }
+    }
+  }
+}
+
+async function reviewEvidence(db: DB, ctx: Context, input: unknown): Promise<Proposal> {
+  const p = s.evidence.parse(input)
+  const { collectionId, recordKind, recordId } = p
+  await evidenceAccess(db, ctx, p)
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'advice:' + collectionId},0))`
+  const { row, advice, definitionId, referral } = await recommendation(db, ctx, p)
+  version(row, p.expectedUpdatedAt)
+  if (
+    row.status !== 'ACCEPTED' ||
+    !row.reviewedAt ||
+    row.targetEntityId ||
+    referral ||
+    advice.cadence ||
+    evidenceTypes[recordKind].topic !== advice.topic
+  )
+    return fail(409, 'recommendation_unavailable')
+  const source = await sourceRecord(db, collectionId, definitionId, recordKind, recordId)
+  if (
+    !source ||
+    ('createdAt' in source ? source.createdAt : source.updatedAt) < row.reviewedAt ||
+    source.updatedAt > new Date()
+  )
+    return fail(409, 'evidence_unavailable')
+  const target = { kind: 'EVIDENCE', id: recordId, recordKind, recordedAt: source.updatedAt.toISOString() }
+  return {
+    state: { row, source },
+    summary: [
+      'Accepted advice · ' + advice.title,
+      'Definition · ' + definitionId + ' · ' + advice.topic,
+      'Evidence · ' + recordKind + ' · ' + recordId + ' · ' + target.recordedAt,
+      ...('plantInstanceId' in source ? ['Accession · ' + source.plantInstanceId] : []),
+      ...('status' in source ? ['Status · ' + source.status] : []),
+      ...('eventType' in source ? ['Activity · ' + source.eventType] : []),
+      ...('jobType' in source ? ['Job · ' + source.jobType] : []),
+    ],
+    warnings: [
+      'Only this association will be recorded. No domain change or physical action will be performed.',
+    ],
+    save: async (previewId) => {
+      const approval = await db.integrationMutationPreview.findUniqueOrThrow({
+        where: { id: previewId, collectionId, approvedAt: { not: null } },
+        select: { approvedAt: true },
+      })
+      const currentValue = s.link.parse({
+        version: 1,
+        definitionId,
+        target,
+        approvedAt: approval.approvedAt!.toISOString(),
+        committedAt: new Date().toISOString(),
+      })
+      await db.aiCuratorSuggestion.update({
+        where: {
+          id: row.id,
+          collectionId,
+          status: 'ACCEPTED',
+          updatedAt: row.updatedAt,
+          targetEntityId: null,
+        },
+        data: { targetEntityType: 'IMPLEMENTATION', targetEntityId: previewId, currentValue },
+      })
+      await db.auditLog.create({
+        data: {
+          collectionId,
+          userId: ctx.user.id,
+          action: 'INTELLIGENCE_REVIEW',
+          entityType: 'AiCuratorSuggestion',
+          entityId: p.id,
+          summary: 'EVIDENCE_LINKED',
+          metadata: JSON.stringify({ previewId, target, reason: p.reason }),
+        },
+      })
+      return { id: p.id }
+    },
+  }
 }
 
 // Recheck conditional source grants even when a retry would return a cached receipt.
@@ -173,6 +315,24 @@ async function implementation(
   const current = { ...empty, execution: 'COMMITTED', approvedAt, committedAt, target, result: 'CURRENT' }
   const plant = { collectionId, plantDefinitionId: definitionId, status: 'ACTIVE' }
   const id = target.id
+  if (target.kind === 'EVIDENCE') {
+    const linked = { ...current, execution: 'EVIDENCE_LINKED' }
+    if (evidenceTypes[target.recordKind].topic !== advice.topic || advice.cadence)
+      return { ...linked, result: 'UNAVAILABLE' }
+    const source = await sourceRecord(db, collectionId, definitionId, target.recordKind, id)
+    reviewState?.push(source)
+    if (!source) return { ...linked, result: 'UNAVAILABLE' }
+    if ('suggestion' in source) {
+      const item = source.suggestion
+      return {
+        ...linked,
+        result: 'JOB',
+        jobStatus: s.jobStatus.catch('UNKNOWN').parse(source.status),
+        proposals: item ? [{ id: item.id, status: item.decision, updatedAt: item.version }] : [],
+      }
+    }
+    return { ...linked, result: source.updatedAt.toISOString() === target.recordedAt ? 'CURRENT' : 'CHANGED' }
+  }
   if (target.kind === 'RESEARCH_JOB') {
     if (advice.topic !== 'RESEARCH') return missing
     const job = await db.aiCuratorJob.findFirst({
@@ -304,6 +464,7 @@ export async function read(db: DB, ctx: Context, _op: string, input: unknown) {
 }
 
 export async function review(db: DB, ctx: Context, _op: string, input: unknown): Promise<Proposal> {
+  if (_op === 'intelligence.recommendations.evidence') return reviewEvidence(db, ctx, input)
   const p = s.feedback.parse(input)
   const record = await recommendation(db, ctx, p)
   const { row, advice } = record
