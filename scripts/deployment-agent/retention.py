@@ -94,6 +94,12 @@ def artifact(root, path):
 def image_candidates(folder, record, tags, protected):
     found = []
     for role, key in [('incoming', 'next'), ('recovery', 'previous')]:
+        if record[key].get('manual'):
+            tag=f'axildb-phase2-manual:{role}-{folder}'
+            image=record[key]['manual']
+            require(IMAGE.fullmatch(image) and tags.get(tag,image)==image, 'Renderer identity changed')
+            if tag in tags and tag not in protected and image not in protected:
+                found.append((tag,image))
         for kind in KINDS:
             tag = f'axildb-phase2-{kind}:{role}-{folder}'
             image = record[key]['ids'][kind]
@@ -244,6 +250,7 @@ def candidates(root, policy, days, live, journal, tags, used, now, floor=3, acti
     protected = set(used)
     keep = {journal['folder']}
     for release in (live, journal['previous'], journal['next'], journal['original']):
+        protected.add(release.get('manual'))
         protected.update(release['ids'].values())
         protected.update(release['tags'].values())
         for tag in release['tags'].values():
@@ -267,6 +274,7 @@ def candidates(root, policy, days, live, journal, tags, used, now, floor=3, acti
     for folder, data, _ in folders:
         if data and folder.name in keep:
             for key in ('next', 'previous'):
+                protected.add(data[key].get('manual'))
                 protected.update(data[key]['ids'].values())
     reasons = {}
     for tag,image in tags.items():
@@ -284,6 +292,7 @@ def candidates(root, policy, days, live, journal, tags, used, now, floor=3, acti
             data=json.loads((root/folder_name/'result.json').read_text())
             # Preserve enough intact pairs even if some newer records have lost tags.
             for key in ('next','previous'):
+                protected.add(data[key].get('manual'))
                 protected.update(data[key]['ids'].values())
             if all(tags.get(f'axildb-phase2-{kind}:{role}-{folder_name}')==data[key]['ids'][kind]
                    for role,key in [('incoming','next'),('recovery','previous')] for kind in KINDS):

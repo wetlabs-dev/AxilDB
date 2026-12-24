@@ -309,6 +309,9 @@ def runtime_file(source,output):
     marker='FROM base AS runtime\n'
     recipe=template.read_text()
     require(recipe.count(marker)==1,'Missing runtime stage')
+    if (source/'docs/tools/manual-native.ts').is_file():
+        from manual_capture import RECIPE
+        recipe += RECIPE
     output.write_text(recipe.replace(marker,marker+PATCH))
 
 
@@ -334,7 +337,7 @@ def rebuild(folder,revision,role,dependency_revision=None):
     runtime_file(source,recipe)
     refresh=secrets.token_hex(16)
     with TemporaryDirectory(prefix='axildb-build-') as tmp:
-        for kind in KINDS:
+        for kind in KINDS + (('manual',) if (source/'docs/tools/manual-native.ts').is_file() else ()):
             tag='axildb-phase2-'+kind+':'+role+'-'+folder.name
             run('docker','build','--pull','--no-cache-filter','base,runtime,backup' if kind=='backup' else 'base,runtime',
                 '-f',recipe,'--build-arg','AXIL_REFRESH='+refresh,'--target',kind,'--build-arg','GIT_COMMIT='+revision,'-t',tag,source,
@@ -342,6 +345,9 @@ def rebuild(folder,revision,role,dependency_revision=None):
             version['tags'][kind]=tag
             version['ids'][kind]=run('docker','image','inspect','--format','{{.Id}}',tag)
             verify_packages(role+' '+kind,version['ids'][kind])
+    if 'manual' in version['ids']:
+        version['manual']=version['ids'].pop('manual')
+        version['tags'].pop('manual')
     check_images(version)
     require(run('docker','run','--rm','--network','none',version['tags']['runner'],'cat','/app/REVISION')
             ==revision,'Image revision mismatch')
@@ -349,15 +355,17 @@ def rebuild(folder,revision,role,dependency_revision=None):
 
 
 def verify_pair(folder,new,recovery):
-    inventory,_=scan(folder,dict(new,source=dict(images=recovery['ids'])))
+    def images_for(release):
+        return {**release['ids'],**({'manual':release['manual']} if release.get('manual') else {})}
+    inventory,_=scan(folder,dict(new,ids=images_for(new),source=dict(images=images_for(recovery))))
     report=folder/'assessment/inventory.json'
     require(digest(report)==inventory,'Runtime scan inventory changed')
     data=json.loads(report.read_text())
     images=data['images']
     expected={}
     for prefix,release in [('',new),('previous-',recovery)]:
-        for kind in KINDS:
-            expected.setdefault(release['ids'][kind],[]).append(prefix+kind)
+        for kind,image_id in images_for(release).items():
+            expected.setdefault(image_id,[]).append(prefix+kind)
     require(data['revision']==new['revision'] and set(images)==set(expected),'Incomplete runtime image inventory')
     blocked=[]
     for image,names in expected.items():
@@ -377,6 +385,9 @@ def build(folder,old,target):
         require(digest(folder/'incoming'/name)==digest(folder/'recovery'/name)==BUILD_INPUTS[name],
                 'Runtime build inputs differ')
     verify_pair(folder,new,recovery)
+    if new.get('manual'):
+        from manual_capture import capture
+        capture(new['manual'],target)
     check_images(recovery)
     check_images(new)
     return new,dict(old,**recovery)
@@ -501,7 +512,7 @@ def cleanup(revision,progress):
 
 def handle(req,progress):
     action=req.get('action')
-    fields={'storage':{'actor','policy','days'},'retain':{'actor','job','approval','confirmed'},
+    fields={'manual':{'actor','target'},'storage':{'actor','policy','days'},'retain':{'actor','job','approval','confirmed'},
             'cleanup':{'actor','job','confirmed'},'check':set(),'reconcile':{'target','job'},'review':{'actor','target'},'apply':{'actor','target','approval','job'}}
     if action=='retain' and 'retirement' in req:
         fields['retain'].update(('retirement','recoveryVerified'))
@@ -527,6 +538,13 @@ def handle(req,progress):
     if JOURNAL.exists():
         require(json.loads(JOURNAL.read_text())['step'] in ('restored','live'),'Resolve routine maintenance first')
     revision=json.loads(PLAN.read_text())['revision']
+    if action=='manual':
+        from manual_capture import capture
+        require(revision==req['target'],'Installed revision changed')
+        live(revision=revision)
+        image=json.loads(PLAN.read_text()).get('manual')
+        require(isinstance(image,str),'Screenshot renderer unavailable')
+        return capture(image,revision)
     if action in ('storage','retain'):
         import retention
         return retention.handle(sys.modules[__name__], req, progress, revision)

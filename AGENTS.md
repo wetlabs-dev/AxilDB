@@ -29,3 +29,7 @@ Exercise the isolated rehearsal in scripts/deployment-agent/phase2.py after buil
 ## Feature deployment
 
 All future feature releases must be deployable end to end from the web application’s Updates interface on the hardened Phase II installation. Include required schema migrations, least-privilege grants, background services, backup verification, recovery and visible progress in the supported update workflow. Verify the upgrade from the currently deployed baseline and rehearse rollback before marking a feature release ready. A feature that requires manual VM commands is blocked for release until the updater supports it. Security mitigations may use separate owner-operated procedures. Preserve the current guard until a reviewed Phase II updater replaces the legacy path.
+
+## Release notes
+
+For every user-facing or administrator-facing change, follow [the change-log procedure](docs/CHANGE_LOG.md) in the same pull request. Update `lib/change-log.ts` with one categorized heading and plain-English explanation per distinct change. Preserve published edition IDs and backfill missing links to merged commits. Run `node --import tsx docs/tools/check-change-log.ts` and verify the dashboard and Help views. Explain any omission in the review.

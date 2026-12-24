@@ -16,12 +16,13 @@ PROJECT = 'axilp29d489389732a051b'
 
 def request(payload, report=None):
     with socket.socket(socket.AF_UNIX) as conn:
-        conn.settimeout(10800 if report else 150)
+        manual = payload.get('action')=='manual'
+        conn.settimeout(10800 if report else 260 if manual else 150)
         conn.connect(SOCKET)
         conn.sendall(json.dumps(payload).encode()+b'\n')
         with conn.makefile('rb') as stream:
             while True:
-                line = stream.readline(65536)
+                line = stream.readline(32000000 if manual else 65536)
                 if not line:
                     raise RuntimeError('Host update service interrupted. Check the host journal.')
                 reply = json.loads(line)
@@ -66,7 +67,7 @@ class WebAgent(Agent):
         op=req.get('operation')
         if op in ('NOTIFICATIONS','JOB','EVENTS','STATUS'):
             return super().dispatch(req)
-        fields={'STORAGE_REVIEW':{'policy','days'},'STORAGE_APPLY':{'confirmed','requestId','approval','retirement','recoveryVerified'},
+        fields={'MANUAL_CAPTURE':{'revision'},'STORAGE_REVIEW':{'policy','days'},'STORAGE_APPLY':{'confirmed','requestId','approval','retirement','recoveryVerified'},
                 'CLEAN_BUILD_CACHE':{'confirmed','requestId'},'CHECK_UPDATES':set(),'RECOVERY_OPTIONS':{'jobId'},'RECONCILE':{'jobId','confirmed'},'PREFLIGHT':{'revision'},
                 'START_UPGRADE':{'revision','requestId','migrationApproval'}}
         actor=req.get('actor')
@@ -119,6 +120,10 @@ class WebAgent(Agent):
         target=req.get('revision')
         if op!='CHECK_UPDATES' and (not isinstance(target,str) or not SHA.fullmatch(target)):
             raise ValueError('Invalid revision')
+        if op=='MANUAL_CAPTURE':
+            if self.store.active():
+                raise RuntimeError('Resolve active maintenance first.')
+            return request(dict(action='manual',actor=actor,target=target))
         if op=='START_UPGRADE':
             key=req.get('requestId')
             if not isinstance(key,str) or not re.fullmatch('[a-f0-9-]{32,36}',key):

@@ -1,3 +1,4 @@
+import { latest } from '../../lib/change-log'
 import assert from 'node:assert/strict'
 import { randomBytes, createHash } from 'node:crypto'
 import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
@@ -77,14 +78,40 @@ async function main() {
     })
     await page.goto(home, { waitUntil: 'networkidle' })
     await dismiss.waitFor()
+    const banner = page.getByRole('complementary', { name: 'What’s new' })
+    for (const note of latest.notes) {
+      await banner.getByText(note.title, { exact: true }).waitFor()
+      await banner.getByText(note.description, { exact: true }).waitFor()
+    }
+    assert.equal(await banner.locator('li').count(), latest.notes.length)
     await shot('dashboard')
+    await page.setViewportSize({ width: 390, height: 844 })
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await shot('banner-mobile')
+    await page.setViewportSize({ width: 1280, height: 720 })
     await page.getByText('Read the change log').click()
-    await page.getByRole('heading', { name: 'A growing guide to AxilDB' }).waitFor()
+    await page.getByRole('heading', { name: latest.title }).waitFor()
     await shot('changes')
+    const filter = page.getByLabel('Change category')
+    await filter.selectOption('Bug fix')
+    await page.locator('article li').first().waitFor()
+    assert.equal(
+      await page.locator('article li').count(),
+      await page.locator('article').getByText('Bug fix', { exact: true }).count()
+    )
+    await filter.selectOption('')
+    await page.getByRole('button', { name: /Review related changes together/ }).click()
+    await page.getByRole('heading', { name: 'Review related changes together' }).waitFor()
+    await shot('changes-linked')
     const search = page.getByRole('searchbox', { name: 'Search updates' })
     await search.fill('a32d43a')
     await page.getByRole('button', { name: /AxilDB takes root/ }).click()
+    await page.waitForURL(/release=2026-05-14/)
     await page.getByRole('heading', { name: 'AxilDB takes root' }).waitFor()
+    assert.equal(
+      await page.locator('article a').first().getAttribute('href'),
+      'https://github.com/wetlabs-dev/AxilDB/commit/a32d43a0a64d1c800ce6a9f0e58e25ae348989c9'
+    )
     await page.reload({ waitUntil: 'networkidle' })
     await page.getByRole('heading', { name: 'AxilDB takes root' }).waitFor()
     await page.getByRole('button', { name: 'Newer' }).click()
@@ -92,7 +119,7 @@ async function main() {
     await page.setViewportSize({ width: 390, height: 844 })
     await search.fill('Wishlist Watch')
     await page.getByRole('button', { name: /Wishlist Watch/ }).click()
-    await page.getByRole('heading', { name: 'Wishlist Watch' }).waitFor()
+    await page.getByRole('heading', { name: 'Wishlist Watch', level: 2 }).waitFor()
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await shot('changes-mobile')
     await search.fill('never-matches-123')

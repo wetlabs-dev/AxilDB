@@ -1,3 +1,4 @@
+import { ChangeList } from './ChangeList'
 import { ArrowRight, Sprout, X } from 'lucide-react'
 import Link from 'next/link'
 import { revalidatePath } from 'next/cache'
@@ -32,9 +33,9 @@ export async function UpdateBanner({ userId }: { userId: string }) {
       <span className="hidden rounded-full bg-[var(--ax-surface)] p-3 text-[var(--ax-primary)] sm:block">
         <Sprout aria-hidden size={29} />
       </span>
-      <div className="flex-1">
+      <div className="min-w-0 flex-1">
         <h2 className="font-serif text-2xl font-semibold">Here’s what’s new</h2>
-        <p className="mt-1 max-w-3xl">{latest.summary}</p>
+        <ChangeList notes={latest.notes} compact />
         <Link
           className="mt-2 inline-flex items-center gap-2 font-semibold text-[var(--ax-primary)] hover:underline"
           href={'/help/changes?release=' + latest.id}

@@ -1,30 +1,133 @@
-// Add newest first. Keep published IDs stable, including across rebuilds and rollbacks.
-export const editions = [
+export const categories = [
+  'New feature',
+  'Feature upgrade',
+  'Bug fix',
+  'Administration',
+  'Security hardening',
+  'Performance',
+  'Documentation',
+] as const
+export type Category = (typeof categories)[number]
+export type Change = { category: Category; title: string; description: string; commits: string[] }
+export type Edition = { id: string; date: string; title: string; notes: Change[] }
+
+const plans = '71c3f7ea6d92747c1bf045e1595f282143331048'
+const manual = 'a7448a7ecff2cff778b8b55e5bd4b3ed0211de10'
+const merge = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
+
+// Prepend new entries here. See docs/CHANGE_LOG.md. Keep published IDs stable.
+export const editions: Edition[] = [
+  {
+    id: 'detailed-updates',
+    date: '2026-12-24',
+    title: 'See what changed at a glance',
+    notes: [
+      {
+        category: 'Administration',
+        title: 'Refresh Help screenshots on this server',
+        description:
+          'Choose Rebuild screenshots in Server Management. AxilDB updates its browser worker with each release. Preview the complete set before publishing it, or keep your current illustrations.',
+        commits: [],
+      },
+      {
+        category: 'Security hardening',
+        title: 'Keep your collection out of Help illustrations',
+        description:
+          'Each rebuild runs offline with a temporary sample collection. The browser has no connection to your live database or uploaded photos.',
+        commits: [],
+      },
+      {
+        category: 'Feature upgrade',
+        title: 'Release notes on your dashboard',
+        description:
+          'Read the latest changes right here. Dismiss the box once to hide it across your devices until the next announcement.',
+        commits: [],
+      },
+      {
+        category: 'New feature',
+        title: 'Browse updates by category',
+        description:
+          'Choose a badge category in Help to find just the fixes, features or other changes you’re interested in.',
+        commits: [],
+      },
+      {
+        category: 'Documentation',
+        title: 'Explore the history behind a change',
+        description:
+          'Each change has its own explanation. Follow a revision link in the archive to see the original work on GitHub.',
+        commits: [],
+      },
+    ],
+  },
   {
     id: 'coordinated-changes',
     date: '2026-12-24',
     title: 'Review related changes together',
-    summary:
-      'An integration can now propose a purchase, a quarantine record and a label in one plan. Review each step in AxilDB and approve or decline the whole plan.',
     notes: [
-      'Enable Coordinated changes under Core Access for your connection. Each step still needs its own permissions.',
-      'Confirm only events that actually happened. If a record changes before the plan can be saved, request a fresh review.',
-      'The records save together. Label PDFs finish separately, so check the document job before requesting another copy.',
+      {
+        category: 'New feature',
+        title: 'One plan for related tasks',
+        description:
+          'A connected tool can propose a purchase, a quarantine record and a label together. Review the individual steps in AxilDB before accepting or declining the whole plan.',
+        commits: [plans],
+      },
+      {
+        category: 'Security hardening',
+        title: 'Control which connections can propose plans',
+        description:
+          'Enable Coordinated changes under Core Access. Each step still needs its own permissions and only a signed-in reviewer can approve the plan.',
+        commits: [plans],
+      },
+      {
+        category: 'Feature upgrade',
+        title: 'Save related records together',
+        description:
+          'If a record changes during review, the plan needs a fresh review before it can be saved. Confirm physical care only when it actually happened.',
+        commits: [plans],
+      },
+      {
+        category: 'Documentation',
+        title: 'Track label delivery',
+        description:
+          'The coordinated review guide explains how to check the separate PDF job after the records are saved, so you can avoid requesting the same label twice.',
+        commits: ['8bb1bde88ace520275d5b03056b4215632e508c8', '0580adbe777b81bb800b4d2a1b7893a79f3ad2a1'],
+      },
     ],
-    revisions: ['71c3f7e'],
   },
   {
     id: 'manual-and-change-log',
     date: '2026-12-23',
     title: 'A growing guide to AxilDB',
-    summary:
-      'Find out what changed, revisit past updates and see fresh screenshots in the user manual as they’re published.',
     notes: [
-      'The dashboard now highlights new features. Dismiss this message once and it stays out of the way on all your devices until the next update with release notes.',
-      'Open the change log from Help to look up a feature by name or date. The archive goes back to the first plant records in May.',
-      'Server administrators can refresh the manual with a sample collection, check each screenshot and publish the whole set together.',
+      {
+        category: 'New feature',
+        title: 'Dashboard announcements',
+        description:
+          'A dismissible message introduces each new edition. AxilDB remembers your choice when you switch devices.',
+        commits: [manual],
+      },
+      {
+        category: 'New feature',
+        title: 'A searchable change log',
+        description:
+          'Open Help to find earlier changes by date, feature or revision. Each entry has its own address you can bookmark.',
+        commits: [manual, merge],
+      },
+      {
+        category: 'Administration',
+        title: 'Rebuild manual screenshots',
+        description:
+          'Start a capture from Server Management. A paired worker photographs a sample collection so the manual can illustrate a feature without showing your records.',
+        commits: [manual],
+      },
+      {
+        category: 'Administration',
+        title: 'Review before publishing',
+        description:
+          'Inspect the complete set of screenshots before replacing the images in Help. Restore the previous set if needed.',
+        commits: [manual],
+      },
     ],
-    revisions: [] as string[],
   },
 ]
 export const latest = editions[0]

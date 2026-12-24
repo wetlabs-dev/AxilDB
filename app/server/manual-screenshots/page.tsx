@@ -1,9 +1,18 @@
+import { after } from 'next/server'
+import { deploymentAgentConfigured } from '@/lib/deployment-agent-transport'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { requireServerAdmin } from '@/lib/auth'
 import { Button, Card } from '@/components/ui'
 import { manualScreenshotTargets } from '@/lib/user-manual'
-import { expired, manageManual, names, readManualState, revision } from '@/lib/admin/manual-screenshots'
+import {
+  captureLocal,
+  expired,
+  manageManual,
+  names,
+  readManualState,
+  revision,
+} from '@/lib/admin/manual-screenshots'
 import { migrationOutboundHeld } from '@/lib/migration-hold'
 import { ManualProgress } from './progress'
 
@@ -14,7 +23,8 @@ async function update(form: FormData) {
   const action = String(form.get('action'))
   try {
     if (action === 'publish' && form.get('reviewed') !== 'on') throw Error()
-    await manageManual(action, String(form.get('value')), admin.id)
+    const id = await manageManual(action, String(form.get('value')), admin.id)
+    if (id) after(() => captureLocal(id, admin.id))
   } catch {
     redirect(page + '?result=stale')
   }
@@ -31,10 +41,13 @@ export default async function ManualScreenshots({
   const held = await migrationOutboundHeld()
   const job = s.job
   const active = job && !expired(job) && ['queued', 'capturing'].includes(job.status)
+  const native = deploymentAgentConfigured()
   const online = s.seen && Date.now() - s.seen < 120000
-  const compatible = online && s.workerRevision === revision()
+  const compatible = native ? /^[a-f0-9]{40}$/.test(revision()) : online && s.workerRevision === revision()
   const status = held
     ? 'Maintenance hold'
+    : native
+    ? 'Built in'
     : !s.fingerprint
     ? 'Not paired'
     : !online
@@ -68,10 +81,16 @@ export default async function ManualScreenshots({
           </span>
         </div>
         <p className="mt-2 text-sm">
-          Server {revision().slice(0, 12)} · Worker {s.workerRevision?.slice(0, 12) ?? '—'} · {names.length}{' '}
-          screenshots
+          Server {revision().slice(0, 12)} ·{' '}
+          {!native && <>Worker {s.workerRevision?.slice(0, 12) ?? '—'} ·</>} {names.length} screenshots
         </p>
-        {!s.fingerprint ? (
+        {native && (
+          <p className="mt-3">
+            The browser runs offline on this server and updates with AxilDB. Each rebuild uses a temporary
+            sample collection.
+          </p>
+        )}
+        {!native && !s.fingerprint ? (
           <form action={update} className="mt-4 space-y-3">
             <p>
               Run the documentation worker on a trusted test machine. Copy its public fingerprint here. Never
@@ -100,16 +119,18 @@ export default async function ManualScreenshots({
                   Rebuild screenshots
                 </Button>
               </form>
-              <form action={update}>
-                <input type="hidden" name="value" value={s.fingerprint} />
-                <button className={secondary} name="action" value="disconnect" disabled={held}>
-                  Disconnect worker
-                </button>
-              </form>
+              {!native && (
+                <form action={update}>
+                  <input type="hidden" name="value" value={s.fingerprint} />
+                  <button className={secondary} name="action" value="disconnect" disabled={held}>
+                    Disconnect worker
+                  </button>
+                </form>
+              )}
             </div>
           )
         )}
-        {s.fingerprint && !compatible && (
+        {!native && s.fingerprint && !compatible && (
           <p className="mt-3">
             Start the worker from a checkout matching the server revision. This page checks for it
             automatically.
@@ -205,7 +226,7 @@ export default async function ManualScreenshots({
           </form>
         )}
       </Card>
-      {((s.fingerprint && !compatible && !job) || active) && <ManualProgress />}
+      {((!native && s.fingerprint && !compatible && !job) || active) && <ManualProgress />}
     </div>
   )
 }

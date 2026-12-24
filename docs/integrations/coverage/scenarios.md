@@ -4,7 +4,7 @@
 
 The outcome covers the entire requested journey, including the last verification step. A successful test of one link does not certify the chain. See [test evidence](validation.md) and [operation crosswalk](operations.md). A route in this table is an operation ID and its matching permission. A pair written `x.*` means `x.preview` → signed-in review of exact values → `x.commit`, each request using its own key. Repeat only an identical request with its original key. A person must separately report physical work. Collection writes also require live membership, role and any applicable MFA. Never grant a whole group as a shortcut.
 
-The change log is available from Help. Dismissing a dashboard announcement affects only the signed-in user and the current edition. No integration can change this preference.
+Help lists categorized changes with public commit links. The dashboard shows the latest edition. Dismissing a dashboard announcement affects only the signed-in user and the current edition. No integration can change this preference.
 
 Manual screenshot publication requires server administrator review in the browser. An integration cannot pair a worker, enqueue captures or publish draft images.
 
@@ -151,3 +151,5 @@ Use `operations.plan.receipt` with the original preview ID for an interrupted co
 ## Z · Future grant
 
 **Intentionally restricted setup.** The synthetic operation test adds an in-memory candidate to the grouping check and requests its permission against existing grants. Both the existing ceiling and an enlarged ceiling without a new individual grant deny it. No live registry mutation or persistent wildcard. See `scripts/check-integrations-parity.ts`.
+
+On a managed server, verify that only a server administrator can rebuild Help screenshots. Confirm that a previous worker key cannot claim a job, a discarded batch cannot publish, and only the reviewed set becomes visible to signed-in readers.
