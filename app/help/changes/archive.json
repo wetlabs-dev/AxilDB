@@ -1,0 +1,1368 @@
+[
+  {
+    "id": "2026-12-23",
+    "date": "2026-12-23",
+    "title": "Wishlist Watch",
+    "notes": [
+      "Look for plants within your budget and follow restocks from sellers you’ve seen before. Manual Research has its own panel.",
+      "Connected tools can search across collections and help review purchases, plant names and research."
+    ],
+    "revisions": [
+      "5400ac5f3048",
+      "2c317b14d0f3",
+      "233ab419002c",
+      "6c84d140a1a9",
+      "1086063de6c6",
+      "b90762ce10cf",
+      "23d0412e3dc2"
+    ]
+  },
+  {
+    "id": "2026-12-21",
+    "date": "2026-12-21",
+    "title": "Pot sizes and care history",
+    "notes": [
+      "Review pot sizes recorded at purchase and correct discrepancies. Connected tools can browse longer care histories and look up printed plant labels."
+    ],
+    "revisions": [
+      "32e132fea698",
+      "e096bd7e3dbf",
+      "4c58c6f5292e",
+      "e7a04a41ad5d",
+      "33203937fabe",
+      "a5d539674a24",
+      "47265a4fa585"
+    ]
+  },
+  {
+    "id": "2026-12-20",
+    "date": "2026-12-20",
+    "title": "A clearer acquisition pipeline",
+    "notes": [
+      "Review wishlist changes and research drafts before accepting them. Recipe changes preserve what you mixed in earlier treatments."
+    ],
+    "revisions": [
+      "36b2698a1760",
+      "3a49877569db",
+      "9d704e12974e",
+      "1aa5832488ac",
+      "bcec2a008321",
+      "78f38f13b186",
+      "1786ceb3ca81",
+      "acd46369479f",
+      "15a7d61fc6ec",
+      "8b6da18d95da",
+      "cf9bb43c01d8",
+      "b370863d39fa",
+      "aeec23bdb77e",
+      "835145779b79",
+      "48c7fc734071",
+      "c90370fd52a9",
+      "c2d306b9fe1e",
+      "6224b9a770a3",
+      "d140bffc918b",
+      "645d4d1480c7",
+      "2310b34cf50f"
+    ]
+  },
+  {
+    "id": "2026-12-19",
+    "date": "2026-12-19",
+    "title": "Workflows and safer updates",
+    "notes": [
+      "Follow plant care and treatments over time. Server administrators can review releases, watch an update progress and check storage before cleanup."
+    ],
+    "revisions": [
+      "6d691920b242",
+      "ead5e609f598",
+      "ab17c312c7d6",
+      "cd4c60ed447d",
+      "b02554454cda",
+      "73f4dc4b0581",
+      "2c87cda77f38",
+      "c629060b7719",
+      "081ab593da08",
+      "37cf493dc049",
+      "365bc4363982",
+      "aee4ab426242",
+      "a779ad26aad3",
+      "4f90858a9c1e",
+      "eca461470745",
+      "ae173d846e6b",
+      "f10a70b441e4",
+      "3e2a3e6723cf",
+      "55d294f5a678",
+      "e585d800dbb3",
+      "bc7966a48f58",
+      "e40ddd307f5e",
+      "af5c87b59d39",
+      "ae148c2294ca",
+      "56805a5238de",
+      "24e96d03aa64",
+      "34ea63dd9fcf",
+      "ed6b188d1f20",
+      "881ea9841c1b",
+      "024d17edfb4f",
+      "ae2ca020c978",
+      "ce5b1320fe28",
+      "75c7683f01b2",
+      "7e9003b8ed29",
+      "c70c4c780c20",
+      "e584e88a1d2c",
+      "cf65c548cbe8",
+      "b195fe75e4b4",
+      "64dd0f24cabf",
+      "cc2299afcbbc",
+      "16071956e3c4",
+      "e398a209ecfa",
+      "cc50838d1556",
+      "d016eb6f68e4",
+      "8fd55c3ffaa2",
+      "e15e0853ec6e",
+      "331f14373b63",
+      "5ed32dae3f32",
+      "3e758c59c348",
+      "2935565ef198",
+      "6c2a493f6eb1",
+      "2ca5e7e4c031",
+      "66eb1ca455e2",
+      "2424d17c1bdf",
+      "56dcd2d3eea7",
+      "f38c9ad23ac7",
+      "25ae20cb151d",
+      "22b48140c236",
+      "df38339aa783",
+      "62fce56b0646",
+      "8ef54c9a173f",
+      "ae908bfe777e",
+      "09cee063d2b5",
+      "255780e6871b",
+      "dbac91ec0ca6",
+      "aad048164f58",
+      "8d7d43e9dd58",
+      "cfc659885f4d",
+      "405da4bf206f",
+      "0d436a2f0d85",
+      "54c5ac1a6f32",
+      "343f33d02850",
+      "309baf385df6",
+      "d19c0f490d35",
+      "b0317913480e",
+      "4c7640c3a958",
+      "7282665e8bca",
+      "98195769b512",
+      "0050410a8a2e",
+      "c7c48b703602",
+      "bd16f7566dcb",
+      "b9108cb24e3f",
+      "202422845e08",
+      "0bfb3b0babfb",
+      "45ed7728a80a",
+      "71c4229d96e6",
+      "6934f529d117",
+      "513c19805ccd",
+      "983503675b56",
+      "41de49e2caed",
+      "1cbfd0579119",
+      "494783983a17",
+      "eabcaf9e02f5",
+      "c9e1cdb07640",
+      "00886fe00ada",
+      "73cdda00e41e",
+      "f378a71a1e62",
+      "adf0de9afc82",
+      "9dde99b2b56f",
+      "29e5cd00d8e4",
+      "77785c1a2171",
+      "7f00d6a1eff5",
+      "26aa2dbd687d",
+      "761e228db4de",
+      "db72431cdb3c",
+      "1318b83ffa60",
+      "c5c448b2e0d4",
+      "57501151b3eb",
+      "06306ac2e5f0",
+      "40dc030f901c",
+      "391dea25ea8b"
+    ]
+  },
+  {
+    "id": "2026-12-18",
+    "date": "2026-12-18",
+    "title": "Keeping track of ongoing care",
+    "notes": [
+      "See which workflows need attention and keep your selection while searching for plants. Treatment records retain measured portions."
+    ],
+    "revisions": [
+      "417d95f1eced",
+      "b0b01fffb0ef",
+      "9de74dd7b1cc",
+      "8ec448cd37da",
+      "f2469ba45f61",
+      "c1ee2a605ce3",
+      "a89a2d57511c",
+      "098abbce597d",
+      "818f73931043",
+      "9273e84e6354",
+      "25a6139ba85b",
+      "e0a7938e7b75",
+      "e1932c8bb8ff",
+      "03cf54e7b90f",
+      "e179cec48c96",
+      "ffdb12ec6951",
+      "5597c08b5ea6",
+      "5597b7656e02",
+      "f8598666c19b",
+      "f88957932925",
+      "46954e3c9cd2",
+      "66160d4baf5d",
+      "40a64a20a1e9",
+      "97f1a757b285",
+      "70eb98c5a753",
+      "203cdbe67a5e",
+      "0a8d02c6e914",
+      "de172635e608",
+      "b348f6a073d1",
+      "1d6412a2df2b",
+      "1125909c757e",
+      "0ba82c20105c",
+      "919b980bb3f1",
+      "daecebdafde6",
+      "229e9ec3307f",
+      "87b358540b74",
+      "dfcbfcbceb7b",
+      "956f9f3a5142",
+      "ffd487d59033",
+      "8d08467d2d50",
+      "172134d5e553",
+      "625c82670c92",
+      "aa8b75726fe7",
+      "842fcb313d2b",
+      "1dbcc0756615",
+      "462d148b2d63",
+      "474a7d09b62d",
+      "88c52e3f6d37",
+      "6440abcbf48f",
+      "ee1a04cbc086",
+      "854b2d286c2d",
+      "48b9d5311f6f",
+      "56ad04987111",
+      "b24cfb5feae7",
+      "59b6060d40b6",
+      "79065ac032d8",
+      "31d708b2ec2a",
+      "1422aedc6a1d",
+      "de1b54b49db4",
+      "ed8d39495a27",
+      "5dd959212653",
+      "68f9a8bda456",
+      "0d82138fbc39"
+    ]
+  },
+  {
+    "id": "2026-12-17",
+    "date": "2026-12-17",
+    "title": "Care beyond a checklist",
+    "notes": [
+      "Plan timed visits, temporary care and longer routines for individual plants. Review corrections to watering records."
+    ],
+    "revisions": [
+      "a829cdb7fefb",
+      "a06d2c1bb892"
+    ]
+  },
+  {
+    "id": "2026-12-15",
+    "date": "2026-12-15",
+    "title": "Preparing treatments",
+    "notes": [
+      "A treatment batch now keeps a single record of its preparation."
+    ],
+    "revisions": [
+      "2b31a94082ee"
+    ]
+  },
+  {
+    "id": "2026-12-14",
+    "date": "2026-12-14",
+    "title": "Collection insights",
+    "notes": [
+      "Use connected tools to inspect collection information and review care and treatment plans."
+    ],
+    "revisions": [
+      "5d2c8e1ab2ae",
+      "c4159b15a356",
+      "bebacbcead00",
+      "195b050c806b",
+      "0873c23cbf39",
+      "c4a4c44b1463",
+      "d9dc28980866",
+      "155c1c6d83d7",
+      "46a4ed611539"
+    ]
+  },
+  {
+    "id": "2026-12-13",
+    "date": "2026-12-13",
+    "title": "Botanical records",
+    "notes": [
+      "Connected tools can work with plant life events within the limits of the access you grant."
+    ],
+    "revisions": [
+      "be000dd55b54",
+      "4f5f4f223706",
+      "841df9f88334",
+      "f6d8e82bd326",
+      "c1caeec588a5",
+      "fe8f9a0c4897",
+      "e770fd3c5539",
+      "7c73eb319b54",
+      "98afa2275e5d",
+      "1ce941922edf",
+      "bca10610c595",
+      "988ca27699e3",
+      "e4553d27c00a",
+      "125818f0392e",
+      "b55ae65e7c19",
+      "734742ffa41a",
+      "989920f6b69e",
+      "77b05ef618c1",
+      "093e256e8244",
+      "f45af537e518",
+      "8dff0e0b7a4e",
+      "37ca69933ab0",
+      "21ed0f08ad25",
+      "ae6180317e95"
+    ]
+  },
+  {
+    "id": "2026-12-12",
+    "date": "2026-12-12",
+    "title": "Moving plants and combining recipes",
+    "notes": [
+      "Review plant moves and combine recipes through connected tools while preserving related records."
+    ],
+    "revisions": [
+      "0160e515a2a2",
+      "63a73ee4a153",
+      "f3297a2627fb",
+      "9c593193dd66",
+      "7b0467f4c8c9",
+      "14f6de68a9ce",
+      "d8cb65126411",
+      "93fa5662cf36"
+    ]
+  },
+  {
+    "id": "2026-12-11",
+    "date": "2026-12-11",
+    "title": "Care and recipe connections",
+    "notes": [
+      "Grant connected tools access to products, recipes and approved care tasks."
+    ],
+    "revisions": [
+      "357d7cf03e8d"
+    ]
+  },
+  {
+    "id": "2026-12-09",
+    "date": "2026-12-09",
+    "title": "Signing in to connected tools",
+    "notes": [
+      "Use your AxilDB account to authorize a connection directly."
+    ],
+    "revisions": [
+      "74a16acc6170"
+    ]
+  },
+  {
+    "id": "2026-12-08",
+    "date": "2026-12-08",
+    "title": "Connecting other tools",
+    "notes": [
+      "AxilDB introduced a way for outside tools to work with selected parts of your collection."
+    ],
+    "revisions": [
+      "d35bfd6c75ca"
+    ]
+  },
+  {
+    "id": "2026-11-25",
+    "date": "2026-11-25",
+    "title": "Your care queue",
+    "notes": [
+      "Prioritize the care you need to do and keep your preferred queue view between visits."
+    ],
+    "revisions": [
+      "a2dfadeed270",
+      "0f9a54c3a1e0"
+    ]
+  },
+  {
+    "id": "2026-11-23",
+    "date": "2026-11-23",
+    "title": "More flexible watering",
+    "notes": [
+      "Record early watering and review scheduling conflicts. Past Quiet Days stay out of the upcoming list."
+    ],
+    "revisions": [
+      "8d07166ab089",
+      "c9224c21b2e3",
+      "c8bb3dafc5bb"
+    ]
+  },
+  {
+    "id": "2026-11-21",
+    "date": "2026-11-21",
+    "title": "Planning the first visit",
+    "notes": [
+      "Schedule recurring care before you’ve recorded the first session."
+    ],
+    "revisions": [
+      "c19ee508aa47"
+    ]
+  },
+  {
+    "id": "2026-11-20",
+    "date": "2026-11-20",
+    "title": "Easier QR scanning",
+    "notes": [
+      "Improved the camera frame and how the scanner recognizes a code and opens its destination."
+    ],
+    "revisions": [
+      "5dd1dca10dbd"
+    ]
+  },
+  {
+    "id": "2026-11-19",
+    "date": "2026-11-19",
+    "title": "Scan a plant or location",
+    "notes": [
+      "Open plant and location records with the built-in scanner. Scientific names are easier to read in the refreshed light theme."
+    ],
+    "revisions": [
+      "e4de179492fa",
+      "b1852dbadd44",
+      "d88166b64281",
+      "91f8b8958367",
+      "fb61035f97d6"
+    ]
+  },
+  {
+    "id": "2026-11-18",
+    "date": "2026-11-18",
+    "title": "A new dark theme",
+    "notes": [
+      "Botanical Charcoal adds a darker reading option. Care categories use consistent colors and recorded care can help refine intervals."
+    ],
+    "revisions": [
+      "bc646216ecfa",
+      "c5cd17288e7e",
+      "952ab1b63e3c",
+      "68d77ce12b07"
+    ]
+  },
+  {
+    "id": "2026-11-06",
+    "date": "2026-11-06",
+    "title": "Quiet Day changes",
+    "notes": [
+      "Adjust days off with fewer conflicts between rescheduled tasks."
+    ],
+    "revisions": [
+      "b849f8882b21"
+    ]
+  },
+  {
+    "id": "2026-10-29",
+    "date": "2026-10-29",
+    "title": "Reclaiming server space",
+    "notes": [
+      "Administrators can review and confirm removal of temporary build files."
+    ],
+    "revisions": [
+      "153720957157"
+    ]
+  },
+  {
+    "id": "2026-10-28",
+    "date": "2026-10-28",
+    "title": "Photos during care",
+    "notes": [
+      "See specimen and progress photos while working through care. Curator reviews show fertilizer recipe names."
+    ],
+    "revisions": [
+      "62b01619657c",
+      "2b9be7ac4251",
+      "fb59b2a83247",
+      "42cdfc20ebca",
+      "b2ad5e79a0ef",
+      "7126116c8b11",
+      "e92c0f6390b3"
+    ]
+  },
+  {
+    "id": "2026-10-22",
+    "date": "2026-10-22",
+    "title": "Days off by location",
+    "notes": [
+      "Manage Quiet Days for a collection and its locations together. Plant definition fields are easier to navigate."
+    ],
+    "revisions": [
+      "70b6d4eb2587",
+      "045b1ead1431",
+      "a74a3859f632",
+      "e83c8bbb61f6",
+      "29b00c91b2b6"
+    ]
+  },
+  {
+    "id": "2026-10-21",
+    "date": "2026-10-21",
+    "title": "Repotting advice",
+    "notes": [
+      "Improved how the Curator checks suggestions and handles seasonal repotting windows."
+    ],
+    "revisions": [
+      "dde200ebe43e",
+      "007d8216288b"
+    ]
+  },
+  {
+    "id": "2026-10-19",
+    "date": "2026-10-19",
+    "title": "Printing labels in batches",
+    "notes": [
+      "AxilDB remembers print settings by label category. Update checks are easier for administrators to read."
+    ],
+    "revisions": [
+      "8f1e3c653b78",
+      "fd13463f2be6",
+      "a007a21405f0",
+      "a2a45720c748",
+      "2ee69b9b2737",
+      "ad473295c3c1",
+      "2d259ddcadb9",
+      "3a05422fcdfb",
+      "7a0af9a8541d",
+      "ad5e5cc708de",
+      "1fe815478534"
+    ]
+  },
+  {
+    "id": "2026-10-18",
+    "date": "2026-10-18",
+    "title": "Inherited care schedules",
+    "notes": [
+      "Plants can follow the care schedule on their definition. Administrators can review database changes for a specific update."
+    ],
+    "revisions": [
+      "dcc4bebcd41c",
+      "e036cb5e8e14",
+      "2a9dc3ce8c3d",
+      "42726e820bd4",
+      "ef00035a53a3",
+      "cf5402776f2d",
+      "f99037d9e1b0",
+      "5d6ef0873fb7",
+      "cbbc3a82b87a",
+      "85c0c58eed5b",
+      "e2d898d7f255"
+    ]
+  },
+  {
+    "id": "2026-10-06",
+    "date": "2026-10-06",
+    "title": "Browsing galleries",
+    "notes": [
+      "Moving between pages of photos is more reliable. Administrators gained a way to verify a move to another server."
+    ],
+    "revisions": [
+      "b311fc6d1939",
+      "12ea291fade1"
+    ]
+  },
+  {
+    "id": "2026-09-01",
+    "date": "2026-09-01",
+    "title": "Fewer duplicate definitions",
+    "notes": [
+      "Get a warning when a plant definition already exists. Cards have more room for names."
+    ],
+    "revisions": [
+      "68b30c077487",
+      "89c27ca3fafd"
+    ]
+  },
+  {
+    "id": "2026-08-31",
+    "date": "2026-08-31",
+    "title": "A fresher care queue",
+    "notes": [
+      "Moving a plant refreshes its place in the care queue. AI cost reporting also received corrections."
+    ],
+    "revisions": [
+      "1898af81dc15",
+      "66ece0902625",
+      "9aa5d1a7fd44",
+      "37774cd85c9b",
+      "38d6a3f0a3e3",
+      "115285446a3b",
+      "7e6aeb579ed6",
+      "3f94114c1021",
+      "2e0f71f36de8",
+      "c6f897d83dc5"
+    ]
+  },
+  {
+    "id": "2026-08-28",
+    "date": "2026-08-28",
+    "title": "Clearer Curator feedback",
+    "notes": [
+      "Review AI usage charts more easily and clear old error timestamps. Suggestions receive additional checks."
+    ],
+    "revisions": [
+      "ee4407048dc2",
+      "11b7cb388fd9",
+      "d381aa187acf",
+      "57b20362861c",
+      "a92c08d8284c"
+    ]
+  },
+  {
+    "id": "2026-08-27",
+    "date": "2026-08-27",
+    "title": "Label downloads on iPhone",
+    "notes": [
+      "Save label PDFs directly on iOS. Labels support hybrid names and sorting by date."
+    ],
+    "revisions": [
+      "8fbd3c950df0",
+      "b9c8bedf47c8",
+      "8f2773730aee",
+      "83ae44c404d3",
+      "4300fac3f40e",
+      "a15e26d46ae7",
+      "93ff19ae1367",
+      "bf203b4f57be",
+      "cab6369083fd",
+      "ba8d0342f70b",
+      "91e85251f754",
+      "1192eb20cb75",
+      "08ce3974c08f",
+      "3db610465796",
+      "a4282e96b6f7"
+    ]
+  },
+  {
+    "id": "2026-08-26",
+    "date": "2026-08-26",
+    "title": "Meet the AI Curator",
+    "notes": [
+      "The Curator can work on plant information in the background and avoid duplicate jobs."
+    ],
+    "revisions": [
+      "f7d8ab8ed150",
+      "25fee3feb608",
+      "89dfbac9c657",
+      "330a11b42b3f"
+    ]
+  },
+  {
+    "id": "2026-08-24",
+    "date": "2026-08-24",
+    "title": "Care by location",
+    "notes": [
+      "Related care tasks are grouped by location so you can work through one area at a time."
+    ],
+    "revisions": [
+      "d2d337929f31",
+      "c1d25a7e6143"
+    ]
+  },
+  {
+    "id": "2026-08-19",
+    "date": "2026-08-19",
+    "title": "Plant record readiness",
+    "notes": [
+      "Check how complete a definition is and record cultivars even when the species is unknown."
+    ],
+    "revisions": [
+      "e728e39d0859",
+      "135fb81cb9c7",
+      "cfed88b4ad13"
+    ]
+  },
+  {
+    "id": "2026-08-18",
+    "date": "2026-08-18",
+    "title": "Unresolved species",
+    "notes": [
+      "Save a named cultivar while you’re still researching its species."
+    ],
+    "revisions": [
+      "432802771a8d"
+    ]
+  },
+  {
+    "id": "2026-08-11",
+    "date": "2026-08-11",
+    "title": "Inside a substrate mix",
+    "notes": [
+      "See the ingredients of a growing mix visually. Plant names can also be checked against botanical authorities."
+    ],
+    "revisions": [
+      "62734ede2346",
+      "33d715189c4b",
+      "4bfb7c123842"
+    ]
+  },
+  {
+    "id": "2026-08-10",
+    "date": "2026-08-10",
+    "title": "Where a plant came from",
+    "notes": [
+      "Record sellers and their storefronts separately for a clearer purchase history."
+    ],
+    "revisions": [
+      "2c88bc3bf47d",
+      "66ae0943b048",
+      "a8d67901fab2",
+      "320d2fe77687",
+      "56762205d1a3"
+    ]
+  },
+  {
+    "id": "2026-07-27",
+    "date": "2026-07-27",
+    "title": "Exact purchase prices",
+    "notes": [
+      "Include cents when recording what you paid for a plant."
+    ],
+    "revisions": [
+      "8a57ac9d8d04"
+    ]
+  },
+  {
+    "id": "2026-07-24",
+    "date": "2026-07-24",
+    "title": "Visual tag filters",
+    "notes": [
+      "See matching plants as you change tag filters."
+    ],
+    "revisions": [
+      "63d3baf8a50a"
+    ]
+  },
+  {
+    "id": "2026-07-21",
+    "date": "2026-07-21",
+    "title": "Treatment records",
+    "notes": [
+      "Plan and record treatments for plants in your collection."
+    ],
+    "revisions": [
+      "275d99e874d0",
+      "113e175c95fe",
+      "d23f1b897eb4"
+    ]
+  },
+  {
+    "id": "2026-07-20",
+    "date": "2026-07-20",
+    "title": "Colorful tags and wishlist cards",
+    "notes": [
+      "Choose from more tag icons and colors and find wishlist exports more easily."
+    ],
+    "revisions": [
+      "7a0523113c22",
+      "92857453ce04",
+      "c870d8996999",
+      "e0e18ded9862",
+      "47551667652c",
+      "2cd12f41fe8d",
+      "c807eb18db63"
+    ]
+  },
+  {
+    "id": "2026-07-19",
+    "date": "2026-07-19",
+    "title": "From wishlist to collection",
+    "notes": [
+      "Track a plant through the acquisition pipeline and keep its source alongside the specimen."
+    ],
+    "revisions": [
+      "1e37207603cf",
+      "fab7f9881103",
+      "275436e47d48",
+      "4dc8a92c21a4",
+      "bc51872f60fa",
+      "fb1526f565fb"
+    ]
+  },
+  {
+    "id": "2026-07-13",
+    "date": "2026-07-13",
+    "title": "Large care queues",
+    "notes": [
+      "Opening a long list of care tasks uses less server memory."
+    ],
+    "revisions": [
+      "2225e91f010a"
+    ]
+  },
+  {
+    "id": "2026-07-10",
+    "date": "2026-07-10",
+    "title": "Collection activity",
+    "notes": [
+      "AxilDB began recording different kinds of activity in a common format."
+    ],
+    "revisions": [
+      "cb12bb79f4ae"
+    ]
+  },
+  {
+    "id": "2026-07-09",
+    "date": "2026-07-09",
+    "title": "Fertilizer products",
+    "notes": [
+      "Record product details and use fertilizer recommendations when planning care."
+    ],
+    "revisions": [
+      "47dd1aa23b03",
+      "7fbff2755c57"
+    ]
+  },
+  {
+    "id": "2026-07-07",
+    "date": "2026-07-07",
+    "title": "Conditions during care",
+    "notes": [
+      "Record changes in a plant’s condition from the care queue. Desktop cards have a clearer layout."
+    ],
+    "revisions": [
+      "8157837c326c",
+      "25001f6e05cb"
+    ]
+  },
+  {
+    "id": "2026-06-29",
+    "date": "2026-06-29",
+    "title": "Quiet Days",
+    "notes": [
+      "Set days aside and review how changes to a care schedule affect upcoming tasks."
+    ],
+    "revisions": [
+      "0643ae6530a0",
+      "473699429ab4",
+      "64ec6b3a3802",
+      "61772416a9b5"
+    ]
+  },
+  {
+    "id": "2026-06-17",
+    "date": "2026-06-17",
+    "title": "Consistent workflow cards",
+    "notes": [
+      "Action buttons line up across workflow cards."
+    ],
+    "revisions": [
+      "aac8cac0b837"
+    ]
+  },
+  {
+    "id": "2026-06-16",
+    "date": "2026-06-16",
+    "title": "Greenhouse rounds",
+    "notes": [
+      "Record care for multiple plants by location and organize collection exhibits."
+    ],
+    "revisions": [
+      "2f1be0b23c63",
+      "c8a228dd16d3",
+      "efc6a012f57a",
+      "4876d4cfec4a",
+      "7d868e765ef2",
+      "443ebd34a869",
+      "db81ece0f125",
+      "ad8d425f485d",
+      "fccbc026bc5a",
+      "28f465f20c96",
+      "443a9281f5d5",
+      "6af00c2f423c",
+      "fb74591c50dc",
+      "abeb8916bb7e",
+      "74fdb0058809",
+      "d637f75a53fd",
+      "2adef6508447"
+    ]
+  },
+  {
+    "id": "2026-06-15",
+    "date": "2026-06-15",
+    "title": "Propagation links",
+    "notes": [
+      "Follow the connection between a propagation and its parent. Administrators can access backups in the browser."
+    ],
+    "revisions": [
+      "15e1877aca3b",
+      "03c361175efc",
+      "d770a61e338c",
+      "4367c0c85f4d",
+      "cf8295a2155b",
+      "d3710ef86e47",
+      "78c54b76a0b5"
+    ]
+  },
+  {
+    "id": "2026-06-12",
+    "date": "2026-06-12",
+    "title": "Server incident timeline",
+    "notes": [
+      "Administrators can follow the sequence of events around a server problem."
+    ],
+    "revisions": [
+      "affdf61d3ecc",
+      "aeddd87aa225",
+      "9746d05f539c"
+    ]
+  },
+  {
+    "id": "2026-06-11",
+    "date": "2026-06-11",
+    "title": "Location maps",
+    "notes": [
+      "Use clearer location labels and codes. Menus fit better on smaller screens."
+    ],
+    "revisions": [
+      "f2b3cac9c9ab",
+      "36d3c7f18d5f",
+      "da893934a9b3",
+      "aa8f24dc6f79",
+      "f80733416c6e",
+      "8e82ba17608b",
+      "ca6bac3bf627",
+      "0040c4b18daf",
+      "fc2925122e30"
+    ]
+  },
+  {
+    "id": "2026-06-10",
+    "date": "2026-06-10",
+    "title": "Photo captions",
+    "notes": [
+      "Generate captions from plant image checks and give Sunshine to individual specimens."
+    ],
+    "revisions": [
+      "861456fabfa1",
+      "f8c556603988",
+      "744649e8d915",
+      "3216687ccb16",
+      "4bbd727a2235",
+      "d36f7db1fd2c",
+      "7a50fef05387",
+      "151abd30de82",
+      "2b022e4ff053"
+    ]
+  },
+  {
+    "id": "2026-06-09",
+    "date": "2026-06-09",
+    "title": "Identification history",
+    "notes": [
+      "Revisit past ID My Plant results and choose whether to receive Sunshine notifications."
+    ],
+    "revisions": [
+      "ed78138b5b41",
+      "b384a8647068",
+      "3ab93ef70a90",
+      "a36760c83913",
+      "39094100dc3b",
+      "4d94e8ac8cf2",
+      "d4daaa5be460",
+      "dd4374ce19f6",
+      "781ab85d4ac0"
+    ]
+  },
+  {
+    "id": "2026-06-08",
+    "date": "2026-06-08",
+    "title": "Plant definitions and briefings",
+    "notes": [
+      "Work with validated definitions and follow plant references from collection briefings."
+    ],
+    "revisions": [
+      "cf81a238d370",
+      "c632fb8d79b7",
+      "92dab5975745",
+      "3a3db2ee1b74",
+      "4ea057cd71ff",
+      "4bd90e3ee7d0"
+    ]
+  },
+  {
+    "id": "2026-06-02",
+    "date": "2026-06-02",
+    "title": "Clearer briefings",
+    "notes": [
+      "Longer collection briefings are less likely to be cut short. Identification results use more consistent capitalization."
+    ],
+    "revisions": [
+      "145ee53d138f",
+      "551e64e18b1d",
+      "12a8048572b5",
+      "594f6eb5b644",
+      "96119dd47ac1",
+      "5862e3704a85",
+      "1a8c6e7a25b4"
+    ]
+  },
+  {
+    "id": "2026-06-01",
+    "date": "2026-06-01",
+    "title": "Push notifications",
+    "notes": [
+      "Receive alerts on supported devices and browse a more compact activity timeline."
+    ],
+    "revisions": [
+      "5e750db28315",
+      "f66ed97bda0c",
+      "df7d86614e5a",
+      "496ad9e7624a",
+      "0ca192af1435",
+      "6d72db7a3413",
+      "4e25dfc4cbc2",
+      "a68bdf46e3e0",
+      "52860fe1b861",
+      "1b95d8e3970e",
+      "a20f2548d308",
+      "4e5ef3f06dd6",
+      "396e763d55a6",
+      "e9a130f69fec",
+      "b7d57eb6606c",
+      "bd54ebe65945",
+      "3da8615c09f9",
+      "6b4c25fa49b2",
+      "9ff9de038b92",
+      "f3f36bb2ba88"
+    ]
+  },
+  {
+    "id": "2026-05-31",
+    "date": "2026-05-31",
+    "title": "Reminders in local time",
+    "notes": [
+      "Reminders follow your time zone. Choose the orientation when exporting labels."
+    ],
+    "revisions": [
+      "76a22063be2c",
+      "e6f6e74f55a9",
+      "3b5c49a7781b",
+      "12eaa96fcfe1"
+    ]
+  },
+  {
+    "id": "2026-05-26",
+    "date": "2026-05-26",
+    "title": "Privacy and terms",
+    "notes": [
+      "Read the privacy policy and terms from within AxilDB."
+    ],
+    "revisions": [
+      "75d602bffdf9"
+    ]
+  },
+  {
+    "id": "2026-05-25",
+    "date": "2026-05-25",
+    "title": "Printable labels",
+    "notes": [
+      "Choose a print format for plant labels. Care sheets reflect inherited care instructions."
+    ],
+    "revisions": [
+      "5608df6d32cb",
+      "a17038645edb",
+      "71c1ef833e97",
+      "23e83efafffc",
+      "feb510dc1a1a",
+      "4f3692ce7323",
+      "792f8cad63b7",
+      "8101d810a49a",
+      "32b8a1e9bc4f",
+      "c997ac8310e9",
+      "a087676a9fe6",
+      "e421020b1f97",
+      "f4a62e06a77b",
+      "a42a3a7cba8e"
+    ]
+  },
+  {
+    "id": "2026-05-24",
+    "date": "2026-05-24",
+    "title": "Care while you’re away",
+    "notes": [
+      "Prepare care sheets and sitter plans to share instructions with someone looking after your plants."
+    ],
+    "revisions": [
+      "fd7aaff56aeb",
+      "8e794561f4d1"
+    ]
+  },
+  {
+    "id": "2026-05-23",
+    "date": "2026-05-23",
+    "title": "Remembered sorting",
+    "notes": [
+      "Keep the order you prefer in different sections and return to your place after more actions."
+    ],
+    "revisions": [
+      "07c8d784090a",
+      "4b7a16c89b14",
+      "5fae470ba98e",
+      "6eb9267081e5",
+      "0462064cbd5b",
+      "a493cda052a4",
+      "0aa5bd3eb1d4",
+      "730bcddeca13"
+    ]
+  },
+  {
+    "id": "2026-05-22",
+    "date": "2026-05-22",
+    "title": "Green Thumb and the manual",
+    "notes": [
+      "Get help with care, see specimen photos on reminder cards and browse the user manual."
+    ],
+    "revisions": [
+      "3b654a2b9a7b",
+      "8720668f3baf",
+      "b16a77a1ff6a",
+      "a1e01fd7b002",
+      "0fcda791dd3b",
+      "7cbcb4604e1a",
+      "9cab6fc91c98",
+      "de8b09a61389",
+      "f127908bf396",
+      "3fb800b56968",
+      "64bde19371a1",
+      "1852e049ae13",
+      "edc0e1d6e474",
+      "524a98a91b92",
+      "0d9c164cf48f"
+    ]
+  },
+  {
+    "id": "2026-05-21",
+    "date": "2026-05-21",
+    "title": "Plant transfers",
+    "notes": [
+      "Manage transfer connections and use a revised plant label layout."
+    ],
+    "revisions": [
+      "902e4f63f428",
+      "48cd7a3ccf67",
+      "fb3653e9e129",
+      "f2cdb81f3ed9",
+      "9a22a2742c1c",
+      "e3b1e3f99dc4",
+      "0059c9a0182b",
+      "0e6deb1e6021",
+      "eacbda227fe2",
+      "43773d636a01",
+      "eea0da6aa389"
+    ]
+  },
+  {
+    "id": "2026-05-20",
+    "date": "2026-05-20",
+    "title": "Opening a plant from a label",
+    "notes": [
+      "After signing in, continue to the record you scanned. Adjust care for an individual specimen."
+    ],
+    "revisions": [
+      "3bed7cb08d38",
+      "dbd5c7bedc9e",
+      "43b59227b006",
+      "9d3f4469255e",
+      "a1596d793ec0",
+      "4927c830ea4d",
+      "fa10219b9365",
+      "ba06ddf71e5b",
+      "490b6f13b7e3"
+    ]
+  },
+  {
+    "id": "2026-05-19",
+    "date": "2026-05-19",
+    "title": "Husbandry guides",
+    "notes": [
+      "Keep plant care instructions together in a guide."
+    ],
+    "revisions": [
+      "b0015a75b788"
+    ]
+  },
+  {
+    "id": "2026-05-18",
+    "date": "2026-05-18",
+    "title": "Joining a collection",
+    "notes": [
+      "Review requests to join a collection and control access to collection emails."
+    ],
+    "revisions": [
+      "dc488766f226",
+      "a48c26f12ce2",
+      "eab6ff00050f",
+      "3a823de4f7be",
+      "37f1845e015f",
+      "1dfbc11b71c5",
+      "db33ce26dfa4",
+      "a9a349083cf6",
+      "b3dbaefb2530",
+      "c5d22e9d16b6",
+      "68ad52e323d5",
+      "f936019cfcf6",
+      "6a87cb09a7d9",
+      "0fede4f7b5b1",
+      "ae2d097dcc68",
+      "cea8b8e6d05d",
+      "56b66c271dcf"
+    ]
+  },
+  {
+    "id": "2026-05-17",
+    "date": "2026-05-17",
+    "title": "Collection members",
+    "notes": [
+      "Manage access to your collection and draft plant definitions with Magic Fill."
+    ],
+    "revisions": [
+      "33fc1cc007c4",
+      "49467843ad84",
+      "39ea4a2198be",
+      "6ded0c4b1374",
+      "c605f602610e",
+      "8a251b750e97",
+      "0def6ada2cf9",
+      "2d1b089bb83f",
+      "6256c1f02ddc",
+      "2f5bb9cfab7b",
+      "6005e13aff55",
+      "3712ce0fd6d2",
+      "52d17548a189",
+      "a234c377b100",
+      "c0eccab1299d"
+    ]
+  },
+  {
+    "id": "2026-05-16",
+    "date": "2026-05-16",
+    "title": "Specimen galleries",
+    "notes": [
+      "Browse photos of individual plants and draft plant descriptions with AI assistance."
+    ],
+    "revisions": [
+      "eb0dcb945990",
+      "91df4ed4f531",
+      "51f0a5fb1f05",
+      "134802826160",
+      "af78d1559933",
+      "33de581b59fe",
+      "893270fe560d",
+      "8ce6af0203f9",
+      "8ec9dd188407",
+      "5773499dd75a",
+      "febdad43d5a4"
+    ]
+  },
+  {
+    "id": "2026-05-15",
+    "date": "2026-05-15",
+    "title": "Follow a plant",
+    "notes": [
+      "Receive email updates about plants you follow and choose which photos appear on cards."
+    ],
+    "revisions": [
+      "a81f520dc4cb",
+      "6d713ea4d847",
+      "b95558af42d6",
+      "785f7917e34a",
+      "8b10f937ecf2",
+      "739138ea53fc",
+      "b7e95c4f1e71",
+      "a1ad8628d876",
+      "054f93c487f2",
+      "7a3621d3422d",
+      "306261ab027f",
+      "6c4791cfd5ff",
+      "76a4f9066301",
+      "743bbbcc9ff6",
+      "ff9efa7bcf20",
+      "23de71bf9a7d",
+      "a2e24a92312e",
+      "1ee2ec4adef9",
+      "b742fabe9fcb",
+      "5f2981b9e89d",
+      "ece82b29949e",
+      "df89f0440cf4",
+      "641185999885",
+      "3a3378e47796",
+      "6c7aca232032",
+      "06747334b855",
+      "1e6d49600c87",
+      "c1ede93dfdac",
+      "4431eacd2cf2",
+      "85ecb7268c01"
+    ]
+  },
+  {
+    "id": "2026-05-14",
+    "date": "2026-05-14",
+    "title": "AxilDB takes root",
+    "notes": [
+      "The first version of AxilDB tracked plants and their family connections."
+    ],
+    "revisions": [
+      "9941f05dcda6",
+      "2387a232acbd",
+      "7eb7d8104139",
+      "64dc85929d71",
+      "5318c49ea6bc",
+      "7fa1a02243ad",
+      "a38bed432473",
+      "b76bb1463ec4",
+      "5a121ff96580",
+      "4da0eb33f2e5",
+      "060d81c77010",
+      "2130f550ca9e",
+      "eee2f210da0d",
+      "f64aa6ff1754",
+      "6e0b11397a28",
+      "afc2ee1c70ec",
+      "bc28c4f71fe1",
+      "089c0bf42692",
+      "72e3219502d5",
+      "cf84f44930f8",
+      "9dc0ec3f4eea",
+      "b2d3beba6bff",
+      "8a27a86269bb",
+      "32a492dbe805",
+      "29e4ea1d5e21",
+      "c05f9bf2a357",
+      "68eb842701c6",
+      "53d292bb78c2",
+      "5c465847ffba",
+      "4457a433e9a1",
+      "68c5e7674214",
+      "4a952645e53b",
+      "0e9602e49e02",
+      "3df22a455ebf",
+      "a5a3034d0593",
+      "8144f60808fe",
+      "1a544636d7ba",
+      "ad5c3dc0ad63",
+      "a32d43a0a64d"
+    ]
+  }
+]

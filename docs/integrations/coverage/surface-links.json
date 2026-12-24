@@ -31,6 +31,8 @@
   "app/exhibit/[slug]/page.tsx": "media.exhibits.read",
   "app/exhibit/[slug]/print/page.tsx": "media.exhibits.read",
   "app/forgot-password/page.tsx": "core.credentials",
+  "app/help/changes/page.tsx": "core.change.log",
+  "app/help/screenshots/[batch]/[name]/route.ts": "core.manual.screenshots",
   "app/labels/[id]/page.tsx": "media.labels.print",
   "app/login/page.tsx": "core.credentials",
   "app/magic-login/route.ts": "core.credentials",

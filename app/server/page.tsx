@@ -318,6 +318,7 @@ export default async function ServerDashboard({
           <LinkButton href="/server/application-updates">Application Updates</LinkButton>
           <LinkButton href="/server/incidents">Incident History</LinkButton>
           <LinkButton href="/server/events">Event Processing</LinkButton>
+          <LinkButton href="/server/manual-screenshots">Manual Screenshots</LinkButton>
           <LinkButton href="/server/image-moderation">Image Moderation</LinkButton>
           <LinkButton href="/server/ai-curator">AI Curator</LinkButton>
           <LinkButton href="/server/care-cadence-research">Care Cadence Research</LinkButton>
