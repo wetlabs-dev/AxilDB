@@ -138,6 +138,8 @@ async function assess() {
     const makeDef = (species: string) =>
       prisma.plantDefinition.create({ data: { collectionId, genus: 'Hoya', species } })
     const def = await makeDef('carnosa')
+    const search = await call('collection.search', { q: 'Hoya', kinds: ['DEFINITION'] })
+    assert.deepEqual(search.items.map((item: { id: string }) => item.id), [def.id])
     const plant = (plantDefinitionId = def.id, currentLocationId: string | null = null) =>
       prisma.plantInstance.create({
         data: {
