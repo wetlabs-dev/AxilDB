@@ -4,6 +4,7 @@ set -eu
 image=${1:-axil-security-tunnel:review}
 id=$(docker image inspect --format '{{.Id}}' "$image")
 test "$(docker image inspect --format '{{.Architecture}} {{.Config.User}} {{json .Config.Entrypoint}}' "$id")" = 'amd64 65532:65532 ["cloudflared"]'
+docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$id" | grep -Fx 'NO_AUTOUPDATE=true' >/dev/null
 tmp=$(mktemp -d)
 cid=
 cleanup() {

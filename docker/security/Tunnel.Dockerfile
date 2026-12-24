@@ -7,6 +7,7 @@ COPY --from=upstream /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certif
 COPY --from=upstream /etc/passwd /etc/passwd
 COPY --from=upstream /etc/group /etc/group
 ENV PATH=/usr/local/bin SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+ENV NO_AUTOUPDATE=true
 USER 65532:65532
 ENTRYPOINT ["cloudflared"]
 CMD ["version"]

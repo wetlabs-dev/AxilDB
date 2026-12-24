@@ -7,3 +7,9 @@ These changes prepare replacement images. Application Updates does not replace a
 * The standalone documentation profile runs distribution Chromium. Its offline test uses the application lockfile and verifies a real browser capture. No application dependency versions changed.
 * The replacement reports are independent of the historical image reports. Retain the raw JSON, CycloneDX inventories, scanner database metadata and image IDs. An empty inventory is a failure. The existing register and tunnel decisions do not transfer to a new image.
 * The owner-installed controller currently rejects these protected file changes. The proposed controller recognizes the complete pinned set and rejects drift or reversion. Review and rehearse it separately before installation. Keep deployment blocked until the active and recovery findings have been resolved and the owner approves any host changes.
+
+## Connector follow-up · 24 December
+
+The connector sets `NO_AUTOUPDATE=true` so the administrator controls upgrades through reviewed images. The offline test checks that setting. The owner verified registration, public readiness, OAuth discovery and unchanged peer identities with amd64 image ID `sha256:18bc21b1845c9f9d32d463632f70b0b295d9ed446ed1dfc572dbac8b47d36194`. This is a local image ID. Compare the rebuilt image independently, including its executable and configuration.
+
+The follow-up scan found zero matches on that connector and on the development PostgreSQL build. It still reported 14 matches on the previous connector, 43 on the legacy connector and 86 on the legacy PostgreSQL base. These are package/advisory pairs. The running database has a different image ID from both database scans. Inventory and scan that exact image before choosing a database change. Keep recovery images and historical checks intact pending separate review.

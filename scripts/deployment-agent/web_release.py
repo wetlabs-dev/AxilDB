@@ -165,12 +165,12 @@ REFRESH_BLOBS = {
     '.github/workflows/security.yml': 'd4019d29361b53e98a4fb4a5e48d4379339bc4e3',
     'docker-compose.yml': 'e95cb030f576461215115057f84d8edabd444748',
     'docker/security/Docs.Dockerfile': 'a6d85c440be269af260d5f9c1876e54c5552e301',
-    'docker/security/Tunnel.Dockerfile': '5b34a102a6c60eb8fb5e7bed29daf8e8be68bd57',
+    'docker/security/Tunnel.Dockerfile': '5ed9e4972ba868c6ee12cbc231b0397d28084ccb',
     'scripts/generate-manual-screenshots.ts': '9e77baa977bd8d23a839e8a08c9c721fcd90ae0d',
     'scripts/security/check-replacements.py': '3ef9c95054ea12105259529418d33a681b8c6e35',
     'scripts/security/test-docs-refresh.sh': '2ebd4e8dd2438e175af9b7497340c79b2044e420',
     'scripts/security/test-postgres-refresh.sh': '9a235941e23d1ac30ef7cb396bd3b18af71d4e54',
-    'scripts/security/test-tunnel-refresh.sh': '3417726cd22f2478dfe5ebff3d53754a563101d4',
+    'scripts/security/test-tunnel-refresh.sh': '941091b28260233774b5c6625c4a3eb395ca59dc',
 }
 
 
