@@ -1,3 +1,10 @@
+import {
+  pairEnrollments,
+  bindEnrollments,
+  type IncomingProtocol,
+  type BoundEnrollment,
+  type PriorEnrollments,
+} from './plan-pairing'
 import type { z } from 'zod'
 import { reviewDigest, authorize } from '../protocols/store'
 import { careAttestation } from './care-review-list'
@@ -33,7 +40,8 @@ async function access(db: DB, ctx: Context, plan: Plan) {
   await authorize(db, { collectionId, userId: ctx.user.id }, 'GARDENER')
   if (steps.filter((s1) => s1.operation === s.purchase).length > 1) return fail(400, 'one_order_per_plan')
   const seen = new Set<string>()
-  const enrolled = new Set<number>()
+  const botanical = new Set<number>()
+  const treatment = new Set<number>()
   const prepared: Array<{
     operation: Plan['steps'][number]['operation']
     from?: Plan['steps'][number]['from']
@@ -65,11 +73,14 @@ async function access(db: DB, ctx: Context, plan: Plan) {
         return fail(400, 'invalid_plan_reference')
       if (operation === s.enrollment) {
         for (const position of [from.accession, ...(from.additionalAccessions ?? [])]) {
-          if (enrolled.has(position)) return fail(400, 'duplicate_plan_target')
-          enrolled.add(position)
+          if (botanical.has(position)) return fail(400, 'duplicate_plan_target')
+          botanical.add(position)
         }
       } else if (from.additionalAccessions) return fail(400, 'invalid_plan_reference')
-      if (operation === 'care.schedule.preview' && enrolled.has(from.accession))
+      if (
+        operation === 'care.schedule.preview' &&
+        (botanical.has(from.accession) || treatment.has(from.accession))
+      )
         return fail(400, 'schedule_before_enrollment')
       if (operation !== 'health.condition.preview' && operation !== isolationStep) {
         const target = requestHash([
@@ -102,8 +113,7 @@ async function access(db: DB, ctx: Context, plan: Plan) {
       if (operation === isolationStep && seen.has(requestHash([treatmentStep, from.step, from.accession])))
         return fail(400, 'quarantine_before_enrollment')
       if (operation === treatmentStep) {
-        if (enrolled.has(from.accession)) return fail(400, 'duplicate_plan_target')
-        enrolled.add(from.accession)
+        treatment.add(from.accession)
       }
     } else if (conditionStep !== undefined) {
       const plant = String(params.plantInstanceId ?? prepared[conditionStep - 1].input.plantInstanceId).trim()
@@ -127,6 +137,7 @@ async function access(db: DB, ctx: Context, plan: Plan) {
 }
 type Checked = Awaited<ReturnType<typeof access>>
 type Action = {
+  incomingProtocol?: IncomingProtocol
   state: unknown
   summary: string[]
   warnings: string[]
@@ -136,7 +147,8 @@ type Action = {
     parent: Result | undefined,
     approvedAt: Date,
     planPreviewId: string,
-    orderResult?: Result
+    orderResult?: Result,
+    prior?: PriorEnrollments
   ) => Promise<{ id: string }>
 }
 async function prepare(db: DB, ctx: Context, steps: Checked, i: number): Promise<Action> {
@@ -211,6 +223,7 @@ function evidence(step: Checked[number], action: Action): Evidence {
 async function evaluate(db: DB, ctx: Context, plan: Plan, steps: Checked) {
   const actions: Action[] = []
   for (let i = 0; i < steps.length; i++) actions.push(await prepare(db, ctx, steps, i))
+  const pairs = pairEnrollments(actions)
   const review = s.review.parse({
     purpose: 'PLAN',
     reason: plan.reason,
@@ -229,7 +242,7 @@ async function evaluate(db: DB, ctx: Context, plan: Plan, steps: Checked) {
     hashes,
     review,
   ])
-  return { review, stateHash, actions, hashes }
+  return { review, stateHash, actions, hashes, pairs }
 }
 
 async function authorized(db: DB, ctx: Context, id: string, collectionId?: string) {
@@ -278,7 +291,7 @@ async function execute(db: DB, ctx: Context, id: string, collectionId: string) {
   await db.$queryRaw`SELECT id FROM "IntegrationMutationPreview" WHERE id=${id} AND "authorizationId"=${ctx.authorizationId} FOR UPDATE`
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${collectionId + ':catalog'},0))`
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'care-calendar:' + collectionId},0))`
-  const { row, steps, review, actions, hashes } = await recheck(
+  const { row, steps, review, actions, hashes, pairs } = await recheck(
     db,
     ctx,
     await authorized(db, ctx, id, collectionId)
@@ -304,6 +317,7 @@ async function execute(db: DB, ctx: Context, id: string, collectionId: string) {
   if (!approval?.metadata || requestHash(JSON.parse(approval.metadata)) !== requestHash(proof))
     return fail(409, 'approval_required')
   const results: Result[] = []
+  const prior = new Map<number, BoundEnrollment>()
   for (const [i, step] of steps.entries()) {
     const { operation, from } = step
     // A prior step may have changed the next target. Never silently rebase.
@@ -323,7 +337,7 @@ async function execute(db: DB, ctx: Context, id: string, collectionId: string) {
       step.conditionStep && operation === treatmentStep
         ? results[step.conditionStep - 1]
         : orderResult ?? (step.conditionStep ? results[step.conditionStep - 1] : undefined)
-    const saved = await action.save(stepId, parent, row.approvedAt, id, orderResult)
+    const saved = await action.save(stepId, parent, row.approvedAt, id, orderResult, prior)
     const result = s.outcome.parse({
       id: saved.id,
       operation,
@@ -335,6 +349,17 @@ async function execute(db: DB, ctx: Context, id: string, collectionId: string) {
       ...('results' in saved ? { results: saved.results } : {}),
       ...('version' in saved ? { version: saved.version } : {}),
     })
+    if (action.incomingProtocol && pairs.size) {
+      const bound = await bindEnrollments(
+        db,
+        collectionId,
+        action.incomingProtocol,
+        pairs,
+        orderResult,
+        result
+      )
+      for (const [position, enrollment] of bound) prior.set(position, enrollment)
+    }
     results.push(result)
     await db.auditLog.create({
       data: {

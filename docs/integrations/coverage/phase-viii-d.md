@@ -15,7 +15,7 @@ For an order of two plants with a reported problem on the second plant, use the 
 | 3 | `health.quarantine.preview` | If reported, use `conditionStep: 2` and `record.action` set to `START`. Omit `plantInstanceId`. |
 | 4 | `treatments.enroll.preview` | Use `conditionStep: 2` with the current published revision and reviewed parameters. Omit `targets`, `exclude`, `campaignId` and `singlePlan.conditionId`. |
 
-Put the reference beside `input`. Never supply both references on a step. Place any care schedule changes and quarantine start before treatment enrollment. A new plant can join one botanical or treatment protocol in the plan. Review further enrollments separately after commit.
+Put the reference beside `input`. Never supply both references on a step. Place any care schedule changes and quarantine start before treatment enrollment. [Phase VIII-E](phase-viii-e.md) also allows one compatible botanical enrollment for this plant in the same review.
 
 ## Verify the result
 

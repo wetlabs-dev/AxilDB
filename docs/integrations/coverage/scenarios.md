@@ -58,6 +58,8 @@ Use `care.notifications.attention.read` to review delivery. Use `care.notificati
 
 ## H · Health issue
 
+[Combine two enrollments](phase-viii-e.md) for one purchase position. Review each protocol and its temporary settings. Check both the botanical campaign membership and the treatment plan against the accession in the purchase receipt.
+
 [Review a new arrival](phase-viii-d.md) with the purchase and plant health permissions. Reference the exact position on the condition, then its step on quarantine and treatment. Check the receipt against the purchased accession and verify that no application was recorded.
 
 [Coordinate a new report](phase-viii-c.md) with `operations.plan.preview`, `health.condition.*`, optional `health.quarantine.*` and `treatments.enroll.*`. After approval use `operations.plan.commit` and check `operations.plan.receipt`. Verify the linked plan with `treatments.plans.read`.

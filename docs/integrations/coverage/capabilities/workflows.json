@@ -627,7 +627,7 @@
       "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "One to 100 botanical candidates by accession, active tag, definition or active location with optional descendants. Freeze IDs and explicit exclusions. Extend with the original title, revision and parameters. Treat regimens separately. Coordinated purchase plans can enroll exact new accessions together in one botanical campaign. Each position can be enrolled once per plan.",
+    "detail": "One to 100 botanical candidates by accession, active tag, definition or active location with optional descendants. Freeze IDs and explicit exclusions. Extend with the original title, revision and parameters. Coordinated purchase plans can enroll exact new accessions together in one botanical campaign. Each new plant may join one botanical campaign and one condition-linked treatment plan together. Temporary care settings must agree across all stages.",
     "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing. Coordinated plans also require plan grants and independent purchase and follow-up permissions.",
     "evidence": [
       "lib/protocols/enrollment.ts",
@@ -637,7 +637,9 @@
       "lib/integrations/review-campaigns.ts",
       "scripts/check-integrations-campaigns.ts",
       "lib/integrations/plan-onboarding.ts",
-      "scripts/check-integrations-plan-acquisition.ts"
+      "scripts/check-integrations-plan-acquisition.ts",
+      "lib/integrations/plan-pairing.ts",
+      "scripts/check-integrations-plan-intake.ts"
     ],
     "backlog": [
       "B-WFL-02"
@@ -663,7 +665,7 @@
       "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "One to 100 botanical candidates by accession, active tag, definition or active location with optional descendants. Freeze IDs and explicit exclusions. Extend with the original title, revision and parameters. Treat regimens separately. Coordinated purchase plans can enroll exact new accessions together in one botanical campaign. Each position can be enrolled once per plan.",
+    "detail": "One to 100 botanical candidates by accession, active tag, definition or active location with optional descendants. Freeze IDs and explicit exclusions. Extend with the original title, revision and parameters. Coordinated purchase plans can enroll exact new accessions together in one botanical campaign. Each new plant may join one botanical campaign and one condition-linked treatment plan together. Temporary care settings must agree across all stages.",
     "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing. Coordinated plans also require plan grants and independent purchase and follow-up permissions.",
     "evidence": [
       "lib/protocols/enrollment.ts",
@@ -673,7 +675,9 @@
       "lib/integrations/review-campaigns.ts",
       "scripts/check-integrations-campaigns.ts",
       "lib/integrations/plan-onboarding.ts",
-      "scripts/check-integrations-plan-acquisition.ts"
+      "scripts/check-integrations-plan-acquisition.ts",
+      "lib/integrations/plan-pairing.ts",
+      "scripts/check-integrations-plan-intake.ts"
     ],
     "backlog": [
       "B-WFL-02"
@@ -700,7 +704,7 @@
       "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "One to 100 botanical candidates by accession, active tag, definition or active location with optional descendants. Freeze IDs and explicit exclusions. Extend with the original title, revision and parameters. Treat regimens separately. Coordinated purchase plans can enroll exact new accessions together in one botanical campaign. Each position can be enrolled once per plan.",
+    "detail": "One to 100 botanical candidates by accession, active tag, definition or active location with optional descendants. Freeze IDs and explicit exclusions. Extend with the original title, revision and parameters. Coordinated purchase plans can enroll exact new accessions together in one botanical campaign. Each new plant may join one botanical campaign and one condition-linked treatment plan together. Temporary care settings must agree across all stages.",
     "authority": "Gardener for the reviewed path. Active membership, MFA and independent scoped grants. Review writes in AxilDB before committing. Coordinated plans also require plan grants and independent purchase and follow-up permissions.",
     "evidence": [
       "lib/protocols/enrollment.ts",
@@ -710,7 +714,9 @@
       "lib/integrations/review-campaigns.ts",
       "scripts/check-integrations-campaigns.ts",
       "lib/integrations/plan-onboarding.ts",
-      "scripts/check-integrations-plan-acquisition.ts"
+      "scripts/check-integrations-plan-acquisition.ts",
+      "lib/integrations/plan-pairing.ts",
+      "scripts/check-integrations-plan-intake.ts"
     ],
     "backlog": [
       "B-WFL-02"

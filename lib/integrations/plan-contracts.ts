@@ -74,7 +74,7 @@ export const step = z.strictObject({
     })
     .optional()
     .describe(
-      'One-based earlier purchase step and accession across order lines. Use for quarantine START, condition CREATE, ACCESSION schedule (omit targetId, no CLEAR), labels, private note (omit id and expectedUpdatedAt) or botanical enrollment (omit enrollProtocol.plantInstanceIds). List schedules before enrollment. Omit direct plant IDs.'
+      'One-based earlier purchase step and accession across order lines. Use for quarantine START, condition CREATE, ACCESSION schedule (omit targetId, no CLEAR), labels, private note (omit id and expectedUpdatedAt) or botanical enrollment (omit enrollProtocol.plantInstanceIds). List schedules before either enrollment. One botanical and one condition-linked treatment enrollment per position, in either order. Overlapping care settings must match. Omit direct plant IDs.'
     ),
 })
 export const preview = change.extend({

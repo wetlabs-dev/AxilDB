@@ -1,3 +1,4 @@
+import { reviewedMember, type PriorEnrollments } from './plan-pairing'
 import { fail } from './contracts'
 import { requestHash } from './mutations'
 import type { DB, Context } from './record-contracts'
@@ -81,14 +82,13 @@ export async function planTreatment(
     return fail(409, 'invalid_condition_target')
   // Compare every part of the resolved plan before binding the new condition ID.
   // Include the projected dates as a midnight change requires fresh review.
-  const fingerprint = (review: typeof assessment) => {
+  const fingerprint = (review: typeof assessment, prior?: PriorEnrollments) => {
     if (!purchase) return requestHash([review.plan, review.recipe, review.summary, review.warnings])
     const { members, input, ...rest } = review.plan
     const member = members[0]
     if (
       members.length !== 1 ||
       member.excluded ||
-      member.protocolEnrollments.length ||
       input.targets.by !== 'ACCESSION' ||
       input.targets.ids.length !== 1 ||
       input.targets.ids[0] !== member.id
@@ -99,7 +99,7 @@ export async function planTreatment(
     return requestHash([
       purchase.from,
       rest,
-      { ...member, id: reviewedId },
+      { ...reviewedMember(member, purchase.from.accession, review.plan, prior), id: reviewedId },
       { ...input, targets: { by: 'ACCESSION', ids: [reviewedId] } },
       review.recipe,
       review.dates,
@@ -113,6 +113,7 @@ export async function planTreatment(
     applicableConditionTypes: recipe.conditionTypes.map((t) => t.conditionType),
   })
   return {
+    incomingProtocol: purchase ? { positions: [purchase.from.accession], plan } : undefined,
     state: { hash, step, afterIsolation },
     summary: [
       ...(purchase
@@ -142,7 +143,8 @@ export async function planTreatment(
       parent: { operation: string; id: string } | undefined,
       _approvedAt: Date,
       planPreviewId: string,
-      orderResult?: unknown
+      orderResult?: unknown,
+      prior?: PriorEnrollments
     ) => {
       if (parent?.operation !== 'health.condition.preview') return fail(409, 'invalid_condition_result')
       const conditionId = parent.id
@@ -172,7 +174,7 @@ export async function planTreatment(
       )
         return fail(409, 'condition_target_changed')
       const current = await assessEnrollment(db, ctx, resolved)
-      if (fingerprint(current) !== hash) return fail(409, 'treatment_review_changed')
+      if (fingerprint(current, prior) !== hash) return fail(409, 'treatment_review_changed')
       const actual = await prepareRecord(db, ctx, treatmentStep, {
         ...resolved,
         singlePlan: { ...fields.singlePlan, conditionId },

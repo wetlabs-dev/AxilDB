@@ -1365,7 +1365,7 @@
       "id": "operations.plan.preview",
       "permission": "operations.plan.preview",
       "displayName": "Review a coordinated plan",
-      "description": "Propose 2–12 supported steps in one collection. Link a purchase to notes, quarantine, conditions, schedules, botanical enrollment or labels by order position. Use conditionStep for quarantine or treatment enrollment after a new condition report on an existing or purchased plant. Review each step with its own grants in AxilDB. Physical events require separate confirmation.",
+      "description": "Propose 2–12 supported steps in one collection. Use order positions for notes, quarantine, conditions, schedules, botanical enrollment or labels. Each arrival can also join one compatible treatment plan. Use conditionStep for quarantine or treatment enrollment after a new condition report on an existing or purchased plant. Review each step with its own grants in AxilDB. Physical events require separate confirmation.",
       "category": "Core Access",
       "method": "POST",
       "path": "/api/v1/operations/plan/preview",
@@ -1478,7 +1478,7 @@
                   "description": "Exact input of the named preview, including its reason where required. Omit collectionId and idempotencyKey. For a queued document use kind labels, explicit plantInstanceIds or from, and no previewHash."
                 },
                 "from": {
-                  "description": "One-based earlier purchase step and accession across order lines. Use for quarantine START, condition CREATE, ACCESSION schedule (omit targetId, no CLEAR), labels, private note (omit id and expectedUpdatedAt) or botanical enrollment (omit enrollProtocol.plantInstanceIds). List schedules before enrollment. Omit direct plant IDs.",
+                  "description": "One-based earlier purchase step and accession across order lines. Use for quarantine START, condition CREATE, ACCESSION schedule (omit targetId, no CLEAR), labels, private note (omit id and expectedUpdatedAt) or botanical enrollment (omit enrollProtocol.plantInstanceIds). List schedules before either enrollment. One botanical and one condition-linked treatment enrollment per position, in either order. Overlapping care settings must match. Omit direct plant IDs.",
                   "type": "object",
                   "properties": {
                     "step": {

@@ -1,3 +1,4 @@
+import { reviewedMember, type PriorEnrollments } from './plan-pairing'
 import type { IncomingPlant } from '../protocols/context'
 import { addNote } from './collection-contracts'
 import { scheduleChange } from './audit-contracts'
@@ -52,19 +53,17 @@ export async function incomingSelection(
 
 // The database chooses IDs and sorts by ID. Compare the full resolution in
 // purchase order after substituting ONLY those IDs with their reviewed ordinals.
-function snapshot(review: Awaited<ReturnType<typeof inspectEnrollment>>, ids: string[], positions: number[]) {
+function snapshot(
+  review: Awaited<ReturnType<typeof inspectEnrollment>>,
+  ids: string[],
+  positions: number[],
+  prior?: PriorEnrollments
+) {
   const { members, input, ...state } = review.state
   const selected = ids.map((id, i) => {
     const member = members.find((m) => m.id === id)
-    if (
-      !member ||
-      member.excluded ||
-      member.protocolEnrollments.length ||
-      member.overlaps.length ||
-      !member.routine
-    )
-      return fail(409, 'incoming_protocol_conflict')
-    return { ...member, id: positions[i] }
+    if (!member || member.excluded || !member.routine) return fail(409, 'incoming_protocol_conflict')
+    return { ...reviewedMember(member, positions[i], review.state, prior), id: positions[i] }
   })
   return requestHash({
     ...state,
@@ -130,18 +129,26 @@ export async function planOnboarding(
   })
   const hash = snapshot(review, placeholders, positions)
   return {
+    incomingProtocol: { positions, plan: review.state },
     state: { from, hash },
     summary: review.summary,
     warnings: [
       'Enrollment starts the protocol and may change upcoming care while it is active. No physical work is marked complete.',
     ],
-    save: async (previewId: string, result: unknown, approvedAt: Date) => {
+    save: async (
+      previewId: string,
+      result: unknown,
+      approvedAt: Date,
+      _planId: string,
+      _order: unknown,
+      prior?: PriorEnrollments
+    ) => {
       const ids: string[] = []
       for (const [i, plant] of selected.entries())
         ids.push(await resolveAccession(db, collectionId, plant, result, positions[i]))
       const actual = params(ids)
       const current = await inspectEnrollment(db, actor, actual, new Date())
-      if (snapshot(current, ids, positions) !== hash) return fail(409, 'order_protocol_changed')
+      if (snapshot(current, ids, positions, prior) !== hash) return fail(409, 'order_protocol_changed')
       const approved = {
         ...actor,
         approval: { previewId, approvedBy: actor.userId, approvedAt: approvedAt.toISOString() },

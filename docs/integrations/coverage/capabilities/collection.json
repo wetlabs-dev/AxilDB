@@ -98,7 +98,7 @@
       "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "Record up to 50 active accessions with line-level substrate, location, sizes, ranked sources, unit prices, optional sighting, per-definition wishlist decision and shared order charges. Verify possible duplicates and confirm acquisition separately. Reference documents by local ID. No binary transfer or automatic repotting. Coordinated purchase plans can enroll exact new accessions together in one botanical campaign. A condition report can instead link one new accession to quarantine and a single treatment plan. Each position can be enrolled once per plan.",
+    "detail": "Record up to 50 active accessions with line-level substrate, location, sizes, ranked sources, unit prices, optional sighting, per-definition wishlist decision and shared order charges. Verify possible duplicates and confirm acquisition separately. Reference documents by local ID. No binary transfer or automatic repotting. Coordinated purchase plans can enroll exact new accessions together in one botanical campaign. A condition report can link one new accession to quarantine and a single treatment plan. Each new plant may join one botanical campaign and one condition-linked treatment plan together. Temporary care settings must agree across all stages.",
     "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. Applies to the new batch path. Confirm acquisition separately. New order and question operations require Manager access, MFA, collection-wide dependencies and signed-in approval for writes. Check the extra grants for status and supplier changes. Coordinated plans also require plan grants and independent purchase and follow-up permissions.",
     "evidence": [
       "lib/integrations/administration.ts",
@@ -110,7 +110,8 @@
       "scripts/check-integrations-orders.ts",
       "lib/integrations/plan-onboarding.ts",
       "scripts/check-integrations-plan-acquisition.ts",
-      "scripts/check-integrations-plan-intake.ts"
+      "scripts/check-integrations-plan-intake.ts",
+      "lib/integrations/plan-pairing.ts"
     ],
     "backlog": [
       "B-COL-02"
@@ -384,7 +385,7 @@
       "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "Record up to 50 active accessions with line-level substrate, location, sizes, ranked sources, unit prices, optional sighting, per-definition wishlist decision and shared order charges. Verify possible duplicates and confirm acquisition separately. Reference documents by local ID. No binary transfer or automatic repotting. Coordinated purchase plans can enroll exact new accessions together in one botanical campaign. A condition report can instead link one new accession to quarantine and a single treatment plan. Each position can be enrolled once per plan.",
+    "detail": "Record up to 50 active accessions with line-level substrate, location, sizes, ranked sources, unit prices, optional sighting, per-definition wishlist decision and shared order charges. Verify possible duplicates and confirm acquisition separately. Reference documents by local ID. No binary transfer or automatic repotting. Coordinated purchase plans can enroll exact new accessions together in one botanical campaign. A condition report can link one new accession to quarantine and a single treatment plan. Each new plant may join one botanical campaign and one condition-linked treatment plan together. Temporary care settings must agree across all stages.",
     "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. Applies to the new batch path. Confirm acquisition separately. New order and question operations require Manager access, MFA, collection-wide dependencies and signed-in approval for writes. Check the extra grants for status and supplier changes. Coordinated plans also require plan grants and independent purchase and follow-up permissions.",
     "evidence": [
       "lib/integrations/administration.ts",
@@ -396,7 +397,8 @@
       "scripts/check-integrations-orders.ts",
       "lib/integrations/plan-onboarding.ts",
       "scripts/check-integrations-plan-acquisition.ts",
-      "scripts/check-integrations-plan-intake.ts"
+      "scripts/check-integrations-plan-intake.ts",
+      "lib/integrations/plan-pairing.ts"
     ],
     "backlog": [
       "B-COL-02"
@@ -421,7 +423,7 @@
       "operations.plan.receipt"
     ],
     "coverage": "limited",
-    "detail": "Record up to 50 active accessions with line-level substrate, location, sizes, ranked sources, unit prices, optional sighting, per-definition wishlist decision and shared order charges. Verify possible duplicates and confirm acquisition separately. Reference documents by local ID. No binary transfer or automatic repotting. Coordinated purchase plans can enroll exact new accessions together in one botanical campaign. A condition report can instead link one new accession to quarantine and a single treatment plan. Each position can be enrolled once per plan.",
+    "detail": "Record up to 50 active accessions with line-level substrate, location, sizes, ranked sources, unit prices, optional sighting, per-definition wishlist decision and shared order charges. Verify possible duplicates and confirm acquisition separately. Reference documents by local ID. No binary transfer or automatic repotting. Coordinated purchase plans can enroll exact new accessions together in one botanical campaign. A condition report can link one new accession to quarantine and a single treatment plan. Each new plant may join one botanical campaign and one condition-linked treatment plan together. Temporary care settings must agree across all stages.",
     "authority": "Active Manager with MFA and collection-wide permission for each dependency. Writes require both grants and signed-in review. Applies to the new batch path. Confirm acquisition separately. New order and question operations require Manager access, MFA, collection-wide dependencies and signed-in approval for writes. Check the extra grants for status and supplier changes. Coordinated plans also require plan grants and independent purchase and follow-up permissions.",
     "evidence": [
       "lib/integrations/administration.ts",
@@ -433,7 +435,8 @@
       "scripts/check-integrations-orders.ts",
       "lib/integrations/plan-onboarding.ts",
       "scripts/check-integrations-plan-acquisition.ts",
-      "scripts/check-integrations-plan-intake.ts"
+      "scripts/check-integrations-plan-intake.ts",
+      "lib/integrations/plan-pairing.ts"
     ],
     "backlog": [
       "B-COL-02"

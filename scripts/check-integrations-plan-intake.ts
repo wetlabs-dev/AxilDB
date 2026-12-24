@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { runFixture } from './check-integrations-care-fixture'
+import { starters } from '../lib/protocols/starters'
+import { fixture, runFixture, type Fixture } from './check-integrations-care-fixture'
 import { editProtocol, transaction } from '../lib/protocols/store'
 import { review } from '../lib/integrations/plan-contracts'
 
-runFixture(
-  async ({ prisma: db, collectionId, user, plant, def, grants, auth, call, draft, approve, commit }) => {
+runFixture(async (original) => {
+  async function intake(
+    mode: 'single' | 'botanical-first' | 'treatment-first',
+    { prisma: db, collectionId, user, plant, def, grants, auth, call, draft, approve, commit }: Fixture
+  ) {
+    const paired = mode !== 'single'
     const op = 'operations.plan',
       reason = 'Verified intake fixture'
     const locationType = await db.locationType.create({
@@ -171,9 +176,68 @@ runFixture(
       conditionStep: 2,
       input: { ...input, singlePlan: { description: 'Report on the second arrival' } },
     }
-    const steps = [order, report, isolation, watering, linked]
+    const botanical = await transaction(db, (tx) =>
+      editProtocol(tx, actor, randomUUID(), { operation: 'STARTER', index: 1 })
+    )
+    await transaction(db, (tx) =>
+      editProtocol(tx, actor, randomUUID(), { operation: 'PUBLISH', ...botanical })
+    )
+    const revisionB = await db.protocolRevision.findFirstOrThrow({
+      where: { collectionId, protocolId: botanical.id },
+    })
+    const monitor = {
+      operation: 'protocols.enroll.preview',
+      from: { step: 1, accession: 1, additionalAccessions: [2] },
+      input: { enrollProtocol: { revisionId: revisionB.id, title: 'Establish both arrivals', values: [] } },
+    }
+    const treatmentIndex = mode === 'botanical-first' ? 5 : 4
+    const steps = [
+      order,
+      report,
+      isolation,
+      watering,
+      ...(mode === 'single' ? [linked] : mode === 'botanical-first' ? [monitor, linked] : [linked, monitor]),
+    ]
     await draft(op, { steps }, true)
     await db.treatmentTagCaution.update({ where: { id: caution.id }, data: { severity: 'WARNING' } })
+    if (paired) {
+      const draftRegimen = structuredClone(starters[4])
+      draftRegimen.stages[0].care = [
+        { dimension: 'GENERAL_INSPECTION', days: { parameter: 'interval' }, start: 'ENTRY' },
+      ]
+      const custom = await transaction(db, (tx) =>
+        editProtocol(tx, actor, randomUUID(), {
+          operation: 'CREATE',
+          name: 'Inspection regimen',
+          kind: 'TREATMENT',
+          draft: draftRegimen,
+        })
+      )
+      await transaction(db, (tx) =>
+        editProtocol(tx, actor, randomUUID(), { operation: 'PUBLISH', ...custom })
+      )
+      const customRevision = await db.protocolRevision.findFirstOrThrow({
+        where: { collectionId, protocolId: custom.id },
+      })
+      linked.input.revisionId = customRevision.id
+      const conflicting = {
+        ...linked,
+        input: { ...linked.input, values: [...linked.input.values, { key: 'interval', value: 12 }] },
+      }
+      await draft(op, { steps: steps.map((s) => (s === linked ? conflicting : s)) }, true)
+      const independent = await draft(op, {
+        steps: steps.map((s) =>
+          s === linked ? conflicting : s === monitor ? { ...monitor, from: observation.from } : s
+        ),
+      })
+      assert(!JSON.stringify(independent.steps).includes('start together'))
+      await draft(op, { steps: [...steps, { ...monitor, from: report.from }] }, true)
+      await draft(
+        op,
+        { steps: [...steps, { ...watering, input: { ...watering.input, activity: 'FERTILIZING' } }] },
+        true
+      )
+    }
     for (const bad of [
       [order, report, { ...linked, conditionStep: 1 }],
       [order, report, { ...linked, from: observation.from }],
@@ -275,12 +339,24 @@ runFixture(
     )
     const exact = await draft(op, { steps })
     assert(exact.steps[0].attestation && exact.steps[1].attestation && exact.steps[2].attestation)
-    assert(!exact.steps[3].attestation && !exact.steps[4].attestation)
-    assert.match(JSON.stringify(exact.steps[4].warnings), /Revised caution/)
-    assert(!JSON.stringify(exact.steps[4].warnings).includes('not currently quarantined'))
-    assert.match(JSON.stringify(exact.steps[4].summary), /Purchase step 1 · New accession 2/)
-    assert.match(JSON.stringify(exact.steps[4].summary), /Condition step 2/)
+    assert(!exact.steps[3].attestation && !exact.steps[treatmentIndex].attestation)
+    assert.match(JSON.stringify(exact.steps[treatmentIndex].warnings), /Revised caution/)
+    assert(!JSON.stringify(exact.steps[treatmentIndex].warnings).includes('not currently quarantined'))
+    assert.match(JSON.stringify(exact.steps[treatmentIndex].summary), /Purchase step 1 · New accession 2/)
+    assert.match(JSON.stringify(exact.steps[treatmentIndex].summary), /Condition step 2/)
     assert(!JSON.stringify(exact.steps).includes('order-position-'))
+    if (paired) {
+      assert.equal(
+        exact.steps.filter((step: { summary: string[] }) =>
+          step.summary.some((s) =>
+            s.includes('New accession 2 · Botanical and treatment plans start together in steps 5 and 6')
+          )
+        ).length,
+        2
+      )
+      assert(!JSON.stringify(exact.steps).includes('New accession 1 · Botanical and treatment'))
+      assert(!exact.steps[5].attestation && !exact.steps[4].attestation)
+    }
     if (process.env.VIB_BROWSER === '1') {
       const { chromium } = await import('@playwright/test')
       const { hashToken } = await import('../lib/auth')
@@ -305,6 +381,11 @@ runFixture(
         const body = await page.locator('form:has([name=completed])').innerText()
         assert(body.includes('Condition step 2') && body.includes('Report on the second arrival'))
         assert(body.includes('Purchase step 1 · New accession 2') && body.includes('Revised caution'))
+        if (paired)
+          assert(
+            body.includes('Botanical and treatment plans start together') &&
+              body.includes('Establish both arrivals')
+          )
         assert.equal(await page.locator('[name^=attested-]').count(), 3)
         assert(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)))
         for (const name of ['completed', 'warnings', 'attested-0', 'attested-1', 'attested-2'])
@@ -328,6 +409,7 @@ runFixture(
         data: { grantsJson: JSON.stringify(omit ? { ...grants, [omit]: undefined } : grants) },
       })
     for (const omit of [
+      ...(paired ? ['protocols.enroll.preview', 'protocols.enroll.commit'] : []),
       'treatments.enroll.commit',
       'treatments.safety.read',
       'health.condition.commit',
@@ -345,11 +427,34 @@ runFixture(
     await untouched()
     const key = { previewId: exact.previewId, idempotencyKey: randomUUID() }
     const saved = await call(op + '.commit', key)
-    const [batch, observed, held, , started] = saved.steps
+    const [batch, observed, held] = saved.steps
+    const started = saved.steps[treatmentIndex]
+    if (paired) {
+      const campaign = saved.steps[mode === 'botanical-first' ? 4 : 5]
+      assert.equal(campaign.enrollments.length, 2)
+      for (const [i, entry] of campaign.enrollments.entries()) {
+        const id = batch.accessions[i].id
+        assert.equal(entry.accession, i + 1)
+        assert.equal(entry.plantInstanceId, id)
+        const records = await db.protocolEnrollment.findMany({ where: { collectionId, plantInstanceId: id } })
+        assert.equal(records.length, i + 1)
+        assert(records.every((r) => r.status === 'ACTIVE'))
+        assert(
+          records.some(
+            (r) =>
+              r.id === entry.enrollmentId && r.campaignId === campaign.id && r.revisionId === revisionB.id
+          )
+        )
+        if (i === 1)
+          assert(
+            records.some((r) => r.treatmentPlanId === started.id && r.revisionId === linked.input.revisionId)
+          )
+      }
+    }
     const plantInstanceId = batch.accessions[1].id
     assert.equal(held.conditionId, observed.id)
     assert.equal(started.conditionId, observed.id)
-    assert.match(JSON.stringify(exact.steps[4].summary), new RegExp(batch.accessions[1].plantId))
+    assert.match(JSON.stringify(exact.steps[treatmentIndex].summary), new RegExp(batch.accessions[1].plantId))
     assert.equal(
       await db.plantCondition.count({ where: { collectionId, id: observed.id, plantInstanceId } }),
       1
@@ -384,7 +489,18 @@ runFixture(
       steps.length
     )
     console.log(
+      mode,
       'Purchase, observation, isolation, schedule and treatment verified together. No applications recorded.'
     )
   }
-)
+
+  await intake('single', original)
+  for (const mode of ['botanical-first', 'treatment-first'] as const) {
+    const current = await fixture()
+    try {
+      await intake(mode, current)
+    } finally {
+      await current.close()
+    }
+  }
+})
