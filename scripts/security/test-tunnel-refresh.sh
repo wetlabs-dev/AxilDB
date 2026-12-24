@@ -1,0 +1,26 @@
+#!/bin/sh
+# No live token or outbound connection. Verify the binary used by the candidate.
+set -eu
+image=${1:-axil-security-tunnel:review}
+id=$(docker image inspect --format '{{.Id}}' "$image")
+test "$(docker image inspect --format '{{.Architecture}} {{.Config.User}} {{json .Config.Entrypoint}}' "$id")" = 'amd64 65532:65532 ["cloudflared"]'
+tmp=$(mktemp -d)
+cid=
+cleanup() {
+  if [ -n "$cid" ]; then docker rm "$cid" >/dev/null; fi
+  rm -f "$tmp/cloudflared" "$tmp/ca-certificates.crt"
+  rmdir "$tmp"
+}
+trap cleanup EXIT
+cid=$(docker create --network none "$id")
+docker cp "$cid:/usr/local/bin/cloudflared" "$tmp/cloudflared"
+docker cp "$cid:/etc/ssl/certs/ca-certificates.crt" "$tmp/ca-certificates.crt"
+echo "14fdecb4dd737b4cc95995a8bce911823110580d75b4c2ee0fa0fa637ff799dd  $tmp/cloudflared" | sha256sum -c -
+grep -q '^-----BEGIN CERTIFICATE-----' "$tmp/ca-certificates.crt"
+if readelf -l "$tmp/cloudflared" | grep -q INTERP; then exit 1; fi
+readelf -h "$tmp/cloudflared" | grep -q 'X86-64'
+run_offline() {
+  docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges "$id" "$@"
+}
+run_offline --version | grep -F 'version 2026.12.2 '
+run_offline tunnel run --help | grep -F 'cloudflared tunnel run' >/dev/null

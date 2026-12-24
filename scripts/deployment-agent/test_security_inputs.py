@@ -120,3 +120,22 @@ class SecurityInputs(TestCase):
                 (self.repo/name).unlink()
             with self.assertRaisesRegex(RuntimeError,'Cannot revert'):
                 w.check_security_transition(approved,self.commit())
+
+
+    def test_complete_image_refresh_only(self):
+        for name in w.REFRESH_BLOBS:
+            dest=self.repo/name
+            dest.parent.mkdir(exist_ok=True,parents=True)
+            dest.write_bytes((w.ROOT/name).read_bytes())
+        candidate=self.commit()
+        with patch.object(w,'REFRESH_BASE',self.pin):
+            self.assertTrue(w.refreshed_images(candidate))
+            self.assertFalse(w.refreshed_images(self.pin))
+            for name in w.REFRESH_BLOBS:
+                dest=self.repo/name
+                dest.write_text('drift')
+                with self.assertRaises(RuntimeError):
+                    w.refreshed_images(self.commit())
+                dest.write_bytes((w.ROOT/name).read_bytes())
+            with self.assertRaises(RuntimeError):
+                w.check_security_transition(candidate,self.pin)

@@ -95,6 +95,16 @@ jobs:
       - name: Rehearse restricted roles and recovery with the replacement database
         if: github.event_name != 'pull_request'
         run: sudo -n env AXILDB_TEST_ROUTINE=1 python3 -IB scripts/security/rehearse-postgres.py
+      - name: Build and verify the isolated replacement connector
+        if: github.event_name != 'pull_request'
+        run: |
+          docker build --pull --platform linux/amd64 -f docker/security/Tunnel.Dockerfile -t axil-security-tunnel:review docker/security
+          sh scripts/security/test-tunnel-refresh.sh
+      - name: Assess replacement infrastructure separately from installed and recovery images
+        if: always() && github.event_name != 'pull_request' && !cancelled()
+        run: |
+          npm run security:scan -- --output security-artifacts/replacements --image axil-security-tunnel:review --image axil-security-pg:review --image axildb-security-docs:ci --image axildb-security-caddy:ci
+          python3 -B scripts/security/check-replacements.py security-artifacts/replacements
       - name: Scan hardened web-axildb profile
         if: always() && github.event_name != 'pull_request' && !cancelled()
         run: >-

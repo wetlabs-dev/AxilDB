@@ -2,7 +2,7 @@
 # This rehearsal creates disposable Docker volumes only. No host DB connections.
 set -eu
 original=postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
-candidate=axil-security-pg:review
+candidate=${1:-axil-security-pg:review}
 cid=
 old=
 fresh=

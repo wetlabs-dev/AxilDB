@@ -1,0 +1,9 @@
+# December image review
+
+These changes prepare replacement images. Application Updates does not replace a running database, connector or trusted controller. Keep the current and recovery assessments enabled until the owner has reviewed and verified their replacements. The version and digest of a connector on a server cannot be inferred from this branch.
+
+* The amd64 tunnel recipe copies the vendor’s static executable, certificate store and user files. The offline test checks the executable checksum, architecture, static linkage, non-root user and CLI startup. It makes no live tunnel connection. Before any service change, verify DNS, certificate validation, routing, rollback and connector health on an isolated test tunnel with owner approval.
+* The local database uses the existing hardened PostgreSQL 16 recipe. Build it explicitly before starting a fresh Compose project. The original pinned image remains necessary for the old-volume and rollback tests. Never point a test at production data.
+* The standalone documentation profile runs distribution Chromium. Its offline test uses the application lockfile and verifies a real browser capture. No application dependency versions changed.
+* The replacement reports are independent of the historical image reports. Retain the raw JSON, CycloneDX inventories, scanner database metadata and image IDs. An empty inventory is a failure. The existing register and tunnel decisions do not transfer to a new image.
+* The owner-installed controller currently rejects these protected file changes. The proposed controller recognizes the complete pinned set and rejects drift or reversion. Review and rehearse it separately before installation. Keep deployment blocked until the active and recovery findings have been resolved and the owner approves any host changes.

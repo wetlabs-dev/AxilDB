@@ -21,7 +21,7 @@ docker run --rm --network none --init -v "$volume:/app" -w /app \
 docker run --rm --network none --init -v "$volume:/app:ro" -w /app -v "$PWD/package.json:/app/package.json:ro" "$image" node -e '
   const { chromium } = require("@playwright/test")
   async function verify() {
-    const browser = await chromium.launch()
+    const browser = await chromium.launch(process.env.AXILDB_DOCS_CHROMIUM === "system" ? { executablePath: "/usr/bin/chromium" } : {})
     try {
       const page = await browser.newPage()
       await page.setContent("<h1>Workflow documentation</h1>")

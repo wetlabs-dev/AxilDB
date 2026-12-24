@@ -157,7 +157,7 @@ async function main() {
 
   let browser
   try {
-    browser = await chromium.launch()
+    browser = await chromium.launch(process.env.AXILDB_DOCS_CHROMIUM === "system" ? { executablePath: "/usr/bin/chromium" } : {})
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (message.includes('Executable doesn')) {
