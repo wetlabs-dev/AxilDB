@@ -11,9 +11,9 @@ export type Scene = {
 }
 export const scenes: Record<string, Scene> = {
   'getting-started': {
-    focus: 'Care forecast',
+    focus: 'Care today',
     caption: 'Look ahead before starting your rounds.',
-    alt: 'The dashboard groups upcoming care by day.',
+    alt: 'Care today shows outstanding tasks and a short forecast with links to the Care Queue.',
     height: 405,
   },
   'accounts-security': {

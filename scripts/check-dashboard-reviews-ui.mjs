@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, createHash } from 'node:crypto'
 import { chromium, expect } from '@playwright/test'
 import { PrismaClient } from '@prisma/client'
+import manualScenes from '../lib/manual-scenes.ts'
 import cadenceReview from '../lib/cadence-review.ts'
 const { actionableCadenceWhere } = cadenceReview
 import cadenceResearch from '../lib/cadence-research.ts'
@@ -205,6 +206,9 @@ try {
     }),
   }
   await page.goto(dashboard)
+  await expect(page.locator('main').getByRole('heading', {
+    name: manualScenes.scenes['getting-started'].focus, exact: true,
+  })).toBeVisible()
   await expect(panel).toContainText('6 items waiting for a decision.')
   await expect(panel).toContainText('2 queues')
   await expect(panel.locator('details')).not.toHaveAttribute('open', '')
