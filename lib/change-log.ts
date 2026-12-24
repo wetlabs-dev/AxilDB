@@ -18,6 +18,20 @@ const merge = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
 // Prepend new entries here. See docs/CHANGE_LOG.md. Keep published IDs stable.
 export const editions: Edition[] = [
   {
+    id: 'help-screenshot-instructions',
+    date: '2026-12-24',
+    title: 'Clearer instructions for Help screenshots',
+    notes: [
+      {
+        category: 'Documentation',
+        title: 'See how to refresh Help screenshots',
+        description:
+          'Manual Screenshots now explains where the built-in worker runs and when readers will see the images you review.',
+        commits: [],
+      },
+    ],
+  },
+  {
     id: 'security-image-refresh',
     date: '2026-12-24',
     title: 'Smaller tools and clearer security checks',
@@ -26,7 +40,7 @@ export const editions: Edition[] = [
         category: 'Security hardening',
         title: 'Test a separate recovery tunnel',
         description: 'Release checks now verify a second connector built with a patched toolchain. Administrators can review recovery results separately from historical image findings.',
-        commits: [],
+        commits: ['016337b0dfc1c54fdf92d8ee189768811b86c9cb'],
       },
       {
         category: 'Bug fix',
@@ -38,19 +52,19 @@ export const editions: Edition[] = [
         category: 'Security hardening',
         title: 'Use a smaller browser image for documentation tests',
         description: 'The standalone documentation tool now runs Chromium with the same Linux package family as the built-in screenshot worker.',
-        commits: [],
+        commits: ['37fa1e7b94fb019ea828b9edd3c7d9b97cef9ca6'],
       },
       {
         category: 'Security hardening',
         title: 'Refresh the local database image',
         description: 'New Compose builds use the hardened PostgreSQL recipe. The recovery test checks existing data, a fresh restore and rollback.',
-        commits: [],
+        commits: ['37fa1e7b94fb019ea828b9edd3c7d9b97cef9ca6'],
       },
       {
         category: 'Administration',
         title: 'Test a smaller tunnel connector before installation',
         description: 'Security checks verify the connector and its certificate bundle in isolation. Installing a replacement on a live server still needs separate administrator approval.',
-        commits: [],
+        commits: ['37fa1e7b94fb019ea828b9edd3c7d9b97cef9ca6'],
       },
     ],
   },
