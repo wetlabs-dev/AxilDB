@@ -7,7 +7,11 @@ import { Card } from '@/components/ui'
 import { researchReviewQueues, type OpenReviewItem } from '@/lib/dashboard-reviews'
 import { OpenReviewItems } from '@/components/OpenReviewItems'
 import { hasAuthority } from '@/lib/protocols/store'
-import { careQueueSummary, getCareQueue } from '@/lib/care-queue'
+import { DashboardMetric } from '@/components/DashboardMetric'
+import { DashboardCare } from '@/components/DashboardCare'
+import { careQueueLocationSections } from '@/lib/care-queue-locations'
+import type { SemanticColor } from '@/lib/care-category-presentation'
+import { filterCareQueue, getCareQueue } from '@/lib/care-queue'
 import { canCreateInCollection, canEditInCollection, canManageCollection, collectionPath, requireCollectionViewer } from '@/lib/collections'
 import { loadCareForecast } from '@/lib/care-forecast-service'
 import { addCalendarDays, formatDate, parseDateLocal, startOfDayInTimeZone } from '@/lib/time'
@@ -18,11 +22,11 @@ import { allowedEventVisibilities } from '@/lib/events/visibility'
 import { resolveSunshineTarget, sunshineCountLabel, sunshineCounts, sunshineKey } from '@/lib/sunshine'
 import { cn, fmtDate, plantName } from '@/lib/utils'
 import { plantInstanceTypeLabel, transitionalPlantInstanceTypes } from '@/lib/plant-instance-types'
-import { Archive, ClipboardList, Flower2, GalleryHorizontal, GitBranch, Leaf, MapPin, Plus, Search, ShieldCheck, Sparkles, Sprout, Sun } from 'lucide-react'
+import { Archive, Heart, Flower2, GalleryHorizontal, GitBranch, Leaf, MapPin, Plus, Search, ShieldCheck, Sparkles, Sprout, Sun } from 'lucide-react'
 import Link from 'next/link'
 
 type PhotoLookup = Record<string, PlantImageFrame | undefined>
-type DashboardStat = [label: string, value: number, Icon: typeof Leaf, href: string]
+type DashboardStat = [label: string, value: number, Icon: typeof Leaf, color: SemanticColor, href: string]
 type ActivityKind = 'propagation' | 'bloom' | 'sport' | 'acquired' | 'archive' | 'sunshine' | 'location' | 'condition' | 'exhibit'
 type ActivityItem = {
   id: string
@@ -82,8 +86,8 @@ const activityStyles: Record<ActivityKind, { label: string; className: string; i
 }
 const activityKinds = Object.keys(activityStyles) as ActivityKind[]
 
-function activityHref(slug: string, activityTake: number, includedKinds?: ActivityKind[]) {
-  const params = new URLSearchParams({ history: '1' })
+function activityHref(slug: string, activityTake: number, history: boolean, includedKinds?: ActivityKind[]) {
+  const params = new URLSearchParams(history ? { history: '1' } : {})
   const normalizedKinds = includedKinds
     ? activityKinds.filter((kind) => includedKinds.includes(kind))
     : activityKinds
@@ -93,7 +97,7 @@ function activityHref(slug: string, activityTake: number, includedKinds?: Activi
   if (activityTake !== 12) params.set('activity', String(activityTake))
   const qs = params.toString()
   const path = qs ? `/?${qs}` : '/'
-  return collectionPath(slug, path)
+  return collectionPath(slug, path) + '#recent-activity'
 }
 
 function parseActivityKinds(value?: string) {
@@ -157,9 +161,9 @@ export default async function Dashboard({
   const context = await requireCollectionViewer()
   const { collection } = context
   const collectionWhere = { collectionId: collection.id }
-  const showHistory = sp.history === '1' || Boolean(sp.type || sp.activity)
-  const activityTake = showHistory ? Math.min(Math.max(Number(sp.activity || 12) || 12, 12), 48) : 6
-  const includedActivityKinds = parseActivityKinds(showHistory ? sp.type : undefined)
+  const showHistory = sp.history === '1'
+  const activityTake = Math.min(Math.max(Number(sp.activity || 12) || 12, 12), 48)
+  const includedActivityKinds = parseActivityKinds(sp.type)
   const includesActivityKind = (kind: ActivityKind) => includedActivityKinds.includes(kind)
   const queryTake = includedActivityKinds.length === activityKinds.length ? activityTake : Math.max(activityTake * 4, 48)
   const preferences = context.user
@@ -194,6 +198,7 @@ export default async function Dashboard({
     acquired,
     archived,
     careItems,
+    locations,
     recentSunshine,
     domainActivityEvents,
   ] = await Promise.all([
@@ -236,6 +241,11 @@ export default async function Dashboard({
       include: { plantDefinition: true },
     }),
     getCareQueue(prisma, { ...careScope, internalWorkflows: true }),
+    showHistory ? [] : prisma.location.findMany({
+      where: { collectionId: collection.id, status: 'ACTIVE' },
+      select: { id: true, name: true, code: true, sortOrder: true, parentLocationId: true, status: true,
+        locationType: { select: { name: true, abbreviation: true } } },
+    }),
     prisma.sunshine.findMany({
       where: { ...collectionWhere, targetType: 'PLANT_INSTANCE' },
       orderBy: { createdAt: 'desc' },
@@ -273,7 +283,9 @@ export default async function Dashboard({
     }) : null,
     !showHistory && canViewCollectionUpdates ? recentCollectionUpdates(prisma, collection.id, collection.slug, 5) : [],
   ])
-  const care = careQueueSummary(careItems.filter(item => !item.schedulingConflict), now, preferences?.timezone)
+  const due = filterCareQueue(careItems, 'today', now, careScope.timezone)
+  const overdue = due.filter(item => item.dueAt < todayStart).length
+  const sections = showHistory ? [] : careQueueLocationSections(due, locations, 'parent', 'items')
   const projectedDays = forecast?.days.slice(1) ?? []
   const peak = projectedDays.slice(1).reduce<typeof projectedDays[number] | undefined>(
     (highest, day) => !highest || day.total > highest.total ? day : highest, undefined,
@@ -349,7 +361,7 @@ export default async function Dashboard({
 
   const [coverPhotos, bloomPhotos] = await Promise.all([
     prisma.photo.findMany({
-      where: { ...collectionWhere, entityType: 'PLANT_INSTANCE', entityId: { in: showHistory ? instanceIds : [] } },
+      where: { ...collectionWhere, entityType: 'PLANT_INSTANCE', entityId: { in: instanceIds } },
       orderBy: [{ isCover: 'desc' }, { createdAt: 'desc' }],
     }),
     prisma.photo.findMany({
@@ -486,11 +498,11 @@ export default async function Dashboard({
     .slice(0, activityTake)
   const wishlistCount = await prisma.plantDefinition.count({ where: { ...collectionWhere, acquisitionStatus: { in: ['RESEARCHING', 'WISHLIST', 'ACTIVELY_SEEKING', 'ON_HOLD'] } } })
   const stats: DashboardStat[] = [
-    ['Active plants', active, Leaf, collectionPath(collection.slug, '/instances')],
-    ['Propagations', propagationEvents + acquiredPropagations, GitBranch, activityHref(collection.slug, activityTake, ['propagation'])],
-    ['Recorded blooms', bloomCount, Flower2, collectionPath(collection.slug, '/blooms')],
-    ['Sport candidates', sportCandidates, Sprout, collectionPath(collection.slug, '/sports')],
-    ['Wishlist', wishlistCount, ClipboardList, collectionPath(collection.slug, '/wishlist')],
+    ['Active plants', active, Leaf, 'fern', collectionPath(collection.slug, '/instances')],
+    ['Propagations', propagationEvents + acquiredPropagations, GitBranch, 'sky', activityHref(collection.slug, 12, false, ['propagation'])],
+    ['Recorded blooms', bloomCount, Flower2, 'rose', collectionPath(collection.slug, '/blooms')],
+    ['Sport candidates', sportCandidates, Sprout, 'violet', collectionPath(collection.slug, '/sports')],
+    ['Wishlist', wishlistCount, Heart, 'coral', collectionPath(collection.slug, '/wishlist')],
   ]
   return (
     <div className="space-y-6">
@@ -510,26 +522,36 @@ export default async function Dashboard({
       {!showHistory && <>
         {context.user?.twoFactorVerifiedAt && isServerAdminRole(context.user.role) && <IllustrationNotice userId={context.user.id} />}
         {context.user && <UpdateBanner userId={context.user.id} />}
-        <div className="grid items-start gap-3 lg:grid-cols-2">
-          <Card>
-            <h3 className="font-serif text-xl font-semibold">Care today</h3>
-            <p className="mt-1 text-sm"><strong className="text-lg tabular-nums">{care.today}</strong> due today or overdue
-              {care.overdue > 0 && <> · <Link href={`${careHref}?filter=overdue`} className="underline">{care.overdue} overdue</Link></>}
-            </p>
-            {projectedDays[0] ? <p className="mt-2 text-sm text-[var(--ax-muted)]">
-              Projected · Tomorrow {projectedDays[0].total}
-              {peak && peak.total > projectedDays[0].total && <> · Later peak {formatDate(parseDateLocal(peak.date, forecast?.timezone), forecast?.timezone, { weekday: 'short', month: 'short', day: 'numeric' })} ({peak.total})</>}
-            </p> : <p className="mt-2 text-sm text-[var(--ax-muted)]">Forecast unavailable here</p>}
-            <div className="mt-2 flex flex-wrap gap-x-4">
-              <Link href={careHref} className="inline-flex min-h-11 items-center font-semibold underline">Open Care Queue</Link>
-              <Link href={forecastHref} className="inline-flex min-h-11 items-center text-sm underline">View forecast</Link>
-            </div>
-          </Card>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" role="group" aria-label="Collection overview">
           <OpenReviewItems items={reviewItems} />
+          {stats.map(([label, value, Icon, color, href]) => (
+            <Link key={label} href={href} className="group rounded-lg">
+              <DashboardMetric label={label} value={value} icon={Icon} color={color} />
+            </Link>
+          ))}
         </div>
+        <Card className="grid items-center gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+          <div className="space-y-2">
+            <h3 className="font-serif text-2xl font-semibold">Care today</h3>
+            <p className="flex flex-wrap items-baseline gap-2">
+              <strong className="font-serif text-4xl text-[var(--ax-primary)]">{due.length}</strong>
+              {due.length === 1 ? 'task due' : 'tasks due'}
+              {overdue > 0 && <Link href={`${careHref}?filter=overdue`} className="text-sm font-semibold text-[var(--ax-danger)] underline">{overdue} overdue</Link>}
+            </p>
+            {projectedDays[0] ? <p className="text-sm text-[var(--ax-muted)]">
+              Tomorrow · {projectedDays[0].total} projected
+              {peak && peak.total > projectedDays[0].total && <span className="block">Peak · {formatDate(parseDateLocal(peak.date, forecast?.timezone), forecast?.timezone, { weekday: 'short', month: 'short', day: 'numeric' })} ({peak.total})</span>}
+            </p> : <p className="text-sm text-[var(--ax-muted)]">Forecast unavailable here</p>}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <Link href={careHref} className="inline-flex min-h-11 items-center rounded-md bg-[var(--ax-action)] px-3 font-semibold text-[var(--ax-action-text)] hover:bg-[var(--ax-action-hover)]">Open Care Queue</Link>
+              <Link href={forecastHref} className="inline-flex min-h-11 items-center underline">View forecast</Link>
+            </div>
+          </div>
+          <DashboardCare sections={sections} href={careHref} />
+        </Card>
 
-        {exceptions.length > 0 && <section aria-labelledby="dashboard-attention" className="space-y-1">
-          <h3 id="dashboard-attention" className="font-serif text-xl font-semibold">Needs attention</h3>
+        {exceptions.length > 0 && <section aria-labelledby="dashboard-attention" className="rounded-lg border-l-4 border-[var(--ax-warning-border)] bg-[var(--ax-warning-soft)] px-4 py-3">
+          <h3 id="dashboard-attention" className="flex items-center gap-2 font-serif text-xl font-semibold"><ShieldCheck className="h-5 w-5 text-[var(--ax-warning)]" aria-hidden="true" />Needs attention</h3>
           <ul className="divide-y divide-[var(--ax-border)]">
             {exceptions.map(item => <li key={item.title}>
               <Link href={item.href} className="flex min-h-11 flex-wrap items-center gap-x-3 py-2 text-sm">
@@ -541,31 +563,25 @@ export default async function Dashboard({
         </section>}
 
         {(activeWorkflow || activeTreatment) && <section aria-labelledby="dashboard-in-progress">
-          <h3 id="dashboard-in-progress" className="font-serif text-xl font-semibold">In progress</h3>
+          <h3 id="dashboard-in-progress" className="flex items-center gap-2 font-serif text-xl font-semibold"><Sprout className="h-5 w-5 text-[var(--ax-primary)]" aria-hidden="true" />In progress</h3>
           <ul className="flex flex-wrap gap-x-6">
             {activeWorkflow && <li className="min-w-0"><Link className="inline-flex min-h-11 items-center break-words text-sm underline" href={collectionPath(collection.slug, `/workflows/accessions/${activeWorkflow.id}`)}>Resume workflow · {activeWorkflow.plant.plantId}</Link></li>}
             {activeTreatment && <li className="min-w-0"><Link className="inline-flex min-h-11 items-center break-words text-sm underline" href={collectionPath(collection.slug, `/treatments/plans/${activeTreatment.id}`)}>Open treatment plan · {formatTypography(activeTreatment.title)}</Link></li>}
           </ul>
         </section>}
 
-        <nav aria-label="Collection overview" className="flex flex-wrap gap-x-5 border-y border-[var(--ax-border)]">
-          {stats.map(([label, value, Icon, href]) => <Link key={label} href={href} className="inline-flex min-h-11 items-center gap-2 py-2 text-sm hover:underline">
-            <Icon aria-hidden="true" className="h-4 w-4" />
-            {label} <strong className="tabular-nums">{value}</strong>
-          </Link>)}
-        </nav>
       </>}
 
-      <Card>
+      <Card id="recent-activity" className="scroll-mt-24">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h3 className="font-bold">Recent activity</h3>
+            <h3 className="font-serif text-2xl font-semibold">Recent activity</h3>
           </div>
           <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline" href={activityPageHref}>View collection activity</Link>
-          {showHistory && <div className="flex flex-wrap gap-2 text-xs">
+          <div className="flex w-full flex-wrap gap-2 text-xs">
             {includedActivityKinds.length !== activityKinds.length && (
               <Link
-                href={activityHref(collection.slug, activityTake)}
+                href={activityHref(collection.slug, activityTake, showHistory)}
                 className="rounded-full border border-stone-300 bg-white/70 px-2 py-1 font-medium text-stone-700 transition hover:bg-white"
               >
                 All activity
@@ -574,7 +590,7 @@ export default async function Dashboard({
             {Object.entries(activityStyles).map(([kind, style]) => (
               <Link
                 key={kind}
-                href={activityHref(collection.slug, activityTake, toggleActivityKind(includedActivityKinds, kind as ActivityKind))}
+                href={activityHref(collection.slug, activityTake, showHistory, toggleActivityKind(includedActivityKinds, kind as ActivityKind))}
                 aria-pressed={includedActivityKinds.includes(kind as ActivityKind)}
                 className={cn(
                   'ax-activity-filter rounded-full border px-2 py-1 font-medium transition hover:-translate-y-0.5 hover:shadow-sm',
@@ -585,23 +601,15 @@ export default async function Dashboard({
                 {style.label}
               </Link>
             ))}
-          </div>}
+          </div>
         </div>
-        <div className={showHistory ? "mt-4 grid gap-3 xl:grid-cols-2 2xl:grid-cols-3" : "divide-y divide-[var(--ax-border)]"}>
-          {activity.map((item) => (
-            showHistory ? <ActivityCard key={`${item.kind}-${item.id}`} item={item} timezone={preferences?.timezone} />
-              : <Link key={`${item.kind}-${item.id}`} href={item.href} className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-                {item.kind === 'bloom' && item.image && <div className="h-10 w-10 shrink-0 overflow-hidden rounded"><PlantImage src={item.image} alt="" /></div>}
-                <span className="min-w-0 break-words font-semibold underline">{formatTypography(item.title)}</span>
-                <span className="min-w-0 break-words text-[var(--ax-muted)]">{item.kind === 'location' ? item.detail || activityStyles[item.kind].label : activityStyles[item.kind].label}</span>
-                <span className="text-xs text-[var(--ax-muted)]">{fmtDate(item.date, preferences?.timezone)}</span>
-              </Link>
-          ))}
+        <div className="mt-4 grid gap-3 xl:grid-cols-2 2xl:grid-cols-3">
+          {activity.map(item => <ActivityCard key={`${item.kind}-${item.id}`} item={item} timezone={preferences?.timezone} />)}
           {activity.length === 0 && <p className="text-sm text-stone-600">No recent activity yet.</p>}
         </div>
-        {showHistory && activity.length >= activityTake && activityTake < 48 && (
+        {activity.length >= activityTake && activityTake < 48 && (
           <div className="mt-5 flex justify-center">
-            <Link className="rounded-md border border-stone-300 bg-white/60 px-4 py-2 text-sm font-medium text-stone-800 transition hover:bg-white" href={activityHref(collection.slug, activityTake + 12, includedActivityKinds)}>
+            <Link className="rounded-md border border-stone-300 bg-white/60 px-4 py-2 text-sm font-medium text-stone-800 transition hover:bg-white" href={activityHref(collection.slug, activityTake + 12, showHistory, includedActivityKinds)}>
               Load 12 more
             </Link>
           </div>

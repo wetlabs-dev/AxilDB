@@ -75,7 +75,7 @@ Use `full` for equivalent behavior, `limited` for usable with bounded difference
 
 ## Maintenance
 
-The collection home dashboard uses browser-only links to existing review, care, treatment and activity surfaces. Its compact forecast, verified exception summaries and resume links do not add an integration operation or grant. External callers continue to use the existing scoped domain reads.
+The collection home dashboard uses browser-only links to existing review, care, treatment and activity surfaces. Its location bars use the same Today tasks and parent locations as the Care Queue. The activity filters, compact forecast, verified exception summaries and resume links do not add an integration operation or grant. External callers continue to use the existing scoped domain reads.
 
 1. Review changed pages, actions, services, models, background jobs and fields. Update the stable task, source references, classification, permission decision, limits, linked findings and affected journeys. Document the distinction if only one transport supports the task. Verify the applicable baseline.
 2. Register accepted operations once, assign a group, default-deny and exercise shared authorization, denial, approval, recovery and factual-integrity paths. Follow [AGENTS.md](../../../AGENTS.md).

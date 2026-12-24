@@ -1,6 +1,7 @@
 import React from 'react'
 import Link from 'next/link'
-import { Card } from '@/components/ui'
+import { ChevronDown, ClipboardCheck } from 'lucide-react'
+import { DashboardMetric } from './DashboardMetric'
 import { summarizeReviewQueues, type OpenReviewItem } from '@/lib/dashboard-reviews'
 
 const reviewLink = 'flex min-h-11 items-center justify-between gap-3 py-2 text-sm underline focus-visible:ring-2 focus-visible:ring-[var(--ax-focus)]'
@@ -13,27 +14,33 @@ function reviewLabel(item: OpenReviewItem) {
 
 export function OpenReviewItems({ items }: { items: OpenReviewItem[] }) {
   const summary = summarizeReviewQueues(items)
-  if (!summary.items.length) return null
+  const tile = <DashboardMetric label={summary.unavailable ? 'Open reviews (partial)' : 'Open reviews'}
+    value={summary.unavailable ? summary.count ? `${summary.count}+` : '—' : summary.count}
+    color="amber" icon={ClipboardCheck} />
+  if (!summary.items.length) return <div id="open-review-items">{tile}</div>
 
   const count = summary.unavailable
     ? summary.count ? `${summary.count} known item${summary.count === 1 ? '' : 's'} waiting for a decision.` : 'Count unavailable'
     : `${summary.count} item${summary.count === 1 ? '' : 's'} waiting for a decision.`
   const single = summary.items.length === 1 && !summary.unavailable ? summary.items[0] : null
 
+  if (single) return (
+    <div id="open-review-items" className="contents">
+      <Link className="group focus-visible:ring-2" aria-label={`Open reviews · ${reviewLabel(single)}`} href={single.href}>
+        {tile}
+        <span className="sr-only">{count} {single.label}</span>
+      </Link>
+    </div>
+  )
   return (
-    <Card id="open-review-items">
-      <h3 className="font-serif text-xl font-semibold">Open reviews{summary.unavailable ? ' (partial)' : ''}</h3>
-      {single ? (
-        <>
-          <p className="mt-1 text-sm">{count}</p>
-          <Link className={reviewLink} aria-label={reviewLabel(single)} href={single.href}>{single.label}</Link>
-        </>
-      ) : (
-        <details>
-          <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 py-2 text-sm">
-            <span>{count}</span>
-            <span className="underline">{summary.queues}{summary.unavailable ? '+' : ''} queue{summary.queues === 1 && !summary.unavailable ? '' : 's'}</span>
-          </summary>
+    <div id="open-review-items" className="contents">
+      <details className="group contents [&[open]::details-content]:contents">
+        <summary className="relative cursor-pointer list-none rounded-lg">
+          {tile}
+          <ChevronDown aria-hidden="true" className="absolute bottom-1 right-1 h-4 w-4 transition group-open:rotate-180" />
+          <span className="sr-only">{count} {summary.queues}{summary.unavailable ? '+' : ''} queue{summary.queues === 1 && !summary.unavailable ? '' : 's'}</span>
+        </summary>
+        <div className="order-last col-span-full rounded-lg border border-[var(--ax-border)] bg-[var(--ax-surface)] px-4 py-2">
           {summary.unavailable && <p role="status" className="text-sm text-[var(--ax-muted)]">Some review counts are temporarily unavailable.</p>}
           <ul className="divide-y divide-[var(--ax-border)]">
             {summary.items.map(item => (
@@ -43,8 +50,8 @@ export function OpenReviewItems({ items }: { items: OpenReviewItem[] }) {
               </Link></li>
             ))}
           </ul>
-        </details>
-      )}
-    </Card>
+        </div>
+      </details>
+    </div>
   )
 }

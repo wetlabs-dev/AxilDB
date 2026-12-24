@@ -18,6 +18,16 @@ const merge = '2196e028ea04e779b3250374a3abd4d0d4f7134d'
 // Prepend new entries here. See docs/CHANGE_LOG.md. Keep published IDs stable.
 export const editions: Edition[] = [
   {
+    id: 'collection-at-a-glance',
+    date: '2026-12-24',
+    title: 'Your collection at a glance',
+    notes: [
+      { category: 'Feature upgrade', title: 'Compare collection counts', description: 'Six dashboard tiles show open reviews, active plants, propagations, recorded blooms, sport candidates and wishlist entries.', commits: [] },
+      { category: 'Feature upgrade', title: 'Plan your rounds by location', description: 'Care today groups tasks into bars by location. Select a location to open its tasks in the Care Queue.', commits: [] },
+      { category: 'Feature upgrade', title: 'Browse recent activity in photos', description: 'Photo cards, activity filters and the option to load more entries are back on the dashboard.', commits: [] },
+    ],
+  },
+  {
     id: 'paired-arrival-protocols',
     date: '2026-12-24',
     title: 'Coordinate care for new arrivals',

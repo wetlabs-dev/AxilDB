@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { OpenReviewItems } from '../components/OpenReviewItems'
+import { DashboardCare } from '../components/DashboardCare'
+import { filterCareQueue } from '../lib/care-queue-view'
+import { careQueueLocationSections } from '../lib/care-queue-locations'
+import type { CareQueueItem } from '../lib/care-queue'
 import {
   researchReviewQueues,
   summarizeReviewQueues,
@@ -19,6 +23,26 @@ const queue = (label: string, count: number | null): OpenReviewItem => ({
 // The standalone tsx harness uses classic JSX; Next provides React automatically.
 Object.assign(globalThis, { React })
 async function main() {
+  const now = new Date('2026-12-24T12:00:00Z')
+  const task = { locationId: 'shelf', taskType: 'WATER', dueAt: now }
+  const due = filterCareQueue([
+    task, { ...task, taskType: 'REPOT', locationId: 'room' },
+    { ...task, locationId: null }, { ...task, completedAt: now },
+    { ...task, quietToday: true }, { ...task, schedulingConflict: true },
+    { ...task, dueAt: new Date('2026-12-25T00:00:00Z') },
+  ] as CareQueueItem[], 'today', now, 'UTC')
+  const locations = ['room', 'shelf'].map((id, index) => ({
+    id, name: id, code: id, parentLocationId: index ? 'room' : null,
+    sortOrder: index, status: 'ACTIVE', locationType: { name: id, abbreviation: id },
+  }))
+  const sections = careQueueLocationSections(due, locations, 'parent', 'items')
+  assert.deepEqual(sections.map(s => [s.locationId, s.items.length]), [['room', 2], [null, 1]])
+  const chart = renderToStaticMarkup(React.createElement(DashboardCare, { sections, href: '/c/demo/care' }))
+  assert.match(chart, /location=room/)
+  assert.match(chart, /Water 1/)
+  assert.match(chart, /Repot 1/)
+  assert.match(chart, /No location/)
+  assert.equal((chart.match(/width:50%/g) || []).length, 3)
   for (const [curator, cadences, total, queues] of [
     [111, 37, 148, 2],
     [111, 0, 111, 1],
@@ -36,14 +60,17 @@ async function main() {
     const html = renderToStaticMarkup(
       React.createElement(OpenReviewItems, { items })
     )
-    if (!total) assert.equal(html, '', 'preserve hidden empty panel')
+    if (!total) {
+      assert(html.includes('Open reviews') && html.includes('>0<'))
+      assert(!html.includes('<details') && !html.includes('<a '))
+    }
     else {
       assert(
         html.includes(
           `${total} item${total === 1 ? '' : 's'} waiting for a decision.`
         )
       )
-      assert.equal(html.includes('<details>'), queues > 1, 'single queues link directly')
+      assert.equal(html.includes('<details'), queues > 1, 'single queues link directly')
       if (queues > 1) assert(html.includes(`${queues} queues`))
       assert.equal(html.includes('Care cadence suggestions'), cadences > 0)
       assert.equal(html.includes('AI Curator suggestions'), curator > 0)

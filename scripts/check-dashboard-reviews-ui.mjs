@@ -226,7 +226,7 @@ try {
     before.proposals,
     'dashboard loading has no proposal side effects'
   )
-  for (const width of [1440, 900, 390, 360])
+  for (const width of [1600, 1440, 1280, 900, 390, 360])
     for (const theme of ['light', 'dark']) {
       await page.setViewportSize({ width, height: 1000 })
       await page.evaluate((theme) => {
@@ -242,7 +242,12 @@ try {
         ),
         'no horizontal overflow'
       )
-      await panel.screenshot({
+      const overview = page.getByRole('group', { name: 'Collection overview' })
+      const tiles = await overview.locator('.semantic-chip').evaluateAll(nodes =>
+        nodes.map(n => [n.offsetWidth, n.offsetHeight]))
+      assert.equal(tiles.length, 6)
+      assert(tiles.every(([w, h]) => Math.abs(w - tiles[0][0]) <= 1 && h === tiles[0][1]))
+      await overview.screenshot({
         path: `/tmp/axildb-dashboard-reviews-${width}-${theme}.png`,
         caret: 'initial',
       })
@@ -387,7 +392,9 @@ try {
     .getByRole('button', { name: 'Reject', exact: true })
     .click()
   await page.goBack()
-  await expect(panel).toHaveCount(0)
+  await expect(panel).toContainText('Open reviews')
+  await expect(panel.locator('a, details')).toHaveCount(0)
+  await expect(panel.getByText('0', { exact: true })).toBeVisible()
   const viewerContext = await browser.newContext()
   await sign(viewerContext, viewer.id, false)
   const viewerPage = await viewerContext.newPage()
@@ -404,7 +411,7 @@ try {
   ).toHaveCount(0)
   assert.deepEqual(errors, [])
   console.log(
-    'Dashboard real-DB/browser checks passed: actionable counts, scope, keyboard navigation, mutations, partial failures, empty/singular states, four widths and light/dark modes.'
+    'Dashboard real-DB/browser checks passed: actionable counts, scope, keyboard navigation, mutations, partial failures, empty/singular states, six widths and light/dark modes.'
   )
 } finally {
   if (renamed)

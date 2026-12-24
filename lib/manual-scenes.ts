@@ -13,7 +13,7 @@ export const scenes: Record<string, Scene> = {
   'getting-started': {
     focus: 'Care today',
     caption: 'Look ahead before starting your rounds.',
-    alt: 'Care today shows outstanding tasks and a short forecast with links to the Care Queue.',
+    alt: 'Care today shows the number of tasks due and a short forecast above recent activity.',
     height: 405,
   },
   'accounts-security': {

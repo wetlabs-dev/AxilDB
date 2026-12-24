@@ -38,7 +38,7 @@ AxilDB organizes botanical accession records into collections. Each collection k
 
 App route: `/`
 
-The dashboard starts with today’s care, a short forecast and any reviews waiting for you. Needs attention links to verified exceptions such as scheduling conflicts and overdue quarantine reviews. In progress appears when there is a workflow assigned to you or a treatment plan you can open. Recent activity is a preview; open Collection Activity for filters, pagination and the older activity archive.
+The dashboard shows six collection totals. Open reviews links to a single queue or expands to list several. Care today groups tasks by parent location, including nested locations. Select a location to open its Care Queue. Needs attention highlights exceptions and In progress links to active work. Recent activity shows 12 photo cards at a time. Filter by category or open Collection Activity for more search options.
 
 ### How It Is Used
 
