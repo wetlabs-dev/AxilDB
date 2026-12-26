@@ -1,5 +1,5 @@
 # Independent amd64 fallback. Build the previous release with the patched Go toolchain.
-FROM golang:1.27.5-alpine3.25@sha256:bb0124fdd77229d64a02467c0767f5b4f5909e3a16698c50044e5c9c972eddc5 AS build
+FROM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ADD --checksum=sha256:dfe0d9e3d3f7bdd497109f6238db745246f11ddd07366fb780438d79fd62ae1e https://codeload.github.com/cloudflare/cloudflared/tar.gz/refs/tags/2026.12.1 /src.tar.gz
 WORKDIR /src
 ENV GOTOOLCHAIN=local CGO_ENABLED=0 GOPROXY=https://proxy.golang.org
